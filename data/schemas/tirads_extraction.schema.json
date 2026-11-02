@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "voice2tirads/tirads_extraction/1.0",
+  "title": "Voice2TI-RADS – Kết quả trích xuất (output của LLM)",
+  "description": "Đầu ra của LLM khi đọc transcript lời bác sĩ. QUY ƯỚC: (1) Mọi key đều bắt buộc có mặt; giá trị null = bác sĩ KHÔNG nhắc tới, giá trị tường minh (vd 'none', 'smooth') = bác sĩ CÓ nói. (2) LLM chỉ trích xuất, KHÔNG tính điểm, KHÔNG suy diễn đặc điểm bác sĩ không nói. Điểm TR do rule engine tính (xem tirads_assessment.schema.json). (3) Kích thước luôn quy về mm. (4) 'evidence' là đoạn nguyên văn trong transcript làm căn cứ, để bác sĩ đối chiếu. Schema cố ý không dùng $ref để truyền thẳng vào tham số 'format' của Ollama.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "gland", "nodules", "lymph_nodes", "other_findings", "physician_impression"],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+
+    "gland": {
+      "description": "Đánh giá chung tuyến giáp.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["right_lobe", "left_lobe", "isthmus_thickness_mm", "echotexture", "vascularity"],
+      "properties": {
+        "right_lobe": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["length_mm", "width_mm", "ap_mm"],
+          "properties": {
+            "length_mm": { "type": ["number", "null"], "minimum": 0 },
+            "width_mm": { "type": ["number", "null"], "minimum": 0 },
+            "ap_mm": { "type": ["number", "null"], "minimum": 0 }
+          }
+        },
+        "left_lobe": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["length_mm", "width_mm", "ap_mm"],
+          "properties": {
+            "length_mm": { "type": ["number", "null"], "minimum": 0 },
+            "width_mm": { "type": ["number", "null"], "minimum": 0 },
+            "ap_mm": { "type": ["number", "null"], "minimum": 0 }
+          }
+        },
+        "isthmus_thickness_mm": { "type": ["number", "null"], "minimum": 0 },
+        "echotexture": {
+          "description": "Cấu trúc nhu mô: đồng nhất / không đồng nhất.",
+          "type": ["string", "null"],
+          "enum": ["homogeneous", "heterogeneous", null]
+        },
+        "vascularity": {
+          "description": "Tưới máu nhu mô trên Doppler.",
+          "type": ["string", "null"],
+          "enum": ["normal", "increased", "decreased", null]
+        }
+      }
+    },
+
+    "nodules": {
+      "description": "Mỗi nốt một phần tử, theo thứ tự bác sĩ mô tả. Mảng rỗng = bác sĩ nói không có nốt hoặc không nhắc tới nốt.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["nodule_id", "location", "size", "composition", "echogenicity", "shape", "margin", "echogenic_foci", "physician_tirads", "other_description"],
+        "properties": {
+          "nodule_id": {
+            "description": "Số thứ tự 1, 2, 3… theo thứ tự xuất hiện trong transcript.",
+            "type": "integer",
+            "minimum": 1
+          },
+          "location": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["lobe", "segment", "evidence"],
+            "properties": {
+              "lobe": { "type": ["string", "null"], "enum": ["right", "left", "isthmus", null] },
+              "segment": {
+                "description": "1/3 trên / giữa / dưới của thùy.",
+                "type": ["string", "null"],
+                "enum": ["upper", "middle", "lower", null]
+              },
+              "evidence": { "type": ["string", "null"] }
+            }
+          },
+          "size": {
+            "description": "length = dọc (trên–dưới), width = ngang, ap = trước–sau. Quy về mm (1,2 cm → 12). Nếu bác sĩ chỉ nói một kích thước thì điền vào length_mm.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["length_mm", "width_mm", "ap_mm", "evidence"],
+            "properties": {
+              "length_mm": { "type": ["number", "null"], "minimum": 0 },
+              "width_mm": { "type": ["number", "null"], "minimum": 0 },
+              "ap_mm": { "type": ["number", "null"], "minimum": 0 },
+              "evidence": { "type": ["string", "null"] }
+            }
+          },
+          "composition": {
+            "description": "Thành phần. cystic = nang hoàn toàn; spongiform = dạng bọt biển; mixed_cystic_solid = hỗn hợp nang–đặc; solid = đặc hoặc gần như đặc; indeterminate_calcification = không xác định được do vôi hóa.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["value", "evidence"],
+            "properties": {
+              "value": {
+                "type": ["string", "null"],
+                "enum": ["cystic", "spongiform", "mixed_cystic_solid", "solid", "indeterminate_calcification", null]
+              },
+              "evidence": { "type": ["string", "null"] }
+            }
+          },
+          "echogenicity": {
+            "description": "Hồi âm. anechoic = trống âm; hyperechoic = tăng âm; isoechoic = đồng âm; hypoechoic = giảm âm; very_hypoechoic = rất giảm âm (kém hơn cơ trước giáp); indeterminate = không đánh giá được.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["value", "evidence"],
+            "properties": {
+              "value": {
+                "type": ["string", "null"],
+                "enum": ["anechoic", "hyperechoic", "isoechoic", "hypoechoic", "very_hypoechoic", "indeterminate", null]
+              },
+              "evidence": { "type": ["string", "null"] }
+            }
+          },
+          "shape": {
+            "description": "Hình dạng trên lát cắt ngang: wider_than_tall = rộng hơn cao; taller_than_wide = cao hơn rộng.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["value", "evidence"],
+            "properties": {
+              "value": { "type": ["string", "null"], "enum": ["wider_than_tall", "taller_than_wide", null] },
+              "evidence": { "type": ["string", "null"] }
+            }
+          },
+          "margin": {
+            "description": "Bờ. smooth = đều; ill_defined = không rõ; lobulated = đa cung; irregular = không đều, tua gai; extrathyroidal_extension = xâm lấn ngoài tuyến giáp; indeterminate = không đánh giá được.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["value", "evidence"],
+            "properties": {
+              "value": {
+                "type": ["string", "null"],
+                "enum": ["smooth", "ill_defined", "lobulated", "irregular", "extrathyroidal_extension", "indeterminate", null]
+              },
+              "evidence": { "type": ["string", "null"] }
+            }
+          },
+          "echogenic_foci": {
+            "description": "Nốt tăng âm. Là MẢNG vì một nốt có thể có nhiều loại (điểm cộng dồn). null = không nhắc tới; [\"none\"] = bác sĩ nói không có vôi hóa. large_comet_tail = đuôi sao chổi lớn; macrocalcifications = vôi hóa thô; peripheral_calcifications = vôi hóa viền; punctate_echogenic_foci = vi vôi hóa, chấm tăng âm.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["value", "evidence"],
+            "properties": {
+              "value": {
+                "type": ["array", "null"],
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": ["none", "large_comet_tail", "macrocalcifications", "peripheral_calcifications", "punctate_echogenic_foci"]
+                }
+              },
+              "evidence": { "type": ["string", "null"] }
+            }
+          },
+          "physician_tirads": {
+            "description": "Mức TI-RADS do CHÍNH bác sĩ nói ra (nếu có). Giữ lại để rule engine so với điểm tính được và cảnh báo mâu thuẫn. LLM không tự điền nếu bác sĩ không nói.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["value", "evidence"],
+            "properties": {
+              "value": { "type": ["string", "null"], "enum": ["TR1", "TR2", "TR3", "TR4", "TR5", null] },
+              "evidence": { "type": ["string", "null"] }
+            }
+          },
+          "other_description": {
+            "description": "Mô tả khác của nốt ngoài 5 nhóm ACR (vd tăng sinh mạch, viền halo). Văn bản tự do.",
+            "type": ["string", "null"]
+          }
+        }
+      }
+    },
+
+    "lymph_nodes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["abnormal", "description"],
+      "properties": {
+        "abnormal": {
+          "description": "true = có hạch nghi ngờ; false = bác sĩ nói hạch bình thường hoặc không thấy hạch; null = không nhắc tới.",
+          "type": ["boolean", "null"]
+        },
+        "description": { "type": ["string", "null"] }
+      }
+    },
+
+    "other_findings": {
+      "description": "Phát hiện khác ngoài nốt và hạch (vd tuyến giáp to lan tỏa, nghi viêm giáp).",
+      "type": ["string", "null"]
+    },
+
+    "physician_impression": {
+      "description": "Kết luận bác sĩ nói ra, giữ nguyên ý (không tự soạn).",
+      "type": ["string", "null"]
+    }
+  }
+}

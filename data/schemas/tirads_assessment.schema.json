@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "voice2tirads/tirads_assessment/1.0",
+  "title": "Voice2TI-RADS – Kết quả đánh giá (output của rule engine)",
+  "description": "Do rule engine (SV3) sinh ra từ tirads_extraction + tirads_rules.json, hoàn toàn bằng code, không qua LLM. Báo cáo cuối = extraction + assessment, ghép theo nodule_id.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "rules_version", "nodules", "report_issues"],
+  "$defs": {
+    "issue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "severity", "field", "message"],
+      "properties": {
+        "code": {
+          "description": "Mã lỗi cố định, ví dụ: MISSING_FEATURE, SIZE_MISSING, TR_MISMATCH, SHAPE_SIZE_CONFLICT, FOCI_NONE_COMBINED, CYSTIC_NOT_ANECHOIC.",
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]*$"
+        },
+        "severity": {
+          "description": "error = mâu thuẫn logic, phải sửa trước khi ký; warning = thiếu thông tin hoặc nghi ngờ; info = ghi chú.",
+          "type": "string",
+          "enum": ["error", "warning", "info"]
+        },
+        "field": {
+          "description": "Trường liên quan, dạng đường dẫn, vd 'nodules[0].margin'. null nếu không gắn với trường cụ thể.",
+          "type": ["string", "null"]
+        },
+        "message": { "description": "Câu nhắc hiển thị cho bác sĩ, tiếng Việt.", "type": "string" }
+      }
+    }
+  },
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "rules_version": { "description": "Phiên bản bộ luật đã dùng (vd 'ACR-TIRADS-2017/1.0').", "type": "string" },
+    "nodules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["nodule_id", "max_dimension_mm", "points", "tr_level", "tr_status", "recommendation", "missing_features", "issues"],
+        "properties": {
+          "nodule_id": { "type": "integer", "minimum": 1 },
+          "max_dimension_mm": { "description": "Kích thước lớn nhất, dùng cho ngưỡng FNA.", "type": ["number", "null"] },
+          "points": {
+            "description": "Điểm từng nhóm. null = không tính được do thiếu thông tin.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["composition", "echogenicity", "shape", "margin", "echogenic_foci", "total"],
+            "properties": {
+              "composition": { "type": ["integer", "null"] },
+              "echogenicity": { "type": ["integer", "null"] },
+              "shape": { "type": ["integer", "null"] },
+              "margin": { "type": ["integer", "null"] },
+              "echogenic_foci": { "type": ["integer", "null"] },
+              "total": { "type": ["integer", "null"] }
+            }
+          },
+          "tr_level": { "type": ["string", "null"], "enum": ["TR1", "TR2", "TR3", "TR4", "TR5", null] },
+          "tr_status": {
+            "description": "complete = đủ 5 nhóm (hoặc được miễn theo luật nang/bọt biển); provisional = thiếu nhóm nhưng tạm tính coi nhóm thiếu là 0 điểm, TR thật chỉ có thể bằng hoặc cao hơn; insufficient = thiếu quá nhiều, không tính.",
+            "type": "string",
+            "enum": ["complete", "provisional", "insufficient"]
+          },
+          "recommendation": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["action", "rationale"],
+            "properties": {
+              "action": {
+                "description": "fna = chọc hút tế bào kim nhỏ; follow_up = theo dõi; none = không cần FNA/theo dõi; undetermined = thiếu TR hoặc kích thước.",
+                "type": "string",
+                "enum": ["fna", "follow_up", "none", "undetermined"]
+              },
+              "rationale": { "type": "string" }
+            }
+          },
+          "missing_features": {
+            "description": "Các nhóm đặc điểm bác sĩ chưa mô tả (đã loại những nhóm được miễn).",
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "type": "string", "enum": ["size", "composition", "echogenicity", "shape", "margin", "echogenic_foci"] }
+          },
+          "issues": { "type": "array", "items": { "$ref": "#/$defs/issue" } }
+        }
+      }
+    },
+    "report_issues": {
+      "description": "Vấn đề ở mức cả báo cáo (vd chưa nhắc hạch, chưa có kết luận).",
+      "type": "array",
+      "items": { "$ref": "#/$defs/issue" }
+    }
+  }
+}
