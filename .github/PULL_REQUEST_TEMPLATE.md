@@ -4,8 +4,6 @@
 
 ## How it was tested
 
-Closes #
-
 ## Checklist
 - [ ] Branch name and PR title follow docs/CONVENTIONS.md
 - [ ] Single concern, under ~400 changed lines

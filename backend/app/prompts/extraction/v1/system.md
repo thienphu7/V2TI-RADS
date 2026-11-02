@@ -5,4 +5,4 @@ schema: tirads_extraction 1.0
 eval: (fill in when finalized)
 -->
 
-TODO(sv2, #5): write the extraction system prompt.
+TODO(sv2): write the extraction system prompt.
