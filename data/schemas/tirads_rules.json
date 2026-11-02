@@ -1,0 +1,60 @@
+{
+  "rules_version": "ACR-TIRADS-2017/1.0",
+  "source": "ACR TI-RADS White Paper (Tessler et al., JACR 2017)",
+  "points": {
+    "composition": {
+      "cystic": 0,
+      "spongiform": 0,
+      "mixed_cystic_solid": 1,
+      "solid": 2,
+      "indeterminate_calcification": 2
+    },
+    "echogenicity": {
+      "anechoic": 0,
+      "hyperechoic": 1,
+      "isoechoic": 1,
+      "hypoechoic": 2,
+      "very_hypoechoic": 3,
+      "indeterminate": 1
+    },
+    "shape": {
+      "wider_than_tall": 0,
+      "taller_than_wide": 3
+    },
+    "margin": {
+      "smooth": 0,
+      "ill_defined": 0,
+      "indeterminate": 0,
+      "lobulated": 2,
+      "irregular": 2,
+      "extrathyroidal_extension": 3
+    },
+    "echogenic_foci": {
+      "none": 0,
+      "large_comet_tail": 0,
+      "macrocalcifications": 1,
+      "peripheral_calcifications": 2,
+      "punctate_echogenic_foci": 3
+    }
+  },
+  "echogenic_foci_additive": true,
+  "exempt_compositions": {
+    "_note": "Nốt nang hoặc bọt biển: 0 điểm thành phần, không cộng thêm các nhóm khác, không coi các nhóm khác là thiếu.",
+    "values": ["cystic", "spongiform"]
+  },
+  "tr_levels": [
+    { "level": "TR1", "min_points": 0, "max_points": 1 },
+    { "level": "TR2", "min_points": 2, "max_points": 2 },
+    { "level": "TR3", "min_points": 3, "max_points": 3 },
+    { "level": "TR4", "min_points": 4, "max_points": 6 },
+    { "level": "TR5", "min_points": 7, "max_points": null }
+  ],
+  "_tr_levels_note": "ACR định nghĩa TR1 = 0 điểm, TR2 = 2 điểm; tổng 1 điểm không có mức riêng, ở đây xếp vào TR1 (không FNA). Nhóm cần xác nhận lại với bác sĩ.",
+  "recommendations_mm": {
+    "TR1": { "fna_min": null, "follow_up_min": null },
+    "TR2": { "fna_min": null, "follow_up_min": null },
+    "TR3": { "fna_min": 25, "follow_up_min": 15 },
+    "TR4": { "fna_min": 15, "follow_up_min": 10 },
+    "TR5": { "fna_min": 10, "follow_up_min": 5 }
+  }
+}

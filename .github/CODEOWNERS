@@ -1,0 +1,13 @@
+# Replace the placeholders with GitHub usernames.
+/data/                       @sv1-username
+/backend/app/domain/tirads/  @sv1-username
+/docs/workflow.md            @sv1-username
+/backend/app/adapters/       @sv2-username
+/backend/app/prompts/        @sv2-username
+/eval/                       @sv2-username
+/backend/app/api/            @sv3-username
+/backend/app/services/       @sv3-username
+/backend/app/core/           @sv3-username
+/ui/                         @sv3-username
+/docker/                     @sv3-username
+/.github/                    @sv3-username
