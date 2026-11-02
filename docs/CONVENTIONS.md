@@ -16,7 +16,7 @@ This document defines the engineering standards for the Voice2TI-RADS repository
 | Artifact | Language |
 | --- | --- |
 | Code identifiers, comments, docstrings | English |
-| Branch names, commits, PRs, issues, reviews | English |
+| Branch names, commits, PRs, reviews | English |
 | JSON fields, enums, API paths | English, following the ACR TI-RADS lexicon |
 | README and `docs/` | English |
 | Physician-facing UI text and validation messages | Vietnamese |
@@ -33,7 +33,6 @@ voice2tirads/
 ├─ .github/
 │  ├─ workflows/ci.yml          # lint, type check and tests on every PR
 │  ├─ PULL_REQUEST_TEMPLATE.md
-│  ├─ ISSUE_TEMPLATE/
 │  └─ CODEOWNERS
 ├─ backend/
 │  ├─ app/
@@ -80,18 +79,18 @@ The team follows GitHub Flow: `main` is the only long-lived branch, and all work
 - Direct pushes, force pushes and deletion are blocked.
 - Only **Squash and merge** is enabled; branches are deleted automatically after merge.
 
-**Branch naming:** `<type>/<issue>-<short-description>` — lowercase, kebab-case, English, ~50 characters max. Every branch MUST reference an issue.
+**Branch naming:** `<type>/<short-description>` — lowercase, kebab-case, English, ~50 characters max. GitHub issues are not required; the PR description carries the context of the change.
 
 | Type | Purpose | Example |
 | --- | --- | --- |
-| `feat` | New functionality | `feat/12-phowhisper-adapter` |
-| `fix` | Bug fix | `fix/31-wrong-tr4-boundary` |
-| `refactor` | Restructuring without behavior change | `refactor/27-split-report-service` |
-| `test` | Tests only | `test/19-rule-engine-cases` |
-| `docs` | Documentation | `docs/5-api-contract` |
-| `chore` | Tooling, CI, dependencies, Docker | `chore/8-setup-ci` |
-| `data` | Synthetic data, schemas, templates | `data/15-synthetic-batch-2` |
-| `exp` | Prompt/model experiments; may not be merged | `exp/22-qwen25-fewshot` |
+| `feat` | New functionality | `feat/phowhisper-adapter` |
+| `fix` | Bug fix | `fix/wrong-tr4-boundary` |
+| `refactor` | Restructuring without behavior change | `refactor/split-report-service` |
+| `test` | Tests only | `test/rule-engine-cases` |
+| `docs` | Documentation | `docs/api-contract` |
+| `chore` | Tooling, CI, dependencies, Docker | `chore/setup-ci` |
+| `data` | Synthetic data, schemas, templates | `data/synthetic-batch-2` |
+| `exp` | Prompt/model experiments; may not be merged | `exp/qwen25-fewshot` |
 
 **Commit messages** follow [Conventional Commits](https://www.conventionalcommits.org/): imperative mood, subject line ≤ 72 characters, no trailing period.
 
@@ -99,8 +98,6 @@ The team follows GitHub Flow: `main` is the only long-lived branch, and all work
 <type>(<scope>): <summary>
 
 <body: why the change was made>
-
-Refs #12
 ```
 
 ## 4. Python Coding Standards
@@ -149,7 +146,7 @@ Comments and docstrings are written in English and explain **why**, not **what**
 - Comment non-obvious decisions: thresholds, workarounds, trade-offs.
 - Every clinical rule MUST cite its source in the ACR TI-RADS guideline.
 - Do not restate the code, leave commented-out code, or add authors and dates (Git tracks them).
-- `TODO` comments MUST include an owner and an issue: `# TODO(minh, #42): handle bilateral nodules`.
+- `TODO` comments MUST include an owner: `# TODO(minh): handle bilateral nodules`.
 
 ```python
 def compute_tirads_score(features: NoduleFeatures) -> TiradsAssessment:
