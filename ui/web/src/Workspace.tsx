@@ -8,6 +8,7 @@ import {
   ListChecks,
   ChevronDown,
   Printer,
+  ArrowRight,
 } from "lucide-react";
 import Field from "./Field";
 import Recorder from "./Recorder";
@@ -32,6 +33,7 @@ export default function Workspace({
   const edits = useEdits();
   const checkedSend: Send = async (command) =>
     (await edits.flush()) ? send(command) : null;
+
   async function handleDownloadPdf() {
     if (!preview) {
       setPreview(true);
@@ -39,6 +41,7 @@ export default function Workspace({
     }
     triggerPdfDownload(state.case_id, state.revision);
   }
+
   const nodules = [
     ...new Set(
       Object.keys(state.fields)
@@ -47,9 +50,11 @@ export default function Workspace({
     ),
   ].sort();
   const nodule = nodules.includes(selected) ? selected : nodules[0];
+
   const field = (path: string, multiline = false) => (
     <Field
       key={path}
+      path={path}
       label={config.labels[path.split(".").at(-1)!]}
       value={state.fields[path]?.value ?? ""}
       manual={state.fields[path]?.source === "physician"}
@@ -58,11 +63,39 @@ export default function Workspace({
       save={async (value) => !!(await send({ kind: "edit", path, value }))}
     />
   );
+
   const pathLabel = (path: string) =>
     path.includes(".")
       ? `${path.split(".")[0]} · ${config.labels[path.split(".")[1]]}`
       : config.labels[path];
+
+  const handleJumpToPending = async (path: string) => {
+    if (path.includes(".")) {
+      const noduleId = path.split(".")[0];
+      if (await edits.flush()) {
+        setSelected(noduleId);
+      }
+    } else if (["technique", "right_lobe", "left_lobe", "isthmus"].includes(path)) {
+      const details = document.querySelector(".section-details") as HTMLDetailsElement | null;
+      if (details) details.open = true;
+    } else if (["lymph_nodes", "conclusion"].includes(path)) {
+      const allDetails = document.querySelectorAll(".section-details");
+      const lastDetails = allDetails[allDetails.length - 1] as HTMLDetailsElement | null;
+      if (lastDetails) lastDetails.open = true;
+    }
+    setTimeout(() => {
+      const target = document.querySelector(
+        `[data-field-path="${path}"] input, [data-field-path="${path}"] textarea`,
+      ) as HTMLElement | null;
+      if (target) {
+        target.focus();
+        target.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }, 60);
+  };
+
   const hasFields = Object.keys(state.fields).length > 0;
+
   return (
     <div className="workspace-grid">
       <div className="editor-column">
@@ -211,7 +244,17 @@ export default function Workspace({
                   </button>
                 </div>
                 <div className="a4-container">
-                  <ReportA4 state={state} config={config} />
+                  <ReportA4
+                    state={state}
+                    config={config}
+                    onEdit={async (path, value) => {
+                      if (path === "pid") {
+                        await checkedSend({ kind: "identity", value });
+                      } else {
+                        await checkedSend({ kind: "edit", path, value });
+                      }
+                    }}
+                  />
                 </div>
               </div>
             )}
@@ -252,9 +295,27 @@ export default function Workspace({
           {state.pending.length ? (
             <ul className="check-grid">
               {state.pending.map((p) => (
-                <li key={p}>
-                  <span className="check-circle" />
-                  {pathLabel(p)}
+                <li
+                  key={p}
+                  className="check-item-pending"
+                  onClick={() => void handleJumpToPending(p)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      void handleJumpToPending(p);
+                    }
+                  }}
+                  title={`Nhấp để chuyển nhanh tới ${pathLabel(p)}`}
+                >
+                  <div className="check-item-left">
+                    <span className="check-circle" />
+                    <span>{pathLabel(p)}</span>
+                  </div>
+                  <span className="pending-action-hint">
+                    Bổ sung <ArrowRight size={13} />
+                  </span>
                 </li>
               ))}
             </ul>

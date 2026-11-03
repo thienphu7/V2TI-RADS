@@ -1677,7 +1677,200 @@ td button {
 }
 
 
+
+/* Interactive Inline Editing on ReportA4 */
+.a4-inline-field {
+  cursor: pointer;
+  border-bottom: 1px dashed rgba(43, 108, 176, 0.45);
+  padding: 0 2px;
+  border-radius: 2px;
+  transition: all 0.15s ease-in-out;
+  display: inline;
+}
+.a4-inline-field:hover {
+  background: rgba(43, 108, 176, 0.08);
+  border-bottom-color: #2b6cb0;
+}
+.a4-inline-field.a4-missing {
+  border-bottom: none;
+}
+.a4-missing-tag {
+  display: inline-block;
+  background: #fffbeb;
+  border: 1px dashed #d97706;
+  color: #b45309;
+  font-size: 11.5px;
+  font-style: italic;
+  padding: 1px 6px;
+  border-radius: 3px;
+  line-height: 1.25;
+}
+.a4-inline-field.a4-missing:hover .a4-missing-tag {
+  background: #fef3c7;
+  border-color: #b45309;
+  box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.15);
+}
+.a4-manual-indicator {
+  display: inline-block;
+  margin-left: 3px;
+  font-size: 11px;
+  color: #2b6cb0;
+  vertical-align: super;
+  opacity: 0.85;
+}
+.a4-inline-field.a4-manual {
+  border-bottom-color: #2b6cb0;
+}
+
+.a4-inline-editor {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #ffffff;
+  border: 1.5px solid #2b6cb0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  padding: 2px 4px;
+  border-radius: 4px;
+  vertical-align: middle;
+  z-index: 10;
+  position: relative;
+}
+.a4-inline-input {
+  font-family: inherit;
+  font-size: 12px;
+  padding: 2px 6px;
+  min-height: 24px;
+  border: 1px solid #cbd5e0;
+  border-radius: 3px;
+  width: auto;
+  min-width: 90px;
+  max-width: 240px;
+  background: #fff;
+  color: #1a202c;
+}
+.a4-inline-input:focus {
+  outline: 2px solid #2b6cb0;
+  outline-offset: 1px;
+}
+.a4-inline-textarea {
+  font-family: inherit;
+  font-size: 12px;
+  padding: 4px 6px;
+  border: 1px solid #cbd5e0;
+  border-radius: 3px;
+  min-width: 220px;
+  max-width: 360px;
+  background: #fff;
+  color: #1a202c;
+  resize: vertical;
+}
+.a4-inline-textarea:focus {
+  outline: 2px solid #2b6cb0;
+  outline-offset: 1px;
+}
+.a4-inline-actions {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+}
+.a4-inline-save-btn {
+  padding: 2px 6px;
+  min-height: 22px;
+  font-size: 11px;
+  background: #2b6cb0;
+  color: #ffffff;
+  border: 1px solid #2b6cb0;
+  border-radius: 3px;
+  cursor: pointer;
+  line-height: 1;
+}
+.a4-inline-save-btn:hover {
+  background: #2c5282;
+}
+.a4-inline-cancel-btn {
+  padding: 2px 6px;
+  min-height: 22px;
+  font-size: 11px;
+  background: #edf2f7;
+  color: #4a5568;
+  border: 1px solid #cbd5e0;
+  border-radius: 3px;
+  cursor: pointer;
+  line-height: 1;
+}
+.a4-inline-cancel-btn:hover {
+  background: #e2e8f0;
+}
+
+/* Checklist Cần bổ sung - Interactive quick jump */
+.check-item-pending {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease-in-out;
+  border: 1px solid transparent;
+}
+.check-item-pending:hover,
+.check-item-pending:focus-visible {
+  background: #fffbeb;
+  border-color: #f59e0b;
+}
+.check-item-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pending-action-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #b45309;
+  background: #fef3c7;
+  border: 1px solid #fde68a;
+  padding: 2px 6px;
+  border-radius: 4px;
+  flex-shrink: 0;
+  opacity: 0.85;
+  transition: opacity 0.15s;
+}
+.check-item-pending:hover .pending-action-hint {
+  opacity: 1;
+  background: #fde68a;
+}
+
 @media print {
+
+  .a4-inline-field {
+    border-bottom: none !important;
+    background: transparent !important;
+    color: inherit !important;
+    padding: 0 !important;
+    cursor: default !important;
+  }
+  .a4-missing-tag {
+    background: transparent !important;
+    border: none !important;
+    color: #718096 !important;
+    padding: 0 !important;
+    font-size: inherit !important;
+    font-style: italic !important;
+  }
+  .a4-manual-indicator,
+  .a4-inline-editor,
+  .a4-inline-actions {
+    display: none !important;
+  }
+
   body {
     background: #ffffff !important;
   }

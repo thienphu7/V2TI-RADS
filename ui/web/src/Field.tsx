@@ -10,6 +10,7 @@ export default function Field({
   manual = false,
   evidence = "",
   placeholder = "Chưa ghi nhận",
+  path,
 }: {
   label: string;
   value: string;
@@ -18,6 +19,7 @@ export default function Field({
   manual?: boolean;
   evidence?: string;
   placeholder?: string;
+  path?: string;
 }) {
   const id = useId();
   const [draft, setDraft] = useState(value);
@@ -78,7 +80,7 @@ export default function Field({
     "aria-describedby": `${id}-status`,
   };
   return (
-    <div className="field">
+    <div className="field" data-field-path={path}>
       <label htmlFor={id}>
         {label}
         {manual && <PencilLine size={14} aria-label="Bác sĩ sửa" />}

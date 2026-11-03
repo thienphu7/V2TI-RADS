@@ -215,3 +215,69 @@ it("paginates into multiple A4 sheets when findings exceed 1 page", () => {
   expect(screen.queryByText(/PHIẾU KẾT QUẢ SIÊU ÂM TUYẾN GIÁP \(TIẾP THEO\)/i)).toBeNull();
   expect(screen.queryByText(/Phiếu kết quả điện tử theo mẫu/i)).toBeNull();
 });
+
+it('supports inline click-to-edit on A4 sheet and calls onEdit', async () => {
+  let editedPath = '';
+  let editedVal = '';
+  const onEdit = (path: string, val: string) => {
+    editedPath = path;
+    editedVal = val;
+  };
+
+  const { fireEvent } = await import('@testing-library/react');
+  render(<ReportA4 state={mockSnapshot} onEdit={onEdit} />);
+
+  // Should display physician-edited indicator for N1.dictated_classification or conclusion
+  expect(screen.getAllByTitle(/Bác sĩ đã sửa/i).length).toBeGreaterThan(0);
+
+  // Click on N1 size
+  const sizeField = screen.getByTitle(/Nhấp để sửa trực tiếp: kích thước/i);
+  expect(sizeField).toBeDefined();
+  fireEvent.click(sizeField);
+
+  // Editor should be open with input
+  const input = screen.getByDisplayValue('15');
+  expect(input).toBeDefined();
+
+  // Change input and save
+  fireEvent.change(input, { target: { value: '22' } });
+  const saveBtn = screen.getByTitle(/Lưu/i);
+  fireEvent.click(saveBtn);
+
+  expect(editedPath).toBe('N1.size_mm');
+  expect(editedVal).toBe('22');
+});
+
+it('displays missing data warning tag and allows quick inline completion', async () => {
+  let editedPath = '';
+  let editedVal = '';
+  const onEdit = (path: string, val: string) => {
+    editedPath = path;
+    editedVal = val;
+  };
+
+  const incompleteSnapshot: Snapshot = {
+    ...mockSnapshot,
+    fields: {
+      ...mockSnapshot.fields,
+      'N1.size_mm': { value: '', source: 'model', evidence: '' },
+    },
+  };
+
+  const { fireEvent } = await import('@testing-library/react');
+  render(<ReportA4 state={incompleteSnapshot} onEdit={onEdit} />);
+
+  // Should show missing tag
+  const missingTag = screen.getByText(/Chưa có kích thước/i);
+  expect(missingTag).toBeDefined();
+
+  // Click missing tag to input value
+  fireEvent.click(missingTag);
+  const input = screen.getByRole('textbox');
+  fireEvent.change(input, { target: { value: '18' } });
+  const saveBtn = screen.getByTitle(/Lưu/i);
+  fireEvent.click(saveBtn);
+
+  expect(editedPath).toBe('N1.size_mm');
+  expect(editedVal).toBe('18');
+});
