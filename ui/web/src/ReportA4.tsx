@@ -424,12 +424,6 @@ export default function ReportA4({ state, data, config }: ReportA4Props) {
               </div>
             </div>
           </div>
-
-          {/* Bottom stamp */}
-          <div className="a4-footer-stamp">
-            <span>Phiếu kết quả điện tử theo mẫu Template_Sieu_Am_Tuyen_Giap · Trang 1/1</span>
-            <span>Mã ca: {reportData.case_id} · Lưu phiên bản v{reportData.revision}</span>
-          </div>
         </div>
 
         <div className="a4-page-break-indicator">
@@ -608,16 +602,6 @@ export default function ReportA4({ state, data, config }: ReportA4Props) {
               <pre className="a4-raw-text">{reportData.text}</pre>
             </div>
           )}
-
-          <div className="a4-continuation-note">
-            *(Bảng tổng hợp ACR TI-RADS, Kết luận & Chữ ký bác sĩ xem tiếp tại Trang 2)*
-          </div>
-        </div>
-
-        {/* Bottom stamp */}
-        <div className="a4-footer-stamp">
-          <span>Phiếu kết quả điện tử theo mẫu Template_Sieu_Am_Tuyen_Giap · Trang 1/2</span>
-          <span>Mã ca: {reportData.case_id} · Lưu phiên bản v{reportData.revision}</span>
         </div>
       </div>
 
@@ -625,35 +609,12 @@ export default function ReportA4({ state, data, config }: ReportA4Props) {
         <span>Trang 1 / 2 — Hết trang 1 (Chuyển sang trang 2)</span>
       </div>
 
-      {/* TRANG 2 */}
+      {/* TRANG 2: Bắt đầu tiếp tục trực tiếp từ nội dung trang 1 */}
       <div className="a4-sheet" data-page="2">
         <div className="a4-page-content">
-          {/* Header Trang 2 */}
-          <div className="a4-header-row a4-header-continued">
-            <div className="a4-clinic-info">
-              <h4>PHÒNG KHÁM ĐA KHOA CHUYÊN KHOA — PHÒNG SIÊU ÂM 03</h4>
-              <p>Địa chỉ: 123 Đường Y Dược, Quận 1, TP. Hồ Chí Minh</p>
-            </div>
-            <div className="a4-doc-meta">
-              <p>
-                Mã PID: <strong>{reportData.pid || "Chưa nhập"}</strong> · Mã ca: <strong>{reportData.case_id}</strong>
-              </p>
-              <p>
-                Phiên bản: <strong>v{reportData.revision}</strong> · {dateStr}
-              </p>
-            </div>
-          </div>
-
-          <div className="a4-title a4-title-continued">
-            <h2>PHIẾU KẾT QUẢ SIÊU ÂM TUYẾN GIÁP (TIẾP THEO)</h2>
-            <p>
-              Người bệnh: <strong>{patientName}</strong> · Giới tính: <strong>Nữ</strong> · Tuổi: <strong>48</strong>
-            </p>
-          </div>
-
           {/* Summary Table if nodules exist */}
           {nodules.length > 0 && (
-            <div style={{ marginTop: "6px", marginBottom: "12px" }}>
+            <div style={{ marginTop: "4px", marginBottom: "12px" }}>
               <p style={{ fontSize: "12px", fontStyle: "italic", marginBottom: "4px" }}>
                 * Bảng tổng hợp đặc tính các nhân giáp theo khuyến cáo ACR TI-RADS:
               </p>
@@ -731,12 +692,6 @@ export default function ReportA4({ state, data, config }: ReportA4Props) {
               <p className="signer-name">{physicianName}</p>
             </div>
           </div>
-        </div>
-
-        {/* Bottom stamp */}
-        <div className="a4-footer-stamp">
-          <span>Phiếu kết quả điện tử theo mẫu Template_Sieu_Am_Tuyen_Giap · Trang 2/2</span>
-          <span>Mã ca: {reportData.case_id} · Lưu phiên bản v{reportData.revision}</span>
         </div>
       </div>
 

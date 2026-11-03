@@ -1527,37 +1527,7 @@ td button {
   border-radius: 12px;
   letter-spacing: 0.3px;
 }
-.a4-continuation-note {
-  margin-top: 14px;
-  font-style: italic;
-  font-size: 12px;
-  color: #4a5568;
-  text-align: right;
-  border-top: 1px dotted #cbd5e0;
-  padding-top: 6px;
-}
-.a4-header-continued {
-  border-bottom: 1.5px solid #4a5568;
-  padding-bottom: 6px;
-  margin-bottom: 8px;
-}
-.a4-title-continued {
-  margin: 6px 0 10px;
-  text-align: center;
-}
-.a4-title-continued h2 {
-  font-size: 16px;
-  font-weight: 800;
-  color: #1a365d;
-  margin: 0;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-.a4-title-continued p {
-  margin: 3px 0 0;
-  font-size: 12px;
-  color: #4a5568;
-}
+
 .a4-header-row {
   display: flex;
   justify-content: space-between;
@@ -1705,16 +1675,7 @@ td button {
   font-weight: 700;
   font-size: 13.5px;
 }
-.a4-footer-stamp {
-  margin-top: 16px;
-  border-top: 1px dashed #cbd5e0;
-  padding-top: 4px;
-  display: flex;
-  justify-content: space-between;
-  font-size: 10.5px;
-  color: #718096;
-  font-style: italic;
-}
+
 
 @media print {
   body {
@@ -1765,8 +1726,7 @@ td button {
   .archive-detail > .primary {
     display: none !important;
   }
-  .a4-page-break-indicator,
-  .a4-continuation-note {
+  .a4-page-break-indicator {
     display: none !important;
   }
   .a4-container {

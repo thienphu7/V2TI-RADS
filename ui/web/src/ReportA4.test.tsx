@@ -198,18 +198,20 @@ it("paginates into multiple A4 sheets when findings exceed 1 page", () => {
   render(<ReportA4 state={multiNoduleSnapshot} />);
 
   // Should render both Page 1 and Page 2
-  expect(screen.getAllByText(/Trang 1\/2/i).length).toBeGreaterThan(0);
-  expect(screen.getAllByText(/Trang 2\/2/i).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/Trang 1 \/ 2/i).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/Trang 2 \/ 2/i).length).toBeGreaterThan(0);
 
-  // Page 1 has Section I description and continuation notice
+  // Page 1 has Section I description and nodules
   expect(screen.getByText(/I\. MÔ TẢ HÌNH ẢNH SIÊU ÂM/i)).toBeDefined();
   expect(screen.getByText(/Tổn thương N1:/i)).toBeDefined();
   expect(screen.getByText(/Tổn thương N2:/i)).toBeDefined();
   expect(screen.getByText(/Tổn thương N3:/i)).toBeDefined();
-  expect(screen.getByText(/\*\(Bảng tổng hợp ACR TI-RADS, Kết luận & Chữ ký bác sĩ xem tiếp tại Trang 2\)\*/i)).toBeDefined();
 
-  // Page 2 has continuation title, TI-RADS summary table, Section II and Signatures
-  expect(screen.getByRole("heading", { name: /PHIẾU KẾT QUẢ SIÊU ÂM TUYẾN GIÁP \(TIẾP THEO\)/i })).toBeDefined();
+  // Page 2 has TI-RADS summary table, Section II and Signatures
   expect(screen.getByText(/II\. KẾT LUẬN & KHUYẾN NGHỊ/i)).toBeDefined();
   expect(screen.getAllByText(/BÁC SĨ SIÊU ÂM/i).length).toBeGreaterThan(0);
+
+  // Removed elements: no redundant continued title or footer stamps on Page 2
+  expect(screen.queryByText(/PHIẾU KẾT QUẢ SIÊU ÂM TUYẾN GIÁP \(TIẾP THEO\)/i)).toBeNull();
+  expect(screen.queryByText(/Phiếu kết quả điện tử theo mẫu/i)).toBeNull();
 });
