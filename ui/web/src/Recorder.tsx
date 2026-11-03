@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Mic, Pause, Play, Square, RotateCcw, AudioLines } from "lucide-react";
+import { Mic, Pause, Play, Square, RotateCcw, AudioLines, Check } from "lucide-react";
 import type { Send, Snapshot } from "./types";
 
 const labels: Record<string, string> = {
@@ -213,7 +213,6 @@ export default function Recorder({
           <AudioLines size={21} />
         </div>
         <h2 id="recorder-heading">Ghi nhận lời đọc</h2>
-        <span className="pill subtle">Mô phỏng</span>
       </div>
       <div className="record-controls">
         {state.status === "error" ? (
@@ -226,7 +225,7 @@ export default function Recorder({
           </button>
         ) : (
           <button
-            className={`primary ${recording ? "recording" : ""}`}
+            className={`primary ${recording ? "recording" : ""} ${state.status === "finished" ? "finished" : ""}`}
             disabled={blocked || state.status === "finished"}
             onClick={() => void control(recording ? "paused" : "recording")}
           >
@@ -234,6 +233,8 @@ export default function Recorder({
               <Pause size={19} />
             ) : state.status === "idle" ? (
               <Mic size={19} />
+            ) : state.status === "finished" ? (
+              <Check size={19} />
             ) : (
               <Play size={19} />
             )}
@@ -242,7 +243,7 @@ export default function Recorder({
               : state.status === "idle"
                 ? "Ghi âm"
                 : state.status === "finished"
-                  ? "Đã ghi nhận"
+                  ? "Hoàn thành lời đọc"
                   : "Tiếp tục"}
           </button>
         )}

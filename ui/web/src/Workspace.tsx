@@ -11,6 +11,9 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  AlertTriangle,
+  ShieldCheck,
+  AlertOctagon,
 } from "lucide-react";
 import Field from "./Field";
 import Recorder from "./Recorder";
@@ -18,6 +21,48 @@ import ReportA4 from "./ReportA4";
 import { triggerPdfDownload } from "./api";
 import type { Config, Send, Snapshot } from "./types";
 import { useEdits } from "./edits";
+
+const ACR_FEATURE_OPTIONS: Record<
+  string,
+  { label: string; value: string; points?: string }[]
+> = {
+  composition: [
+    { label: "Đặc", value: "Đặc", points: "+2" },
+    { label: "Hỗn hợp", value: "Hỗn hợp nang và đặc", points: "+1" },
+    { label: "Nang", value: "Nang hoàn toàn", points: "0" },
+    { label: "Bọt biển", value: "Dạng bọt biển", points: "0" },
+  ],
+  echogenicity: [
+    { label: "Rất giảm âm", value: "Rất giảm âm", points: "+3" },
+    { label: "Giảm âm", value: "Giảm âm", points: "+2" },
+    { label: "Đồng âm", value: "Đồng âm", points: "+1" },
+    { label: "Tăng âm", value: "Tăng âm", points: "+1" },
+    { label: "Trống âm", value: "Trống âm", points: "0" },
+  ],
+  shape: [
+    { label: "Rộng hơn cao", value: "Rộng hơn cao", points: "0" },
+    { label: "Cao hơn rộng", value: "Cao hơn rộng", points: "+3" },
+  ],
+  margin: [
+    { label: "Nhẵn / Đều", value: "Nhẵn", points: "0" },
+    { label: "Không đều", value: "Không đều", points: "0" },
+    { label: "Bờ gai / múi", value: "Bờ gai / thùy múi", points: "+2" },
+    { label: "Xâm lấn", value: "Xâm lấn vỏ bao", points: "+3" },
+  ],
+  echogenic_foci: [
+    { label: "Không có", value: "Không có ổ tăng âm", points: "0" },
+    { label: "Vi vôi hóa", value: "Vi vôi hóa", points: "+3" },
+    { label: "Vôi hóa thô", value: "Vôi hóa to / vôi hóa thô", points: "+1" },
+    { label: "Vôi hóa viền", value: "Vôi hóa viền", points: "+2" },
+  ],
+  dictated_classification: [
+    { label: "TR1", value: "TR1" },
+    { label: "TR2", value: "TR2" },
+    { label: "TR3", value: "TR3" },
+    { label: "TR4", value: "TR4" },
+    { label: "TR5", value: "TR5" },
+  ],
+};
 
 export default function Workspace({
   state,
@@ -57,18 +102,23 @@ export default function Workspace({
   ].sort();
   const nodule = nodules.includes(selected) ? selected : nodules[0];
 
-  const field = (path: string, multiline = false) => (
-    <Field
-      key={path}
-      path={path}
-      label={config.labels[path.split(".").at(-1)!]}
-      value={state.fields[path]?.value ?? ""}
-      manual={state.fields[path]?.source === "physician"}
-      evidence={state.fields[path]?.evidence}
-      multiline={multiline}
-      save={async (value) => !!(await send({ kind: "edit", path, value }))}
-    />
-  );
+  const field = (path: string, multiline = false) => {
+    const key = path.split(".").at(-1)!;
+    const options = ACR_FEATURE_OPTIONS[key];
+    return (
+      <Field
+        key={path}
+        path={path}
+        label={config.labels[key] || key}
+        value={state.fields[path]?.value ?? ""}
+        manual={state.fields[path]?.source === "physician"}
+        evidence={state.fields[path]?.evidence}
+        multiline={multiline}
+        options={options}
+        save={async (value) => !!(await send({ kind: "edit", path, value }))}
+      />
+    );
+  };
 
   const pathLabel = (path: string) =>
     path.includes(".")
@@ -101,6 +151,22 @@ export default function Workspace({
   };
 
   const hasFields = Object.keys(state.fields).length > 0;
+
+  const hasCriticalConflict = Boolean(
+    state.extraction_stale ||
+    Object.keys(state.proposals).length > 0 ||
+    state.warnings.some(
+      (w) =>
+        w.toLowerCase().includes("mâu thuẫn") ||
+        w.toLowerCase().includes("cần kiểm tra lại")
+    )
+  );
+
+  const conflictCount =
+    (state.extraction_stale ? 1 : 0) +
+    Object.keys(state.proposals).length +
+    state.warnings.length;
+  const hasConflicts = conflictCount > 0;
 
   return (
     <div className="workspace-grid">
@@ -189,7 +255,7 @@ export default function Workspace({
                 </div>
               )}
               <div className="assessment">
-                <span>Đánh giá hệ thống mô phỏng</span>
+                <span>Đánh giá hệ thống (ACR TI-RADS)</span>
                 <strong>
                   {state.assessments[nodule] ||
                     "Chưa đủ dữ kiện / không còn áp dụng"}
@@ -266,17 +332,25 @@ export default function Workspace({
               </div>
             )}
             <div className="completion-row">
-              <span className="muted">
-                {state.saved_revision === state.revision
-                  ? "Đã lưu phiên bản này vào kho báo cáo"
-                  : "Lưu bản nháp theo phiên bản hiện tại"}
-              </span>
+              <div>
+                <span className="muted">
+                  {state.saved_revision === state.revision
+                    ? "Đã lưu phiên bản này vào kho báo cáo"
+                    : "Lưu bản nháp theo phiên bản hiện tại"}
+                </span>
+                {hasCriticalConflict && (
+                  <p className="danger-text small" style={{ margin: "3px 0 0" }}>
+                    ⚠️ Cần giải quyết cảnh báo an toàn lâm sàng trước khi lưu.
+                  </p>
+                )}
+              </div>
               <button
                 className="primary"
                 disabled={
                   busy ||
                   !state.completed.length ||
-                  state.saved_revision === state.revision
+                  state.saved_revision === state.revision ||
+                  hasCriticalConflict
                 }
                 onClick={() => void checkedSend({ kind: "complete" })}
               >
@@ -301,11 +375,11 @@ export default function Workspace({
             {hasFields && state.pending.length > 0 && !acknowledgedPending && (
               <button
                 type="button"
-                className="checklist-ack-btn"
+                className="checklist-ghost-btn"
                 onClick={handleAcknowledge}
                 title="Bác sĩ xác nhận thông tin thăm khám đã đủ cho ca này, bỏ qua các nhắc nhở còn lại"
               >
-                <Check size={14} /> Đã đủ thông tin
+                <Check size={13} /> Bác sĩ xác nhận đủ
               </button>
             )}
           </div>
@@ -361,48 +435,75 @@ export default function Workspace({
           )}
         </section>
         {hasFields && (
-          <section className="panel checks">
-            <details
-              open={Object.keys(state.proposals).length > 0 || undefined}
-            >
-              <summary>
-                Kiểm tra & đề xuất <ChevronDown size={18} />
-              </summary>
-              <button
-                disabled={busy}
-                onClick={() => void send({ kind: "validate" })}
-              >
-                <CheckCheck size={18} /> Kiểm tra lại
-              </button>
-              {state.extraction_stale && (
-                <div className="alert warning">
-                  Bản chép lời đã sửa. Dữ kiện trích xuất cần được đối chiếu
-                  lại.
+          <section className={`panel checks ${hasConflicts ? "has-conflicts" : "clean"}`}>
+            <div className="section-heading">
+              <div className={`heading-icon ${hasConflicts ? "danger" : "blue"}`}>
+                {hasConflicts ? <AlertTriangle size={21} /> : <ShieldCheck size={21} />}
+              </div>
+              <div>
+                <h2>Kiểm tra & Cảnh báo an toàn</h2>
+                <p className="section-subtitle">Phát hiện mâu thuẫn & đối chiếu chẩn đoán</p>
+              </div>
+              <span className={`pill ${hasConflicts ? "error-pill" : "success-pill"}`}>
+                {hasConflicts ? `${conflictCount} lưu ý` : "An toàn"}
+              </span>
+            </div>
+
+            <div className="checks-body">
+              {hasConflicts ? (
+                <div className="conflict-alert-card" role="alert">
+                  <div className="conflict-alert-header">
+                    <AlertTriangle size={17} />
+                    <strong>Cảnh báo an toàn lâm sàng cần xử lý</strong>
+                  </div>
+                  <ul className="conflict-list">
+                    {state.extraction_stale && (
+                      <li>Bản chép lời đã sửa. Dữ kiện trích xuất cần được đối chiếu lại.</li>
+                    )}
+                    {state.warnings.map((w) => (
+                      <li key={w}>{w}</li>
+                    ))}
+                  </ul>
+                  <button
+                    type="button"
+                    className="recheck-action-btn"
+                    disabled={busy}
+                    onClick={() => void send({ kind: "validate" })}
+                  >
+                    <CheckCheck size={16} /> Kiểm tra & đối chiếu lại
+                  </button>
+                </div>
+              ) : (
+                <div className="checks-clean-card">
+                  <ShieldCheck size={17} />
+                  <span>Không phát hiện mâu thuẫn hình ảnh học giữa mô tả và phân loại.</span>
                 </div>
               )}
-              {state.warnings.map((w) => (
-                <p className="check-warning" key={w}>
-                  {w}
-                </p>
-              ))}
+
               {Object.entries(state.proposals).map(([id, p]) => (
                 <article className="proposal" key={id}>
-                  <strong>{pathLabel(p.path)}</strong>
-                  <p>
-                    Hiện tại: {state.fields[p.path]?.value || "Chưa ghi nhận"} →
-                    Đề xuất: {p.value}
+                  <div className="proposal-header">
+                    <span className="proposal-badge">Đề xuất cập nhật</span>
+                    <strong>{pathLabel(p.path)}</strong>
+                  </div>
+                  <p className="proposal-diff">
+                    <span className="diff-old">Hiện tại: {state.fields[p.path]?.value || "Chưa ghi nhận"}</span>
+                    <ArrowRight size={13} />
+                    <span className="diff-new">Đề xuất: {p.value}</span>
                   </p>
-                  <blockquote>{p.evidence}</blockquote>
+                  <blockquote>"{p.evidence}"</blockquote>
                   <div className="action-row">
                     <button
+                      className="primary-btn-sm"
                       disabled={busy}
                       onClick={() =>
                         void send({ kind: "resolve", path: id, accept: true })
                       }
                     >
-                      Chấp nhận
+                      <Check size={14} /> Chấp nhận
                     </button>
                     <button
+                      className="ghost-btn-sm"
                       disabled={busy}
                       onClick={() =>
                         void send({ kind: "resolve", path: id, accept: false })
@@ -413,23 +514,36 @@ export default function Workspace({
                   </div>
                 </article>
               ))}
-              <details>
-                <summary>Đối chiếu phân loại</summary>
-                {nodules.map((n) => (
-                  <p key={n}>
-                    <strong>{n}</strong> · Bác sĩ đọc:{" "}
-                    {state.fields[`${n}.dictated_classification`]?.value ||
-                      "Chưa ghi nhận"}
-                    <br />
-                    <span className="muted">
-                      Hệ thống mô phỏng:{" "}
-                      {state.assessments[n] ||
-                        "Chưa đủ dữ kiện / không còn áp dụng"}
-                    </span>
-                  </p>
-                ))}
-              </details>
-            </details>
+
+              <div className="compare-diagnosis-section">
+                <h4>Đối chiếu chẩn đoán (Bác sĩ vs Hệ thống)</h4>
+                <div className="compare-diagnosis-grid">
+                  {nodules.map((n) => {
+                    const docClass = state.fields[`${n}.dictated_classification`]?.value;
+                    const sysClass = state.assessments[n];
+                    const isMismatch = docClass && sysClass && !sysClass.includes(docClass);
+                    return (
+                      <div className={`compare-card ${isMismatch ? "mismatch" : ""}`} key={n}>
+                        <div className="compare-card-header">
+                          <strong>Nhân {n}</strong>
+                          {isMismatch && <span className="mismatch-pill">Lệch mức TR</span>}
+                        </div>
+                        <div className="compare-card-content">
+                          <div className="compare-row">
+                            <span className="compare-label">Bác sĩ:</span>
+                            <span className="compare-val doc">{docClass || "Chưa ghi nhận"}</span>
+                          </div>
+                          <div className="compare-row">
+                            <span className="compare-label">Hệ thống:</span>
+                            <span className="compare-val sys">{sysClass || "Chưa đủ dữ kiện / không còn áp dụng"}</span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
           </section>
         )}
         {state.transcript && (

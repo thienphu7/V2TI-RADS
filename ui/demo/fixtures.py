@@ -22,7 +22,7 @@ FIELD_LABELS = {
     "shape": "Hình dạng",
     "margin": "Bờ",
     "echogenic_foci": "Ổ tăng âm",
-    "dictated_classification": "Phân loại bác sĩ đọc",
+    "dictated_classification": "Chẩn đoán của bác sĩ",
 }
 NODULES: dict[str, dict[str, str | None]] = {
     "N1": {

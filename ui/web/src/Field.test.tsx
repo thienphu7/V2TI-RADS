@@ -67,3 +67,37 @@ it("blocks completion on failed save and keeps the edit available for retry", as
   });
   expect(complete).toHaveBeenCalledOnce();
 });
+
+it("renders clickable ACR chips when options are provided and saves selected value", async () => {
+  const save = vi.fn().mockResolvedValue(true);
+  const options = [
+    { label: "Đặc", value: "Đặc", points: "+2" },
+    { label: "Hỗn hợp", value: "Hỗn hợp nang và đặc", points: "+1" },
+    { label: "Nang", value: "Nang hoàn toàn", points: "0" },
+  ];
+
+  render(
+    <EditProvider>
+      <Field
+        label="Thành phần"
+        value="Đặc"
+        save={save}
+        options={options}
+      />
+    </EditProvider>,
+  );
+
+  // Check chips are rendered
+  expect(screen.getByText("Đặc")).toBeTruthy();
+  expect(screen.getByText("+2")).toBeTruthy();
+  expect(screen.getByText("Hỗn hợp")).toBeTruthy();
+  expect(screen.getByText("Nang")).toBeTruthy();
+
+  // Click on "Hỗn hợp" chip
+  const mixedChip = screen.getByRole("radio", { name: /Hỗn hợp/i });
+  await act(async () => {
+    fireEvent.click(mixedChip);
+  });
+
+  expect(save).toHaveBeenCalledWith("Hỗn hợp nang và đặc");
+});

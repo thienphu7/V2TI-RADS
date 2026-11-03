@@ -7,12 +7,46 @@ import {
   FolderCheck,
   FileText,
   Printer,
+  AlertTriangle,
 } from "lucide-react";
 import { request, triggerPdfDownload } from "./api";
 import Field from "./Field";
 import ReportA4, { parseArchivedReport } from "./ReportA4";
 import type { Archived } from "./types";
 import { useEdits } from "./edits";
+
+function getReportMeta(jsonStr?: string) {
+  let highestTR = "Chưa rõ";
+  let noduleCount = 0;
+  if (!jsonStr) return { highestTR, noduleCount };
+  try {
+    const data = JSON.parse(jsonStr);
+    const fields = data.fields || {};
+    const noduleIds = new Set(
+      Object.keys(fields)
+        .filter((k) => k.includes("."))
+        .map((k) => k.split(".")[0]),
+    );
+    noduleCount = noduleIds.size;
+    const assessments = data.simulated_assessments || data.assessments || {};
+    for (const level of ["TR5", "TR4", "TR3", "TR2", "TR1"]) {
+      if (
+        Object.values(assessments).some((v) => String(v).includes(level)) ||
+        Object.keys(fields).some(
+          (k) =>
+            k.endsWith("dictated_classification") &&
+            String(fields[k]?.value).includes(level),
+        )
+      ) {
+        highestTR = level;
+        break;
+      }
+    }
+  } catch {
+    // fallback
+  }
+  return { highestTR, noduleCount };
+}
 
 export default function Archive() {
   const edits = useEdits();
@@ -121,15 +155,17 @@ export default function Archive() {
         {[
           [
             FolderCheck,
-            "Đã hoàn thành",
+            "Tổng số ca lưu trữ",
             records.filter((r) => r.deleted === "0").length,
           ],
           [
-            FileText,
-            "Ca thăm khám",
-            new Set(
-              records.filter((r) => r.deleted === "0").map((r) => r.case_id),
-            ).size,
+            AlertTriangle,
+            "Nghi ngờ cao (TR4 - TR5)",
+            records.filter((r) => {
+              if (r.deleted !== "0") return false;
+              const { highestTR } = getReportMeta(r.json);
+              return highestTR === "TR4" || highestTR === "TR5";
+            }).length,
           ],
           [
             Trash2,
@@ -204,7 +240,7 @@ export default function Archive() {
         </div>
         <div className="archive-filters dates">
           <label>
-            Từ ngày
+            Từ ngày (dd/mm/yyyy)
             <input
               type="date"
               value={from}
@@ -215,7 +251,7 @@ export default function Archive() {
             />
           </label>
           <label>
-            Đến ngày
+            Đến ngày (dd/mm/yyyy)
             <input
               type="date"
               value={to}
@@ -242,10 +278,11 @@ export default function Archive() {
           </label>
         </div>
         <div className="action-row date-shortcuts">
+          <span className="shortcut-label">Lọc nhanh:</span>
+          <button className={!from && !to ? "active" : ""} onClick={() => quickDate(0)}>Tất cả</button>
           <button onClick={() => quickDate(1)}>Hôm nay</button>
-          <button onClick={() => quickDate(7)}>7 ngày</button>
-          <button onClick={() => quickDate(30)}>30 ngày</button>
-          <button onClick={() => quickDate(0)}>Tất cả ngày</button>
+          <button onClick={() => quickDate(7)}>7 ngày qua</button>
+          <button onClick={() => quickDate(30)}>30 ngày qua</button>
         </div>
         {from && to && from > to && (
           <div className="alert warning">
@@ -258,37 +295,70 @@ export default function Archive() {
               <tr>
                 <th>PID / Bệnh nhân</th>
                 <th>Mã ca</th>
+                <th>Phân loại TI-RADS</th>
+                <th>Số nhân</th>
                 <th>Hoàn thành</th>
                 <th>Phiên bản</th>
-                <th />
+                <th>Thao tác</th>
               </tr>
             </thead>
             <tbody>
-              {visible.map((r) => (
-                <tr
-                  key={r.key}
-                  className={selected === r.key ? "active-row" : ""}
-                >
-                  <td>
-                    <strong>{r.pid || "Chưa có PID"}</strong>
-                    <small>{r.patient}</small>
-                  </td>
-                  <td>{r.case_id}</td>
-                  <td>{r.time}</td>
-                  <td>v{r.revision}</td>
-                  <td>
-                    <button
-                      onClick={() =>
-                        void transition(() => {
-                          setSelected(r.key);
-                        })
-                      }
-                    >
-                      Xem báo cáo
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {visible.map((r) => {
+                const { highestTR, noduleCount } = getReportMeta(r.json);
+                return (
+                  <tr
+                    key={r.key}
+                    className={selected === r.key ? "active-row" : ""}
+                  >
+                    <td>
+                      <strong>{r.pid || "Chưa có PID"}</strong>
+                      <small>{r.patient}</small>
+                    </td>
+                    <td>
+                      <span className="case-id-badge">{r.case_id}</span>
+                    </td>
+                    <td>
+                      <span
+                        className={`tirads-badge ${highestTR !== "Chưa rõ" ? highestTR.toLowerCase() : "unknown"}`}
+                      >
+                        {highestTR}
+                      </span>
+                    </td>
+                    <td>
+                      {noduleCount > 0 ? (
+                        <span className="nodule-count-tag">{noduleCount} nhân</span>
+                      ) : (
+                        <span className="muted">0 nhân</span>
+                      )}
+                    </td>
+                    <td>
+                      <span className="date-text">{r.time}</span>
+                    </td>
+                    <td>v{r.revision}</td>
+                    <td>
+                      <div className="table-action-cell">
+                        <button
+                          className="table-view-btn"
+                          onClick={() =>
+                            void transition(() => {
+                              setSelected(r.key);
+                            })
+                          }
+                        >
+                          Xem báo cáo
+                        </button>
+                        <button
+                          className="table-pdf-btn"
+                          onClick={() => triggerPdfDownload(r.case_id, r.revision)}
+                          title="Tải PDF nhanh"
+                        >
+                          <Download size={14} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

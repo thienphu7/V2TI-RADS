@@ -173,7 +173,6 @@ export default function App() {
                 <h1>Siêu âm tuyến giáp</h1>
               </div>
               <div className="action-row">
-                <span className="pill subtle">Dữ liệu mô phỏng</span>
                 <button disabled={busy} onClick={() => setConfirmNew(true)}>
                   <Plus size={18} /> Phiên mới
                 </button>
@@ -214,7 +213,7 @@ export default function App() {
                 <small>
                   {busy
                     ? "Đang lưu thay đổi…"
-                    : `Phiên bản ${state.revision} · Lưu trong phiên`}
+                    : `${saved ? "Đã lưu vào kho" : "Tự động lưu bản nháp"} · v${state.revision}`}
                 </small>
               </div>
             </section>
