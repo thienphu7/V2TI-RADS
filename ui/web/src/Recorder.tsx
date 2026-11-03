@@ -77,12 +77,14 @@ export default function Recorder({
   }, [state.status, duration, networkPaused]);
   useEffect(() => {
     const box = transcript.current;
-    if (box)
+    if (box && typeof box.scrollTo === "function")
       box.scrollTo({
         top: box.scrollHeight,
-        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "instant"
-          : "smooth",
+        behavior:
+          typeof matchMedia === "function" &&
+          matchMedia("(prefers-reduced-motion: reduce)").matches
+            ? "instant"
+            : "smooth",
       });
   }, [partial, state.transcript]);
   async function control(status: string) {

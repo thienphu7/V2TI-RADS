@@ -4,12 +4,13 @@ import {
   Stethoscope,
   Settings2,
   Plus,
-  Menu,
   ClipboardList,
   FolderCheck,
   X,
   ArrowLeft,
   RefreshCw,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import { useWorkspace } from "./useWorkspace";
 import Workspace from "./Workspace";
@@ -24,12 +25,28 @@ export default function App() {
   const switchPage = async (target: string) => {
     if (await edits.flush()) {
       setPage(target);
-      setNav(false);
     }
   };
   const [page, setPage] = useState("workspace");
   const [tools, setTools] = useState(false);
-  const [nav, setNav] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      const saved = localStorage.getItem("v2t_sidebar_collapsed");
+      if (saved !== null) return saved === "true";
+      return window.innerWidth < 1200;
+    } catch {
+      return false;
+    }
+  });
+  const toggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("v2t_sidebar_collapsed", String(next));
+      } catch {}
+      return next;
+    });
+  };
   const [scenario, setScenario] = useState("A");
   const [benchmark, setBenchmark] = useState("");
   const [confirmNew, setConfirmNew] = useState(false);
@@ -59,7 +76,7 @@ export default function App() {
         error: "Cần xử lý lỗi",
       }[state.status];
   return (
-    <>
+    <div className="app-shell">
       <a className="skip-link" href="#main">
         Đến nội dung chính
       </a>
@@ -86,92 +103,142 @@ export default function App() {
             aria-label="Công cụ trình diễn"
             aria-expanded={tools}
             onClick={() => setTools(!tools)}
+            title="Công cụ trình diễn"
           >
             <Settings2 size={21} />
           </button>
         </div>
       </header>
-      <main id="main" className="main-shell">
-        {error && (
-          <div className="alert error global-error" role="alert">
-            <span>{error}</span>
-            <button onClick={() => void reload()}>
-              <RefreshCw size={16} /> Kết nối lại
+      <div className="app-body">
+        <aside
+          className={`app-sidebar ${sidebarCollapsed ? "collapsed" : "expanded"}`}
+          aria-label="Thanh điều hướng"
+        >
+          <div className="sidebar-header">
+            {!sidebarCollapsed && <span className="sidebar-title">ĐIỀU HƯỚNG</span>}
+            <button
+              className="sidebar-toggle-btn"
+              onClick={toggleSidebar}
+              aria-label={sidebarCollapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
+              title={sidebarCollapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
+            >
+              {sidebarCollapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}
             </button>
           </div>
-        )}
-        <div hidden={page !== "workspace"}>
-          <div className="page-heading">
-            <div>
-              <span className="eyebrow">PHIÊN THĂM KHÁM</span>
-              <h1>Siêu âm tuyến giáp</h1>
-            </div>
-            <div className="action-row">
-              <span className="pill subtle">Dữ liệu mô phỏng</span>
-              <button disabled={busy} onClick={() => setConfirmNew(true)}>
-                <Plus size={18} /> Phiên mới
+          <nav className="sidebar-nav">
+            <button
+              className={`sidebar-nav-item ${page === "workspace" ? "active" : ""}`}
+              aria-current={page === "workspace" ? "page" : undefined}
+              onClick={() => void switchPage("workspace")}
+              title="Đang thăm khám (Siêu âm tuyến giáp)"
+            >
+              <ClipboardList size={20} />
+              {!sidebarCollapsed && <span className="nav-label">Đang thăm khám</span>}
+            </button>
+            <button
+              className={`sidebar-nav-item ${page === "archive" ? "active" : ""}`}
+              aria-current={page === "archive" ? "page" : undefined}
+              onClick={() => void switchPage("archive")}
+              title="Báo cáo đã hoàn thành (Kho lưu trữ)"
+            >
+              <FolderCheck size={20} />
+              {!sidebarCollapsed && <span className="nav-label">Báo cáo đã hoàn thành</span>}
+            </button>
+          </nav>
+          <div className="sidebar-footer">
+            <button
+              className="sidebar-nav-item subtle"
+              onClick={() => setTools(true)}
+              title="Công cụ trình diễn & kịch bản"
+              aria-label="Công cụ trình diễn"
+            >
+              <Settings2 size={19} />
+              {!sidebarCollapsed && <span className="nav-label">Công cụ trình diễn</span>}
+            </button>
+          </div>
+        </aside>
+        <main id="main" className="main-shell">
+          {error && (
+            <div className="alert error global-error" role="alert">
+              <span>{error}</span>
+              <button onClick={() => void reload()}>
+                <RefreshCw size={16} /> Kết nối lại
               </button>
             </div>
-          </div>
-          <section className="patient-strip" aria-label="Thông tin bệnh nhân">
-            <div className="patient-main">
-              <span className="patient-avatar">TM</span>
+          )}
+          <div hidden={page !== "workspace"}>
+            <div className="page-heading">
               <div>
-                <strong>TRẦN THỊ MAI</strong>
-                <span>
-                  48 tuổi <i /> Nữ
-                </span>
+                <span className="eyebrow">PHIÊN THĂM KHÁM</span>
+                <h1>Siêu âm tuyến giáp</h1>
+              </div>
+              <div className="action-row">
+                <span className="pill subtle">Dữ liệu mô phỏng</span>
+                <button disabled={busy} onClick={() => setConfirmNew(true)}>
+                  <Plus size={18} /> Phiên mới
+                </button>
               </div>
             </div>
-            <div className="pid-field">
-              <Field
-                key={state.session_id}
-                label="Mã bệnh nhân · PID"
-                value={state.pid}
-                placeholder="Nhập mã PID"
-                save={async (value) =>
-                  !!(await send({ kind: "identity", value }))
-                }
-              />
-            </div>
-            <div className="case-meta">
-              <span>Mã ca thăm khám</span>
-              <strong>{state.case_id}</strong>
-            </div>
-            <div className="session-status">
-              <span
-                className={`pill ${saved ? "success-pill" : state.status === "error" ? "error-pill" : "blue-pill"}`}
+            <section className="patient-strip" aria-label="Thông tin bệnh nhân">
+              <div className="patient-main">
+                <span className="patient-avatar">TM</span>
+                <div>
+                  <strong>TRẦN THỊ MAI</strong>
+                  <span>
+                    48 tuổi <i /> Nữ
+                  </span>
+                </div>
+              </div>
+              <div className="pid-field">
+                <Field
+                  key={state.session_id}
+                  label="Mã bệnh nhân · PID"
+                  value={state.pid}
+                  placeholder="Nhập mã PID"
+                  save={async (value) =>
+                    !!(await send({ kind: "identity", value }))
+                  }
+                />
+              </div>
+              <div className="case-meta">
+                <span>Mã ca thăm khám</span>
+                <strong>{state.case_id}</strong>
+              </div>
+              <div className="session-status">
+                <span
+                  className={`pill ${saved ? "success-pill" : state.status === "error" ? "error-pill" : "blue-pill"}`}
+                >
+                  <span className="dot" />
+                  {status}
+                </span>
+                <small>
+                  {busy
+                    ? "Đang lưu thay đổi…"
+                    : `Phiên bản ${state.revision} · Lưu trong phiên`}
+                </small>
+              </div>
+            </section>
+            <Workspace
+              key={state.session_id}
+              state={state}
+              config={config}
+              send={send}
+              busy={busy}
+            />
+          </div>
+          {page === "archive" && (
+            <>
+              <button
+                className="back-button"
+                onClick={() => void switchPage("workspace")}
               >
-                <span className="dot" />
-                {status}
-              </span>
-              <small>
-                {busy
-                  ? "Đang lưu thay đổi…"
-                  : `Phiên bản ${state.revision} · Lưu trong phiên`}
-              </small>
-            </div>
-          </section>
-          <Workspace
-            key={state.session_id}
-            state={state}
-            config={config}
-            send={send}
-            busy={busy}
-          />
-        </div>
-        {page === "archive" && (
-          <>
-            <button
-              className="back-button"
-              onClick={() => void switchPage("workspace")}
-            >
-              <ArrowLeft size={17} /> Trở lại thăm khám
-            </button>
-            <Archive />
-          </>
-        )}
-      </main>
+                <ArrowLeft size={17} /> Trở lại thăm khám
+              </button>
+              <Archive />
+            </>
+          )}
+        </main>
+      </div>
       {tools && (
         <Modal label="tools-title" close={() => setTools(false)} drawer>
           <aside className="tools-drawer" onClick={(e) => e.stopPropagation()}>
@@ -276,32 +343,6 @@ export default function App() {
           </section>
         </Modal>
       )}
-      <nav className="floating-navigation" aria-label="Chuyển trang">
-        {nav && (
-          <div className="navigation-menu">
-            <span>KHÔNG GIAN LÀM VIỆC</span>
-            <button
-              aria-current={page === "workspace" ? "page" : undefined}
-              onClick={() => void switchPage("workspace")}
-            >
-              <ClipboardList size={19} /> Đang thăm khám
-            </button>
-            <button
-              aria-current={page === "archive" ? "page" : undefined}
-              onClick={() => void switchPage("archive")}
-            >
-              <FolderCheck size={19} /> Báo cáo đã hoàn thành
-            </button>
-          </div>
-        )}
-        <button
-          className="navigation-trigger"
-          aria-expanded={nav}
-          onClick={() => setNav(!nav)}
-        >
-          {nav ? <X size={19} /> : <Menu size={19} />} Chuyển trang
-        </button>
-      </nav>
-    </>
+    </div>
   );
 }
