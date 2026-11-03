@@ -42,3 +42,18 @@ export function download(text: string, filename: string, json = false) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+export function triggerPdfDownload(caseId: string, revision: number | string) {
+  const prevTitle = typeof document !== "undefined" ? document.title : "";
+  if (typeof document !== "undefined") {
+    document.title = `${caseId}-v${revision}-phieu-sieu-am-a4`;
+  }
+  if (typeof window !== "undefined" && typeof window.print === "function") {
+    window.print();
+  }
+  setTimeout(() => {
+    if (typeof document !== "undefined") {
+      document.title = prevTitle;
+    }
+  }, 1000);
+}

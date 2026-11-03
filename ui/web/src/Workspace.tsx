@@ -12,7 +12,7 @@ import {
 import Field from "./Field";
 import Recorder from "./Recorder";
 import ReportA4 from "./ReportA4";
-import { download } from "./api";
+import { triggerPdfDownload } from "./api";
 import type { Config, Send, Snapshot } from "./types";
 import { useEdits } from "./edits";
 
@@ -32,14 +32,12 @@ export default function Workspace({
   const edits = useEdits();
   const checkedSend: Send = async (command) =>
     (await edits.flush()) ? send(command) : null;
-  async function exportCurrent(json: boolean) {
-    const current = await checkedSend({ kind: "review" });
-    if (current)
-      download(
-        json ? current.json : current.text,
-        `${current.case_id}-v${current.revision}.${json ? "json" : "txt"}`,
-        json,
-      );
+  async function handleDownloadPdf() {
+    if (!preview) {
+      setPreview(true);
+      await checkedSend({ kind: "review" });
+    }
+    triggerPdfDownload(state.case_id, state.revision);
   }
   const nodules = [
     ...new Set(
@@ -190,11 +188,12 @@ export default function Workspace({
                 <FileText size={17} />
                 {preview ? "Ẩn bản xem trước" : "Xem trước báo cáo"}
               </button>
-              <button disabled={busy} onClick={() => void exportCurrent(false)}>
-                <Download size={17} /> TXT
-              </button>
-              <button disabled={busy} onClick={() => void exportCurrent(true)}>
-                <Download size={17} /> JSON
+              <button
+                disabled={busy}
+                onClick={() => void handleDownloadPdf()}
+                title="Tải về phiếu siêu âm định dạng PDF chuẩn A4"
+              >
+                <Download size={17} /> Tải PDF
               </button>
             </div>
             {preview && (
@@ -205,7 +204,7 @@ export default function Workspace({
                   </span>
                   <button
                     className="print-btn"
-                    onClick={() => window.print()}
+                    onClick={() => triggerPdfDownload(state.case_id, state.revision)}
                     title="In phiếu A4 hoặc lưu thành PDF"
                   >
                     <Printer size={16} /> In phiếu A4 (Print / PDF)

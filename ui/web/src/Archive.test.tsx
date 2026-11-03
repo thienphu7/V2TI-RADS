@@ -112,9 +112,10 @@ it("renders A4 report and action buttons when selecting an archived report", asy
   ).toBeDefined();
   expect(screen.getAllByText(/PID-8888/).length).toBeGreaterThan(0);
   expect(screen.getAllByText(/DEMO-CASE-88/).length).toBeGreaterThan(0);
-  expect(screen.getByText(/In phiếu A4 \(Print \/ PDF\)/i)).toBeDefined();
-  expect(screen.getByText(/Tải TXT/i)).toBeDefined();
-  expect(screen.getByText(/Tải JSON/i)).toBeDefined();
+  expect(screen.getByText(/In phiếu A4/i)).toBeDefined();
+  expect(screen.getByText(/Tải PDF/i)).toBeDefined();
+  expect(screen.queryByText(/Tải TXT/i)).toBeNull();
+  expect(screen.queryByText(/Tải JSON/i)).toBeNull();
   expect(screen.getByText(/Tổn thương N1:/i)).toBeDefined();
   expect(screen.queryByText(/Văn bản TXT/i)).toBeNull();
   expect(screen.queryByText(/Dữ liệu JSON/i)).toBeNull();

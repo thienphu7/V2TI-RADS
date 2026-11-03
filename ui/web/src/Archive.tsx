@@ -8,7 +8,7 @@ import {
   FileText,
   Printer,
 } from "lucide-react";
-import { download, request } from "./api";
+import { request, triggerPdfDownload } from "./api";
 import Field from "./Field";
 import ReportA4, { parseArchivedReport } from "./ReportA4";
 import type { Archived } from "./types";
@@ -331,30 +331,16 @@ export default function Archive() {
           <div className="action-row">
             <button
               className="print-btn"
-              onClick={() => window.print()}
+              onClick={() => triggerPdfDownload(item.case_id, item.revision)}
               title="In phiếu kết quả A4 hoặc lưu thành PDF"
             >
-              <Printer size={16} /> In phiếu A4 (Print / PDF)
+              <Printer size={16} /> In phiếu A4
             </button>
             <button
-              onClick={() =>
-                download(item.text, `${item.case_id}-v${item.revision}.txt`)
-              }
-              title="Tải về file văn bản TXT"
+              onClick={() => triggerPdfDownload(item.case_id, item.revision)}
+              title="Tải về phiếu siêu âm định dạng PDF chuẩn A4"
             >
-              <Download size={16} /> Tải TXT
-            </button>
-            <button
-              onClick={() =>
-                download(
-                  item.json,
-                  `${item.case_id}-v${item.revision}.json`,
-                  true,
-                )
-              }
-              title="Tải về dữ liệu cấu trúc JSON"
-            >
-              <Download size={16} /> Tải JSON
+              <Download size={16} /> Tải PDF
             </button>
           </div>
           <div className="a4-container">
