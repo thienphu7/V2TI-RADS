@@ -151,13 +151,11 @@ export function InlineField({
   }, [editing]);
 
   if (!onEdit) {
-    const display = value || fallbackText;
-    if (!display) return null;
+    if (!value && !fallbackText) return null;
+    const display = value ? `${prefix}${value}${suffix}` : (fallbackText || "-");
     return (
       <span className={className}>
-        {prefix}
         {display}
-        {suffix}
       </span>
     );
   }
@@ -532,6 +530,7 @@ export default function ReportA4({ state, data, config, onEdit, acknowledgedPend
                 <InlineField
                   path={`${n.id}.size_mm`}
                   value={n.size}
+                  fallbackText="-"
                   label="kích thước"
                   suffix=" mm"
                   onEdit={onEdit}
@@ -651,6 +650,7 @@ export default function ReportA4({ state, data, config, onEdit, acknowledgedPend
                 <InlineField
                   path={`${n.id}.size_mm`}
                   value={n.size}
+                  fallbackText="-"
                   label="kích thước"
                   suffix=" mm"
                   onEdit={onEdit}

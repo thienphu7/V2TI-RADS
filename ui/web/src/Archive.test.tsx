@@ -119,4 +119,13 @@ it("renders A4 report and action buttons when selecting an archived report", asy
   expect(screen.getByText(/Tổn thương N1:/i)).toBeDefined();
   expect(screen.queryByText(/Văn bản TXT/i)).toBeNull();
   expect(screen.queryByText(/Dữ liệu JSON/i)).toBeNull();
+
+  // Verify close button closes the report viewer
+  const closeBtn = screen.getByRole("button", { name: /Đóng/i });
+  await act(async () => {
+    fireEvent.click(closeBtn);
+  });
+  expect(
+    screen.queryByRole("heading", { name: /PHIẾU KẾT QUẢ SIÊU ÂM TUYẾN GIÁP/i }),
+  ).toBeNull();
 });

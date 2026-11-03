@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Search,
   Download,
@@ -8,6 +8,7 @@ import {
   FileText,
   Printer,
   AlertTriangle,
+  X,
 } from "lucide-react";
 import { request, triggerPdfDownload } from "./api";
 import Field from "./Field";
@@ -64,6 +65,13 @@ export default function Archive() {
   const [sort, setSort] = useState("newest");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState("");
+  const detailRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (selected && detailRef.current) {
+      detailRef.current.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    }
+  }, [selected]);
   async function load() {
     setLoading(true);
     try {
@@ -134,6 +142,19 @@ export default function Archive() {
       setTo(days ? local(end) : "");
     });
   }
+  const downloadReportPdf = (r: Archived) => {
+    void transition(() => {
+      if (selected === r.key) {
+        triggerPdfDownload(r.case_id, r.revision);
+      } else {
+        setSelected(r.key);
+        setTimeout(() => {
+          triggerPdfDownload(r.case_id, r.revision);
+        }, 150);
+      }
+    });
+  };
+
   return (
     <div className="archive">
       <div className="page-heading">
@@ -349,7 +370,7 @@ export default function Archive() {
                         </button>
                         <button
                           className="table-pdf-btn"
-                          onClick={() => triggerPdfDownload(r.case_id, r.revision)}
+                          onClick={() => downloadReportPdf(r)}
                           title="Tải PDF nhanh"
                         >
                           <Download size={14} />
@@ -388,12 +409,22 @@ export default function Archive() {
         </div>
       </section>
       {item && (
-        <section className="panel archive-detail" key={item.key}>
-          <div className="section-heading">
-            <FileText size={21} />
-            <h2>
-              {item.case_id} · v{item.revision}
-            </h2>
+        <section className="panel archive-detail" ref={detailRef} key={item.key}>
+          <div className="section-heading archive-detail-header">
+            <div className="archive-detail-title">
+              <FileText size={21} />
+              <h2>
+                {item.case_id} · v{item.revision}
+              </h2>
+            </div>
+            <button
+              type="button"
+              className="archive-close-btn"
+              onClick={() => setSelected("")}
+              title="Đóng bản xem trước"
+            >
+              <X size={18} /> Đóng
+            </button>
           </div>
           <p>
             PID: <strong>{item.pid || "Chưa có PID"}</strong> · {item.time}

@@ -1344,6 +1344,35 @@ td button {
 .archive-detail {
   margin-top: 24px;
 }
+.archive-detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.archive-detail-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.archive-close-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text, #4a5568);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.archive-close-btn:hover {
+  background: #f7fafc;
+  color: #e53e3e;
+  border-color: #cbd5e0;
+}
 .archive-detail > .action-row {
   margin-top: 20px;
 }
@@ -2312,12 +2341,16 @@ td button {
   .archive-controls,
   .archive-table,
   .pagination,
+  .archive > .metrics,
+  .archive > .alert,
+  .archive > section:not(.archive-detail),
   .archive-detail > .section-heading,
   .archive-detail > p,
   .archive-detail > .action-row,
   .archive-detail > .field,
   .archive-detail > .danger-button,
-  .archive-detail > .primary {
+  .archive-detail > .primary,
+  .archive-close-btn {
     display: none !important;
   }
   .a4-page-break-indicator {
