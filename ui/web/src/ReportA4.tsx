@@ -114,6 +114,7 @@ export interface InlineFieldProps {
   prefix?: string;
   isManual?: boolean;
   onEdit?: (path: string, value: string) => Promise<boolean | void> | void;
+  suppressMissingWarning?: boolean;
   className?: string;
 }
 
@@ -129,6 +130,7 @@ export function InlineField({
   isManual = false,
   onEdit,
   className = "",
+  suppressMissingWarning = false,
 }: InlineFieldProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
@@ -161,6 +163,7 @@ export function InlineField({
   }
 
   const isMissing = !value.trim();
+  const showMissingTag = isMissing && !suppressMissingWarning;
 
   const handleSave = async () => {
     if (draft.trim() === value.trim()) {
@@ -251,7 +254,7 @@ export function InlineField({
 
   return (
     <span
-      className={`a4-inline-field ${isMissing ? "a4-missing" : "a4-present"} ${
+      className={`a4-inline-field ${showMissingTag ? "a4-missing" : "a4-present"} ${
         isManual ? "a4-manual" : ""
       } ${className}`}
       onClick={(e) => {
@@ -261,16 +264,20 @@ export function InlineField({
       title={
         isManual
           ? `Bác sĩ đã sửa: ${label || path} · Nhấp để sửa tiếp`
-          : isMissing
+          : showMissingTag
           ? `Chưa ghi nhận ${label || path} · Nhấp để bổ sung ngay`
           : `Nhấp để sửa trực tiếp: ${label || path}`
       }
     >
       {prefix}
       {isMissing ? (
-        <span className="a4-missing-tag">
-          [Chưa có {label || path.split(".").at(-1)}]
-        </span>
+        showMissingTag ? (
+          <span className="a4-missing-tag">
+            [Chưa có {label || path.split(".").at(-1)}]
+          </span>
+        ) : (
+          fallbackText || "-"
+        )
       ) : (
         value
       )}
@@ -289,9 +296,10 @@ export interface ReportA4Props {
   data?: ReportData;
   config?: Config;
   onEdit?: (path: string, value: string) => Promise<boolean | void> | void;
+  acknowledgedPending?: boolean;
 }
 
-export default function ReportA4({ state, data, config, onEdit }: ReportA4Props) {
+export default function ReportA4({ state, data, config, onEdit, acknowledgedPending }: ReportA4Props) {
   const reportData: ReportData = state
     ? {
         case_id: state.case_id,
@@ -410,6 +418,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
               fallbackText="Chưa nhập"
               label="Mã PID"
               onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
             />
           </strong>
         </p>
@@ -502,6 +511,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
               label="thùy phải"
               multiline
               onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
               isManual={isPhysicianEdited("right_lobe")}
             />
           </p>
@@ -515,6 +525,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
                   fallbackText="Thùy phải"
                   label="vị trí"
                   onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
                   isManual={isPhysicianEdited(`${n.id}.location`)}
                 />
                 ; Kích thước:{" "}
@@ -524,6 +535,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
                   label="kích thước"
                   suffix=" mm"
                   onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
                   isManual={isPhysicianEdited(`${n.id}.size_mm`)}
                 />
                 ; Thành phần:{" "}
@@ -534,6 +546,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
                   label="thành phần"
                   options={COMPOSITION_OPTIONS}
                   onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
                   isManual={isPhysicianEdited(`${n.id}.composition`)}
                 />
                 ; Độ hồi âm:{" "}
@@ -544,6 +557,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
                   label="độ hồi âm"
                   options={ECHOGENICITY_OPTIONS}
                   onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
                   isManual={isPhysicianEdited(`${n.id}.echogenicity`)}
                 />
                 ; Hình dạng:{" "}
@@ -554,6 +568,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
                   label="hình dạng"
                   options={SHAPE_OPTIONS}
                   onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
                   isManual={isPhysicianEdited(`${n.id}.shape`)}
                 />
                 ; Bờ:{" "}
@@ -564,6 +579,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
                   label="đường bờ"
                   options={MARGIN_OPTIONS}
                   onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
                   isManual={isPhysicianEdited(`${n.id}.margin`)}
                 />
                 ; Ổ tăng âm:{" "}
@@ -574,6 +590,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
                   label="ổ tăng âm"
                   options={FOCI_OPTIONS}
                   onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
                   isManual={isPhysicianEdited(`${n.id}.echogenic_foci`)}
                 />
                 ; Phân loại:{" "}
@@ -586,6 +603,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
                       label="TI-RADS"
                       options={TIRADS_OPTIONS}
                       onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
                       isManual={isPhysicianEdited(`${n.id}.dictated_classification`)}
                     />
                   </strong>
@@ -612,6 +630,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
               label="thùy trái"
               multiline
               onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
               isManual={isPhysicianEdited("left_lobe")}
             />
           </p>
@@ -625,6 +644,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
                   fallbackText="Thùy trái"
                   label="vị trí"
                   onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
                   isManual={isPhysicianEdited(`${n.id}.location`)}
                 />
                 ; Kích thước:{" "}
@@ -634,6 +654,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
                   label="kích thước"
                   suffix=" mm"
                   onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
                   isManual={isPhysicianEdited(`${n.id}.size_mm`)}
                 />
                 ; Thành phần:{" "}
@@ -644,6 +665,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
                   label="thành phần"
                   options={COMPOSITION_OPTIONS}
                   onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
                   isManual={isPhysicianEdited(`${n.id}.composition`)}
                 />
                 ; Độ hồi âm:{" "}
@@ -654,6 +676,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
                   label="độ hồi âm"
                   options={ECHOGENICITY_OPTIONS}
                   onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
                   isManual={isPhysicianEdited(`${n.id}.echogenicity`)}
                 />
                 ; Hình dạng:{" "}
@@ -664,6 +687,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
                   label="hình dạng"
                   options={SHAPE_OPTIONS}
                   onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
                   isManual={isPhysicianEdited(`${n.id}.shape`)}
                 />
                 ; Bờ:{" "}
@@ -674,6 +698,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
                   label="đường bờ"
                   options={MARGIN_OPTIONS}
                   onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
                   isManual={isPhysicianEdited(`${n.id}.margin`)}
                 />
                 ; Ổ tăng âm:{" "}
@@ -684,6 +709,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
                   label="ổ tăng âm"
                   options={FOCI_OPTIONS}
                   onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
                   isManual={isPhysicianEdited(`${n.id}.echogenic_foci`)}
                 />
                 ; Phân loại:{" "}
@@ -696,6 +722,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
                       label="TI-RADS"
                       options={TIRADS_OPTIONS}
                       onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
                       isManual={isPhysicianEdited(`${n.id}.dictated_classification`)}
                     />
                   </strong>
@@ -722,6 +749,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
               label="eo tuyến"
               multiline
               onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
               isManual={isPhysicianEdited("isthmus")}
             />
           </p>
@@ -746,6 +774,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
               label="hạch cổ"
               multiline
               onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
               isManual={isPhysicianEdited("lymph_nodes")}
             />
           </p>
@@ -794,6 +823,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
                     fallbackText="-"
                     label="vị trí"
                     onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
                     isManual={isPhysicianEdited(`${n.id}.location`)}
                   />
                 </td>
@@ -804,6 +834,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
                     fallbackText="-"
                     label="KT"
                     onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
                     isManual={isPhysicianEdited(`${n.id}.size_mm`)}
                   />
                 </td>
@@ -815,6 +846,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
                     label="thành phần"
                     options={COMPOSITION_OPTIONS}
                     onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
                     isManual={isPhysicianEdited(`${n.id}.composition`)}
                   />
                 </td>
@@ -826,6 +858,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
                     label="hồi âm"
                     options={ECHOGENICITY_OPTIONS}
                     onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
                     isManual={isPhysicianEdited(`${n.id}.echogenicity`)}
                   />
                 </td>
@@ -837,6 +870,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
                     label="hình dạng"
                     options={SHAPE_OPTIONS}
                     onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
                     isManual={isPhysicianEdited(`${n.id}.shape`)}
                   />
                 </td>
@@ -848,6 +882,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
                     label="đường bờ"
                     options={MARGIN_OPTIONS}
                     onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
                     isManual={isPhysicianEdited(`${n.id}.margin`)}
                   />
                 </td>
@@ -859,6 +894,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
                     label="ổ tăng âm"
                     options={FOCI_OPTIONS}
                     onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
                     isManual={isPhysicianEdited(`${n.id}.echogenic_foci`)}
                   />
                 </td>
@@ -871,6 +907,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
                       label="TI-RADS"
                       options={TIRADS_OPTIONS}
                       onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
                       isManual={isPhysicianEdited(`${n.id}.dictated_classification`)}
                     />
                   </strong>
@@ -897,6 +934,7 @@ export default function ReportA4({ state, data, config, onEdit }: ReportA4Props)
               label="kết luận"
               multiline
               onEdit={onEdit}
+                  suppressMissingWarning={acknowledgedPending}
               isManual={isPhysicianEdited("conclusion")}
             />
           </p>

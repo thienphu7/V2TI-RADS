@@ -281,3 +281,18 @@ it('displays missing data warning tag and allows quick inline completion', async
   expect(editedPath).toBe('N1.size_mm');
   expect(editedVal).toBe('18');
 });
+
+it('suppresses missing tags when acknowledgedPending is true', () => {
+  const incompleteSnapshot: Snapshot = {
+    ...mockSnapshot,
+    fields: {
+      ...mockSnapshot.fields,
+      'N1.size_mm': { value: '', source: 'model', evidence: '' },
+    },
+  };
+
+  render(<ReportA4 state={incompleteSnapshot} acknowledgedPending={true} />);
+
+  // Should NOT show missing tag
+  expect(screen.queryByText(/Chưa có kích thước/i)).toBeNull();
+});

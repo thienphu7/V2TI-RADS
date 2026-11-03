@@ -9,6 +9,8 @@ import {
   ChevronDown,
   Printer,
   ArrowRight,
+  Check,
+  CheckCircle2,
 } from "lucide-react";
 import Field from "./Field";
 import Recorder from "./Recorder";
@@ -30,9 +32,13 @@ export default function Workspace({
 }) {
   const [selected, setSelected] = useState("N1");
   const [preview, setPreview] = useState(false);
+  const [acknowledgedPending, setAcknowledgedPending] = useState(false);
   const edits = useEdits();
   const checkedSend: Send = async (command) =>
     (await edits.flush()) ? send(command) : null;
+
+  const handleAcknowledge = () => setAcknowledgedPending(true);
+  const handleReopen = () => setAcknowledgedPending(false);
 
   async function handleDownloadPdf() {
     if (!preview) {
@@ -247,6 +253,7 @@ export default function Workspace({
                   <ReportA4
                     state={state}
                     config={config}
+                    acknowledgedPending={acknowledgedPending}
                     onEdit={async (path, value) => {
                       if (path === "pid") {
                         await checkedSend({ kind: "identity", value });
@@ -290,9 +297,37 @@ export default function Workspace({
               <ListChecks size={21} />
             </div>
             <h2>Cần bổ sung</h2>
-            <span className="count">{state.pending.length}</span>
+            <span className="count">{acknowledgedPending ? 0 : state.pending.length}</span>
+            {hasFields && state.pending.length > 0 && !acknowledgedPending && (
+              <button
+                type="button"
+                className="checklist-ack-btn"
+                onClick={handleAcknowledge}
+                title="Bác sĩ xác nhận thông tin thăm khám đã đủ cho ca này, bỏ qua các nhắc nhở còn lại"
+              >
+                <Check size={14} /> Đã đủ thông tin
+              </button>
+            )}
           </div>
-          {state.pending.length ? (
+          {acknowledgedPending ? (
+            <div className="checklist-ack-banner">
+              <div className="checklist-ack-content">
+                <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: "2px" }} />
+                <div>
+                  <strong>Bác sĩ đã xác nhận đủ nội dung</strong>
+                  <p>Các phần còn lại không có bất thường khu trú hoặc không cần bổ sung.</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="checklist-reopen-btn"
+                onClick={handleReopen}
+                title="Mở lại danh sách các mục chưa đọc"
+              >
+                Xem lại danh sách ({state.pending.length})
+              </button>
+            </div>
+          ) : state.pending.length ? (
             <ul className="check-grid">
               {state.pending.map((p) => (
                 <li
