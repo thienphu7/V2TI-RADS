@@ -845,6 +845,10 @@ details[open] > summary > svg {
   transform-origin: center;
   transition: height 0.3s ease, background 0.25s ease;
 }
+.waveform.realtime i {
+  animation: none !important;
+  transition: height 0.05s ease-out;
+}
 .waveform.active i {
   background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
   animation: waveActive var(--wave-dur, 0.65s) infinite ease-in-out alternate;

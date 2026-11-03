@@ -32,6 +32,12 @@ export default function Recorder({
   blockedRef.current = blocked;
   const sendRef = useRef(send);
   sendRef.current = send;
+  const [realAudioLevels, setRealAudioLevels] = useState<number[]>([]);
+  const [isRealAudio, setIsRealAudio] = useState(false);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const animFrameRef = useRef<number | null>(null);
+
   const duration = state.scenario === "A" ? 4500 : 3000;
   const sample = state.samples[state.completed.length];
   const partial =
@@ -87,6 +93,110 @@ export default function Recorder({
             : "smooth",
       });
   }, [partial, state.transcript]);
+  useEffect(() => {
+    const isRecording = state.status === "recording" && !networkPaused;
+    if (!isRecording) {
+      if (animFrameRef.current) {
+        cancelAnimationFrame(animFrameRef.current);
+        animFrameRef.current = null;
+      }
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
+      }
+      if (audioContextRef.current && audioContextRef.current.state !== "closed") {
+        void audioContextRef.current.close().catch(() => {});
+        audioContextRef.current = null;
+      }
+      setIsRealAudio(false);
+      return;
+    }
+
+    let active = true;
+    const NUM_BARS = 48;
+
+    async function initAudio() {
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) return;
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        });
+        if (!active) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        streamRef.current = stream;
+
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (!AudioCtx) return;
+
+        const ctx = new AudioCtx();
+        audioContextRef.current = ctx;
+
+        const source = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 128;
+        analyser.smoothingTimeConstant = 0.65;
+        source.connect(analyser);
+
+        const bufferLength = analyser.frequencyBinCount;
+        const dataArray = new Uint8Array(bufferLength);
+
+        setIsRealAudio(true);
+
+        const renderFrame = () => {
+          if (!active) return;
+          analyser.getByteFrequencyData(dataArray);
+
+          const levels: number[] = [];
+          for (let i = 0; i < NUM_BARS; i++) {
+            const binIndex = Math.min(
+              bufferLength - 1,
+              Math.floor((i / NUM_BARS) * 44)
+            );
+            const rawVal = dataArray[binIndex] || 0;
+            const dist = Math.abs(i - (NUM_BARS - 1) / 2) / ((NUM_BARS - 1) / 2);
+            const curve = Math.cos(dist * (Math.PI / 2.3));
+            const basePct = (rawVal / 255) * 100 * curve;
+            const finalHeight = Math.max(12, Math.min(100, Math.round(basePct * 1.35)));
+            levels.push(finalHeight);
+          }
+
+          setRealAudioLevels(levels);
+          animFrameRef.current = requestAnimationFrame(renderFrame);
+        };
+
+        animFrameRef.current = requestAnimationFrame(renderFrame);
+      } catch {
+        setIsRealAudio(false);
+      }
+    }
+
+    void initAudio();
+
+    return () => {
+      active = false;
+      if (animFrameRef.current) {
+        cancelAnimationFrame(animFrameRef.current);
+        animFrameRef.current = null;
+      }
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
+      if (audioContextRef.current && audioContextRef.current.state !== "closed") {
+        void audioContextRef.current.close().catch(() => {});
+        audioContextRef.current = null;
+      }
+    };
+  }, [state.status, networkPaused]);
+
   async function control(status: string) {
     const next = await send({
       kind: "event",
@@ -147,33 +257,44 @@ export default function Recorder({
           {String(Math.floor(elapsed / 1000) % 60).padStart(2, "0")}
         </span>
       </div>
-      <div
-        className={`waveform ${recording ? "active" : state.status === "paused" ? "paused" : "idle"}`}
-        role="img"
-        aria-label={recording ? "Sóng âm đang ghi nhận" : "Sóng âm sẵn sàng"}
-      >
-        {Array.from({ length: 48 }, (_, i) => {
-          const dist = Math.abs(i - 23.5) / 23.5;
-          const curve = Math.cos(dist * (Math.PI / 2.2));
-          const baseHeight = Math.max(16, Math.round(curve * ((i * 29) % 55 + 40)));
-          const duration = (0.42 + ((i * 17) % 40) / 100).toFixed(2);
-          const delay = (((i * 11) % 35) / -35).toFixed(2);
-          return (
-            <i
-              key={i}
-              style={
-                {
-                  "--base-h": `${baseHeight}%`,
-                  "--wave-dur": `${duration}s`,
-                  height: recording ? `${baseHeight}%` : undefined,
-                  animationDelay: `${delay}s`,
-                  animationDuration: `${duration}s`,
-                } as React.CSSProperties
-              }
-            />
-          );
-        })}
-      </div>
+      {["recording", "paused"].includes(state.status) && (
+        <div
+          className={`waveform ${recording ? "active" : "paused"} ${isRealAudio ? "realtime" : ""}`}
+          role="img"
+          aria-label={recording ? "Sóng âm đang ghi nhận" : "Sóng âm tạm dừng"}
+        >
+          {Array.from({ length: 48 }, (_, i) => {
+            const realHeight =
+              isRealAudio && realAudioLevels[i] !== undefined
+                ? realAudioLevels[i]
+                : undefined;
+            const dist = Math.abs(i - 23.5) / 23.5;
+            const curve = Math.cos(dist * (Math.PI / 2.2));
+            const baseHeight = Math.max(16, Math.round(curve * (((i * 29) % 55) + 40)));
+            const duration = (0.42 + ((i * 17) % 40) / 100).toFixed(2);
+            const delay = (((i * 11) % 35) / -35).toFixed(2);
+            return (
+              <i
+                key={i}
+                style={
+                  {
+                    "--base-h": `${baseHeight}%`,
+                    "--wave-dur": `${duration}s`,
+                    height:
+                      realHeight !== undefined
+                        ? `${realHeight}%`
+                        : recording
+                          ? `${baseHeight}%`
+                          : "14px",
+                    animationDelay: `${delay}s`,
+                    animationDuration: `${duration}s`,
+                  } as React.CSSProperties
+                }
+              />
+            );
+          })}
+        </div>
+      )}
       {networkPaused ? (
         <div className="record-status" role="status">
           <span className="dot" /> Tạm dừng do mất kết nối · Bấm Tiếp tục để thử lại
