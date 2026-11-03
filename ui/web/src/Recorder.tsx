@@ -205,6 +205,20 @@ export default function Recorder({
     });
     if (next) setNetworkPaused(false);
   }
+
+  useEffect(() => {
+    const handleFootPedal = (e: KeyboardEvent) => {
+      // F8: Universal foot pedal switch 1
+      if (e.key === "F8") {
+        e.preventDefault();
+        if (state.status !== "finished" && !blocked) {
+          void control(state.status === "recording" ? "paused" : "recording");
+        }
+      }
+    };
+    window.addEventListener("keydown", handleFootPedal);
+    return () => window.removeEventListener("keydown", handleFootPedal);
+  }, [state.status, blocked]);
   const recording = state.status === "recording" && !networkPaused;
   return (
     <section className="panel recorder" aria-labelledby="recorder-heading">

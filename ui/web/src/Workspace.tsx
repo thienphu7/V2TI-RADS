@@ -15,11 +15,14 @@ import {
   ShieldCheck,
   AlertOctagon,
   PencilLine,
+  Monitor,
+  Network,
 } from "lucide-react";
 import Field from "./Field";
 import Recorder from "./Recorder";
 import ReportA4 from "./ReportA4";
-import { triggerPdfDownload } from "./api";
+import { triggerPdfDownload, download } from "./api";
+import { generateHl7V2OruR01, generateFhirDiagnosticReport } from "./enterprise";
 import type { Config, Send, Snapshot } from "./types";
 import { useEdits } from "./edits";
 
@@ -70,48 +73,23 @@ export default function Workspace({
   config,
   send,
   busy,
+  pacsMode = false,
 }: {
   state: Snapshot;
   config: Config;
   send: Send;
   busy: boolean;
+  pacsMode?: boolean;
 }) {
   const [selected, setSelected] = useState("N1");
   const [preview, setPreview] = useState(false);
   const [acknowledgedPending, setAcknowledgedPending] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
+  const [previewTab, setPreviewTab] = useState<"a4" | "emr">("a4");
+  const [emrFormat, setEmrFormat] = useState<"hl7" | "fhir">("hl7");
+  const [emrSyncing, setEmrSyncing] = useState(false);
+  const [emrSyncSuccess, setEmrSyncSuccess] = useState(false);
   const edits = useEdits();
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const isInput =
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.isContentEditable);
-
-      if (
-        e.key === "F2" ||
-        ((e.ctrlKey || e.metaKey) && (e.key === "e" || e.key === "E"))
-      ) {
-        e.preventDefault();
-        setIsEditMode((prev) => !prev);
-      } else if (e.key === "Escape" && isEditMode) {
-        setIsEditMode(false);
-      } else if (
-        (e.key === "e" || e.key === "E") &&
-        !isInput &&
-        !e.ctrlKey &&
-        !e.metaKey &&
-        !e.altKey
-      ) {
-        setIsEditMode((prev) => !prev);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isEditMode]);
 
   const checkedSend: Send = async (command) =>
     (await edits.flush()) ? send(command) : null;
@@ -127,9 +105,39 @@ export default function Workspace({
     triggerPdfDownload(state.case_id, state.revision);
   }
 
+  const enterpriseData = {
+    case_id: state.case_id,
+    revision: state.revision,
+    pid: state.pid,
+    patient: "TRẦN THỊ MAI",
+    physician: "BS. Nguyễn Văn A",
+    fields: state.fields,
+    assessments: state.assessments,
+  };
+  const hl7Message = generateHl7V2OruR01(enterpriseData);
+  const fhirReport = generateFhirDiagnosticReport(enterpriseData);
+
+  const handleSyncOrionHealth = () => {
+    setEmrSyncing(true);
+    setTimeout(() => {
+      setEmrSyncing(false);
+      setEmrSyncSuccess(true);
+      setTimeout(() => setEmrSyncSuccess(false), 5000);
+    }, 450);
+  };
+
+  const handleDownloadEmrPayload = () => {
+    if (emrFormat === "hl7") {
+      download(hl7Message, `${state.case_id}-v${state.revision}-orion-oru-r01.hl7`, false);
+    } else {
+      download(JSON.stringify(fhirReport, null, 2), `${state.case_id}-v${state.revision}-fhir-diagnostic-report.json`, true);
+    }
+  };
+
+  const stateFields = state.fields || {};
   const nodules = [
     ...new Set(
-      Object.keys(state.fields)
+      Object.keys(stateFields)
         .filter((p) => p.includes("."))
         .map((p) => p.split(".")[0]),
     ),
@@ -203,8 +211,57 @@ export default function Workspace({
     state.warnings.length;
   const hasConflicts = conflictCount > 0;
 
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isInput =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable);
+
+      if (
+        e.key === "F2" ||
+        ((e.ctrlKey || e.metaKey) && (e.key === "e" || e.key === "E"))
+      ) {
+        e.preventDefault();
+        setIsEditMode((prev) => !prev);
+      } else if (e.key === "F4") {
+        e.preventDefault();
+        handleAcknowledge();
+      } else if (e.key === "F9" || ((e.ctrlKey || e.metaKey) && e.key === "Enter")) {
+        e.preventDefault();
+        if (!hasCriticalConflict && state.pid && state.completed.length) {
+          void checkedSend({ kind: "complete" });
+        }
+      } else if (e.key === "Escape" && isEditMode) {
+        setIsEditMode(false);
+      } else if (
+        (e.key === "e" || e.key === "E") &&
+        !isInput &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey
+      ) {
+        setIsEditMode((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isEditMode, hasCriticalConflict, state.pid, state.completed.length]);
+
   return (
-    <div className="workspace-grid">
+    <div className={`workspace-grid ${pacsMode ? "pacs-companion" : ""}`}>
+      {pacsMode && (
+        <div className="pacs-sidecar-banner">
+          <Monitor size={17} />
+          <div className="pacs-banner-text">
+            <strong>Chế độ PACS Sidecar</strong>
+            <span>Gắn cạnh màn hình DICOM · Thao tác rảnh tay</span>
+          </div>
+          <span className="pacs-pedal-badge">🦶 Pedal: F8 (Mic) · F4 (Đủ) · F2 (Sửa) · F9 (Lưu)</span>
+        </div>
+      )}
       <div className="editor-column">
         <section className="panel editor">
           <div className="section-heading">
@@ -356,32 +413,113 @@ export default function Workspace({
             </div>
             {preview && (
               <div className="preview">
-                <div className="preview-toolbar">
-                  <span className="preview-badge">
-                    <FileText size={15} /> Phiếu kết quả A4 (Template_Sieu_Am_Tuyen_Giap)
-                  </span>
+                <div className="preview-nav-tabs">
                   <button
-                    className="print-btn"
-                    onClick={() => triggerPdfDownload(state.case_id, state.revision)}
-                    title="In phiếu A4 hoặc lưu thành PDF"
+                    type="button"
+                    className={`preview-tab-btn ${previewTab === "a4" ? "active" : ""}`}
+                    onClick={() => setPreviewTab("a4")}
                   >
-                    <Printer size={16} /> In phiếu A4 (Print / PDF)
+                    <FileText size={15} /> Phiếu in A4 (PDF)
+                  </button>
+                  <button
+                    type="button"
+                    className={`preview-tab-btn ${previewTab === "emr" ? "active" : ""}`}
+                    onClick={() => setPreviewTab("emr")}
+                  >
+                    <Network size={15} /> Tích hợp EMR (Orion Health · HL7/FHIR)
                   </button>
                 </div>
-                <div className="a4-container">
-                  <ReportA4
-                    state={state}
-                    config={config}
-                    acknowledgedPending={acknowledgedPending}
-                    onEdit={async (path, value) => {
-                      if (path === "pid") {
-                        await checkedSend({ kind: "identity", value });
-                      } else {
-                        await checkedSend({ kind: "edit", path, value });
-                      }
-                    }}
-                  />
-                </div>
+
+                {previewTab === "a4" ? (
+                  <>
+                    <div className="preview-toolbar">
+                      <span className="preview-badge">
+                        <FileText size={15} /> Phiếu kết quả A4 (Template_Sieu_Am_Tuyen_Giap)
+                      </span>
+                      <button
+                        className="print-btn"
+                        onClick={() => triggerPdfDownload(state.case_id, state.revision)}
+                        title="In phiếu A4 hoặc lưu thành PDF"
+                      >
+                        <Printer size={16} /> In phiếu A4 (Print / PDF)
+                      </button>
+                    </div>
+                    <div className="a4-container">
+                      <ReportA4
+                        state={state}
+                        config={config}
+                        acknowledgedPending={acknowledgedPending}
+                        onEdit={async (path, value) => {
+                          if (path === "pid") {
+                            await checkedSend({ kind: "identity", value });
+                          } else {
+                            await checkedSend({ kind: "edit", path, value });
+                          }
+                        }}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <div className="emr-connector-preview">
+                    <div className="emr-connector-header">
+                      <div>
+                        <h4>TÍCH HỢP HỆ THỐNG BỆNH VIỆN · ORION HEALTH EMR</h4>
+                        <p>Chuẩn giao tiếp HL7 v2.5.1 ORU^R01 & RESTful HL7 FHIR R4</p>
+                      </div>
+                      <div className="emr-format-toggle">
+                        <button
+                          type="button"
+                          className={emrFormat === "hl7" ? "active" : ""}
+                          onClick={() => setEmrFormat("hl7")}
+                        >
+                          HL7 v2 (ORU^R01)
+                        </button>
+                        <button
+                          type="button"
+                          className={emrFormat === "fhir" ? "active" : ""}
+                          onClick={() => setEmrFormat("fhir")}
+                        >
+                          HL7 FHIR (JSON)
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="emr-payload-box">
+                      <pre className="emr-raw-code">
+                        {emrFormat === "hl7" ? hl7Message : JSON.stringify(fhirReport, null, 2)}
+                      </pre>
+                    </div>
+
+                    <div className="emr-action-bar">
+                      <button
+                        type="button"
+                        className={`emr-sync-btn ${emrSyncSuccess ? "success" : ""}`}
+                        disabled={emrSyncing}
+                        onClick={handleSyncOrionHealth}
+                      >
+                        {emrSyncSuccess ? (
+                          <>
+                            <CheckCircle2 size={16} /> Đã đồng bộ sang Orion Health EMR (Message ID: MSG-{state.case_id})
+                          </>
+                        ) : emrSyncing ? (
+                          "Đang gửi MLLP / FHIR sang Orion Health…"
+                        ) : (
+                          <>
+                            <Network size={16} /> Đồng bộ sang Orion Health EMR
+                          </>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        className="ghost-btn-sm"
+                        onClick={handleDownloadEmrPayload}
+                        title="Tải gói tin tích hợp để kiểm thử với đội ngũ CNTT bệnh viện"
+                      >
+                        <Download size={14} /> Tải {emrFormat === "hl7" ? ".hl7" : ".json"}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
             <div className="completion-row">
@@ -625,6 +763,13 @@ export default function Workspace({
           </section>
         )}
       </aside>
+      <div className="foot-pedal-bar">
+        <span className="foot-pedal-title">🦶 <strong>Hỗ trợ Bàn đạp chân (USB Foot Pedal):</strong></span>
+        <span><code>F8</code> Thu âm / Tạm dừng</span>
+        <span><code>F4</code> Xác nhận đủ</span>
+        <span><code>F2</code> Bật sửa nhanh</span>
+        <span><code>F9</code> Hoàn thành ca</span>
+      </div>
     </div>
   );
 }

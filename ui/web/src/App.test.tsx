@@ -25,6 +25,7 @@ afterEach(() => {
   cleanup();
   vi.resetAllMocks();
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 const mockConfig: Config = {
@@ -108,4 +109,36 @@ it("renders collapsible sidebar and allows toggling and switching pages", async 
   expect(
     screen.getByRole("button", { name: /trở lại thăm khám/i }),
   ).toBeDefined();
+});
+
+it("allows toggling Medical Dark Mode and PACS Sidecar Mode", async () => {
+  vi.mocked(request).mockImplementation(async (path) => {
+    if (path === "/config") return mockConfig;
+    if (path.startsWith("/sessions")) return mockSnapshot;
+    return {};
+  });
+
+  render(
+    <EditProvider>
+      <App />
+    </EditProvider>,
+  );
+
+  await screen.findByRole("heading", { name: "Siêu âm tuyến giáp" });
+  const appShell = document.querySelector(".app-shell");
+  expect(appShell?.getAttribute("data-theme")).toBe("light");
+
+  // Toggle Dark Mode
+  const themeBtn = screen.getByLabelText(/đổi giao diện sáng\/tối/i);
+  await act(async () => {
+    fireEvent.click(themeBtn);
+  });
+  expect(appShell?.getAttribute("data-theme")).toBe("dark");
+
+  // Toggle PACS Mode
+  const pacsBtn = screen.getByRole("button", { name: /Chế độ PACS/i });
+  await act(async () => {
+    fireEvent.click(pacsBtn);
+  });
+  expect(appShell?.getAttribute("data-pacs-mode")).toBe("true");
 });

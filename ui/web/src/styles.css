@@ -2396,6 +2396,365 @@ td button {
   opacity: 0.95;
 }
 
+/* Topbar PACS button & Theme toggle */
+.topbar-pacs-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--soft, #f7f9fc);
+  border: 1px solid var(--line, #dfe5ee);
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #33445e;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.topbar-pacs-btn:hover {
+  background: #edf2fd;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+.topbar-pacs-btn.active {
+  background: #1e40af;
+  border-color: #1d4ed8;
+  color: #ffffff;
+  box-shadow: 0 0 0 1px #1d4ed8;
+}
+.theme-toggle-btn {
+  cursor: pointer;
+}
+
+/* PACS Companion Sidecar Mode */
+[data-pacs-mode="true"] .main-shell {
+  max-width: 520px;
+  margin-left: 0;
+  padding: 12px;
+}
+[data-pacs-mode="true"] .workspace-grid {
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+[data-pacs-mode="true"] .patient-strip {
+  padding: 12px 14px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.pacs-sidecar-banner {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: #eff6ff;
+  border: 1px solid #93c5fd;
+  border-radius: 6px;
+  color: #1e3a8a;
+  font-size: 13px;
+}
+.pacs-sidecar-banner .pacs-banner-text {
+  display: flex;
+  flex-direction: column;
+}
+.pacs-sidecar-banner .pacs-pedal-badge {
+  margin-left: auto;
+  font-size: 11.5px;
+  background: rgba(30, 58, 138, 0.1);
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+/* Foot Pedal Helper Bar */
+.foot-pedal-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  margin-top: 8px;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 6px;
+  font-size: 12.5px;
+  color: #475569;
+}
+.foot-pedal-bar code {
+  background: #e2e8f0;
+  padding: 2px 5px;
+  border-radius: 4px;
+  font-family: monospace;
+  font-weight: bold;
+  color: #1e293b;
+}
+
+/* Medical Dark Mode ([data-theme="dark"]) */
+[data-theme="dark"] {
+  color: #f1f5f9;
+  background: #0b0f19;
+  --ink: #f8fafc;
+  --muted: #94a3b8;
+  --line: #334155;
+  --soft: #1e293b;
+}
+[data-theme="dark"] body {
+  background: #0b0f19;
+  color: #f1f5f9;
+}
+[data-theme="dark"] .topbar {
+  background: #0f172a;
+  border-bottom-color: #334155;
+}
+[data-theme="dark"] .brand strong {
+  color: #f8fafc;
+}
+[data-theme="dark"] .topbar-pacs-btn {
+  background: #1e293b;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+[data-theme="dark"] .icon-button {
+  color: #cbd5e1;
+}
+[data-theme="dark"] .app-sidebar {
+  background: #0f172a;
+  border-right-color: #334155;
+}
+[data-theme="dark"] .sidebar-nav-item {
+  color: #94a3b8;
+}
+[data-theme="dark"] .sidebar-nav-item:hover {
+  background: #1e293b;
+  color: #f8fafc;
+}
+[data-theme="dark"] .sidebar-nav-item.active {
+  background: #1e3a8a;
+  color: #93c5fd;
+}
+[data-theme="dark"] .patient-strip,
+[data-theme="dark"] .panel {
+  background: #1e293b;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+[data-theme="dark"] .field input,
+[data-theme="dark"] .field textarea,
+[data-theme="dark"] select {
+  background: #0f172a;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+[data-theme="dark"] button {
+  background: #1e293b;
+  border-color: #475569;
+  color: #f1f5f9;
+}
+[data-theme="dark"] button:hover {
+  background: #334155;
+  border-color: #64748b;
+}
+[data-theme="dark"] .doctor-edit-mode-btn {
+  background: #0f172a;
+  border-color: #475569;
+  color: #e2e8f0;
+}
+[data-theme="dark"] .doctor-edit-mode-btn.active {
+  background: #1e3a8a;
+  border-color: #3b82f6;
+  color: #bfdbfe;
+}
+[data-theme="dark"] .acr-chip {
+  background: #0f172a;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+[data-theme="dark"] .acr-chip:hover {
+  background: #1e293b;
+  border-color: #60a5fa;
+}
+[data-theme="dark"] .acr-chip.selected {
+  background: #2563eb;
+  border-color: #3b82f6;
+  color: #ffffff;
+}
+[data-theme="dark"] .acr-chip-summary {
+  background: #0f172a;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+[data-theme="dark"] .acr-chip-summary:hover {
+  background: #1e293b;
+  border-color: #60a5fa;
+}
+[data-theme="dark"] .acr-chip-summary.selected {
+  background: #1e3a8a;
+  border-color: #3b82f6;
+  color: #bfdbfe;
+}
+[data-theme="dark"] .foot-pedal-bar {
+  background: #0f172a;
+  border-color: #334155;
+  color: #94a3b8;
+}
+[data-theme="dark"] .foot-pedal-bar code {
+  background: #1e293b;
+  color: #f8fafc;
+}
+[data-theme="dark"] .pacs-sidecar-banner {
+  background: #172554;
+  border-color: #2563eb;
+  color: #bfdbfe;
+}
+[data-theme="dark"] .compare-card {
+  background: #0f172a;
+  border-color: #334155;
+}
+[data-theme="dark"] .check-item-pending {
+  background: #0f172a;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+
+/* EMR Orion Health Connector Tabs & Preview */
+.preview-nav-tabs {
+  display: flex;
+  gap: 8px;
+  border-bottom: 2px solid #e2e8f0;
+  margin-bottom: 16px;
+}
+[data-theme="dark"] .preview-nav-tabs {
+  border-bottom-color: #334155;
+}
+.preview-tab-btn {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 2px solid transparent !important;
+  margin-bottom: -2px;
+  border-radius: 0 !important;
+  padding: 8px 14px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #64748b !important;
+  cursor: pointer;
+  min-height: auto !important;
+}
+.preview-tab-btn:hover {
+  color: #1e40af !important;
+}
+.preview-tab-btn.active {
+  color: #2563eb !important;
+  border-bottom-color: #2563eb !important;
+}
+[data-theme="dark"] .preview-tab-btn {
+  color: #94a3b8 !important;
+}
+[data-theme="dark"] .preview-tab-btn.active {
+  color: #60a5fa !important;
+  border-bottom-color: #60a5fa !important;
+}
+.emr-connector-preview {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 20px;
+}
+[data-theme="dark"] .emr-connector-preview {
+  background: #0f172a;
+  border-color: #334155;
+}
+.emr-connector-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.emr-connector-header h4 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  color: #0f172a;
+}
+[data-theme="dark"] .emr-connector-header h4 {
+  color: #f8fafc;
+}
+.emr-connector-header p {
+  margin: 0;
+  font-size: 12px;
+  color: #64748b;
+}
+.emr-format-toggle {
+  display: flex;
+  gap: 4px;
+  background: #e2e8f0;
+  padding: 3px;
+  border-radius: 6px;
+}
+[data-theme="dark"] .emr-format-toggle {
+  background: #1e293b;
+}
+.emr-format-toggle button {
+  min-height: auto;
+  padding: 4px 10px;
+  font-size: 12px;
+  border: none;
+  background: transparent;
+  color: #475569;
+  border-radius: 4px;
+}
+.emr-format-toggle button.active {
+  background: #ffffff;
+  color: #0f172a;
+  font-weight: 700;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+[data-theme="dark"] .emr-format-toggle button {
+  color: #94a3b8;
+}
+[data-theme="dark"] .emr-format-toggle button.active {
+  background: #334155;
+  color: #f8fafc;
+}
+.emr-payload-box {
+  background: #090d16;
+  border-radius: 6px;
+  padding: 14px;
+  overflow-x: auto;
+  max-height: 380px;
+  border: 1px solid #1e293b;
+}
+.emr-raw-code {
+  margin: 0;
+  font-family: "Consolas", "Courier New", monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #38bdf8;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.emr-action-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.emr-sync-btn {
+  background: #2563eb !important;
+  border-color: #1d4ed8 !important;
+  color: #ffffff !important;
+  font-weight: 600;
+}
+.emr-sync-btn:hover {
+  background: #1d4ed8 !important;
+}
+.emr-sync-btn.success {
+  background: #059669 !important;
+  border-color: #047857 !important;
+}
+
 @media print {
 
   .a4-inline-field {

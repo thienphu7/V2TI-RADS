@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Activity,
   Stethoscope,
@@ -11,6 +11,9 @@ import {
   RefreshCw,
   PanelLeftClose,
   PanelLeftOpen,
+  Moon,
+  Sun,
+  Monitor,
 } from "lucide-react";
 import { useWorkspace } from "./useWorkspace";
 import Workspace from "./Workspace";
@@ -47,6 +50,43 @@ export default function App() {
       return next;
     });
   };
+  const [theme, setTheme] = useState<"light" | "dark">(() => {
+    try {
+      const saved = localStorage.getItem("v2t_theme");
+      if (saved === "dark" || saved === "light") return saved;
+      return "light";
+    } catch {
+      return "light";
+    }
+  });
+  const toggleTheme = () => {
+    setTheme((prev) => {
+      const next = prev === "dark" ? "light" : "dark";
+      try {
+        localStorage.setItem("v2t_theme", next);
+      } catch {}
+      return next;
+    });
+  };
+  const [pacsMode, setPacsMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("v2t_pacs_mode") === "true";
+    } catch {
+      return false;
+    }
+  });
+  const togglePacsMode = () => {
+    setPacsMode((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("v2t_pacs_mode", String(next));
+      } catch {}
+      if (next) {
+        setSidebarCollapsed(true);
+      }
+      return next;
+    });
+  };
   const [scenario, setScenario] = useState("A");
   const [benchmark, setBenchmark] = useState("");
   const [confirmNew, setConfirmNew] = useState(false);
@@ -76,7 +116,7 @@ export default function App() {
         error: "Cần xử lý lỗi",
       }[state.status];
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-theme={theme} data-pacs-mode={pacsMode ? "true" : undefined}>
       <a className="skip-link" href="#main">
         Đến nội dung chính
       </a>
@@ -91,6 +131,24 @@ export default function App() {
           </div>
         </div>
         <div className="topbar-right">
+          <button
+            type="button"
+            className={`topbar-pacs-btn ${pacsMode ? "active" : ""}`}
+            onClick={togglePacsMode}
+            title={pacsMode ? "Tắt chế độ màn hình PACS (về giao diện đầy đủ)" : "Bật chế độ màn hình song song PACS (dải dọc 420px)"}
+          >
+            <Monitor size={17} />
+            <span>{pacsMode ? "PACS Sidecar: BẬT" : "Chế độ PACS"}</span>
+          </button>
+          <button
+            type="button"
+            className="icon-button theme-toggle-btn"
+            onClick={toggleTheme}
+            title={theme === "dark" ? "Chuyển sang giao diện Sáng" : "Chế độ Phòng tối Y tế (Dark Mode)"}
+            aria-label="Đổi giao diện sáng/tối"
+          >
+            {theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}
+          </button>
           <span className="room">Phòng siêu âm 03</span>
           <div className="doctor">
             <span className="avatar">
@@ -223,6 +281,7 @@ export default function App() {
               config={config}
               send={send}
               busy={busy}
+              pacsMode={pacsMode}
             />
           </div>
           {page === "archive" && (
