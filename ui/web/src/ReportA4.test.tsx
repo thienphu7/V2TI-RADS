@@ -170,3 +170,46 @@ it("handles fallback gracefully when archived JSON is empty or missing fields", 
   expect(screen.getByText("PID-FALLBACK")).toBeDefined();
   expect(screen.getByText(/Mô tả siêu âm tự do không qua trích xuất cấu trúc/i)).toBeDefined();
 });
+
+
+it("paginates into multiple A4 sheets when findings exceed 1 page", () => {
+  const multiNoduleSnapshot = {
+    ...mockSnapshot,
+    fields: {
+      ...mockSnapshot.fields,
+      "N2.location": { value: "Thùy phải 1/3 giữa", source: "model", evidence: "" },
+      "N2.size_mm": { value: "11 x 10 x 9", source: "model", evidence: "" },
+      "N2.composition": { value: "Hỗn hợp", source: "model", evidence: "" },
+      "N2.echogenicity": { value: "Đồng âm", source: "model", evidence: "" },
+      "N2.shape": { value: "Rộng hơn cao", source: "model", evidence: "" },
+      "N2.margin": { value: "Đều", source: "model", evidence: "" },
+      "N2.dictated_classification": { value: "TR3", source: "physician", evidence: "" },
+      "N3.location": { value: "Thùy trái 1/3 dưới", source: "model", evidence: "" },
+      "N3.size_mm": { value: "18 x 14 x 16", source: "model", evidence: "" },
+      "N3.composition": { value: "Đặc", source: "model", evidence: "" },
+      "N3.echogenicity": { value: "Giảm âm", source: "model", evidence: "" },
+      "N3.shape": { value: "Song song", source: "model", evidence: "" },
+      "N3.margin": { value: "Không đều", source: "model", evidence: "" },
+      "N3.dictated_classification": { value: "TR4", source: "physician", evidence: "" },
+    },
+    assessments: { N1: "TR5", N2: "TR3", N3: "TR4" },
+  };
+
+  render(<ReportA4 state={multiNoduleSnapshot} />);
+
+  // Should render both Page 1 and Page 2
+  expect(screen.getAllByText(/Trang 1\/2/i).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/Trang 2\/2/i).length).toBeGreaterThan(0);
+
+  // Page 1 has Section I description and continuation notice
+  expect(screen.getByText(/I\. MÔ TẢ HÌNH ẢNH SIÊU ÂM/i)).toBeDefined();
+  expect(screen.getByText(/Tổn thương N1:/i)).toBeDefined();
+  expect(screen.getByText(/Tổn thương N2:/i)).toBeDefined();
+  expect(screen.getByText(/Tổn thương N3:/i)).toBeDefined();
+  expect(screen.getByText(/\*\(Bảng tổng hợp ACR TI-RADS, Kết luận & Chữ ký bác sĩ xem tiếp tại Trang 2\)\*/i)).toBeDefined();
+
+  // Page 2 has continuation title, TI-RADS summary table, Section II and Signatures
+  expect(screen.getByRole("heading", { name: /PHIẾU KẾT QUẢ SIÊU ÂM TUYẾN GIÁP \(TIẾP THEO\)/i })).toBeDefined();
+  expect(screen.getByText(/II\. KẾT LUẬN & KHUYẾN NGHỊ/i)).toBeDefined();
+  expect(screen.getAllByText(/BÁC SĨ SIÊU ÂM/i).length).toBeGreaterThan(0);
+});

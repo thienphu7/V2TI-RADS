@@ -1475,12 +1475,19 @@ td button {
 }
 .a4-container {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
   background: #4a5568;
   padding: 24px 12px;
   border-radius: 6px;
   overflow-x: auto;
   margin-top: 8px;
+}
+.a4-pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
 }
 .a4-sheet {
   width: 210mm;
@@ -1488,13 +1495,68 @@ td button {
   max-width: 100%;
   background: #ffffff;
   color: #1a202c;
-  padding: 18mm 18mm 20mm 18mm;
+  padding: 14mm 16mm 14mm 16mm;
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
   box-sizing: border-box;
   font-family: "Times New Roman", Times, "Liberation Serif", serif;
-  font-size: 13.5px;
-  line-height: 1.45;
+  font-size: 13px;
+  line-height: 1.42;
   position: relative;
+  margin-bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.a4-page-content {
+  flex: 1;
+}
+.a4-page-break-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 6px 0 20px;
+  width: 210mm;
+  max-width: 100%;
+}
+.a4-page-break-indicator span {
+  font-size: 11.5px;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  padding: 4px 14px;
+  border-radius: 12px;
+  letter-spacing: 0.3px;
+}
+.a4-continuation-note {
+  margin-top: 14px;
+  font-style: italic;
+  font-size: 12px;
+  color: #4a5568;
+  text-align: right;
+  border-top: 1px dotted #cbd5e0;
+  padding-top: 6px;
+}
+.a4-header-continued {
+  border-bottom: 1.5px solid #4a5568;
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+}
+.a4-title-continued {
+  margin: 6px 0 10px;
+  text-align: center;
+}
+.a4-title-continued h2 {
+  font-size: 16px;
+  font-weight: 800;
+  color: #1a365d;
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.a4-title-continued p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: #4a5568;
 }
 .a4-header-row {
   display: flex;
@@ -1703,22 +1765,41 @@ td button {
   .archive-detail > .primary {
     display: none !important;
   }
+  .a4-page-break-indicator,
+  .a4-continuation-note {
+    display: none !important;
+  }
   .a4-container {
     background: transparent !important;
     padding: 0 !important;
     margin: 0 !important;
     overflow: visible !important;
+    display: block !important;
+  }
+  .a4-pages {
+    display: block !important;
   }
   .a4-sheet {
     box-shadow: none !important;
     border: none !important;
-    padding: 0 !important;
-    width: 100% !important;
-    min-height: auto !important;
+    padding: 14mm 16mm 14mm 16mm !important;
+    width: 210mm !important;
+    height: 297mm !important;
+    min-height: 297mm !important;
+    max-height: 297mm !important;
     margin: 0 !important;
+    page-break-after: always !important;
+    break-after: page !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    box-sizing: border-box !important;
+  }
+  .a4-sheet:last-of-type {
+    page-break-after: auto !important;
+    break-after: auto !important;
   }
   @page {
     size: A4 portrait;
-    margin: 15mm 15mm 15mm 15mm;
+    margin: 0;
   }
 }
