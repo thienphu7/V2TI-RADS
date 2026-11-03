@@ -2539,12 +2539,49 @@ td button {
   border-color: #334155;
   color: #f1f5f9;
 }
+[data-theme="dark"] input,
+[data-theme="dark"] textarea,
+[data-theme="dark"] select,
 [data-theme="dark"] .field input,
 [data-theme="dark"] .field textarea,
-[data-theme="dark"] select {
-  background: #0f172a;
-  border-color: #334155;
-  color: #f1f5f9;
+[data-theme="dark"] .search-field input,
+[data-theme="dark"] .editor > select {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+  color: #f1f5f9 !important;
+}
+[data-theme="dark"] input::placeholder,
+[data-theme="dark"] textarea::placeholder {
+  color: #64748b !important;
+}
+[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.85);
+  cursor: pointer;
+}
+[data-theme="dark"] label {
+  color: #cbd5e1 !important;
+}
+[data-theme="dark"] summary {
+  color: #f8fafc !important;
+}
+[data-theme="dark"] .section-details {
+  border-top-color: #334155 !important;
+}
+[data-theme="dark"] .patient-avatar {
+  background: #334155 !important;
+  color: #93c5fd !important;
+}
+[data-theme="dark"] .assessment {
+  background: #0f172a !important;
+  border: 1px solid #334155 !important;
+  color: #94a3b8 !important;
+  border-radius: 6px;
+}
+[data-theme="dark"] .assessment span {
+  color: #94a3b8 !important;
+}
+[data-theme="dark"] .assessment strong {
+  color: #38bdf8 !important;
 }
 [data-theme="dark"] button {
   background: #1e293b;
@@ -2592,6 +2629,32 @@ td button {
   background: #1e3a8a;
   border-color: #3b82f6;
   color: #bfdbfe;
+}
+[data-theme="dark"] .acr-chip-summary.empty {
+  background: #2e210b !important;
+  border-color: #78350f !important;
+  color: #fde68a !important;
+}
+[data-theme="dark"] .acr-chip-summary.empty:hover {
+  background: #451a03 !important;
+  border-color: #b45309 !important;
+}
+[data-theme="dark"] .acr-chip-summary.empty .summary-edit-hint {
+  color: #fde68a !important;
+}
+[data-theme="dark"] .acr-chip-summary.custom {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+  color: #f1f5f9 !important;
+}
+[data-theme="dark"] .acr-chip-cancel-btn {
+  background: #1e293b !important;
+  border-color: #475569 !important;
+  color: #cbd5e1 !important;
+}
+[data-theme="dark"] .acr-chip-cancel-btn:hover {
+  background: #334155 !important;
+  color: #ffffff !important;
 }
 [data-theme="dark"] .foot-pedal-bar {
   background: #0f172a;
@@ -3018,40 +3081,9 @@ td button {
   color: #1a202c !important;
   box-shadow: 0 4px 28px rgba(0, 0, 0, 0.75) !important;
 }
-[data-theme="dark"] .a4-sheet h1,
-[data-theme="dark"] .a4-sheet h2,
-[data-theme="dark"] .a4-sheet h3,
-[data-theme="dark"] .a4-sheet h4,
-[data-theme="dark"] .a4-sheet p,
-[data-theme="dark"] .a4-sheet span,
-[data-theme="dark"] .a4-sheet strong,
-[data-theme="dark"] .a4-sheet label,
-[data-theme="dark"] .a4-sheet td,
-[data-theme="dark"] .a4-sheet th,
-[data-theme="dark"] .a4-sheet em,
-[data-theme="dark"] .a4-sheet small,
-[data-theme="dark"] .a4-sheet .a4-hospital-name,
-[data-theme="dark"] .a4-sheet .a4-hospital-sub,
-[data-theme="dark"] .a4-sheet .a4-report-title,
-[data-theme="dark"] .a4-sheet .a4-section-heading,
-[data-theme="dark"] .a4-sheet .a4-doctor-signature,
-[data-theme="dark"] .archive .a4-sheet h1,
-[data-theme="dark"] .archive .a4-sheet h2,
-[data-theme="dark"] .archive .a4-sheet h3,
-[data-theme="dark"] .archive .a4-sheet h4,
-[data-theme="dark"] .archive .a4-sheet p,
-[data-theme="dark"] .archive .a4-sheet span,
-[data-theme="dark"] .archive .a4-sheet strong,
-[data-theme="dark"] .archive .a4-sheet label,
-[data-theme="dark"] .archive .a4-sheet td,
-[data-theme="dark"] .archive .a4-sheet th,
-[data-theme="dark"] .archive .a4-sheet em,
-[data-theme="dark"] .archive .a4-sheet small,
-[data-theme="dark"] .archive .a4-sheet .a4-hospital-name,
-[data-theme="dark"] .archive .a4-sheet .a4-hospital-sub,
-[data-theme="dark"] .archive .a4-sheet .a4-report-title,
-[data-theme="dark"] .archive .a4-sheet .a4-section-heading,
-[data-theme="dark"] .archive .a4-sheet .a4-doctor-signature {
+[data-theme="dark"] .a4-sheet *,
+[data-theme="dark"] .archive .a4-sheet *,
+[data-theme="dark"] .archive-detail .a4-sheet * {
   color: #1a202c !important;
 }
 [data-theme="dark"] .a4-sheet table,
@@ -3103,6 +3135,24 @@ td button {
 [data-theme="dark"] .a4-sheet .a4-table tr:hover td,
 [data-theme="dark"] .archive .a4-sheet .a4-table tr:hover td {
   background: #ffffff !important;
+  color: #1a202c !important;
+}
+[data-theme="dark"] .a4-sheet .a4-conclusion-box,
+[data-theme="dark"] .archive .a4-sheet .a4-conclusion-box {
+  background: #f7fafc !important;
+  border: 1px solid #cbd5e0 !important;
+  border-left: 3px solid #2b6cb0 !important;
+  color: #1a202c !important;
+}
+[data-theme="dark"] .a4-sheet .a4-raw-preview,
+[data-theme="dark"] .archive .a4-sheet .a4-raw-preview {
+  background: #f8fafc !important;
+  border: 1px dashed #cbd5e0 !important;
+}
+[data-theme="dark"] .a4-sheet .a4-raw-text,
+[data-theme="dark"] .archive .a4-sheet .a4-raw-text,
+[data-theme="dark"] .a4-sheet pre,
+[data-theme="dark"] .archive .a4-sheet pre {
   color: #1a202c !important;
 }
 [data-theme="dark"] .a4-sheet .a4-inline-field:hover,
