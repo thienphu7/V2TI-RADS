@@ -105,7 +105,7 @@ export default function Archive() {
       <div className="page-heading">
         <div>
           <span className="eyebrow">KHO BÁO CÁO</span>
-          <h1>Báo cáo đã hoàn thành</h1>
+          <h1>Lưu trữ</h1>
         </div>
         <button
           onClick={() =>

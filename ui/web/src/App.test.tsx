@@ -87,7 +87,7 @@ it("renders collapsible sidebar and allows toggling and switching pages", async 
   expect(sidebar).toBeDefined();
 
   const workspaceBtn = screen.getByTitle(/Đang thăm khám/i);
-  const archiveBtn = screen.getByTitle(/Báo cáo đã hoàn thành/i);
+  const archiveBtn = screen.getByTitle(/Lưu trữ/i);
   expect(workspaceBtn).toBeDefined();
   expect(archiveBtn).toBeDefined();
 

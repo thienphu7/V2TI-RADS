@@ -139,10 +139,10 @@ export default function App() {
               className={`sidebar-nav-item ${page === "archive" ? "active" : ""}`}
               aria-current={page === "archive" ? "page" : undefined}
               onClick={() => void switchPage("archive")}
-              title="Báo cáo đã hoàn thành (Kho lưu trữ)"
+              title="Lưu trữ"
             >
               <FolderCheck size={20} />
-              {!sidebarCollapsed && <span className="nav-label">Báo cáo đã hoàn thành</span>}
+              {!sidebarCollapsed && <span className="nav-label">Lưu trữ</span>}
             </button>
           </nav>
           <div className="sidebar-footer">
