@@ -102,12 +102,6 @@ export default function Field({
           </>
         ) : null}
       </div>
-      {evidence && (
-        <details className="evidence">
-          <summary>Bằng chứng lời đọc</summary>
-          <p>{evidence}</p>
-        </details>
-      )}
     </div>
   );
 }

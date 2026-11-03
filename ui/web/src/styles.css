@@ -814,26 +814,68 @@ details[open] > summary > svg {
   margin-left: 3px;
 }
 .waveform {
-  height: 80px;
+  height: 68px;
   display: flex;
   gap: 4px;
   align-items: center;
   justify-content: center;
-  background: #f2f5fc;
-  margin-top: 16px;
-  padding: 0 12px;
+  background: #f1f5f9;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  margin-top: 14px;
+  margin-bottom: 10px;
+  padding: 0 16px;
   overflow: hidden;
+  transition: background 0.25s, border-color 0.25s;
+}
+.waveform.active {
+  background: #f0f6ff;
+  border-color: #bfdbfe;
 }
 .waveform i {
   width: 4px;
-  background: #557bd0;
-  border-radius: 2px;
-  animation: wave 0.8s infinite alternate ease-in-out;
+  background: #94a3b8;
+  border-radius: 3px;
+  min-height: 4px;
+  transform-origin: center;
+  transition: height 0.3s ease, background 0.25s ease;
 }
-@keyframes wave {
-  to {
-    transform: scaleY(0.25);
-    opacity: 0.5;
+.waveform.active i {
+  background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+  animation: waveActive var(--wave-dur, 0.65s) infinite ease-in-out alternate;
+  box-shadow: 0 0 6px rgba(59, 130, 246, 0.3);
+}
+.waveform.paused i {
+  background: #f59e0b;
+  height: 14px !important;
+}
+.waveform.idle i {
+  height: 8px !important;
+  background: #cbd5e1;
+  animation: waveIdle 2.5s infinite ease-in-out;
+}
+@keyframes waveActive {
+  0% {
+    transform: scaleY(0.18);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scaleY(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleY(0.38);
+    opacity: 0.7;
+  }
+}
+@keyframes waveIdle {
+  0%, 100% {
+    transform: scaleY(0.7);
+    opacity: 0.4;
+  }
+  50% {
+    transform: scaleY(1.25);
+    opacity: 0.75;
   }
 }
 .count {

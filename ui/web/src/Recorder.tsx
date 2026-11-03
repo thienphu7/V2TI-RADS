@@ -7,7 +7,7 @@ const labels: Record<string, string> = {
   recording: "Đang ghi nhận lời đọc",
   paused: "Đã tạm dừng",
   stopped: "Đã kết thúc ghi âm",
-  finished: "Đã ghi nhận toàn bộ lời đọc",
+  finished: "",
   error: "Ghi âm đang gián đoạn",
 };
 
@@ -147,25 +147,43 @@ export default function Recorder({
           {String(Math.floor(elapsed / 1000) % 60).padStart(2, "0")}
         </span>
       </div>
-      {recording && (
-        <div className="waveform" role="img" aria-label="Sóng âm mô phỏng">
-          {Array.from({ length: 52 }, (_, i) => (
+      <div
+        className={`waveform ${recording ? "active" : state.status === "paused" ? "paused" : "idle"}`}
+        role="img"
+        aria-label={recording ? "Sóng âm đang ghi nhận" : "Sóng âm sẵn sàng"}
+      >
+        {Array.from({ length: 48 }, (_, i) => {
+          const dist = Math.abs(i - 23.5) / 23.5;
+          const curve = Math.cos(dist * (Math.PI / 2.2));
+          const baseHeight = Math.max(16, Math.round(curve * ((i * 29) % 55 + 40)));
+          const duration = (0.42 + ((i * 17) % 40) / 100).toFixed(2);
+          const delay = (((i * 11) % 35) / -35).toFixed(2);
+          return (
             <i
               key={i}
-              style={{
-                height: `${14 + ((i * 37) % 57)}%`,
-                animationDelay: `${(i % 9) * -0.13}s`,
-              }}
+              style={
+                {
+                  "--base-h": `${baseHeight}%`,
+                  "--wave-dur": `${duration}s`,
+                  height: recording ? `${baseHeight}%` : undefined,
+                  animationDelay: `${delay}s`,
+                  animationDuration: `${duration}s`,
+                } as React.CSSProperties
+              }
             />
-          ))}
-        </div>
-      )}
-      <div className="record-status" role="status">
-        <span className={`dot ${recording ? "live" : ""}`} />
-        {networkPaused
-          ? "Tạm dừng do mất kết nối · Bấm Tiếp tục để thử lại"
-          : labels[state.status]}
+          );
+        })}
       </div>
+      {networkPaused ? (
+        <div className="record-status" role="status">
+          <span className="dot" /> Tạm dừng do mất kết nối · Bấm Tiếp tục để thử lại
+        </div>
+      ) : labels[state.status] ? (
+        <div className="record-status" role="status">
+          <span className={`dot ${recording ? "live" : ""}`} />
+          {labels[state.status]}
+        </div>
+      ) : null}
       <div className="transcript-heading">
         <h3>Lời đọc đang ghi nhận</h3>
         <span>
