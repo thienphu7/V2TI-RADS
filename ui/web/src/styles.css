@@ -2610,11 +2610,444 @@ td button {
 [data-theme="dark"] .compare-card {
   background: #0f172a;
   border-color: #334155;
+  color: #f1f5f9;
 }
 [data-theme="dark"] .check-item-pending {
-  background: #0f172a;
-  border-color: #334155;
-  color: #f1f5f9;
+  background: #0f172a !important;
+  border-color: #334155 !important;
+  color: #f1f5f9 !important;
+}
+[data-theme="dark"] .check-item-pending:hover,
+[data-theme="dark"] .check-item-pending:focus-visible {
+  background: #1e293b !important;
+  border-color: #60a5fa !important;
+}
+[data-theme="dark"] .check-item-left span:last-child {
+  color: #f1f5f9 !important;
+}
+[data-theme="dark"] .check-grid li {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+  color: #f1f5f9 !important;
+}
+[data-theme="dark"] .pending-action-hint {
+  background: #451a03 !important;
+  border-color: #92400e !important;
+  color: #fde68a !important;
+}
+[data-theme="dark"] .checklist-ghost-btn,
+[data-theme="dark"] .checklist-ack-btn {
+  background: #1e293b !important;
+  border-color: #475569 !important;
+  color: #cbd5e1 !important;
+}
+[data-theme="dark"] .checklist-ghost-btn:hover,
+[data-theme="dark"] .checklist-ack-btn:hover {
+  background: #334155 !important;
+  color: #f8fafc !important;
+  border-color: #64748b !important;
+}
+[data-theme="dark"] .checklist-ack-banner {
+  background: #0d2818 !important;
+  border-color: #166534 !important;
+}
+[data-theme="dark"] .checklist-ack-content {
+  color: #86efac !important;
+}
+[data-theme="dark"] .checklist-ack-content strong {
+  color: #bbf7d0 !important;
+}
+[data-theme="dark"] .checklist-ack-content p {
+  color: #86efac !important;
+}
+[data-theme="dark"] .checklist-reopen-btn {
+  background: #14532d !important;
+  border-color: #16a34a !important;
+  color: #bbf7d0 !important;
+}
+[data-theme="dark"] .checklist-reopen-btn:hover {
+  background: #166534 !important;
+  color: #ffffff !important;
+}
+[data-theme="dark"] .count {
+  background: #2e210b !important;
+  color: #fef08a !important;
+  border: 1px solid #78350f !important;
+}
+
+/* Clinical Safety & Conflict Boxes */
+[data-theme="dark"] .checks.has-conflicts {
+  background: #1e293b !important;
+  border-color: #ea580c !important;
+}
+[data-theme="dark"] .checks.clean {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+}
+[data-theme="dark"] .conflict-alert-card {
+  background: #2d1215 !important;
+  border-color: #881337 !important;
+  color: #fecdd3 !important;
+}
+[data-theme="dark"] .conflict-alert-header {
+  color: #fda4af !important;
+}
+[data-theme="dark"] .conflict-list {
+  color: #fecdd3 !important;
+}
+[data-theme="dark"] .conflict-list li {
+  color: #fecdd3 !important;
+}
+[data-theme="dark"] .recheck-action-btn {
+  background: #4c1d24 !important;
+  border-color: #9f1239 !important;
+  color: #ffe4e6 !important;
+}
+[data-theme="dark"] .recheck-action-btn:hover {
+  background: #881337 !important;
+  border-color: #f43f5e !important;
+  color: #ffffff !important;
+}
+[data-theme="dark"] .checks-clean-card {
+  background: #0d2818 !important;
+  border-color: #166534 !important;
+  color: #86efac !important;
+}
+
+/* AI Proposals */
+[data-theme="dark"] .proposal {
+  background: #2e210b !important;
+  border-color: #78350f !important;
+  color: #fef3c7 !important;
+}
+[data-theme="dark"] .proposal strong {
+  color: #fef3c7 !important;
+}
+[data-theme="dark"] .proposal-badge {
+  background: #451a03 !important;
+  border-color: #92400e !important;
+  color: #fde68a !important;
+}
+[data-theme="dark"] .proposal-diff {
+  color: #f1f5f9 !important;
+}
+[data-theme="dark"] .diff-old {
+  color: #94a3b8 !important;
+}
+[data-theme="dark"] .diff-new {
+  color: #34d399 !important;
+}
+[data-theme="dark"] .proposal blockquote {
+  background: #1e293b !important;
+  border-left-color: #f59e0b !important;
+  color: #cbd5e1 !important;
+}
+
+/* Diagnosis Comparison */
+[data-theme="dark"] .compare-card.mismatch {
+  background: #2a1708 !important;
+  border-color: #9a3412 !important;
+}
+[data-theme="dark"] .compare-card-header strong {
+  color: #f1f5f9 !important;
+}
+[data-theme="dark"] .mismatch-pill {
+  background: #431407 !important;
+  border-color: #c2410c !important;
+  color: #fed7aa !important;
+}
+[data-theme="dark"] .compare-val.doc {
+  color: #60a5fa !important;
+}
+[data-theme="dark"] .compare-val.sys {
+  color: #f8fafc !important;
+}
+[data-theme="dark"] .compare-row span:first-child {
+  color: #94a3b8 !important;
+}
+[data-theme="dark"] .compare-diagnosis-section h4 {
+  color: #f1f5f9 !important;
+}
+
+/* Nodule Features Grid */
+[data-theme="dark"] .features .field,
+[data-theme="dark"] .features .field:nth-child(odd),
+[data-theme="dark"] .features .field:nth-child(4n + 1),
+[data-theme="dark"] .features .field:nth-child(4n + 2),
+[data-theme="dark"] .features .field:nth-child(even) {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+  color: #f1f5f9 !important;
+}
+[data-theme="dark"] .field label {
+  color: #cbd5e1 !important;
+}
+[data-theme="dark"] .nodule-heading {
+  border-bottom-color: #334155;
+}
+[data-theme="dark"] .nodule-heading h3 {
+  color: #f8fafc;
+}
+
+/* Alerts */
+[data-theme="dark"] .alert.warning {
+  background: #2e210b !important;
+  border-color: #b45309 !important;
+  color: #fef3c7 !important;
+}
+[data-theme="dark"] .alert.error {
+  background: #3b1219 !important;
+  border-color: #991b1b !important;
+  color: #fecdd3 !important;
+}
+[data-theme="dark"] .alert.success {
+  background: #0d2818 !important;
+  border-color: #166534 !important;
+  color: #86efac !important;
+}
+[data-theme="dark"] .alert.info {
+  background: #172554 !important;
+  border-color: #1d4ed8 !important;
+  color: #bfdbfe !important;
+}
+
+/* Pills & Icons */
+[data-theme="dark"] .subtle {
+  background: #1e293b !important;
+  color: #94a3b8 !important;
+}
+[data-theme="dark"] .blue-pill {
+  background: #172554 !important;
+  color: #93c5fd !important;
+}
+[data-theme="dark"] .success-pill {
+  background: #0d2818 !important;
+  color: #86efac !important;
+}
+[data-theme="dark"] .error-pill {
+  background: #3b1219 !important;
+  color: #fca5a5 !important;
+}
+[data-theme="dark"] .heading-icon {
+  background: #1e293b !important;
+  color: #60a5fa !important;
+}
+[data-theme="dark"] .heading-icon.amber {
+  background: #2e210b !important;
+  color: #f59e0b !important;
+}
+[data-theme="dark"] .heading-icon.danger {
+  background: #3b1219 !important;
+  color: #f87171 !important;
+}
+[data-theme="dark"] .heading-icon.blue {
+  background: #172554 !important;
+  color: #60a5fa !important;
+}
+
+/* Transcript & Waveform */
+[data-theme="dark"] .transcript {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+  color: #f1f5f9 !important;
+}
+[data-theme="dark"] .empty-text {
+  color: #64748b !important;
+}
+[data-theme="dark"] .partial {
+  color: #93c5fd !important;
+}
+[data-theme="dark"] .waveform {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+}
+[data-theme="dark"] .waveform.active {
+  background: #172554 !important;
+  border-color: #2563eb !important;
+}
+
+/* Archive Table & Details */
+[data-theme="dark"] table th {
+  background: #1e293b !important;
+  color: #94a3b8 !important;
+  border-bottom-color: #334155 !important;
+}
+[data-theme="dark"] table td {
+  border-bottom-color: #334155 !important;
+  color: #f1f5f9 !important;
+}
+[data-theme="dark"] table tr:hover td {
+  background: #1e293b !important;
+}
+[data-theme="dark"] .table-pdf-btn {
+  background: #1e293b !important;
+  border-color: #475569 !important;
+  color: #cbd5e1 !important;
+}
+[data-theme="dark"] .table-pdf-btn:hover {
+  background: #334155 !important;
+  color: #f8fafc !important;
+  border-color: #64748b !important;
+}
+[data-theme="dark"] .date-text {
+  color: #cbd5e1 !important;
+}
+[data-theme="dark"] .case-id-badge {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+  color: #93c5fd !important;
+}
+[data-theme="dark"] .nodule-count-tag {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+  color: #cbd5e1 !important;
+}
+[data-theme="dark"] .tirads-badge.tr1,
+[data-theme="dark"] .tirads-badge.tr2 {
+  background: #0d2818 !important;
+  border-color: #166534 !important;
+  color: #86efac !important;
+}
+[data-theme="dark"] .tirads-badge.tr3 {
+  background: #2e210b !important;
+  border-color: #78350f !important;
+  color: #fef08a !important;
+}
+[data-theme="dark"] .tirads-badge.tr4 {
+  background: #2a1708 !important;
+  border-color: #9a3412 !important;
+  color: #fed7aa !important;
+}
+[data-theme="dark"] .tirads-badge.tr5 {
+  background: #3b1219 !important;
+  border-color: #991b1b !important;
+  color: #fca5a5 !important;
+}
+[data-theme="dark"] .tirads-badge.unknown {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+  color: #94a3b8 !important;
+}
+[data-theme="dark"] .archive-detail-header h3 {
+  color: #f8fafc !important;
+}
+[data-theme="dark"] .archive-close-btn {
+  background: #1e293b !important;
+  border-color: #475569 !important;
+  color: #cbd5e1 !important;
+}
+[data-theme="dark"] .archive-close-btn:hover {
+  background: #334155 !important;
+  color: #f8fafc !important;
+}
+[data-theme="dark"] .tools-drawer {
+  background: #0f172a !important;
+  color: #f1f5f9 !important;
+}
+[data-theme="dark"] .dialog {
+  background: #1e293b !important;
+  border: 1px solid #334155 !important;
+  color: #f1f5f9 !important;
+}
+[data-theme="dark"] .metric {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+}
+[data-theme="dark"] .metric span {
+  color: #94a3b8 !important;
+}
+[data-theme="dark"] .metric strong {
+  color: #f8fafc !important;
+}
+[data-theme="dark"] .patient-meta strong {
+  color: #f8fafc !important;
+}
+[data-theme="dark"] .patient-meta span {
+  color: #cbd5e1 !important;
+}
+[data-theme="dark"] .section-heading h2 {
+  color: #f8fafc !important;
+}
+[data-theme="dark"] .section-subtitle {
+  color: #94a3b8 !important;
+}
+[data-theme="dark"] .danger-button {
+  background: #7f1d1d !important;
+  border-color: #991b1b !important;
+  color: #fee2e2 !important;
+}
+[data-theme="dark"] .danger-button:hover {
+  background: #991b1b !important;
+}
+
+/* =========================================================
+   ISOLATED A4 SHEET PAPER PROTECTION (PHYSICAL WHITE PAPER)
+   Must maintain medical black ink on real white paper
+========================================================= */
+[data-theme="dark"] .a4-sheet {
+  background: #ffffff !important;
+  color: #1a202c !important;
+  box-shadow: 0 4px 28px rgba(0, 0, 0, 0.75) !important;
+}
+[data-theme="dark"] .a4-sheet h1,
+[data-theme="dark"] .a4-sheet h2,
+[data-theme="dark"] .a4-sheet h3,
+[data-theme="dark"] .a4-sheet h4,
+[data-theme="dark"] .a4-sheet p,
+[data-theme="dark"] .a4-sheet span,
+[data-theme="dark"] .a4-sheet strong,
+[data-theme="dark"] .a4-sheet label,
+[data-theme="dark"] .a4-sheet td,
+[data-theme="dark"] .a4-sheet th,
+[data-theme="dark"] .a4-sheet em,
+[data-theme="dark"] .a4-sheet small,
+[data-theme="dark"] .a4-sheet .a4-hospital-name,
+[data-theme="dark"] .a4-sheet .a4-hospital-sub,
+[data-theme="dark"] .a4-sheet .a4-report-title,
+[data-theme="dark"] .a4-sheet .a4-section-heading,
+[data-theme="dark"] .a4-sheet .a4-doctor-signature {
+  color: #1a202c !important;
+}
+[data-theme="dark"] .a4-patient-table {
+  background: #f8fafc !important;
+  border-color: #cbd5e0 !important;
+}
+[data-theme="dark"] .a4-patient-table td {
+  color: #2d3748 !important;
+  border-color: #e2e8f0 !important;
+}
+[data-theme="dark"] .a4-table {
+  background: #ffffff !important;
+}
+[data-theme="dark"] .a4-table th {
+  background: #edf2f7 !important;
+  color: #1a202c !important;
+  border-color: #718096 !important;
+}
+[data-theme="dark"] .a4-table td {
+  background: #ffffff !important;
+  color: #1a202c !important;
+  border-color: #718096 !important;
+}
+[data-theme="dark"] .a4-missing-tag {
+  background: #fffbeb !important;
+  color: #b45309 !important;
+  border-color: #d97706 !important;
+}
+[data-theme="dark"] .a4-inline-editor {
+  background: #ffffff !important;
+  border-color: #2b6cb0 !important;
+  color: #1a202c !important;
+}
+[data-theme="dark"] .a4-inline-input,
+[data-theme="dark"] .a4-inline-textarea {
+  background: #ffffff !important;
+  color: #1a202c !important;
+  border-color: #cbd5e0 !important;
+}
+[data-theme="dark"] .a4-page-break-indicator {
+  border-top-color: #475569 !important;
+  color: #94a3b8 !important;
 }
 
 /* EMR Orion Health Connector Tabs & Preview */
