@@ -7,9 +7,11 @@ import {
   Save,
   ListChecks,
   ChevronDown,
+  Printer,
 } from "lucide-react";
 import Field from "./Field";
 import Recorder from "./Recorder";
+import ReportA4 from "./ReportA4";
 import { download } from "./api";
 import type { Config, Send, Snapshot } from "./types";
 import { useEdits } from "./edits";
@@ -27,7 +29,7 @@ export default function Workspace({
 }) {
   const [selected, setSelected] = useState("N1");
   const [preview, setPreview] = useState(false);
-  const [format, setFormat] = useState("text");
+  const [format, setFormat] = useState<"a4" | "text" | "json">("a4");
   const edits = useEdits();
   const checkedSend: Send = async (command) =>
     (await edits.flush()) ? send(command) : null;
@@ -198,21 +200,44 @@ export default function Workspace({
             </div>
             {preview && (
               <div className="preview">
-                <div className="segmented">
-                  <button
-                    aria-pressed={format === "text"}
-                    onClick={() => setFormat("text")}
-                  >
-                    Báo cáo
-                  </button>
-                  <button
-                    aria-pressed={format === "json"}
-                    onClick={() => setFormat("json")}
-                  >
-                    Dữ liệu JSON
-                  </button>
+                <div className="preview-toolbar">
+                  <div className="segmented">
+                    <button
+                      aria-pressed={format === "a4"}
+                      onClick={() => setFormat("a4")}
+                    >
+                      <FileText size={16} /> Phiếu A4 (Template Chuẩn)
+                    </button>
+                    <button
+                      aria-pressed={format === "text"}
+                      onClick={() => setFormat("text")}
+                    >
+                      Văn bản TXT
+                    </button>
+                    <button
+                      aria-pressed={format === "json"}
+                      onClick={() => setFormat("json")}
+                    >
+                      Dữ liệu JSON
+                    </button>
+                  </div>
+                  {format === "a4" && (
+                    <button
+                      className="print-btn"
+                      onClick={() => window.print()}
+                      title="In phiếu A4 hoặc lưu thành PDF"
+                    >
+                      <Printer size={16} /> In phiếu A4 (Print / PDF)
+                    </button>
+                  )}
                 </div>
-                <pre>{format === "text" ? state.text : state.json}</pre>
+                {format === "a4" ? (
+                  <div className="a4-container">
+                    <ReportA4 state={state} config={config} />
+                  </div>
+                ) : (
+                  <pre>{format === "text" ? state.text : state.json}</pre>
+                )}
               </div>
             )}
             <div className="completion-row">

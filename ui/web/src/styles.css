@@ -1379,3 +1379,265 @@ td button {
 .drawer-dialog .tools-drawer {
   height: 100%;
 }
+
+
+/* ==========================================================================
+   A4 Report Preview Styles (Template_Sieu_Am_Tuyen_Giap)
+   ========================================================================== */
+.preview-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.print-btn {
+  background: #2b6cb0;
+  border-color: #2b6cb0;
+  color: #fff;
+  font-size: 14px;
+  padding: 8px 14px;
+  min-height: 40px;
+}
+.print-btn:hover {
+  background: #2c5282;
+  border-color: #2c5282;
+}
+.a4-container {
+  display: flex;
+  justify-content: center;
+  background: #4a5568;
+  padding: 24px 12px;
+  border-radius: 6px;
+  overflow-x: auto;
+  margin-top: 8px;
+}
+.a4-sheet {
+  width: 210mm;
+  min-height: 297mm;
+  max-width: 100%;
+  background: #ffffff;
+  color: #1a202c;
+  padding: 18mm 18mm 20mm 18mm;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+  box-sizing: border-box;
+  font-family: "Times New Roman", Times, "Liberation Serif", serif;
+  font-size: 13.5px;
+  line-height: 1.45;
+  position: relative;
+}
+.a4-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  border-bottom: 2px solid #2d3748;
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+}
+.a4-clinic-info h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #1a202c;
+  letter-spacing: 0.3px;
+}
+.a4-clinic-info p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #4a5568;
+}
+.a4-doc-meta {
+  text-align: right;
+  font-size: 12px;
+  color: #2d3748;
+}
+.a4-doc-meta p {
+  margin: 2px 0;
+}
+.a4-title {
+  text-align: center;
+  margin: 10px 0 14px;
+}
+.a4-title h1 {
+  font-size: 19px;
+  font-weight: 800;
+  color: #1a365d;
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+.a4-title p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  font-style: italic;
+  color: #4a5568;
+}
+.a4-patient-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 12px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e0;
+}
+.a4-patient-table td {
+  padding: 6px 10px;
+  font-size: 13px;
+  border: 1px solid #e2e8f0;
+  color: #2d3748;
+}
+.a4-section-heading {
+  font-size: 13.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #1a365d;
+  border-bottom: 1px solid #cbd5e0;
+  padding-bottom: 2px;
+  margin: 12px 0 6px;
+}
+.a4-content-block {
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.a4-content-block p {
+  margin: 2px 0;
+}
+.a4-content-block ul {
+  margin: 3px 0 5px 20px;
+  padding: 0;
+}
+.a4-content-block li {
+  margin-bottom: 2px;
+}
+.tirads-tag {
+  background: #ebf8ff;
+  color: #2b6cb0;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid #bee3f8;
+  font-size: 12px;
+}
+.a4-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+  font-size: 12px;
+}
+.a4-table th,
+.a4-table td {
+  border: 1px solid #718096;
+  padding: 5px 6px;
+  text-align: center;
+}
+.a4-table th {
+  background: #edf2f7;
+  font-weight: 700;
+}
+.a4-conclusion-box {
+  background: #f7fafc;
+  border-left: 3px solid #2b6cb0;
+  border-top: 1px solid #e2e8f0;
+  border-right: 1px solid #e2e8f0;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 8px 12px;
+  margin: 8px 0;
+  font-size: 13px;
+}
+.a4-conclusion-box p {
+  margin: 3px 0;
+}
+.a4-signature-row {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 20px;
+  page-break-inside: avoid;
+}
+.a4-signature-box {
+  text-align: center;
+  min-width: 200px;
+}
+.a4-signature-box .date-line {
+  font-style: italic;
+  font-size: 12px;
+  margin-bottom: 3px;
+}
+.a4-signature-box .role-title {
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 12.5px;
+}
+.a4-signature-box .sign-space {
+  height: 50px;
+}
+.a4-signature-box .signer-name {
+  font-weight: 700;
+  font-size: 13.5px;
+}
+.a4-footer-stamp {
+  margin-top: 16px;
+  border-top: 1px dashed #cbd5e0;
+  padding-top: 4px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: #718096;
+  font-style: italic;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+  }
+  .app-shell > header,
+  .app-sidebar,
+  .page-heading,
+  .patient-strip,
+  .editor,
+  .listening-column,
+  .export-panel > .section-heading,
+  .export-panel > .alert,
+  .export-panel > .action-row,
+  .preview-toolbar,
+  .completion-row,
+  .skip-link {
+    display: none !important;
+  }
+  .app-body {
+    display: block !important;
+  }
+  .main-shell {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+  }
+  .workspace-grid {
+    display: block !important;
+  }
+  .editor-column {
+    display: block !important;
+  }
+  .export-panel {
+    border: none !important;
+    padding: 0 !important;
+    background: transparent !important;
+  }
+  .a4-container {
+    background: transparent !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+  }
+  .a4-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    width: 100% !important;
+    min-height: auto !important;
+    margin: 0 !important;
+  }
+  @page {
+    size: A4 portrait;
+    margin: 15mm 15mm 15mm 15mm;
+  }
+}
