@@ -1,17 +1,109 @@
-import type { Snapshot, Config } from "./types";
+import type { Snapshot, Config, Archived } from "./types";
 
-interface ReportA4Props {
-  state: Snapshot;
+export interface ReportData {
+  case_id: string;
+  revision?: number | string;
+  pid?: string;
+  patient?: string;
+  physician?: string;
+  dateStr?: string;
+  fields?: Record<string, { value: string | null } | undefined>;
+  assessments?: Record<string, string | null | undefined>;
+  text?: string;
+}
+
+export function parseArchivedReport(item: Archived): ReportData {
+  let fields: Record<string, { value: string | null }> = {};
+  let assessments: Record<string, string | null> = {};
+  let pid = item.pid;
+  try {
+    if (item.json) {
+      const parsed = JSON.parse(item.json);
+      if (parsed && typeof parsed === "object") {
+        if (parsed.fields && typeof parsed.fields === "object") {
+          fields = parsed.fields;
+        }
+        if (
+          parsed.simulated_assessments &&
+          typeof parsed.simulated_assessments === "object"
+        ) {
+          assessments = parsed.simulated_assessments;
+        } else if (
+          parsed.assessments &&
+          typeof parsed.assessments === "object"
+        ) {
+          assessments = parsed.assessments;
+        }
+        if (!pid && parsed.patient_pid) {
+          pid = parsed.patient_pid;
+        }
+      }
+    }
+  } catch {
+    // Keep empty if unparseable
+  }
+
+  let dateStr = "";
+  if (item.created_at) {
+    try {
+      const d = new Date(item.created_at);
+      if (!isNaN(d.getTime())) {
+        dateStr = `Ngày ${String(d.getDate()).padStart(2, "0")} tháng ${String(
+          d.getMonth() + 1,
+        ).padStart(2, "0")} năm ${d.getFullYear()}`;
+      }
+    } catch {
+      // Fallback
+    }
+  }
+
+  return {
+    case_id: item.case_id,
+    revision: item.revision,
+    pid: pid || item.pid,
+    patient: item.patient,
+    physician: item.physician,
+    fields,
+    assessments,
+    text: item.text,
+    dateStr,
+  };
+}
+
+export interface ReportA4Props {
+  state?: Snapshot;
+  data?: ReportData;
   config?: Config;
 }
 
-export default function ReportA4({ state, config }: ReportA4Props) {
-  const getVal = (path: string) => state.fields[path]?.value || "";
+export default function ReportA4({ state, data, config }: ReportA4Props) {
+  const reportData: ReportData = state
+    ? {
+        case_id: state.case_id,
+        revision: state.revision,
+        pid: state.pid,
+        patient: "TRẦN THỊ MAI",
+        physician: "ThS. BS. Nguyễn Văn A",
+        fields: state.fields,
+        assessments: state.assessments,
+        text: state.text,
+      }
+    : data || {
+        case_id: "",
+        revision: 1,
+        pid: "",
+        fields: {},
+        assessments: {},
+      };
+
+  const fields = reportData.fields || {};
+  const assessments = reportData.assessments || {};
+  const getVal = (path: string) => fields[path]?.value || "";
 
   // Extract all nodules present in fields
   const noduleIds = [
     ...new Set(
-      Object.keys(state.fields)
+      Object.keys(fields)
         .filter((p) => p.includes("."))
         .map((p) => p.split(".")[0]),
     ),
@@ -27,7 +119,7 @@ export default function ReportA4({ state, config }: ReportA4Props) {
     const foci = getVal(`${id}.echogenic_foci`);
     const tirads =
       getVal(`${id}.dictated_classification`) ||
-      state.assessments[id] ||
+      assessments[id] ||
       "";
     return {
       id,
@@ -58,9 +150,13 @@ export default function ReportA4({ state, config }: ReportA4Props) {
   });
 
   const today = new Date();
-  const dateStr = `Ngày ${String(today.getDate()).padStart(2, "0")} tháng ${String(
+  const defaultDateStr = `Ngày ${String(today.getDate()).padStart(2, "0")} tháng ${String(
     today.getMonth() + 1,
   ).padStart(2, "0")} năm ${today.getFullYear()}`;
+  const dateStr = reportData.dateStr || defaultDateStr;
+
+  const patientName = reportData.patient || "TRẦN THỊ MAI";
+  const physicianName = reportData.physician || "ThS. BS. Nguyễn Văn A";
 
   const rightLobeVal = getVal("right_lobe");
   const leftLobeVal = getVal("left_lobe");
@@ -85,13 +181,13 @@ export default function ReportA4({ state, config }: ReportA4Props) {
         </div>
         <div className="a4-doc-meta">
           <p>
-            Mã PID: <strong>{state.pid || "Chưa nhập"}</strong>
+            Mã PID: <strong>{reportData.pid || "Chưa nhập"}</strong>
           </p>
           <p>
-            Mã ca khám: <strong>{state.case_id}</strong>
+            Mã ca khám: <strong>{reportData.case_id}</strong>
           </p>
           <p>
-            Phiên bản: <strong>v{state.revision}</strong>
+            Phiên bản: <strong>v{reportData.revision}</strong>
           </p>
           <p>{dateStr}</p>
         </div>
@@ -108,7 +204,7 @@ export default function ReportA4({ state, config }: ReportA4Props) {
         <tbody>
           <tr>
             <td style={{ width: "50%" }}>
-              Họ và tên: <strong>TRẦN THỊ MAI</strong>
+              Họ và tên: <strong>{patientName}</strong>
             </td>
             <td style={{ width: "25%" }}>
               Tuổi: <strong>48</strong>
@@ -119,7 +215,7 @@ export default function ReportA4({ state, config }: ReportA4Props) {
           </tr>
           <tr>
             <td>
-              Bác sĩ chỉ định: <strong>ThS. BS. Nguyễn Văn A</strong>
+              Bác sĩ chỉ định: <strong>{physicianName}</strong>
             </td>
             <td colSpan={2}>
               Chỉ định: <strong>Siêu âm khảo sát tuyến giáp & hạch cổ</strong>
@@ -229,6 +325,14 @@ export default function ReportA4({ state, config }: ReportA4Props) {
         </div>
       </div>
 
+      {/* Raw text fallback if no structured fields are present */}
+      {Object.keys(fields).length === 0 && reportData.text && (
+        <div className="a4-raw-preview">
+          <p><strong>Nội dung báo cáo chi tiết:</strong></p>
+          <pre className="a4-raw-text">{reportData.text}</pre>
+        </div>
+      )}
+
       {/* Summary Table if nodules exist */}
       {nodules.length > 0 && (
         <div style={{ marginTop: "10px", marginBottom: "10px" }}>
@@ -306,14 +410,14 @@ export default function ReportA4({ state, config }: ReportA4Props) {
           <p className="role-title">BÁC SĨ SIÊU ÂM</p>
           <p style={{ fontSize: "11px", fontStyle: "italic", margin: "2px 0 0" }}>(Ký và ghi rõ họ tên)</p>
           <div className="sign-space" />
-          <p className="signer-name">ThS. BS. Nguyễn Văn A</p>
+          <p className="signer-name">{physicianName}</p>
         </div>
       </div>
 
       {/* Bottom stamp */}
       <div className="a4-footer-stamp">
         <span>Phiếu kết quả điện tử theo mẫu Template_Sieu_Am_Tuyen_Giap</span>
-        <span>Mã ca: {state.case_id} · Lưu phiên bản v{state.revision}</span>
+        <span>Mã ca: {reportData.case_id} · Lưu phiên bản v{reportData.revision}</span>
       </div>
     </div>
   );

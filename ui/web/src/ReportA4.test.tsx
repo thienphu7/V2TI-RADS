@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
-import { expect, it } from "vitest";
-import ReportA4 from "./ReportA4";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, expect, it } from "vitest";
+
+afterEach(() => {
+  cleanup();
+});
+import ReportA4, { parseArchivedReport } from "./ReportA4";
 import type { Snapshot } from "./types";
 
 const mockSnapshot: Snapshot = {
@@ -94,4 +98,75 @@ it("renders A4 report with Template_Sieu_Am_Tuyen_Giap structure and clinical se
   expect(
     screen.getAllByText(/ThS\. BS\. Nguyễn Văn A/i).length,
   ).toBeGreaterThan(0);
+});
+
+
+it("correctly parses archived record and renders A4 report via data prop", () => {
+  const archivedItem = {
+    key: "arch:1",
+    case_id: "DEMO-ARCH-77",
+    revision: "3",
+    created_at: "2026-11-03T10:00:00",
+    time: "10:00 · 03/11/2026",
+    patient: "BỆNH NHÂN THỬ NGHIỆM",
+    physician: "BS. Chuyên Khoa Tuyến Giáp",
+    pid: "PID-7777",
+    text: "PID: PID-7777\nNội dung văn bản thuần",
+    json: JSON.stringify({
+      case_id: "DEMO-ARCH-77",
+      report_revision: 3,
+      patient_pid: "PID-7777",
+      fields: {
+        "N1.location": { value: "Thùy trái 1/3 trên", source: "physician", evidence: "" },
+        "N1.size_mm": { value: "8 x 9 x 10", source: "physician", evidence: "" },
+        "N1.composition": { value: "Nang", source: "physician", evidence: "" },
+        "N1.echogenicity": { value: "Trống âm", source: "physician", evidence: "" },
+        "N1.shape": { value: "Rộng hơn cao", source: "physician", evidence: "" },
+        "N1.margin": { value: "Nhẵn", source: "physician", evidence: "" },
+        "N1.dictated_classification": { value: "TR1", source: "physician", evidence: "" },
+      },
+      simulated_assessments: { N1: "TR1" },
+    }),
+    note: "",
+    deleted: "0",
+  };
+
+  const parsedData = parseArchivedReport(archivedItem);
+  expect(parsedData.case_id).toBe("DEMO-ARCH-77");
+  expect(parsedData.pid).toBe("PID-7777");
+  expect(parsedData.patient).toBe("BỆNH NHÂN THỬ NGHIỆM");
+  expect(parsedData.physician).toBe("BS. Chuyên Khoa Tuyến Giáp");
+  expect(parsedData.fields?.["N1.location"]?.value).toBe("Thùy trái 1/3 trên");
+
+  render(<ReportA4 data={parsedData} />);
+
+  expect(screen.getByText("BỆNH NHÂN THỬ NGHIỆM")).toBeDefined();
+  expect(screen.getAllByText("BS. Chuyên Khoa Tuyến Giáp").length).toBeGreaterThan(0);
+  expect(screen.getByText("DEMO-ARCH-77")).toBeDefined();
+  expect(screen.getByText(/Tổn thương N1:/i)).toBeDefined();
+  expect(screen.getAllByText(/TR1/i).length).toBeGreaterThan(0);
+});
+
+it("handles fallback gracefully when archived JSON is empty or missing fields", () => {
+  const fallbackItem = {
+    key: "arch:fallback",
+    case_id: "DEMO-FALLBACK",
+    revision: "1",
+    created_at: "",
+    time: "09:00",
+    patient: "TRẦN THỊ MAI",
+    physician: "BS. Nguyễn Văn A",
+    pid: "PID-FALLBACK",
+    text: "Mô tả siêu âm tự do không qua trích xuất cấu trúc",
+    json: "{}",
+    note: "",
+    deleted: "0",
+  };
+
+  const parsed = parseArchivedReport(fallbackItem);
+  render(<ReportA4 data={parsed} />);
+
+  expect(screen.getByText("DEMO-FALLBACK")).toBeDefined();
+  expect(screen.getByText("PID-FALLBACK")).toBeDefined();
+  expect(screen.getByText(/Mô tả siêu âm tự do không qua trích xuất cấu trúc/i)).toBeDefined();
 });

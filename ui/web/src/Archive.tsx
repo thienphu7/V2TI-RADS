@@ -6,9 +6,11 @@ import {
   RotateCcw,
   FolderCheck,
   FileText,
+  Printer,
 } from "lucide-react";
 import { download, request } from "./api";
 import Field from "./Field";
+import ReportA4, { parseArchivedReport } from "./ReportA4";
 import type { Archived } from "./types";
 import { useEdits } from "./edits";
 
@@ -28,7 +30,6 @@ export default function Archive() {
   const [sort, setSort] = useState("newest");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState("");
-  const [json, setJson] = useState(false);
   async function load() {
     setLoading(true);
     try {
@@ -280,7 +281,6 @@ export default function Archive() {
                       onClick={() =>
                         void transition(() => {
                           setSelected(r.key);
-                          setJson(false);
                         })
                       }
                     >
@@ -329,15 +329,20 @@ export default function Archive() {
             PID: <strong>{item.pid || "Chưa có PID"}</strong> · {item.time}
           </p>
           <div className="action-row">
-            <button onClick={() => setJson(!json)}>
-              {json ? "Xem báo cáo" : "Xem JSON"}
+            <button
+              className="print-btn"
+              onClick={() => window.print()}
+              title="In phiếu kết quả A4 hoặc lưu thành PDF"
+            >
+              <Printer size={16} /> In phiếu A4 (Print / PDF)
             </button>
             <button
               onClick={() =>
                 download(item.text, `${item.case_id}-v${item.revision}.txt`)
               }
+              title="Tải về file văn bản TXT"
             >
-              <Download size={17} /> TXT
+              <Download size={16} /> Tải TXT
             </button>
             <button
               onClick={() =>
@@ -347,11 +352,14 @@ export default function Archive() {
                   true,
                 )
               }
+              title="Tải về dữ liệu cấu trúc JSON"
             >
-              <Download size={17} /> JSON
+              <Download size={16} /> Tải JSON
             </button>
           </div>
-          <pre>{json ? item.json : item.text}</pre>
+          <div className="a4-container">
+            <ReportA4 data={parseArchivedReport(item)} />
+          </div>
           <Field
             label="Ghi chú nội bộ"
             value={item.note}

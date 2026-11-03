@@ -29,7 +29,6 @@ export default function Workspace({
 }) {
   const [selected, setSelected] = useState("N1");
   const [preview, setPreview] = useState(false);
-  const [format, setFormat] = useState<"a4" | "text" | "json">("a4");
   const edits = useEdits();
   const checkedSend: Send = async (command) =>
     (await edits.flush()) ? send(command) : null;
@@ -201,43 +200,20 @@ export default function Workspace({
             {preview && (
               <div className="preview">
                 <div className="preview-toolbar">
-                  <div className="segmented">
-                    <button
-                      aria-pressed={format === "a4"}
-                      onClick={() => setFormat("a4")}
-                    >
-                      <FileText size={16} /> Phiếu A4 (Template Chuẩn)
-                    </button>
-                    <button
-                      aria-pressed={format === "text"}
-                      onClick={() => setFormat("text")}
-                    >
-                      Văn bản TXT
-                    </button>
-                    <button
-                      aria-pressed={format === "json"}
-                      onClick={() => setFormat("json")}
-                    >
-                      Dữ liệu JSON
-                    </button>
-                  </div>
-                  {format === "a4" && (
-                    <button
-                      className="print-btn"
-                      onClick={() => window.print()}
-                      title="In phiếu A4 hoặc lưu thành PDF"
-                    >
-                      <Printer size={16} /> In phiếu A4 (Print / PDF)
-                    </button>
-                  )}
+                  <span className="preview-badge">
+                    <FileText size={15} /> Phiếu kết quả A4 (Template_Sieu_Am_Tuyen_Giap)
+                  </span>
+                  <button
+                    className="print-btn"
+                    onClick={() => window.print()}
+                    title="In phiếu A4 hoặc lưu thành PDF"
+                  >
+                    <Printer size={16} /> In phiếu A4 (Print / PDF)
+                  </button>
                 </div>
-                {format === "a4" ? (
-                  <div className="a4-container">
-                    <ReportA4 state={state} config={config} />
-                  </div>
-                ) : (
-                  <pre>{format === "text" ? state.text : state.json}</pre>
-                )}
+                <div className="a4-container">
+                  <ReportA4 state={state} config={config} />
+                </div>
               </div>
             )}
             <div className="completion-row">
