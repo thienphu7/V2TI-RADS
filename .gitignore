@@ -39,3 +39,16 @@ eval/results/*.jsonl
 Thumbs.db
 .vscode/
 .idea/
+
+# Personal documentation
+/docs-cuong/
+/AGENTS.md
+/AGENT_CONFERENCE.md
+/docs/SESSION_REPORTS.md
+
+# Local synthetic prototype report archive
+/.local/
+
+# React workspace dependencies
+node_modules/
+*.tsbuildinfo

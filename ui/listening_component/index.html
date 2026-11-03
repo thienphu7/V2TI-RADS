@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}body{margin:0;font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1e293b;background:transparent}
+.panel{background:#fff;border:0;border-radius:0;padding:16px}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+button{min-height:46px;padding:8px 12px;border:1px solid #a9b6c8;border-radius:6px;font:600 16px system-ui;cursor:pointer;background:#fff;color:#334155}
+button:focus-visible{outline:3px solid #2563eb;outline-offset:3px}button:disabled{opacity:.45;cursor:default}
+.primary{background:#1d4ed8;border-color:#1d4ed8;color:#fff;display:flex;align-items:center;gap:10px}
+.primary.recording{background:#9f3434;border-color:#9f3434}.time{margin-left:auto;font-variant-numeric:tabular-nums;color:#475569}
+canvas[hidden]{display:none!important}
+canvas{width:100%;height:86px;display:block;margin:10px 0 6px;background:#f1f5f9;border-radius:0}
+.status{display:flex;align-items:center;gap:8px;font-size:15px;color:#526176}.dot{width:7px;height:7px;background:#9aabab;border-radius:50%}.dot.live{background:#1d4ed8}
+h3{font-size:20px;margin:12px 0 6px;font-weight:650}.transcript{height:180px;min-height:180px;max-height:180px;overflow-y:auto;overflow-x:hidden;overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.8;scrollbar-gutter:stable;overflow-anchor:none;background:#f8fafc;border:0;border-radius:0;padding:10px}.partial{color:#475569}.empty{color:#526176}.tag{margin-left:auto;font-size:15px}
+@media(max-width:600px){.panel{padding:12px}.time{margin-left:0}.tag{display:none}}
+</style>
+</head>
+<body>
+<section class="panel" aria-label="Ghi âm mô phỏng">
+ <div class="toolbar">
+  <button id="record" class="primary" aria-label="Ghi âm"><svg width="18" height="20" viewBox="0 0 18 22" fill="none" aria-hidden="true"><rect x="6" y="1" width="6" height="12" rx="3" stroke="currentColor" stroke-width="1.8"/><path d="M3 10v2a6 6 0 0 0 12 0v-2M9 18v3M5 21h8" stroke="currentColor" stroke-width="1.8"/></svg><span id="record-label">Ghi âm</span></button>
+  <button id="stop" disabled>Kết thúc</button><span id="time" class="time">00:00</span>
+ </div>
+ <canvas id="wave" hidden role="img" aria-label="Sóng âm mô phỏng"></canvas>
+ <div class="status"><span id="dot" class="dot"></span><span id="status" role="status">Sẵn sàng bắt đầu phiên</span></div>
+ <h3>Lời đọc đang ghi nhận</h3>
+ <div id="transcript" class="transcript" aria-label="Transcript trực tiếp mô phỏng"><span id="final"></span><span id="partial" class="partial"></span><span id="empty" class="empty">Bấm Ghi âm để bắt đầu. Nội dung sẽ xuất hiện tại đây.</span></div>
+</section>
+<script src="listening.js"></script>
+</body>
+</html>

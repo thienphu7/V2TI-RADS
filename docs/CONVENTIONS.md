@@ -275,3 +275,14 @@ CI MUST be green to merge, and it runs without a GPU: ASR and LLM are replaced b
 - Default ports: API `8000`, UI `8501`, Ollama `11434`.
 - A new clone MUST run the demo with fake adapters in under 10 minutes by following the README.
 - Secrets and API keys stay in local `.env` and GitHub Secrets; `.env.example` holds placeholders only. A leaked key is revoked immediately.
+
+## 9. Local React prototype UI (accepted user direction, 2026-11-03)
+
+For the current SV3 prototype, `ui/web/` is the React + TypeScript frontend,
+using Vite and HTTP calls to `ui/web_api.py` under `/api/demo`. This supersedes
+the Streamlit-only UI stack for this prototype. The Python bridge reuses existing
+synthetic state and SQLite archive helpers; legacy Streamlit remains available
+for parity checks. UI text may live in frontend presentation components, matching
+the existing explicit synthetic-demo exception. Production `/api/v1`, provider
+interfaces, clinical schemas and scoring conventions are unchanged. Do not
+interpret this local migration as clinical integration or deployment approval.

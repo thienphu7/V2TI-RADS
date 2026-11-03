@@ -1,0 +1,307 @@
+import { useState } from "react";
+import {
+  Activity,
+  Stethoscope,
+  Settings2,
+  Plus,
+  Menu,
+  ClipboardList,
+  FolderCheck,
+  X,
+  ArrowLeft,
+  RefreshCw,
+} from "lucide-react";
+import { useWorkspace } from "./useWorkspace";
+import Workspace from "./Workspace";
+import Archive from "./Archive";
+import Field from "./Field";
+import Modal from "./Modal";
+import { useEdits } from "./edits";
+
+export default function App() {
+  const { config, state, busy, error, send, create, reload } = useWorkspace();
+  const edits = useEdits();
+  const switchPage = async (target: string) => {
+    if (await edits.flush()) {
+      setPage(target);
+      setNav(false);
+    }
+  };
+  const [page, setPage] = useState("workspace");
+  const [tools, setTools] = useState(false);
+  const [nav, setNav] = useState(false);
+  const [scenario, setScenario] = useState("A");
+  const [benchmark, setBenchmark] = useState("");
+  const [confirmNew, setConfirmNew] = useState(false);
+  const [sampleSearch, setSampleSearch] = useState("");
+  if (!state || !config)
+    return (
+      <main className="startup">
+        <Activity size={36} />
+        <h1>Voice2TI-RADS</h1>
+        <p>{error || "Đang mở không gian thăm khám…"}</p>
+        {error && (
+          <button className="primary" onClick={() => void reload()}>
+            <RefreshCw size={18} /> Kết nối lại
+          </button>
+        )}
+      </main>
+    );
+  const saved = state.saved_revision === state.revision;
+  const status = saved
+    ? "Đã lưu báo cáo"
+    : {
+        idle: "Sẵn sàng",
+        recording: "Đang ghi nhận",
+        paused: "Tạm dừng",
+        stopped: "Đang soạn nháp",
+        finished: "Đang soạn nháp",
+        error: "Cần xử lý lỗi",
+      }[state.status];
+  return (
+    <>
+      <a className="skip-link" href="#main">
+        Đến nội dung chính
+      </a>
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-mark">
+            <Activity size={25} />
+          </span>
+          <div>
+            <strong>Voice2TI-RADS</strong>
+            <span>KHÔNG GIAN SIÊU ÂM</span>
+          </div>
+        </div>
+        <div className="topbar-right">
+          <span className="room">Phòng siêu âm 03</span>
+          <div className="doctor">
+            <span className="avatar">
+              <Stethoscope size={20} />
+            </span>
+            <span>BS. Nguyễn Văn A</span>
+          </div>
+          <button
+            className="icon-button"
+            aria-label="Công cụ trình diễn"
+            aria-expanded={tools}
+            onClick={() => setTools(!tools)}
+          >
+            <Settings2 size={21} />
+          </button>
+        </div>
+      </header>
+      <main id="main" className="main-shell">
+        {error && (
+          <div className="alert error global-error" role="alert">
+            <span>{error}</span>
+            <button onClick={() => void reload()}>
+              <RefreshCw size={16} /> Kết nối lại
+            </button>
+          </div>
+        )}
+        <div hidden={page !== "workspace"}>
+          <div className="page-heading">
+            <div>
+              <span className="eyebrow">PHIÊN THĂM KHÁM</span>
+              <h1>Siêu âm tuyến giáp</h1>
+            </div>
+            <div className="action-row">
+              <span className="pill subtle">Dữ liệu mô phỏng</span>
+              <button disabled={busy} onClick={() => setConfirmNew(true)}>
+                <Plus size={18} /> Phiên mới
+              </button>
+            </div>
+          </div>
+          <section className="patient-strip" aria-label="Thông tin bệnh nhân">
+            <div className="patient-main">
+              <span className="patient-avatar">TM</span>
+              <div>
+                <strong>TRẦN THỊ MAI</strong>
+                <span>
+                  48 tuổi <i /> Nữ
+                </span>
+              </div>
+            </div>
+            <div className="pid-field">
+              <Field
+                key={state.session_id}
+                label="Mã bệnh nhân · PID"
+                value={state.pid}
+                placeholder="Nhập mã PID"
+                save={async (value) =>
+                  !!(await send({ kind: "identity", value }))
+                }
+              />
+            </div>
+            <div className="case-meta">
+              <span>Mã ca thăm khám</span>
+              <strong>{state.case_id}</strong>
+            </div>
+            <div className="session-status">
+              <span
+                className={`pill ${saved ? "success-pill" : state.status === "error" ? "error-pill" : "blue-pill"}`}
+              >
+                <span className="dot" />
+                {status}
+              </span>
+              <small>
+                {busy
+                  ? "Đang lưu thay đổi…"
+                  : `Phiên bản ${state.revision} · Lưu trong phiên`}
+              </small>
+            </div>
+          </section>
+          <Workspace
+            key={state.session_id}
+            state={state}
+            config={config}
+            send={send}
+            busy={busy}
+          />
+        </div>
+        {page === "archive" && (
+          <>
+            <button
+              className="back-button"
+              onClick={() => void switchPage("workspace")}
+            >
+              <ArrowLeft size={17} /> Trở lại thăm khám
+            </button>
+            <Archive />
+          </>
+        )}
+      </main>
+      {tools && (
+        <Modal label="tools-title" close={() => setTools(false)} drawer>
+          <aside className="tools-drawer" onClick={(e) => e.stopPropagation()}>
+            <div className="section-heading">
+              <h2 id="tools-title">Công cụ trình diễn</h2>
+              <button
+                className="icon-button"
+                aria-label="Đóng công cụ"
+                onClick={() => setTools(false)}
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <label>
+              Kịch bản kiểm thử
+              <select
+                value={scenario}
+                onChange={(e) => setScenario(e.target.value)}
+              >
+                {Object.entries(config.scenarios).map(([id, text]) => (
+                  <option key={id} value={id}>
+                    {text}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Tìm mẫu benchmark
+              <input
+                value={sampleSearch}
+                onChange={(e) => setSampleSearch(e.target.value)}
+                placeholder="Mã mẫu hoặc nhóm…"
+              />
+            </label>
+            <label>
+              Mẫu lời đọc
+              <select
+                value={benchmark}
+                onChange={(e) => setBenchmark(e.target.value)}
+              >
+                <option value="">Mẫu trình diễn N1 / N2</option>
+                {config.benchmarks
+                  .filter((c) =>
+                    `${c.id} ${c.category}`
+                      .toLowerCase()
+                      .includes(sampleSearch.toLowerCase()),
+                  )
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.id} · {c.category}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <p className="muted">
+              A: bình thường · B: thiếu dữ kiện · C: lỗi/thử lại · D: kết quả
+              đến muộn · E: từng đoạn.
+            </p>
+            <button
+              className="primary"
+              disabled={busy}
+              onClick={() => {
+                setTools(false);
+                setConfirmNew(true);
+              }}
+            >
+              <Plus size={18} /> Áp dụng vào phiên mới
+            </button>
+            <div className="tool-current">
+              Đang dùng: {config.scenarios[state.scenario]}
+              <br />
+              {state.benchmark_id || "Mẫu trình diễn N1 / N2"}
+            </div>
+          </aside>
+        </Modal>
+      )}
+      {confirmNew && (
+        <Modal label="new-title" close={() => setConfirmNew(false)}>
+          <section className="dialog panel">
+            <h2 id="new-title">Bắt đầu phiên thăm khám mới?</h2>
+            <p>
+              Bản nháp hiện tại sẽ được thay bằng phiên mới. Báo cáo đã hoàn
+              thành vẫn được giữ trong kho.
+            </p>
+            <div className="action-row">
+              <button onClick={() => setConfirmNew(false)}>
+                Giữ phiên hiện tại
+              </button>
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={() => {
+                  void create(scenario, benchmark || null).then(() => {
+                    setConfirmNew(false);
+                    setPage("workspace");
+                  });
+                }}
+              >
+                Tạo phiên mới
+              </button>
+            </div>
+          </section>
+        </Modal>
+      )}
+      <nav className="floating-navigation" aria-label="Chuyển trang">
+        {nav && (
+          <div className="navigation-menu">
+            <span>KHÔNG GIAN LÀM VIỆC</span>
+            <button
+              aria-current={page === "workspace" ? "page" : undefined}
+              onClick={() => void switchPage("workspace")}
+            >
+              <ClipboardList size={19} /> Đang thăm khám
+            </button>
+            <button
+              aria-current={page === "archive" ? "page" : undefined}
+              onClick={() => void switchPage("archive")}
+            >
+              <FolderCheck size={19} /> Báo cáo đã hoàn thành
+            </button>
+          </div>
+        )}
+        <button
+          className="navigation-trigger"
+          aria-expanded={nav}
+          onClick={() => setNav(!nav)}
+        >
+          {nav ? <X size={19} /> : <Menu size={19} />} Chuyển trang
+        </button>
+      </nav>
+    </>
+  );
+}
