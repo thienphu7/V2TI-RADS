@@ -2177,6 +2177,124 @@ td button {
 .custom-input-wrapper {
   margin-top: 4px;
 }
+.field-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.doctor-edit-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface, #ffffff);
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 5px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #334155;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.doctor-edit-mode-btn:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+.doctor-edit-mode-btn.active {
+  background: #eff6ff;
+  border-color: #3b82f6;
+  color: #1d4ed8;
+  box-shadow: 0 0 0 1px #3b82f6;
+}
+.nodule-heading-left {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.nodule-heading-left > h3 {
+  margin: 0;
+}
+.nodule-heading-left > span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.acr-compact-view {
+  margin: 3px 0 5px;
+}
+.acr-chip-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #1e293b;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+}
+.acr-chip-summary:hover {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.1);
+}
+.acr-chip-summary.selected {
+  background: #f0f7ff;
+  border-color: #bfdbfe;
+  color: #1e40af;
+  font-weight: 600;
+}
+.acr-chip-summary .summary-value {
+  font-weight: 600;
+}
+.acr-chip-summary .chip-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #dbeafe;
+  color: #1e40af;
+  font-size: 11px;
+  font-weight: 700;
+}
+.acr-chip-summary .summary-edit-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #94a3b8;
+  margin-left: 2px;
+  font-size: 11px;
+}
+.acr-chip-summary:hover .summary-edit-hint {
+  color: #2563eb;
+}
+.acr-chip-summary.empty {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+  border-style: dashed;
+}
+.acr-chip-summary.empty:hover {
+  background: #fef3c7;
+  border-color: #f59e0b;
+}
+.acr-chip-summary.empty .summary-placeholder {
+  font-style: italic;
+  font-weight: 500;
+}
+.acr-chip-summary.empty .summary-edit-hint {
+  color: #b45309;
+  font-weight: 600;
+}
+.acr-chip-summary.custom {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #334155;
+}
 
 /* Archive clinical columns & badges */
 .case-id-badge {

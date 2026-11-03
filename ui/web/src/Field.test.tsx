@@ -68,7 +68,7 @@ it("blocks completion on failed save and keeps the edit available for retry", as
   expect(complete).toHaveBeenCalledOnce();
 });
 
-it("renders clickable ACR chips when options are provided and saves selected value", async () => {
+it("renders compact minimal badge by default, expands chips on click, and saves selected value", async () => {
   const save = vi.fn().mockResolvedValue(true);
   const options = [
     { label: "Đặc", value: "Đặc", points: "+2" },
@@ -87,11 +87,20 @@ it("renders clickable ACR chips when options are provided and saves selected val
     </EditProvider>,
   );
 
-  // Check chips are rendered
+  // In default compact mode: summary badge is rendered with current value and points
   expect(screen.getByText("Đặc")).toBeTruthy();
   expect(screen.getByText("+2")).toBeTruthy();
-  expect(screen.getByText("Hỗn hợp")).toBeTruthy();
-  expect(screen.getByText("Nang")).toBeTruthy();
+  expect(screen.queryByRole("radio", { name: /Hỗn hợp/i })).toBeNull();
+
+  // Click on the summary badge to expand chips locally
+  const summaryBtn = screen.getByRole("button", { name: /Đặc/i });
+  await act(async () => {
+    fireEvent.click(summaryBtn);
+  });
+
+  // Now chips are expanded
+  expect(screen.getByRole("radio", { name: /Hỗn hợp/i })).toBeTruthy();
+  expect(screen.getByRole("radio", { name: /Nang/i })).toBeTruthy();
 
   // Click on "Hỗn hợp" chip
   const mixedChip = screen.getByRole("radio", { name: /Hỗn hợp/i });
@@ -100,4 +109,30 @@ it("renders clickable ACR chips when options are provided and saves selected val
   });
 
   expect(save).toHaveBeenCalledWith("Hỗn hợp nang và đặc");
+});
+
+it("renders expanded ACR chips immediately when isEditMode is true", async () => {
+  const save = vi.fn().mockResolvedValue(true);
+  const options = [
+    { label: "Đặc", value: "Đặc", points: "+2" },
+    { label: "Hỗn hợp", value: "Hỗn hợp nang và đặc", points: "+1" },
+    { label: "Nang", value: "Nang hoàn toàn", points: "0" },
+  ];
+
+  render(
+    <EditProvider>
+      <Field
+        label="Thành phần"
+        value="Đặc"
+        save={save}
+        options={options}
+        isEditMode={true}
+      />
+    </EditProvider>,
+  );
+
+  // When isEditMode is true, all chips are immediately visible
+  expect(screen.getByRole("radio", { name: /Đặc/i })).toBeTruthy();
+  expect(screen.getByRole("radio", { name: /Hỗn hợp/i })).toBeTruthy();
+  expect(screen.getByRole("radio", { name: /Nang/i })).toBeTruthy();
 });

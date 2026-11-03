@@ -18,6 +18,7 @@ export default function Field({
   placeholder = "Chưa ghi nhận",
   path,
   options,
+  isEditMode = false,
 }: {
   label: string;
   value: string;
@@ -28,6 +29,7 @@ export default function Field({
   placeholder?: string;
   path?: string;
   options?: (FieldOption | string)[];
+  isEditMode?: boolean;
 }) {
   const id = useId();
   const [draft, setDraft] = useState(value);
@@ -35,6 +37,7 @@ export default function Field({
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const [showCustomInput, setShowCustomInput] = useState(false);
+  const [isLocallyEditing, setIsLocallyEditing] = useState(false);
   const edits = useEdits();
   const local = useRef({ draft: value, dirty: false });
   const inFlight = useRef<Promise<boolean> | null>(null);
@@ -92,6 +95,9 @@ export default function Field({
       local.current.dirty = false;
       setDirty(false);
       edits.pending.delete(id);
+      if (!isEditMode) {
+        setIsLocallyEditing(false);
+      }
     }
   };
 
@@ -109,6 +115,8 @@ export default function Field({
     return false;
   };
 
+  const isExpanded = Boolean(isEditMode || isLocallyEditing);
+  const matchedOption = normOptions.find((opt) => isMatchedOption(opt.value));
   const hasOptionSelected = normOptions.some((opt) => isMatchedOption(opt.value));
 
   const props = {
@@ -134,43 +142,102 @@ export default function Field({
           {label}
           {manual && <PencilLine size={14} aria-label="Bác sĩ sửa" />}
         </label>
-        {normOptions.length > 0 && (
-          <button
-            type="button"
-            className="field-toggle-custom"
-            onClick={() => setShowCustomInput(!showCustomInput)}
-            title="Nhập văn bản tùy ý ngoài danh mục ACR"
-          >
-            {showCustomInput ? "Ẩn ô nhập tay" : "Tự nhập"}
-          </button>
+        {normOptions.length > 0 && isExpanded && (
+          <div className="field-header-actions">
+            {isLocallyEditing && !isEditMode && (
+              <button
+                type="button"
+                className="field-toggle-custom"
+                onClick={() => setIsLocallyEditing(false)}
+                title="Thu gọn bảng chọn"
+              >
+                Thu gọn
+              </button>
+            )}
+            <button
+              type="button"
+              className="field-toggle-custom"
+              onClick={() => setShowCustomInput(!showCustomInput)}
+              title="Nhập văn bản tùy ý ngoài danh mục ACR"
+            >
+              {showCustomInput ? "Ẩn ô nhập tay" : "Tự nhập"}
+            </button>
+          </div>
         )}
       </div>
 
-      {normOptions.length > 0 && (
-        <div className="acr-chips" role="radiogroup" aria-label={label}>
-          {normOptions.map((opt) => {
-            const selected = isMatchedOption(opt.value);
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                className={`acr-chip ${selected ? "selected" : ""}`}
-                onClick={() => void handleSelectOption(opt.value)}
-              >
-                <span className="chip-label">{opt.label}</span>
-                {opt.points && <span className="chip-badge">{opt.points}</span>}
-              </button>
-            );
-          })}
+      {normOptions.length > 0 && !isExpanded ? (
+        <div className="acr-compact-view">
+          {matchedOption ? (
+            <button
+              type="button"
+              className="acr-chip-summary selected"
+              onClick={() => setIsLocallyEditing(true)}
+              title="Nhấp để sửa giá trị này (hoặc bấm F2 để sửa tất cả)"
+            >
+              <span className="summary-value">{matchedOption.label}</span>
+              {matchedOption.points && (
+                <span className="chip-badge">{matchedOption.points}</span>
+              )}
+              <span className="summary-edit-hint">
+                <PencilLine size={12} /> Sửa
+              </span>
+            </button>
+          ) : draft.trim() ? (
+            <button
+              type="button"
+              className="acr-chip-summary custom"
+              onClick={() => setIsLocallyEditing(true)}
+              title="Giá trị tùy chỉnh · Nhấp để sửa"
+            >
+              <span className="summary-value">{draft}</span>
+              <span className="summary-edit-hint">
+                <PencilLine size={12} /> Sửa
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="acr-chip-summary empty"
+              onClick={() => setIsLocallyEditing(true)}
+              title="Chưa ghi nhận · Nhấp để chọn nhanh"
+            >
+              <span className="summary-placeholder">[Chưa ghi nhận]</span>
+              <span className="summary-edit-hint">+ Chọn</span>
+            </button>
+          )}
         </div>
-      )}
+      ) : (
+        <>
+          {normOptions.length > 0 && (
+            <div className="acr-chips" role="radiogroup" aria-label={label}>
+              {normOptions.map((opt) => {
+                const selected = isMatchedOption(opt.value);
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    className={`acr-chip ${selected ? "selected" : ""}`}
+                    onClick={() => void handleSelectOption(opt.value)}
+                  >
+                    <span className="chip-label">{opt.label}</span>
+                    {opt.points && <span className="chip-badge">{opt.points}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
-      {(normOptions.length === 0 || showCustomInput || (!hasOptionSelected && Boolean(draft))) && (
-        <div className={normOptions.length > 0 ? "custom-input-wrapper" : ""}>
-          {multiline ? <textarea {...props} rows={3} /> : <input {...props} />}
-        </div>
+          {(normOptions.length === 0 ||
+            showCustomInput ||
+            (!hasOptionSelected && Boolean(draft))) && (
+            <div className={normOptions.length > 0 ? "custom-input-wrapper" : ""}>
+              {multiline ? <textarea {...props} rows={3} /> : <input {...props} />}
+            </div>
+          )}
+        </>
       )}
       <div
         id={`${id}-status`}

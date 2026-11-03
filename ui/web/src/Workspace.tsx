@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ClipboardList,
   FileText,
@@ -14,6 +14,7 @@ import {
   AlertTriangle,
   ShieldCheck,
   AlertOctagon,
+  PencilLine,
 } from "lucide-react";
 import Field from "./Field";
 import Recorder from "./Recorder";
@@ -78,7 +79,40 @@ export default function Workspace({
   const [selected, setSelected] = useState("N1");
   const [preview, setPreview] = useState(false);
   const [acknowledgedPending, setAcknowledgedPending] = useState(false);
+  const [isEditMode, setIsEditMode] = useState(false);
   const edits = useEdits();
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isInput =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable);
+
+      if (
+        e.key === "F2" ||
+        ((e.ctrlKey || e.metaKey) && (e.key === "e" || e.key === "E"))
+      ) {
+        e.preventDefault();
+        setIsEditMode((prev) => !prev);
+      } else if (e.key === "Escape" && isEditMode) {
+        setIsEditMode(false);
+      } else if (
+        (e.key === "e" || e.key === "E") &&
+        !isInput &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey
+      ) {
+        setIsEditMode((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isEditMode]);
+
   const checkedSend: Send = async (command) =>
     (await edits.flush()) ? send(command) : null;
 
@@ -115,6 +149,7 @@ export default function Workspace({
         evidence={state.fields[path]?.evidence}
         multiline={multiline}
         options={options}
+        isEditMode={isEditMode}
         save={async (value) => !!(await send({ kind: "edit", path, value }))}
       />
     );
@@ -229,8 +264,26 @@ export default function Workspace({
                 </div>
               </details>
               <div className="nodule-heading">
-                <h3>Nhân tuyến giáp</h3>
-                <span>{nodules.length} nhân được ghi nhận</span>
+                <div className="nodule-heading-left">
+                  <h3>Nhân tuyến giáp</h3>
+                  <span>{nodules.length} nhân được ghi nhận</span>
+                </div>
+                <button
+                  type="button"
+                  className={`doctor-edit-mode-btn ${isEditMode ? "active" : ""}`}
+                  onClick={() => setIsEditMode(!isEditMode)}
+                  title="Bật/Tắt chế độ chỉnh sửa toàn diện tất cả các trường (Phím tắt: F2 hoặc Ctrl+E)"
+                >
+                  {isEditMode ? (
+                    <>
+                      <Check size={14} /> Chế độ sửa: Đang bật (F2)
+                    </>
+                  ) : (
+                    <>
+                      <PencilLine size={14} /> Chỉnh sửa nhanh (F2)
+                    </>
+                  )}
+                </button>
               </div>
               <div className="nodule-tabs" aria-label="Chọn nhân">
                 {nodules.map((n) => (
