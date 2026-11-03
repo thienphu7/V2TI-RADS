@@ -311,7 +311,7 @@ export default function Archive() {
           </div>
         )}
         <div className="table-scroll">
-          <table>
+          <table className="archive-table">
             <thead>
               <tr>
                 <th>PID / Bệnh nhân</th>
