@@ -96,8 +96,12 @@ it("renders A4 report with Template_Sieu_Am_Tuyen_Giap structure and clinical se
 
   // Doctor signature
   expect(
-    screen.getAllByText(/ThS\. BS\. Nguyễn Văn A/i).length,
+    screen.getAllByText(/BS\.\s*Nguyễn Văn A/i).length,
   ).toBeGreaterThan(0);
+
+  // Lymph nodes - single unified field, no hardcoded unilateral fake line
+  expect(screen.getByText(/Hạch cổ hai bên:/i)).toBeDefined();
+  expect(screen.queryByText(/Hạch cổ trái: Hiện không thấy hạch bệnh lý/i)).toBeNull();
 });
 
 

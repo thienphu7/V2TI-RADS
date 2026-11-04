@@ -1,20 +1,20 @@
-import { useEffect, useState } from "react";
+import ReportViewport from "./ReportViewport";
+import { useEffect, useRef, useState } from "react";
 import {
   ClipboardList,
   FileText,
   CheckCheck,
+  Check,
   Download,
   Save,
   ListChecks,
   ChevronDown,
   Printer,
   ArrowRight,
-  Check,
   CheckCircle2,
   AlertTriangle,
   ShieldCheck,
   AlertOctagon,
-  PencilLine,
   Monitor,
   Network,
 } from "lucide-react";
@@ -22,51 +22,17 @@ import Field from "./Field";
 import Recorder from "./Recorder";
 import ReportA4 from "./ReportA4";
 import { triggerPdfDownload, download } from "./api";
-import { generateHl7V2OruR01, generateFhirDiagnosticReport } from "./enterprise";
+import {
+  generateHl7V2OruR01,
+  generateFhirDiagnosticReport,
+} from "./enterprise";
 import type { Config, Send, Snapshot } from "./types";
 import { useEdits } from "./edits";
-
-const ACR_FEATURE_OPTIONS: Record<
-  string,
-  { label: string; value: string; points?: string }[]
-> = {
-  composition: [
-    { label: "Đặc", value: "Đặc", points: "+2" },
-    { label: "Hỗn hợp", value: "Hỗn hợp nang và đặc", points: "+1" },
-    { label: "Nang", value: "Nang hoàn toàn", points: "0" },
-    { label: "Bọt biển", value: "Dạng bọt biển", points: "0" },
-  ],
-  echogenicity: [
-    { label: "Rất giảm âm", value: "Rất giảm âm", points: "+3" },
-    { label: "Giảm âm", value: "Giảm âm", points: "+2" },
-    { label: "Đồng âm", value: "Đồng âm", points: "+1" },
-    { label: "Tăng âm", value: "Tăng âm", points: "+1" },
-    { label: "Trống âm", value: "Trống âm", points: "0" },
-  ],
-  shape: [
-    { label: "Rộng hơn cao", value: "Rộng hơn cao", points: "0" },
-    { label: "Cao hơn rộng", value: "Cao hơn rộng", points: "+3" },
-  ],
-  margin: [
-    { label: "Nhẵn / Đều", value: "Nhẵn", points: "0" },
-    { label: "Không đều", value: "Không đều", points: "0" },
-    { label: "Bờ gai / múi", value: "Bờ gai / thùy múi", points: "+2" },
-    { label: "Xâm lấn", value: "Xâm lấn vỏ bao", points: "+3" },
-  ],
-  echogenic_foci: [
-    { label: "Không có", value: "Không có ổ tăng âm", points: "0" },
-    { label: "Vi vôi hóa", value: "Vi vôi hóa", points: "+3" },
-    { label: "Vôi hóa thô", value: "Vôi hóa to / vôi hóa thô", points: "+1" },
-    { label: "Vôi hóa viền", value: "Vôi hóa viền", points: "+2" },
-  ],
-  dictated_classification: [
-    { label: "TR1", value: "TR1" },
-    { label: "TR2", value: "TR2" },
-    { label: "TR3", value: "TR3" },
-    { label: "TR4", value: "TR4" },
-    { label: "TR5", value: "TR5" },
-  ],
-};
+import {
+  ACR_FEATURE_OPTIONS,
+  DEFAULT_CLINICAL_IDENTITY,
+  getNoduleIds,
+} from "./constants";
 
 export default function Workspace({
   state,
@@ -84,7 +50,12 @@ export default function Workspace({
   const [selected, setSelected] = useState("N1");
   const [preview, setPreview] = useState(false);
   const [acknowledgedPending, setAcknowledgedPending] = useState(false);
-  const [isEditMode, setIsEditMode] = useState(false);
+  const workspace = useRef<HTMLDivElement>(null);
+  const toolbar = useRef<HTMLDivElement>(null);
+  const [printRequest, setPrintRequest] = useState<{
+    caseId: string;
+    revision: number;
+  } | null>(null);
   const [previewTab, setPreviewTab] = useState<"a4" | "emr">("a4");
   const [emrFormat, setEmrFormat] = useState<"hl7" | "fhir">("hl7");
   const [emrSyncing, setEmrSyncing] = useState(false);
@@ -98,19 +69,26 @@ export default function Workspace({
   const handleReopen = () => setAcknowledgedPending(false);
 
   async function handleDownloadPdf() {
-    if (!preview) {
-      setPreview(true);
-      await checkedSend({ kind: "review" });
-    }
-    triggerPdfDownload(state.case_id, state.revision);
+    const reviewed = await checkedSend({ kind: "review" });
+    if (!reviewed) return;
+    setPreview(true);
+    setPreviewTab("a4");
+    setPrintRequest({ caseId: reviewed.case_id, revision: reviewed.revision });
   }
+
+  useEffect(() => {
+    if (!printRequest || !preview || previewTab !== "a4") return;
+    // Printing must follow the render that mounts the current A4 preview.
+    triggerPdfDownload(printRequest.caseId, printRequest.revision);
+    setPrintRequest(null);
+  }, [printRequest, preview, previewTab]);
 
   const enterpriseData = {
     case_id: state.case_id,
     revision: state.revision,
     pid: state.pid,
-    patient: "TRẦN THỊ MAI",
-    physician: "BS. Nguyễn Văn A",
+    patient: DEFAULT_CLINICAL_IDENTITY.patient,
+    physician: DEFAULT_CLINICAL_IDENTITY.physician,
     fields: state.fields,
     assessments: state.assessments,
   };
@@ -128,20 +106,21 @@ export default function Workspace({
 
   const handleDownloadEmrPayload = () => {
     if (emrFormat === "hl7") {
-      download(hl7Message, `${state.case_id}-v${state.revision}-orion-oru-r01.hl7`, false);
+      download(
+        hl7Message,
+        `${state.case_id}-v${state.revision}-orion-oru-r01.hl7`,
+        false,
+      );
     } else {
-      download(JSON.stringify(fhirReport, null, 2), `${state.case_id}-v${state.revision}-fhir-diagnostic-report.json`, true);
+      download(
+        JSON.stringify(fhirReport, null, 2),
+        `${state.case_id}-v${state.revision}-fhir-diagnostic-report.json`,
+        true,
+      );
     }
   };
 
-  const stateFields = state.fields || {};
-  const nodules = [
-    ...new Set(
-      Object.keys(stateFields)
-        .filter((p) => p.includes("."))
-        .map((p) => p.split(".")[0]),
-    ),
-  ].sort();
+  const nodules = getNoduleIds(state.fields);
   const nodule = nodules.includes(selected) ? selected : nodules[0];
 
   const field = (path: string, multiline = false) => {
@@ -157,7 +136,6 @@ export default function Workspace({
         evidence={state.fields[path]?.evidence}
         multiline={multiline}
         options={options}
-        isEditMode={isEditMode}
         save={async (value) => !!(await send({ kind: "edit", path, value }))}
       />
     );
@@ -171,22 +149,32 @@ export default function Workspace({
   const handleJumpToPending = async (path: string) => {
     if (path.includes(".")) {
       const noduleId = path.split(".")[0];
-      if (await edits.flush()) {
-        setSelected(noduleId);
-      }
-    } else if (["technique", "right_lobe", "left_lobe", "isthmus"].includes(path)) {
-      const details = document.querySelector(".section-details") as HTMLDetailsElement | null;
+      if (!(await edits.flush())) return;
+      setSelected(noduleId);
+    } else if (
+      ["technique", "right_lobe", "left_lobe", "isthmus"].includes(path)
+    ) {
+      const details = document.querySelector(
+        ".section-details",
+      ) as HTMLDetailsElement | null;
       if (details) details.open = true;
     } else if (["lymph_nodes", "conclusion"].includes(path)) {
       const allDetails = document.querySelectorAll(".section-details");
-      const lastDetails = allDetails[allDetails.length - 1] as HTMLDetailsElement | null;
+      const lastDetails = allDetails[
+        allDetails.length - 1
+      ] as HTMLDetailsElement | null;
       if (lastDetails) lastDetails.open = true;
     }
     setTimeout(() => {
       const target = document.querySelector(
-        `[data-field-path="${path}"] input, [data-field-path="${path}"] textarea`,
+        `[data-field-path="${path}"] .acr-chip-summary, [data-field-path="${path}"] input, [data-field-path="${path}"] textarea`,
       ) as HTMLElement | null;
       if (target) {
+        if (
+          target.classList.contains("acr-chip-summary") &&
+          target.getAttribute("aria-expanded") !== "true"
+        )
+          target.click();
         target.focus();
         target.scrollIntoView({ behavior: "smooth", block: "center" });
       }
@@ -201,8 +189,8 @@ export default function Workspace({
     state.warnings.some(
       (w) =>
         w.toLowerCase().includes("mâu thuẫn") ||
-        w.toLowerCase().includes("cần kiểm tra lại")
-    )
+        w.toLowerCase().includes("cần kiểm tra lại"),
+    ),
   );
 
   const conflictCount =
@@ -213,45 +201,52 @@ export default function Workspace({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const isInput =
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.isContentEditable);
-
-      if (
-        e.key === "F2" ||
-        ((e.ctrlKey || e.metaKey) && (e.key === "e" || e.key === "E"))
-      ) {
-        e.preventDefault();
-        setIsEditMode((prev) => !prev);
-      } else if (e.key === "F4") {
+      if (e.key === "F4") {
         e.preventDefault();
         handleAcknowledge();
-      } else if (e.key === "F9" || ((e.ctrlKey || e.metaKey) && e.key === "Enter")) {
+      } else if (
+        e.key === "F9" ||
+        ((e.ctrlKey || e.metaKey) && e.key === "Enter")
+      ) {
         e.preventDefault();
         if (!hasCriticalConflict && state.pid && state.completed.length) {
           void checkedSend({ kind: "complete" });
         }
-      } else if (e.key === "Escape" && isEditMode) {
-        setIsEditMode(false);
-      } else if (
-        (e.key === "e" || e.key === "E") &&
-        !isInput &&
-        !e.ctrlKey &&
-        !e.metaKey &&
-        !e.altKey
-      ) {
-        setIsEditMode((prev) => !prev);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isEditMode, hasCriticalConflict, state.pid, state.completed.length]);
+  }, [hasCriticalConflict, state.pid, state.completed.length, state.revision]);
+
+  useEffect(() => {
+    if (!hasFields || !toolbar.current || typeof ResizeObserver === "undefined")
+      return;
+    const observer = new ResizeObserver(([entry]) => {
+      workspace.current?.style.setProperty(
+        "--toolbar-height",
+        `${entry.target.getBoundingClientRect().height}px`,
+      );
+    });
+    observer.observe(toolbar.current);
+    return () => observer.disconnect();
+  }, [hasFields]);
+
+  useEffect(() => {
+    if (preview)
+      workspace.current?.querySelector(".export-panel")?.scrollIntoView?.({
+        block: "start",
+        behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)")
+          .matches
+          ? "instant"
+          : "smooth",
+      });
+  }, [preview]);
 
   return (
-    <div className={`workspace-grid ${pacsMode ? "pacs-companion" : ""}`}>
+    <div
+      ref={workspace}
+      className={`workspace-grid ${pacsMode ? "pacs-companion" : ""}`}
+    >
       {pacsMode && (
         <div className="pacs-sidecar-banner">
           <Monitor size={17} />
@@ -259,19 +254,19 @@ export default function Workspace({
             <strong>Chế độ PACS Sidecar</strong>
             <span>Gắn cạnh màn hình DICOM · Thao tác rảnh tay</span>
           </div>
-          <span className="pacs-pedal-badge">🦶 Pedal: F8 (Mic) · F4 (Đủ) · F2 (Sửa) · F9 (Lưu)</span>
+          <span className="pacs-pedal-badge">
+            🦶 Pedal: F8 (Mic) · F4 (Đủ) · F9 (Lưu)
+          </span>
         </div>
       )}
+      <Recorder state={state} send={send} blocked={busy} />
       <div className="editor-column">
         <section className="panel editor">
           <div className="section-heading">
             <div className="heading-icon">
               <FileText size={21} />
             </div>
-            <div>
-              <h2>Bản nháp báo cáo</h2>
-              <p className="section-subtitle">Siêu âm tuyến giáp</p>
-            </div>
+            <h2>Bản nháp báo cáo</h2>
             <span className="revision">v{state.revision}</span>
           </div>
           <label className="template-label" htmlFor="template">
@@ -325,22 +320,6 @@ export default function Workspace({
                   <h3>Nhân tuyến giáp</h3>
                   <span>{nodules.length} nhân được ghi nhận</span>
                 </div>
-                <button
-                  type="button"
-                  className={`doctor-edit-mode-btn ${isEditMode ? "active" : ""}`}
-                  onClick={() => setIsEditMode(!isEditMode)}
-                  title="Bật/Tắt chế độ chỉnh sửa toàn diện tất cả các trường (Phím tắt: F2 hoặc Ctrl+E)"
-                >
-                  {isEditMode ? (
-                    <>
-                      <Check size={14} /> Chế độ sửa: Đang bật (F2)
-                    </>
-                  ) : (
-                    <>
-                      <PencilLine size={14} /> Chỉnh sửa nhanh (F2)
-                    </>
-                  )}
-                </button>
               </div>
               <div className="nodule-tabs" aria-label="Chọn nhân">
                 {nodules.map((n) => (
@@ -361,15 +340,21 @@ export default function Workspace({
               </div>
               {nodule && (
                 <div className="field-grid features" key={nodule}>
-                  {config.features.map((f) => field(`${nodule}.${f}`))}
+                  {config.features
+                    .filter((f) => f !== "dictated_classification")
+                    .map((f) => field(`${nodule}.${f}`))}
                 </div>
               )}
-              <div className="assessment">
-                <span>Đánh giá hệ thống (ACR TI-RADS)</span>
-                <strong>
-                  {state.assessments[nodule] ||
-                    "Chưa đủ dữ kiện / không còn áp dụng"}
-                </strong>
+              <div className="classification-comparison">
+                {config.features.includes("dictated_classification") &&
+                  field(`${nodule}.dictated_classification`)}
+                <div className="assessment">
+                  <span>Đánh giá hệ thống (ACR TI-RADS)</span>
+                  <strong>
+                    {state.assessments[nodule] ||
+                      "Chưa đủ dữ kiện / không còn áp dụng"}
+                  </strong>
+                </div>
               </div>
               <details className="section-details">
                 <summary>
@@ -381,188 +366,17 @@ export default function Workspace({
             </>
           )}
         </section>
-        {hasFields && (
-          <section className="panel export-panel">
-            <div className="section-heading">
-              <CheckCheck size={21} />
-              <h2>Xem lại & hoàn thành</h2>
-            </div>
-            {state.validation_revision !== state.revision && (
-              <div className="alert warning">
-                Nội dung đã thay đổi · Cần kiểm tra lại trước khi xuất.
-              </div>
-            )}
-            <div className="action-row">
-              <button
-                disabled={busy}
-                onClick={() => {
-                  setPreview(!preview);
-                  if (!preview) void checkedSend({ kind: "review" });
-                }}
-              >
-                <FileText size={17} />
-                {preview ? "Ẩn bản xem trước" : "Xem trước báo cáo"}
-              </button>
-              <button
-                disabled={busy}
-                onClick={() => void handleDownloadPdf()}
-                title="Tải về phiếu siêu âm định dạng PDF chuẩn A4"
-              >
-                <Download size={17} /> Tải PDF
-              </button>
-            </div>
-            {preview && (
-              <div className="preview">
-                <div className="preview-nav-tabs">
-                  <button
-                    type="button"
-                    className={`preview-tab-btn ${previewTab === "a4" ? "active" : ""}`}
-                    onClick={() => setPreviewTab("a4")}
-                  >
-                    <FileText size={15} /> Phiếu in A4 (PDF)
-                  </button>
-                  <button
-                    type="button"
-                    className={`preview-tab-btn ${previewTab === "emr" ? "active" : ""}`}
-                    onClick={() => setPreviewTab("emr")}
-                  >
-                    <Network size={15} /> Tích hợp EMR (Orion Health · HL7/FHIR)
-                  </button>
-                </div>
-
-                {previewTab === "a4" ? (
-                  <>
-                    <div className="preview-toolbar">
-                      <span className="preview-badge">
-                        <FileText size={15} /> Phiếu kết quả A4 (Template_Sieu_Am_Tuyen_Giap)
-                      </span>
-                      <button
-                        className="print-btn"
-                        onClick={() => triggerPdfDownload(state.case_id, state.revision)}
-                        title="In phiếu A4 hoặc lưu thành PDF"
-                      >
-                        <Printer size={16} /> In phiếu A4 (Print / PDF)
-                      </button>
-                    </div>
-                    <div className="a4-container">
-                      <ReportA4
-                        state={state}
-                        config={config}
-                        acknowledgedPending={acknowledgedPending}
-                        onEdit={async (path, value) => {
-                          if (path === "pid") {
-                            await checkedSend({ kind: "identity", value });
-                          } else {
-                            await checkedSend({ kind: "edit", path, value });
-                          }
-                        }}
-                      />
-                    </div>
-                  </>
-                ) : (
-                  <div className="emr-connector-preview">
-                    <div className="emr-connector-header">
-                      <div>
-                        <h4>TÍCH HỢP HỆ THỐNG BỆNH VIỆN · ORION HEALTH EMR</h4>
-                        <p>Chuẩn giao tiếp HL7 v2.5.1 ORU^R01 & RESTful HL7 FHIR R4</p>
-                      </div>
-                      <div className="emr-format-toggle">
-                        <button
-                          type="button"
-                          className={emrFormat === "hl7" ? "active" : ""}
-                          onClick={() => setEmrFormat("hl7")}
-                        >
-                          HL7 v2 (ORU^R01)
-                        </button>
-                        <button
-                          type="button"
-                          className={emrFormat === "fhir" ? "active" : ""}
-                          onClick={() => setEmrFormat("fhir")}
-                        >
-                          HL7 FHIR (JSON)
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="emr-payload-box">
-                      <pre className="emr-raw-code">
-                        {emrFormat === "hl7" ? hl7Message : JSON.stringify(fhirReport, null, 2)}
-                      </pre>
-                    </div>
-
-                    <div className="emr-action-bar">
-                      <button
-                        type="button"
-                        className={`emr-sync-btn ${emrSyncSuccess ? "success" : ""}`}
-                        disabled={emrSyncing}
-                        onClick={handleSyncOrionHealth}
-                      >
-                        {emrSyncSuccess ? (
-                          <>
-                            <CheckCircle2 size={16} /> Đã đồng bộ sang Orion Health EMR (Message ID: MSG-{state.case_id})
-                          </>
-                        ) : emrSyncing ? (
-                          "Đang gửi MLLP / FHIR sang Orion Health…"
-                        ) : (
-                          <>
-                            <Network size={16} /> Đồng bộ sang Orion Health EMR
-                          </>
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        className="ghost-btn-sm"
-                        onClick={handleDownloadEmrPayload}
-                        title="Tải gói tin tích hợp để kiểm thử với đội ngũ CNTT bệnh viện"
-                      >
-                        <Download size={14} /> Tải {emrFormat === "hl7" ? ".hl7" : ".json"}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-            <div className="completion-row">
-              <div>
-                <span className="muted">
-                  {state.saved_revision === state.revision
-                    ? "Đã lưu phiên bản này vào kho báo cáo"
-                    : "Lưu bản nháp theo phiên bản hiện tại"}
-                </span>
-                {hasCriticalConflict && (
-                  <p className="danger-text small" style={{ margin: "3px 0 0" }}>
-                    ⚠️ Cần giải quyết cảnh báo an toàn lâm sàng trước khi lưu.
-                  </p>
-                )}
-              </div>
-              <button
-                className="primary"
-                disabled={
-                  busy ||
-                  !state.completed.length ||
-                  state.saved_revision === state.revision ||
-                  hasCriticalConflict
-                }
-                onClick={() => void checkedSend({ kind: "complete" })}
-              >
-                <Save size={18} />
-                {state.saved_revision === state.revision
-                  ? "Đã lưu báo cáo"
-                  : "Hoàn thành & lưu"}
-              </button>
-            </div>
-          </section>
-        )}
       </div>
       <aside className="listening-column">
-        <Recorder state={state} send={send} blocked={busy} />
         <section className="panel checklist">
           <div className="section-heading">
             <div className="heading-icon amber">
               <ListChecks size={21} />
             </div>
             <h2>Cần bổ sung</h2>
-            <span className="count">{acknowledgedPending ? 0 : state.pending.length}</span>
+            <span className="count">
+              {acknowledgedPending ? 0 : state.pending.length}
+            </span>
             {hasFields && state.pending.length > 0 && !acknowledgedPending && (
               <button
                 type="button"
@@ -577,10 +391,16 @@ export default function Workspace({
           {acknowledgedPending ? (
             <div className="checklist-ack-banner">
               <div className="checklist-ack-content">
-                <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: "2px" }} />
+                <CheckCircle2
+                  size={18}
+                  style={{ flexShrink: 0, marginTop: "2px" }}
+                />
                 <div>
                   <strong>Bác sĩ đã xác nhận đủ nội dung</strong>
-                  <p>Các phần còn lại không có bất thường khu trú hoặc không cần bổ sung.</p>
+                  <p>
+                    Các phần còn lại không có bất thường khu trú hoặc không cần
+                    bổ sung.
+                  </p>
                 </div>
               </div>
               <button
@@ -626,16 +446,28 @@ export default function Workspace({
           )}
         </section>
         {hasFields && (
-          <section className={`panel checks ${hasConflicts ? "has-conflicts" : "clean"}`}>
+          <section
+            className={`panel checks ${hasConflicts ? "has-conflicts" : "clean"}`}
+          >
             <div className="section-heading">
-              <div className={`heading-icon ${hasConflicts ? "danger" : "blue"}`}>
-                {hasConflicts ? <AlertTriangle size={21} /> : <ShieldCheck size={21} />}
+              <div
+                className={`heading-icon ${hasConflicts ? "danger" : "blue"}`}
+              >
+                {hasConflicts ? (
+                  <AlertTriangle size={21} />
+                ) : (
+                  <ShieldCheck size={21} />
+                )}
               </div>
               <div>
                 <h2>Kiểm tra & Cảnh báo an toàn</h2>
-                <p className="section-subtitle">Phát hiện mâu thuẫn & đối chiếu chẩn đoán</p>
+                <p className="section-subtitle">
+                  Phát hiện mâu thuẫn & đối chiếu chẩn đoán
+                </p>
               </div>
-              <span className={`pill ${hasConflicts ? "error-pill" : "success-pill"}`}>
+              <span
+                className={`pill ${hasConflicts ? "error-pill" : "success-pill"}`}
+              >
                 {hasConflicts ? `${conflictCount} lưu ý` : "An toàn"}
               </span>
             </div>
@@ -649,7 +481,10 @@ export default function Workspace({
                   </div>
                   <ul className="conflict-list">
                     {state.extraction_stale && (
-                      <li>Bản chép lời đã sửa. Dữ kiện trích xuất cần được đối chiếu lại.</li>
+                      <li>
+                        Bản chép lời đã sửa. Dữ kiện trích xuất cần được đối
+                        chiếu lại.
+                      </li>
                     )}
                     {state.warnings.map((w) => (
                       <li key={w}>{w}</li>
@@ -667,7 +502,10 @@ export default function Workspace({
               ) : (
                 <div className="checks-clean-card">
                   <ShieldCheck size={17} />
-                  <span>Không phát hiện mâu thuẫn hình ảnh học giữa mô tả và phân loại.</span>
+                  <span>
+                    Không phát hiện mâu thuẫn hình ảnh học giữa mô tả và phân
+                    loại.
+                  </span>
                 </div>
               )}
 
@@ -678,7 +516,9 @@ export default function Workspace({
                     <strong>{pathLabel(p.path)}</strong>
                   </div>
                   <p className="proposal-diff">
-                    <span className="diff-old">Hiện tại: {state.fields[p.path]?.value || "Chưa ghi nhận"}</span>
+                    <span className="diff-old">
+                      Hiện tại: {state.fields[p.path]?.value || "Chưa ghi nhận"}
+                    </span>
                     <ArrowRight size={13} />
                     <span className="diff-new">Đề xuất: {p.value}</span>
                   </p>
@@ -710,23 +550,35 @@ export default function Workspace({
                 <h4>Đối chiếu chẩn đoán (Bác sĩ vs Hệ thống)</h4>
                 <div className="compare-diagnosis-grid">
                   {nodules.map((n) => {
-                    const docClass = state.fields[`${n}.dictated_classification`]?.value;
+                    const docClass =
+                      state.fields[`${n}.dictated_classification`]?.value;
                     const sysClass = state.assessments[n];
-                    const isMismatch = docClass && sysClass && !sysClass.includes(docClass);
+                    const isMismatch =
+                      docClass && sysClass && !sysClass.includes(docClass);
                     return (
-                      <div className={`compare-card ${isMismatch ? "mismatch" : ""}`} key={n}>
+                      <div
+                        className={`compare-card ${isMismatch ? "mismatch" : ""}`}
+                        key={n}
+                      >
                         <div className="compare-card-header">
                           <strong>Nhân {n}</strong>
-                          {isMismatch && <span className="mismatch-pill">Lệch mức TR</span>}
+                          {isMismatch && (
+                            <span className="mismatch-pill">Lệch mức TR</span>
+                          )}
                         </div>
                         <div className="compare-card-content">
                           <div className="compare-row">
                             <span className="compare-label">Bác sĩ:</span>
-                            <span className="compare-val doc">{docClass || "Chưa ghi nhận"}</span>
+                            <span className="compare-val doc">
+                              {docClass || "Chưa ghi nhận"}
+                            </span>
                           </div>
                           <div className="compare-row">
                             <span className="compare-label">Hệ thống:</span>
-                            <span className="compare-val sys">{sysClass || "Chưa đủ dữ kiện / không còn áp dụng"}</span>
+                            <span className="compare-val sys">
+                              {sysClass ||
+                                "Chưa đủ dữ kiện / không còn áp dụng"}
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -763,13 +615,210 @@ export default function Workspace({
           </section>
         )}
       </aside>
-      <div className="foot-pedal-bar">
-        <span className="foot-pedal-title">🦶 <strong>Hỗ trợ Bàn đạp chân (USB Foot Pedal):</strong></span>
-        <span><code>F8</code> Thu âm / Tạm dừng</span>
-        <span><code>F4</code> Xác nhận đủ</span>
-        <span><code>F2</code> Bật sửa nhanh</span>
-        <span><code>F9</code> Hoàn thành ca</span>
-      </div>
+      {hasFields && preview && (
+        <section className="panel export-panel">
+          <div className="section-heading">
+            <CheckCheck size={21} />
+            <h2>Xem lại & hoàn thành</h2>
+          </div>
+          {state.validation_revision !== state.revision && (
+            <div className="alert warning">
+              Nội dung đã thay đổi · Cần kiểm tra lại trước khi xuất.
+            </div>
+          )}
+          <div className="preview">
+            <div className="preview-nav-tabs">
+                <button
+                  type="button"
+                  className={`preview-tab-btn ${previewTab === "a4" ? "active" : ""}`}
+                  onClick={() => setPreviewTab("a4")}
+                >
+                  <FileText size={15} /> Phiếu in A4 (PDF)
+                </button>
+                <button
+                  type="button"
+                  className={`preview-tab-btn ${previewTab === "emr" ? "active" : ""}`}
+                  onClick={() => setPreviewTab("emr")}
+                >
+                  <Network size={15} /> Tích hợp EMR (Orion Health · HL7/FHIR)
+                </button>
+              </div>
+
+              {previewTab === "a4" ? (
+                <>
+                  <div className="preview-toolbar">
+                    <span className="preview-badge">
+                      <FileText size={15} /> Phiếu kết quả A4
+                      (Template_Sieu_Am_Tuyen_Giap)
+                    </span>
+                    <button
+                      className="print-btn"
+                      onClick={() => void handleDownloadPdf()}
+                      title="In phiếu A4 hoặc lưu thành PDF"
+                    >
+                      <Printer size={16} /> In phiếu A4 (Print / PDF)
+                    </button>
+                  </div>
+                  <ReportViewport>
+                    <ReportA4
+                      state={state}
+                      config={config}
+                      acknowledgedPending={acknowledgedPending}
+                      onEdit={async (path, value) => {
+                        if (path === "pid") {
+                          await checkedSend({ kind: "identity", value });
+                        } else {
+                          await checkedSend({ kind: "edit", path, value });
+                        }
+                      }}
+                    />
+                  </ReportViewport>
+                </>
+              ) : (
+                <div className="emr-connector-preview">
+                  <div className="emr-connector-header">
+                    <div>
+                      <h4>TÍCH HỢP HỆ THỐNG BỆNH VIỆN · ORION HEALTH EMR</h4>
+                      <p>
+                        Chuẩn giao tiếp HL7 v2.5.1 ORU^R01 & RESTful HL7 FHIR R4
+                      </p>
+                    </div>
+                    <div className="emr-format-toggle">
+                      <button
+                        type="button"
+                        className={emrFormat === "hl7" ? "active" : ""}
+                        onClick={() => setEmrFormat("hl7")}
+                      >
+                        HL7 v2 (ORU^R01)
+                      </button>
+                      <button
+                        type="button"
+                        className={emrFormat === "fhir" ? "active" : ""}
+                        onClick={() => setEmrFormat("fhir")}
+                      >
+                        HL7 FHIR (JSON)
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="emr-payload-box">
+                    <pre className="emr-raw-code">
+                      {emrFormat === "hl7"
+                        ? hl7Message
+                        : JSON.stringify(fhirReport, null, 2)}
+                    </pre>
+                  </div>
+
+                  <div className="emr-action-bar">
+                    <button
+                      type="button"
+                      className={`emr-sync-btn ${emrSyncSuccess ? "success" : ""}`}
+                      disabled={emrSyncing}
+                      onClick={handleSyncOrionHealth}
+                    >
+                      {emrSyncSuccess ? (
+                        <>
+                          <CheckCircle2 size={16} /> Đã đồng bộ sang Orion
+                          Health EMR (Message ID: MSG-{state.case_id})
+                        </>
+                      ) : emrSyncing ? (
+                        "Đang gửi MLLP / FHIR sang Orion Health…"
+                      ) : (
+                        <>
+                          <Network size={16} /> Đồng bộ sang Orion Health EMR
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      className="ghost-btn-sm"
+                      onClick={handleDownloadEmrPayload}
+                      title="Tải gói tin tích hợp để kiểm thử với đội ngũ CNTT bệnh viện"
+                    >
+                      <Download size={14} /> Tải{" "}
+                      {emrFormat === "hl7" ? ".hl7" : ".json"}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+        </section>
+      )}
+      {hasFields && (
+        <div
+          ref={toolbar}
+          className="workflow-toolbar"
+          role="region"
+          aria-label="Thao tác báo cáo"
+        >
+          <div className="action-row">
+            <button
+              disabled={busy}
+              onClick={async () => {
+                if (!(await edits.flush())) return;
+                if (!preview && !(await send({ kind: "review" }))) return;
+                setPreview(!preview);
+              }}
+            >
+              <FileText size={17} />
+              {preview ? "Ẩn bản xem trước" : "Xem trước báo cáo"}
+            </button>
+            <button
+              disabled={busy}
+              onClick={() => void handleDownloadPdf()}
+              title="Tải về phiếu siêu âm định dạng PDF chuẩn A4"
+            >
+              <Download size={17} /> Tải PDF
+            </button>
+          </div>
+          <div className="completion-row">
+            <div>
+              {hasCriticalConflict ? (
+                <p className="danger-text small" style={{ margin: "3px 0 0" }}>
+                  ⚠️ Cần giải quyết cảnh báo an toàn lâm sàng trước khi lưu.
+                </p>
+              ) : (
+                <span className="muted">
+                  {state.saved_revision === state.revision
+                    ? `Đã lưu v${state.revision}`
+                    : `Bản nháp v${state.revision}`}
+                </span>
+              )}
+            </div>
+            <button
+              className="primary"
+              disabled={
+                busy ||
+                !state.completed.length ||
+                state.saved_revision === state.revision ||
+                hasCriticalConflict
+              }
+              onClick={() => void checkedSend({ kind: "complete" })}
+            >
+              <Save size={18} />
+              {state.saved_revision === state.revision
+                ? "Đã lưu báo cáo"
+                : "Hoàn thành & lưu"}
+            </button>
+          </div>
+        </div>
+      )}
+      {!pacsMode && (
+        <div className="foot-pedal-bar">
+          <span className="foot-pedal-title">
+            🦶 <strong>Hỗ trợ Bàn đạp chân (USB Foot Pedal):</strong>
+          </span>
+          <span>
+            <code>F8</code> Thu âm / Tạm dừng
+          </span>
+          <span>
+            <code>F4</code> Xác nhận đủ
+          </span>
+          <span>
+            <code>F9</code> Hoàn thành ca
+          </span>
+        </div>
+      )}
     </div>
   );
 }

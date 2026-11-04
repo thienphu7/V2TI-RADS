@@ -1,3 +1,4 @@
+import ReportViewport from "./ReportViewport";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Search,
@@ -15,6 +16,7 @@ import Field from "./Field";
 import ReportA4, { parseArchivedReport } from "./ReportA4";
 import type { Archived } from "./types";
 import { useEdits } from "./edits";
+import { getNoduleIds } from "./constants";
 
 function getReportMeta(jsonStr?: string) {
   let highestTR = "Chưa rõ";
@@ -23,11 +25,7 @@ function getReportMeta(jsonStr?: string) {
   try {
     const data = JSON.parse(jsonStr);
     const fields = data.fields || {};
-    const noduleIds = new Set(
-      Object.keys(fields)
-        .filter((k) => k.includes("."))
-        .map((k) => k.split(".")[0]),
-    );
+    const noduleIds = new Set(getNoduleIds(fields));
     noduleCount = noduleIds.size;
     const assessments = data.simulated_assessments || data.assessments || {};
     for (const level of ["TR5", "TR4", "TR3", "TR2", "TR1"]) {
@@ -69,7 +67,10 @@ export default function Archive() {
 
   useEffect(() => {
     if (selected && detailRef.current) {
-      detailRef.current.scrollIntoView?.({ behavior: "smooth", block: "start" });
+      detailRef.current.scrollIntoView?.({
+        behavior: "smooth",
+        block: "start",
+      });
     }
   }, [selected]);
   async function load() {
@@ -300,7 +301,12 @@ export default function Archive() {
         </div>
         <div className="action-row date-shortcuts">
           <span className="shortcut-label">Lọc nhanh:</span>
-          <button className={!from && !to ? "active" : ""} onClick={() => quickDate(0)}>Tất cả</button>
+          <button
+            className={!from && !to ? "active" : ""}
+            onClick={() => quickDate(0)}
+          >
+            Tất cả
+          </button>
           <button onClick={() => quickDate(1)}>Hôm nay</button>
           <button onClick={() => quickDate(7)}>7 ngày qua</button>
           <button onClick={() => quickDate(30)}>30 ngày qua</button>
@@ -347,7 +353,9 @@ export default function Archive() {
                     </td>
                     <td>
                       {noduleCount > 0 ? (
-                        <span className="nodule-count-tag">{noduleCount} nhân</span>
+                        <span className="nodule-count-tag">
+                          {noduleCount} nhân
+                        </span>
                       ) : (
                         <span className="muted">0 nhân</span>
                       )}
@@ -409,7 +417,11 @@ export default function Archive() {
         </div>
       </section>
       {item && (
-        <section className="panel archive-detail" ref={detailRef} key={item.key}>
+        <section
+          className="panel archive-detail"
+          ref={detailRef}
+          key={item.key}
+        >
           <div className="section-heading archive-detail-header">
             <div className="archive-detail-title">
               <FileText size={21} />
@@ -444,9 +456,9 @@ export default function Archive() {
               <Download size={16} /> Tải PDF
             </button>
           </div>
-          <div className="a4-container">
+          <ReportViewport>
             <ReportA4 data={parseArchivedReport(item)} />
-          </div>
+          </ReportViewport>
           <Field
             label="Ghi chú nội bộ"
             value={item.note}

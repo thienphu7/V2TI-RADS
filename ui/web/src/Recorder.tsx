@@ -320,12 +320,6 @@ export default function Recorder({
           {labels[state.status]}
         </div>
       ) : null}
-      <div className="transcript-heading">
-        <h3>Lời đọc đang ghi nhận</h3>
-        <span>
-          {state.completed.length}/{state.samples.length} đoạn
-        </span>
-      </div>
       <div
         ref={transcript}
         className="transcript"

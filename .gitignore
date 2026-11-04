@@ -48,6 +48,7 @@ Thumbs.db
 
 # Local synthetic prototype report archive
 /.local/
+/.tmp/
 
 # React workspace dependencies
 node_modules/

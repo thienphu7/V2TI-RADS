@@ -1,5 +1,24 @@
 import { useState, useEffect, useRef } from "react";
 import type { Snapshot, Config, Archived } from "./types";
+import {
+  DEFAULT_CLINICAL_IDENTITY,
+  COMPOSITION_OPTIONS,
+  ECHOGENICITY_OPTIONS,
+  SHAPE_OPTIONS,
+  MARGIN_OPTIONS,
+  FOCI_OPTIONS,
+  TIRADS_OPTIONS,
+  getNoduleIds,
+} from "./constants";
+
+export {
+  COMPOSITION_OPTIONS,
+  ECHOGENICITY_OPTIONS,
+  SHAPE_OPTIONS,
+  MARGIN_OPTIONS,
+  FOCI_OPTIONS,
+  TIRADS_OPTIONS,
+};
 
 export interface ReportData {
   case_id: string;
@@ -16,34 +35,6 @@ export interface ReportData {
   text?: string;
 }
 
-export const COMPOSITION_OPTIONS = [
-  "Đặc",
-  "Hỗn hợp nang và đặc",
-  "Nang hoàn toàn",
-  "Dạng bọt biển",
-];
-export const ECHOGENICITY_OPTIONS = [
-  "Giảm âm",
-  "Đồng âm",
-  "Tăng âm",
-  "Rất giảm âm",
-  "Trống âm",
-];
-export const SHAPE_OPTIONS = ["Rộng hơn cao", "Cao hơn rộng"];
-export const MARGIN_OPTIONS = [
-  "Nhẵn",
-  "Đều",
-  "Không đều",
-  "Bờ gai / thùy múi",
-  "Xâm lấn vỏ bao",
-];
-export const FOCI_OPTIONS = [
-  "Không có",
-  "Vi vôi hóa",
-  "Vôi hóa to / vôi hóa thô",
-  "Vôi hóa viền",
-];
-export const TIRADS_OPTIONS = ["TR1", "TR2", "TR3", "TR4", "TR5"];
 
 export function parseArchivedReport(item: Archived): ReportData {
   let fields: Record<string, { value: string | null; source?: string }> = {};
@@ -303,8 +294,8 @@ export default function ReportA4({ state, data, config, onEdit, acknowledgedPend
         case_id: state.case_id,
         revision: state.revision,
         pid: state.pid,
-        patient: "TRẦN THỊ MAI",
-        physician: "ThS. BS. Nguyễn Văn A",
+        patient: DEFAULT_CLINICAL_IDENTITY.patient,
+        physician: DEFAULT_CLINICAL_IDENTITY.physician,
         fields: state.fields,
         assessments: state.assessments,
         text: state.text,
@@ -323,13 +314,7 @@ export default function ReportA4({ state, data, config, onEdit, acknowledgedPend
   const isPhysicianEdited = (path: string) => fields[path]?.source === "physician";
 
   // Extract all nodules present in fields
-  const noduleIds = [
-    ...new Set(
-      Object.keys(fields)
-        .filter((p) => p.includes("."))
-        .map((p) => p.split(".")[0]),
-    ),
-  ].sort();
+  const noduleIds = getNoduleIds(fields);
 
   const nodules = noduleIds.map((id) => {
     const location = getVal(`${id}.location`);
@@ -377,8 +362,8 @@ export default function ReportA4({ state, data, config, onEdit, acknowledgedPend
   ).padStart(2, "0")} năm ${today.getFullYear()}`;
   const dateStr = reportData.dateStr || defaultDateStr;
 
-  const patientName = reportData.patient || "TRẦN THỊ MAI";
-  const physicianName = reportData.physician || "ThS. BS. Nguyễn Văn A";
+  const patientName = reportData.patient || DEFAULT_CLINICAL_IDENTITY.patient;
+  const physicianName = reportData.physician || DEFAULT_CLINICAL_IDENTITY.physician;
 
   const rightLobeVal = getVal("right_lobe");
   const leftLobeVal = getVal("left_lobe");
@@ -464,6 +449,103 @@ export default function ReportA4({ state, data, config, onEdit, acknowledgedPend
     </table>
   );
 
+  const renderNoduleItem = (n: (typeof nodules)[0], defaultLocation: string) => (
+    <p key={n.id}>
+      - <strong>Tổn thương {n.id}:</strong> Vị trí:{" "}
+      <InlineField
+        path={`${n.id}.location`}
+        value={n.location}
+        fallbackText={defaultLocation}
+        label="vị trí"
+        onEdit={onEdit}
+        suppressMissingWarning={acknowledgedPending}
+        isManual={isPhysicianEdited(`${n.id}.location`)}
+      />
+      ; Kích thước:{" "}
+      <InlineField
+        path={`${n.id}.size_mm`}
+        value={n.size}
+        fallbackText="-"
+        label="kích thước"
+        suffix=" mm"
+        onEdit={onEdit}
+        suppressMissingWarning={acknowledgedPending}
+        isManual={isPhysicianEdited(`${n.id}.size_mm`)}
+      />
+      ; Thành phần:{" "}
+      <InlineField
+        path={`${n.id}.composition`}
+        value={n.composition}
+        fallbackText="đặc"
+        label="thành phần"
+        options={COMPOSITION_OPTIONS}
+        onEdit={onEdit}
+        suppressMissingWarning={acknowledgedPending}
+        isManual={isPhysicianEdited(`${n.id}.composition`)}
+      />
+      ; Độ hồi âm:{" "}
+      <InlineField
+        path={`${n.id}.echogenicity`}
+        value={n.echogenicity}
+        fallbackText="giảm âm"
+        label="độ hồi âm"
+        options={ECHOGENICITY_OPTIONS}
+        onEdit={onEdit}
+        suppressMissingWarning={acknowledgedPending}
+        isManual={isPhysicianEdited(`${n.id}.echogenicity`)}
+      />
+      ; Hình dạng:{" "}
+      <InlineField
+        path={`${n.id}.shape`}
+        value={n.shape}
+        fallbackText="rộng hơn cao"
+        label="hình dạng"
+        options={SHAPE_OPTIONS}
+        onEdit={onEdit}
+        suppressMissingWarning={acknowledgedPending}
+        isManual={isPhysicianEdited(`${n.id}.shape`)}
+      />
+      ; Bờ:{" "}
+      <InlineField
+        path={`${n.id}.margin`}
+        value={n.margin}
+        fallbackText="đều"
+        label="đường bờ"
+        options={MARGIN_OPTIONS}
+        onEdit={onEdit}
+        suppressMissingWarning={acknowledgedPending}
+        isManual={isPhysicianEdited(`${n.id}.margin`)}
+      />
+      ; Ổ tăng âm:{" "}
+      <InlineField
+        path={`${n.id}.echogenic_foci`}
+        value={n.foci}
+        fallbackText="không có"
+        label="ổ tăng âm"
+        options={FOCI_OPTIONS}
+        onEdit={onEdit}
+        suppressMissingWarning={acknowledgedPending}
+        isManual={isPhysicianEdited(`${n.id}.echogenic_foci`)}
+      />
+      ; Phân loại:{" "}
+      <span className="tirads-tag">
+        <strong>
+          <InlineField
+            path={`${n.id}.dictated_classification`}
+            value={getVal(`${n.id}.dictated_classification`)}
+            fallbackText={assessments[n.id] || "TR4"}
+            label="TI-RADS"
+            options={TIRADS_OPTIONS}
+            onEdit={onEdit}
+            suppressMissingWarning={acknowledgedPending}
+            isManual={isPhysicianEdited(`${n.id}.dictated_classification`)}
+          />
+        </strong>
+      </span>
+      .
+    </p>
+  );
+
   const renderSectionI = () => (
     <>
       <div className="a4-section-heading">I. MÔ TẢ HÌNH ẢNH SIÊU ÂM</div>
@@ -509,107 +591,12 @@ export default function ReportA4({ state, data, config, onEdit, acknowledgedPend
               label="thùy phải"
               multiline
               onEdit={onEdit}
-                  suppressMissingWarning={acknowledgedPending}
+              suppressMissingWarning={acknowledgedPending}
               isManual={isPhysicianEdited("right_lobe")}
             />
           </p>
           {rightNodules.length > 0 ? (
-            rightNodules.map((n) => (
-              <p key={n.id}>
-                - <strong>Tổn thương {n.id}:</strong> Vị trí:{" "}
-                <InlineField
-                  path={`${n.id}.location`}
-                  value={n.location}
-                  fallbackText="Thùy phải"
-                  label="vị trí"
-                  onEdit={onEdit}
-                  suppressMissingWarning={acknowledgedPending}
-                  isManual={isPhysicianEdited(`${n.id}.location`)}
-                />
-                ; Kích thước:{" "}
-                <InlineField
-                  path={`${n.id}.size_mm`}
-                  value={n.size}
-                  fallbackText="-"
-                  label="kích thước"
-                  suffix=" mm"
-                  onEdit={onEdit}
-                  suppressMissingWarning={acknowledgedPending}
-                  isManual={isPhysicianEdited(`${n.id}.size_mm`)}
-                />
-                ; Thành phần:{" "}
-                <InlineField
-                  path={`${n.id}.composition`}
-                  value={n.composition}
-                  fallbackText="đặc"
-                  label="thành phần"
-                  options={COMPOSITION_OPTIONS}
-                  onEdit={onEdit}
-                  suppressMissingWarning={acknowledgedPending}
-                  isManual={isPhysicianEdited(`${n.id}.composition`)}
-                />
-                ; Độ hồi âm:{" "}
-                <InlineField
-                  path={`${n.id}.echogenicity`}
-                  value={n.echogenicity}
-                  fallbackText="giảm âm"
-                  label="độ hồi âm"
-                  options={ECHOGENICITY_OPTIONS}
-                  onEdit={onEdit}
-                  suppressMissingWarning={acknowledgedPending}
-                  isManual={isPhysicianEdited(`${n.id}.echogenicity`)}
-                />
-                ; Hình dạng:{" "}
-                <InlineField
-                  path={`${n.id}.shape`}
-                  value={n.shape}
-                  fallbackText="rộng hơn cao"
-                  label="hình dạng"
-                  options={SHAPE_OPTIONS}
-                  onEdit={onEdit}
-                  suppressMissingWarning={acknowledgedPending}
-                  isManual={isPhysicianEdited(`${n.id}.shape`)}
-                />
-                ; Bờ:{" "}
-                <InlineField
-                  path={`${n.id}.margin`}
-                  value={n.margin}
-                  fallbackText="đều"
-                  label="đường bờ"
-                  options={MARGIN_OPTIONS}
-                  onEdit={onEdit}
-                  suppressMissingWarning={acknowledgedPending}
-                  isManual={isPhysicianEdited(`${n.id}.margin`)}
-                />
-                ; Ổ tăng âm:{" "}
-                <InlineField
-                  path={`${n.id}.echogenic_foci`}
-                  value={n.foci}
-                  fallbackText="không có"
-                  label="ổ tăng âm"
-                  options={FOCI_OPTIONS}
-                  onEdit={onEdit}
-                  suppressMissingWarning={acknowledgedPending}
-                  isManual={isPhysicianEdited(`${n.id}.echogenic_foci`)}
-                />
-                ; Phân loại:{" "}
-                <span className="tirads-tag">
-                  <strong>
-                    <InlineField
-                      path={`${n.id}.dictated_classification`}
-                      value={getVal(`${n.id}.dictated_classification`)}
-                      fallbackText={assessments[n.id] || "TR4"}
-                      label="TI-RADS"
-                      options={TIRADS_OPTIONS}
-                      onEdit={onEdit}
-                  suppressMissingWarning={acknowledgedPending}
-                      isManual={isPhysicianEdited(`${n.id}.dictated_classification`)}
-                    />
-                  </strong>
-                </span>
-                .
-              </p>
-            ))
+            rightNodules.map((n) => renderNoduleItem(n, "Thùy phải"))
           ) : (
             <p>- Không phát hiện nốt / nhân bất thường khu trú.</p>
           )}
@@ -629,107 +616,12 @@ export default function ReportA4({ state, data, config, onEdit, acknowledgedPend
               label="thùy trái"
               multiline
               onEdit={onEdit}
-                  suppressMissingWarning={acknowledgedPending}
+              suppressMissingWarning={acknowledgedPending}
               isManual={isPhysicianEdited("left_lobe")}
             />
           </p>
           {leftNodules.length > 0 ? (
-            leftNodules.map((n) => (
-              <p key={n.id}>
-                - <strong>Tổn thương {n.id}:</strong> Vị trí:{" "}
-                <InlineField
-                  path={`${n.id}.location`}
-                  value={n.location}
-                  fallbackText="Thùy trái"
-                  label="vị trí"
-                  onEdit={onEdit}
-                  suppressMissingWarning={acknowledgedPending}
-                  isManual={isPhysicianEdited(`${n.id}.location`)}
-                />
-                ; Kích thước:{" "}
-                <InlineField
-                  path={`${n.id}.size_mm`}
-                  value={n.size}
-                  fallbackText="-"
-                  label="kích thước"
-                  suffix=" mm"
-                  onEdit={onEdit}
-                  suppressMissingWarning={acknowledgedPending}
-                  isManual={isPhysicianEdited(`${n.id}.size_mm`)}
-                />
-                ; Thành phần:{" "}
-                <InlineField
-                  path={`${n.id}.composition`}
-                  value={n.composition}
-                  fallbackText="hỗn hợp nang và đặc"
-                  label="thành phần"
-                  options={COMPOSITION_OPTIONS}
-                  onEdit={onEdit}
-                  suppressMissingWarning={acknowledgedPending}
-                  isManual={isPhysicianEdited(`${n.id}.composition`)}
-                />
-                ; Độ hồi âm:{" "}
-                <InlineField
-                  path={`${n.id}.echogenicity`}
-                  value={n.echogenicity}
-                  fallbackText="đồng âm"
-                  label="độ hồi âm"
-                  options={ECHOGENICITY_OPTIONS}
-                  onEdit={onEdit}
-                  suppressMissingWarning={acknowledgedPending}
-                  isManual={isPhysicianEdited(`${n.id}.echogenicity`)}
-                />
-                ; Hình dạng:{" "}
-                <InlineField
-                  path={`${n.id}.shape`}
-                  value={n.shape}
-                  fallbackText="rộng hơn cao"
-                  label="hình dạng"
-                  options={SHAPE_OPTIONS}
-                  onEdit={onEdit}
-                  suppressMissingWarning={acknowledgedPending}
-                  isManual={isPhysicianEdited(`${n.id}.shape`)}
-                />
-                ; Bờ:{" "}
-                <InlineField
-                  path={`${n.id}.margin`}
-                  value={n.margin}
-                  fallbackText="nhẵn"
-                  label="đường bờ"
-                  options={MARGIN_OPTIONS}
-                  onEdit={onEdit}
-                  suppressMissingWarning={acknowledgedPending}
-                  isManual={isPhysicianEdited(`${n.id}.margin`)}
-                />
-                ; Ổ tăng âm:{" "}
-                <InlineField
-                  path={`${n.id}.echogenic_foci`}
-                  value={n.foci}
-                  fallbackText="không có"
-                  label="ổ tăng âm"
-                  options={FOCI_OPTIONS}
-                  onEdit={onEdit}
-                  suppressMissingWarning={acknowledgedPending}
-                  isManual={isPhysicianEdited(`${n.id}.echogenic_foci`)}
-                />
-                ; Phân loại:{" "}
-                <span className="tirads-tag">
-                  <strong>
-                    <InlineField
-                      path={`${n.id}.dictated_classification`}
-                      value={getVal(`${n.id}.dictated_classification`)}
-                      fallbackText={assessments[n.id] || "TR2"}
-                      label="TI-RADS"
-                      options={TIRADS_OPTIONS}
-                      onEdit={onEdit}
-                  suppressMissingWarning={acknowledgedPending}
-                      isManual={isPhysicianEdited(`${n.id}.dictated_classification`)}
-                    />
-                  </strong>
-                </span>
-                .
-              </p>
-            ))
+            leftNodules.map((n) => renderNoduleItem(n, "Thùy trái"))
           ) : (
             <p>- Không phát hiện nốt / nhân bất thường khu trú.</p>
           )}
@@ -749,7 +641,7 @@ export default function ReportA4({ state, data, config, onEdit, acknowledgedPend
               label="eo tuyến"
               multiline
               onEdit={onEdit}
-                  suppressMissingWarning={acknowledgedPending}
+              suppressMissingWarning={acknowledgedPending}
               isManual={isPhysicianEdited("isthmus")}
             />
           </p>
@@ -766,19 +658,18 @@ export default function ReportA4({ state, data, config, onEdit, acknowledgedPend
         </p>
         <div style={{ marginLeft: "24px" }}>
           <p>
-            - Hạch cổ phải:{" "}
+            - Hạch cổ hai bên:{" "}
             <InlineField
               path="lymph_nodes"
               value={lymphNodesVal}
-              fallbackText="Hiện không thấy hạch bệnh lý."
+              fallbackText="Hiện không thấy hạch bệnh lý vùng cổ 2 bên."
               label="hạch cổ"
               multiline
               onEdit={onEdit}
-                  suppressMissingWarning={acknowledgedPending}
+              suppressMissingWarning={acknowledgedPending}
               isManual={isPhysicianEdited("lymph_nodes")}
             />
           </p>
-          <p>- Hạch cổ trái: Hiện không thấy hạch bệnh lý.</p>
         </div>
       </div>
 

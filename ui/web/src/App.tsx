@@ -21,6 +21,7 @@ import Archive from "./Archive";
 import Field from "./Field";
 import Modal from "./Modal";
 import { useEdits } from "./edits";
+import { DEFAULT_CLINICAL_IDENTITY } from "./constants";
 
 export default function App() {
   const { config, state, busy, error, send, create, reload } = useWorkspace();
@@ -123,7 +124,7 @@ export default function App() {
       <header className="topbar">
         <div className="brand">
           <span className="brand-mark">
-            <Activity size={25} />
+            <Activity size={20} />
           </span>
           <div>
             <strong>Voice2TI-RADS</strong>
@@ -149,22 +150,24 @@ export default function App() {
           >
             {theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}
           </button>
-          <span className="room">Phòng siêu âm 03</span>
+          <span className="room">{DEFAULT_CLINICAL_IDENTITY.room}</span>
           <div className="doctor">
             <span className="avatar">
               <Stethoscope size={20} />
             </span>
-            <span>BS. Nguyễn Văn A</span>
+            <span>{DEFAULT_CLINICAL_IDENTITY.physician}</span>
           </div>
-          <button
-            className="icon-button"
-            aria-label="Công cụ trình diễn"
-            aria-expanded={tools}
-            onClick={() => setTools(!tools)}
-            title="Công cụ trình diễn"
-          >
-            <Settings2 size={21} />
-          </button>
+          {sidebarCollapsed && (
+            <button
+              className="icon-button"
+              aria-label="Công cụ trình diễn"
+              aria-expanded={tools}
+              onClick={() => setTools(!tools)}
+              title="Công cụ trình diễn"
+            >
+              <Settings2 size={21} />
+            </button>
+          )}
         </div>
       </header>
       <div className="app-body">
@@ -240,9 +243,9 @@ export default function App() {
               <div className="patient-main">
                 <span className="patient-avatar">TM</span>
                 <div>
-                  <strong>TRẦN THỊ MAI</strong>
+                  <strong>{DEFAULT_CLINICAL_IDENTITY.patient}</strong>
                   <span>
-                    48 tuổi <i /> Nữ
+                    {DEFAULT_CLINICAL_IDENTITY.patientAge} tuổi <i /> {DEFAULT_CLINICAL_IDENTITY.patientGender}
                   </span>
                 </div>
               </div>
@@ -268,11 +271,6 @@ export default function App() {
                   <span className="dot" />
                   {status}
                 </span>
-                <small>
-                  {busy
-                    ? "Đang lưu thay đổi…"
-                    : `${saved ? "Đã lưu vào kho" : "Tự động lưu bản nháp"} · v${state.revision}`}
-                </small>
               </div>
             </section>
             <Workspace
