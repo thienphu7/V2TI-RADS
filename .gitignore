@@ -35,6 +35,7 @@ data/raw/
 eval/results/*.jsonl
 eval/results/**/per_file.csv
 eval/results/**/summary.json
+eval/results/**/summary.csv
 eval/**/work/
 
 # OS / IDE
