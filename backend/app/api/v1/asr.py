@@ -1,0 +1,137 @@
+"""ASR engine selection and the dictation WebSocket.
+
+WebSocket ``/api/v1/reports/{report_id}/dictation``: the client sends 16 kHz mono PCM16 as
+binary frames and JSON control messages ``{"type": "pause" | "resume" | "stop"}``. The server
+sends ``partial``, ``final`` (the stored segment), ``report`` (the updated case view),
+``state`` and ``error`` messages. Audio never leaves this machine.
+"""
+
+import contextlib
+import json
+import logging
+from datetime import datetime
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect, status
+
+from app.api.deps import get_engines
+from app.core.errors import AppError
+from app.schemas.asr import ActiveEngineWrite, AsrStatus, EngineMode
+from app.schemas.reports import SegmentSource
+from app.services.asr_engines import AsrEngineManager
+from app.services.dictation import DictationSession
+from app.services.interfaces import LocalAsrEngine
+from app.services.reports import ReportService
+
+logger = logging.getLogger(__name__)
+router = APIRouter(tags=["asr"])
+Engines = Annotated[AsrEngineManager, Depends(get_engines)]
+PARTIAL_INTERVAL_S = {EngineMode.FAST: 0.6, EngineMode.ACCURATE: 1.5}
+
+
+@router.get("/asr/engines")
+async def get_engines_status(engines: Engines) -> AsrStatus:
+    """Engine states for the model selector."""
+    return engines.status()
+
+
+@router.put("/asr/active-engine", status_code=status.HTTP_202_ACCEPTED)
+async def put_active_engine(body: ActiveEngineWrite, engines: Engines) -> AsrStatus:
+    """Switch engines; loading continues in the background (poll GET /asr/engines)."""
+    engines.activate_in_background(body.mode)
+    return engines.status()
+
+
+@router.websocket("/reports/{report_id}/dictation")
+async def dictation(websocket: WebSocket, report_id: str) -> None:
+    """Stream microphone audio into a report."""
+    service: ReportService = websocket.app.state.reports
+    engines: AsrEngineManager = websocket.app.state.engines
+    await websocket.accept()
+
+    async def send(message: dict[str, object]) -> None:
+        with contextlib.suppress(RuntimeError, WebSocketDisconnect):
+            await websocket.send_text(json.dumps(message, ensure_ascii=False, default=str))
+
+    try:
+        service.get(report_id)
+        engine = engines.ready_engine()
+    except AppError as err:
+        await send({"type": "error", "code": err.code, "message": err.message})
+        await websocket.close()
+        return
+    engine_name = engine.name
+    mode = engines.status().active or EngineMode.FAST
+    current = {"name": engine_name}
+
+    def active_engine() -> LocalAsrEngine:
+        # read per utterance, so switching modes takes effect without reconnecting
+        eng = engines.ready_engine()
+        current["name"] = eng.name
+        return eng
+
+    async def on_partial(utterance: int, text: str) -> None:
+        await send({"type": "partial", "utterance": utterance, "text": text})
+
+    async def on_final(utterance: int, text: str, started: datetime, ended: datetime) -> None:
+        try:
+            view = service.add_segment(
+                report_id,
+                text,
+                SegmentSource.ASR,
+                engine=current["name"],
+                started_at=started,
+                ended_at=ended,
+            )
+        except AppError as err:
+            await send({"type": "error", "code": err.code, "message": err.message})
+            return
+        await send(
+            {
+                "type": "final",
+                "utterance": utterance,
+                "segment": view.transcript[-1].model_dump(mode="json"),
+            }
+        )
+        await send({"type": "report", "report": view.model_dump(mode="json")})
+
+    async def on_error(code: str, message: str) -> None:
+        await send({"type": "error", "code": code, "message": message})
+
+    session = DictationSession(
+        engine=active_engine,
+        on_partial=on_partial,
+        on_final=on_final,
+        on_error=on_error,
+        partial_interval_s=PARTIAL_INTERVAL_S[mode],
+    )
+    paused = False
+    await send({"type": "state", "state": "listening", "engine": engine_name})
+    try:
+        while True:
+            message = await websocket.receive()
+            if message["type"] == "websocket.disconnect":
+                break
+            if message.get("bytes") is not None:
+                if not paused:
+                    await session.feed(message["bytes"])
+                continue
+            control = json.loads(message.get("text") or "{}")
+            kind = control.get("type")
+            if kind == "pause":
+                paused = True
+                await session.flush()
+                await send({"type": "state", "state": "paused"})
+            elif kind == "resume":
+                paused = False
+                await send({"type": "state", "state": "listening", "engine": engine_name})
+            elif kind == "stop":
+                await session.flush()
+                await send({"type": "state", "state": "stopped"})
+                break
+    except WebSocketDisconnect:
+        pass
+    finally:
+        await session.close()
+        with contextlib.suppress(RuntimeError):
+            await websocket.close()

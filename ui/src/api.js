@@ -1,0 +1,60 @@
+// Thin client for the local backend. Everything stays on this machine.
+const BASE = "/api/v1";
+
+export class ApiError extends Error {
+  constructor(status, body) {
+    super(body?.error?.message || `HTTP ${status}`);
+    this.status = status;
+    this.code = body?.error?.code || "HTTP_ERROR";
+    this.details = body?.error?.details || {};
+  }
+}
+
+async function request(method, path, body) {
+  const res = await fetch(BASE + path, {
+    method,
+    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (res.status === 204) return null;
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(res.status, data);
+  return data;
+}
+
+const enc = encodeURIComponent;
+
+export const api = {
+  reports: () => request("GET", "/reports"),
+  report: (id) => request("GET", `/reports/${id}`),
+  createReport: (body) => request("POST", "/reports", body),
+  updateReport: (id, body) => request("PATCH", `/reports/${id}`, body),
+  addSegment: (id, text) => request("POST", `/reports/${id}/transcript-segments`, { text }),
+  editSegment: (id, segId, text) => request("PATCH", `/reports/${id}/transcript-segments/${segId}`, { text }),
+  deleteSegment: (id, segId) => request("DELETE", `/reports/${id}/transcript-segments/${segId}`),
+  setOverride: (id, path, value, unknown = false) =>
+    request("PUT", `/reports/${id}/overrides/${enc(path)}`, { value, unknown }),
+  clearOverride: (id, path) => request("DELETE", `/reports/${id}/overrides/${enc(path)}`),
+  confirm: (id, kind) => request("POST", `/reports/${id}/confirmations`, { kind }),
+  editSection: (id, key, text) => request("PUT", `/reports/${id}/section-edits/${key}`, { text }),
+  restoreSection: (id, key) => request("DELETE", `/reports/${id}/section-edits/${key}`),
+  finalize: (id) => request("POST", `/reports/${id}/finalization`),
+  reopen: (id) => request("DELETE", `/reports/${id}/finalization`),
+  events: (id) => request("GET", `/reports/${id}/events`),
+  markPrinted: (id) => request("POST", `/reports/${id}/prints`),
+  patientReports: (patientId) => request("GET", `/patients/${patientId}/reports`),
+  patients: () => request("GET", "/patients"),
+  templates: () => request("GET", "/templates"),
+  createTemplate: (body) => request("POST", "/templates", body),
+  updateTemplate: (id, body) => request("PUT", `/templates/${id}`, body),
+  deleteTemplate: (id) => request("DELETE", `/templates/${id}`),
+  fieldDefinitions: () => request("GET", "/field-definitions"),
+  reportHeader: () => request("GET", "/report-header"),
+  engines: () => request("GET", "/asr/engines"),
+  setEngine: (mode) => request("PUT", "/asr/active-engine", { mode }),
+};
+
+export function dictationUrl(reportId) {
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  return `${proto}//${location.host}${BASE}/reports/${reportId}/dictation`;
+}

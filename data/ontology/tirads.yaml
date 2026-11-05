@@ -1,0 +1,739 @@
+# Voice2TI-RADS ontology: the single home of ACR TI-RADS knowledge in this project.
+#
+# Everything below is read by app/ontology (backend) and drives:
+#   - scoring and recommendations (points, TR levels, size thresholds, defaults)
+#   - the dictation normalizer (patterns -> values, ASR confusions)
+#   - the LLM extraction prompt (say phrases, prompt notes, inference rules)
+#   - the extraction JSON Schema (enums and descriptions) used by the app and the SLM benchmark
+#   - consistency checks shown to the physician (constraints)
+#   - field choices, labels and report phrases in the UI and the printed report
+#   - the benchmark scorer (which fields are scored, which errors are critical)
+#   - a Neo4j / Cypher export of the knowledge graph
+#
+# After editing, run `make ontology` to refresh the generated files, then `make check`.
+# Conventions: values and ids in English (ACR lexicon); physician-facing text in Vietnamese.
+# Regex patterns run on the normalized token stream (lower case, numbers as #<n>); write them
+# in single quotes. `say` phrases are what the prompt shows; each must be matched by one of the
+# value's own patterns (a test checks this), so the prompt and the normalizer cannot disagree.
+
+ontology_version: "1.0"
+extraction_schema_version: "1.1"
+
+standard:
+  rules_version: ACR-TIRADS-2017/1.2
+  source: ACR TI-RADS White Paper (Tessler et al., JACR 2017)
+  reference: >-
+    ACR TI-RADS, Tessler FN et al. White Paper of the ACR TI-RADS Committee.
+    J Am Coll Radiol 2017;14:587-595
+
+# --------------------------------------------------------------------------------------------
+# Fields. kind: choice | multi | dims | number | text | flag.
+# acr_category marks the five scored ACR categories. prompt.target is the JSON path the LLM
+# fills; fields without a prompt block are not described to the LLM.
+# eval: field = scored per field in the benchmark; critical = an error fails the case.
+# --------------------------------------------------------------------------------------------
+fields:
+  gland.right_lobe:
+    label: Kích thước thùy phải
+    kind: dims
+  gland.left_lobe:
+    label: Kích thước thùy trái
+    kind: dims
+
+  gland.isthmus_thickness:
+    label: Bề dày eo
+    kind: choice
+    description: Bề dày eo
+    prompt:
+      title: Eo
+      target: gland.isthmus_thickness
+      notes:
+        - 'Số đo eo (mm) -> gland.isthmus_thickness_mm.'
+    values:
+      normal:
+        label: Bình thường
+        gloss: bình thường
+        report: bình thường
+        say: [eo tuyến bình thường]
+        patterns: ['(?:bề dày )?(?:eo tuyến(?: giáp)?|eo giáp)(?: bề dày)? bình thường']
+      thickened:
+        label: Dày
+        gloss: dày
+        report: dày
+        say: [eo tuyến dày]
+        patterns: ['(?:bề dày )?(?:eo tuyến(?: giáp)?|eo giáp)(?: bề dày)? dày']
+      thin:
+        label: Mỏng
+        gloss: mỏng
+        report: mỏng
+        say: [eo tuyến mỏng]
+        patterns: ['(?:bề dày )?(?:eo tuyến(?: giáp)?|eo giáp)(?: bề dày)? mỏng']
+
+  gland.isthmus_thickness_mm:
+    label: Bề dày eo (số đo)
+    kind: number
+
+  gland.echotexture:
+    label: Nhu mô
+    kind: choice
+    description: Nhu mô
+    prompt:
+      title: Nhu mô
+      target: gland.echotexture
+    values:
+      homogeneous:
+        label: Đồng nhất
+        gloss: đồng nhất
+        report: đồng nhất
+        say: [nhu mô đồng nhất]
+      hypo_heterogeneous:
+        label: Giảm âm không đồng nhất
+        gloss: giảm âm không đồng nhất
+        report: giảm âm không đồng nhất
+        say: [nhu mô hai thùy giảm âm không đồng nhất, nhu mô giảm âm không đồng nhất]
+      heterogeneous:
+        label: Không đồng nhất
+        gloss: không đồng nhất
+        report: không đồng nhất
+        say: [nhu mô không đồng nhất]
+
+  gland.vascularity:
+    label: Doppler màu
+    kind: choice
+    description: Doppler màu
+    prompt:
+      title: Doppler
+      target: gland.vascularity
+    values:
+      normal:
+        label: Tưới máu bình thường
+        gloss: tưới máu bình thường
+        report: tưới máu mô tuyến bình thường
+        say: [tưới máu bình thường]
+      increased:
+        label: Tăng tưới máu
+        gloss: tăng
+        report: tăng tưới máu mô tuyến
+        say: [tăng tưới máu, tăng sinh mạch]
+        patterns: ['tăng sinh mạch|tăng tưới máu']
+      markedly_increased:
+        label: Tăng tưới máu mạnh
+        gloss: tăng mạnh
+        report: tăng tưới máu mô tuyến mạnh
+        say: [tăng tưới máu mạnh]
+        patterns: ['tăng sinh mạch mạnh|tăng tưới máu mạnh']
+
+  gland.mobility:
+    label: Di động khi nuốt
+    kind: flag
+
+  nodule.kind:
+    label: Loại tổn thương
+    kind: choice
+    description: >-
+      Dải / vùng giảm âm KHÔNG TẠO KHỐI: không phải nốt, không chấm TI-RADS, không đưa vào
+      'nodules'
+    prompt:
+      title: Tổn thương không tạo khối
+      target: non_mass_lesions[].kind
+      notes:
+        - >-
+          Mỗi dải / vùng là một phần tử trong non_mass_lesions với vị trí, kích thước, bờ,
+          giới hạn. KHÔNG đưa vào nodules.
+    values:
+      nodule:
+        label: Nhân
+        nodule_only: true
+      hypoechoic_band:
+        label: Dải giảm âm không tạo khối
+        gloss: dải giảm âm
+        report: dải giảm âm không tạo khối
+        say: [dải giảm âm không tạo khối]
+        patterns: ['dải giảm âm không tạo khối']
+      hypoechoic_area:
+        label: Vùng giảm âm không tạo khối
+        gloss: vùng giảm âm
+        report: vùng giảm âm không tạo khối
+        say: [vùng giảm âm không tạo khối]
+        patterns: ['vùng giảm âm không tạo khối']
+
+  nodule.lobe:
+    label: Thùy
+    kind: choice
+    prompt:
+      title: Thùy
+      target: nodules[].location.lobe
+    values:
+      right:
+        label: Thùy phải
+        report: thùy phải
+        say: [thùy phải]
+        patterns: ['thùy (?:bên )?phải']
+        asr: ['(?:thủy|tùy|thì|thuỷ) phải']
+      left:
+        label: Thùy trái
+        report: thùy trái
+        say: [thùy trái]
+        patterns: ['thùy (?:bên )?trái']
+        asr: ['(?:thủy|tùy|thì|thuỷ) trái']
+      isthmus:
+        label: Eo
+        report: eo
+        say: [eo tuyến]
+        patterns: ['eo tuyến(?: giáp)?|eo giáp|vùng eo']
+
+  nodule.segment:
+    label: Vị trí trong thùy
+    kind: choice
+    description: 1/3 trên / giữa / dưới của thùy; scattered = rải rác
+    eval: field
+    prompt:
+      title: Vị trí trong thùy
+      target: nodules[].location.segment
+    values:
+      upper:
+        label: 1/3 trên
+        say: [1/3 trên, 1 phần 3 trên]
+      middle:
+        label: 1/3 giữa
+        say: [1/3 giữa]
+      lower:
+        label: 1/3 dưới
+        say: [1/3 dưới]
+      scattered:
+        label: Rải rác
+        say: [rải rác]
+        patterns: ['rải rác']
+    note: upper / middle / lower are read by the segment grammar rule in lexicon.py.
+
+  nodule.detail:
+    label: Liên quan
+    kind: text
+
+  nodule.size:
+    label: Kích thước
+    kind: dims
+
+  nodule.composition:
+    label: thành phần
+    kind: choice
+    acr_category: composition
+    description: Thành phần
+    eval: field
+    prompt:
+      title: Thành phần
+      target: nodules[].composition.value
+    values:
+      cystic:
+        label: Nang
+        acr: Cystic or almost completely cystic
+        points: 0
+        gloss: nang hoàn toàn
+        report: dạng nang
+        say: [nang, nang đơn thuần]
+        patterns: ['(?:dạng )?nang(?: hoàn toàn| đơn thuần| dịch)?']
+      spongiform:
+        label: Bọt biển
+        acr: Spongiform
+        points: 0
+        gloss: dạng bọt biển
+        report: dạng bọt biển
+        say: [bọt biển, dạng bọt biển]
+        patterns: ['(?:dạng )?bọt biển']
+      mixed_cystic_solid:
+        label: Hỗn hợp
+        acr: Mixed cystic and solid
+        points: 1
+        gloss: hỗn hợp nang–đặc
+        report: hỗn hợp
+        say: [hỗn hợp, hỗn hợp nang đặc]
+        patterns: ['hỗn hợp(?: (?:nang đặc|đặc nang|nang và đặc|đặc và nang|nang dịch))?']
+      solid:
+        label: Đặc
+        acr: Solid or almost completely solid
+        points: 2
+        gloss: đặc hoặc gần như đặc
+        report: đặc
+        say: [đặc, tổ chức đặc]
+        patterns: ['(?:tổ chức )?đặc(?! điểm)(?: hoàn toàn| gần như hoàn toàn)?']
+      indeterminate_calcification:
+        label: Không xác định do vôi hóa
+        acr: Cannot be determined due to calcification
+        points: 2
+        gloss: không xác định được do vôi hóa
+        report: không xác định thành phần do vôi hóa
+        say: [không xác định thành phần do vôi hóa]
+        patterns: ['không xác định (?:được )?(?:thành phần )?do vôi hóa']
+
+  nodule.predominant:
+    label: Thành phần chủ yếu
+    kind: choice
+    description: >-
+      Phần chủ yếu của nốt hỗn hợp. null khi không phải nốt hỗn hợp hoặc bác sĩ không nói
+    eval: field
+    prompt:
+      title: Phần chủ yếu của nhân hỗn hợp
+      target: nodules[].predominant.value
+      notes:
+        - Nốt không phải hỗn hợp -> null.
+    values:
+      solid:
+        label: Chủ yếu đặc
+        gloss: chủ yếu tổ chức đặc
+        report: chủ yếu là phần tổ chức đặc
+        say: [chủ yếu tổ chức đặc, chủ yếu đặc]
+        patterns: ['chủ yếu(?: là)?(?: phần)?(?: tổ chức)? đặc']
+      cystic:
+        label: Chủ yếu nang
+        gloss: chủ yếu nang
+        report: chủ yếu là phần nang
+        say: [chủ yếu nang, chủ yếu dịch]
+        patterns: ['chủ yếu(?: là)?(?: phần)?(?: tổ chức)? (?:nang|dịch)']
+
+  nodule.echogenicity:
+    label: hồi âm
+    kind: choice
+    acr_category: echogenicity
+    description: Hồi âm
+    eval: field
+    prompt:
+      title: Hồi âm
+      target: nodules[].echogenicity.value
+      notes:
+        - >-
+          Với nhân hỗn hợp, lấy hồi âm của phần đặc ("chủ yếu tổ chức đặc giảm âm" ->
+          hypoechoic).
+    values:
+      anechoic:
+        label: Trống âm
+        acr: Anechoic
+        points: 0
+        gloss: trống âm
+        report: trống âm
+        say: [trống âm]
+        patterns: ['trống âm|trống hồi âm|không hồi âm']
+      hyperechoic:
+        label: Tăng âm
+        acr: Hyperechoic
+        points: 1
+        gloss: tăng âm
+        report: tăng âm
+        say: [tăng âm]
+        patterns: ['tăng âm|tăng hồi âm']
+      isoechoic:
+        label: Đồng âm
+        acr: Isoechoic
+        points: 1
+        gloss: đồng âm
+        report: đồng âm
+        say: [đồng âm]
+        patterns: ['đồng âm|đồng hồi âm']
+        asr: ['đóng âm|đông âm']
+      hypoechoic:
+        label: Giảm âm
+        acr: Hypoechoic
+        points: 2
+        gloss: giảm âm
+        report: giảm âm
+        say: [giảm âm, kém âm]
+        patterns: ['giảm âm|kém âm|giảm hồi âm']
+      very_hypoechoic:
+        label: Rất giảm âm
+        acr: Very hypoechoic
+        points: 3
+        gloss: rất giảm âm (kém hơn cơ trước giáp)
+        report: rất giảm âm
+        say: [rất giảm âm]
+        patterns: ['rất giảm âm|giảm âm mạnh|giảm âm hơn cơ']
+        asr: ['đất giảm âm']
+      indeterminate:
+        label: Không đánh giá được
+        acr: Cannot be determined
+        points: 1
+        gloss: không đánh giá được
+        report: không đánh giá được hồi âm
+        say: [không đánh giá được hồi âm]
+        patterns: ['không đánh giá được (?:độ )?hồi âm']
+
+  nodule.shape:
+    label: hình dạng
+    kind: choice
+    acr_category: shape
+    description: Hình dạng trên lát cắt ngang
+    eval: field
+    prompt:
+      title: Hình dạng
+      target: nodules[].shape.value
+    values:
+      wider_than_tall:
+        label: Rộng hơn cao
+        acr: Wider-than-tall
+        points: 0
+        gloss: rộng hơn cao
+        report: trục lớn song song với bề mặt da
+        say: [trục lớn song song bề mặt da, trục song song]
+        patterns: ['trục(?: lớn)? song song(?: với)?(?: bề mặt da| mặt da)?|rộng hơn cao']
+        asr: ['(?:trụ|chụp)(?: lớn)? song song(?: với)?(?: bề mặt da)?']
+      taller_than_wide:
+        label: Cao hơn rộng
+        acr: Taller-than-wide
+        points: 3
+        gloss: cao hơn rộng
+        report: trục lớn vuông góc với bề mặt da
+        say: [trục lớn vuông góc bề mặt da, trục vuông góc]
+        patterns: ['trục(?: lớn)? vuông góc(?: với)?(?: bề mặt da| mặt da)?|cao hơn rộng']
+
+  nodule.margin:
+    label: bờ
+    kind: choice
+    acr_category: margin
+    description: Bờ
+    eval: field
+    prompt:
+      title: Bờ
+      target: nodules[].margin.value
+    values:
+      smooth:
+        label: Đều
+        acr: Smooth
+        points: 0
+        gloss: đều
+        report: bờ đều
+        say: [bờ đều]
+        patterns: ['bờ (?:đều|nhẵn|rõ)']
+      ill_defined:
+        label: Không rõ
+        acr: Ill-defined
+        points: 0
+        gloss: không rõ
+        report: bờ không rõ
+        say: [bờ không rõ]
+        patterns: ['bờ (?:không rõ|mờ)']
+      lobulated:
+        label: Đa cung
+        acr: Lobulated
+        points: 2
+        gloss: đa cung
+        report: bờ đa cung
+        say: [bờ đa cung]
+        patterns: ['bờ (?:đa cung|thùy múi|múi|chia thùy)']
+      irregular:
+        label: Không đều
+        acr: Irregular
+        points: 2
+        gloss: không đều, tua gai
+        report: bờ không đều
+        say: [bờ không đều, bờ tua gai]
+        patterns: ['bờ (?:không đều|tua gai|gai|nham nhở)']
+      extrathyroidal_extension:
+        label: Xâm lấn ngoài tuyến giáp
+        acr: Extra-thyroidal extension
+        points: 3
+        gloss: xâm lấn ngoài tuyến giáp
+        report: xâm lấn ngoài tuyến giáp
+        say: [xâm lấn ra ngoài tuyến giáp]
+        patterns: ['(?:xâm lấn|phá vỡ)(?: ra)?(?: ngoài)? (?:vỏ bao|bao giáp|tuyến giáp)']
+      indeterminate:
+        label: Không đánh giá được
+        acr: Cannot be determined
+        points: 0
+        gloss: không đánh giá được
+        report: bờ không đánh giá được
+        say: [không đánh giá được bờ]
+        patterns: ['không đánh giá được bờ']
+
+  nodule.definition:
+    label: Giới hạn
+    kind: choice
+    description: Giới hạn (không tính điểm, khác với bờ)
+    eval: field
+    prompt:
+      title: Giới hạn (khác với bờ)
+      target: nodules[].definition.value
+    values:
+      well_defined:
+        label: Rõ
+        gloss: giới hạn rõ
+        report: giới hạn rõ
+        say: [giới hạn rõ, ranh giới rõ]
+        patterns: ['giới hạn rõ|ranh giới rõ']
+        asr: ['(?:dưới|giới) hạ rõ']
+      ill_defined:
+        label: Không rõ
+        gloss: giới hạn không rõ
+        report: giới hạn không rõ
+        say: [giới hạn không rõ]
+        patterns: ['giới hạn không rõ|ranh giới không rõ']
+
+  nodule.echogenic_foci:
+    label: nốt tăng âm / vôi hóa
+    kind: multi
+    acr_category: echogenic_foci
+    description: >-
+      Nốt tăng âm. Là MẢNG vì một nốt có thể có nhiều loại (điểm cộng dồn). null = không
+      nhắc tới; ["none"] = bác sĩ nói không có vôi hóa
+    eval: field
+    prompt:
+      title: Nốt tăng âm (mảng)
+      target: nodules[].echogenic_foci.value
+      notes:
+        - '"không kèm đuôi sao chổi" không thêm giá trị nào.'
+    values:
+      none:
+        label: Không có
+        acr: None
+        points: 0
+        gloss: bác sĩ nói không có
+        report: không có vi vôi hóa
+        exclusive: true
+        say: [không vôi hóa, không có vi vôi hóa]
+        patterns:
+          - 'không (?:có |thấy )?(?:vi )?vôi hóa|không (?:có |thấy )?(?:nốt|chấm) tăng âm'
+      large_comet_tail:
+        label: Đuôi sao chổi lớn
+        acr: Large comet-tail artifacts
+        points: 0
+        gloss: đuôi sao chổi lớn
+        report: có xảo ảnh đuôi sao chổi lớn
+        say: [đuôi sao chổi lớn]
+        patterns: ['(?:xảo ảnh )?đuôi sao chổi(?: lớn)?']
+      macrocalcifications:
+        label: Vôi hóa thô
+        acr: Macrocalcifications
+        points: 1
+        gloss: vôi hóa thô
+        report: có vôi hóa thô
+        say: [vôi hóa thô]
+        patterns: ['vôi hóa (?:thô|lớn|cục)']
+      peripheral_calcifications:
+        label: Vôi hóa viền
+        acr: Peripheral (rim) calcifications
+        points: 2
+        gloss: vôi hóa viền
+        report: có vôi hóa viền
+        say: [vôi hóa viền]
+        patterns: ['vôi hóa (?:viền|vỏ|ngoại vi|vành|vòng)']
+      punctate_echogenic_foci:
+        label: Vi vôi hóa
+        acr: Punctate echogenic foci
+        points: 3
+        gloss: vi vôi hóa, chấm tăng âm
+        report: có các nốt tăng âm lấm tấm (vi vôi hóa)
+        say: [nốt tăng âm lấm tấm, vi vôi hóa]
+        patterns:
+          - >-
+            vi vôi hóa|(?:các )?(?:nốt|chấm) tăng âm(?: (?:lấm tấm|nhỏ|dạng chấm|vi thể))?|tăng
+            âm (?:lấm tấm|dạng chấm)
+
+  nodule.foci_unspecified:
+    label: Vôi hóa chưa rõ loại
+    kind: flag
+
+  nodule.physician_tirads:
+    label: TI-RADS bác sĩ đọc
+    kind: choice
+    description: >-
+      Mức TI-RADS do CHÍNH bác sĩ nói ra (nếu có). Giữ lại để rule engine so với điểm tính được
+      và cảnh báo mâu thuẫn. LLM không tự điền nếu bác sĩ không nói
+    eval: critical
+    values_from: tr_levels
+    prompt:
+      title: TI-RADS bác sĩ đọc
+      target: nodules[].physician_tirads.value
+      notes:
+        - '"T4", "tirads4", "ti-rát 4" -> "TR4". Nang thì lấy đúng mức bác sĩ đọc.'
+
+  nodule.other_description:
+    label: Mô tả khác
+    kind: text
+
+  lymph.status:
+    label: Hạch cổ
+    kind: choice
+    description: Đánh giá hạch bên này; null = không nói đánh giá
+    eval: critical
+    prompt:
+      title: Hạch, ghi theo từng bên
+      target: lymph_nodes.right / left .impression
+      notes:
+        - '"không thấy hạch bệnh lý" nói "hai bên" thì cả hai bên = normal.'
+        - Chỉ mô tả hình ảnh mà không nói đánh giá -> impression = null.
+        - Ghi nhóm, số lượng, kích thước vào description của bên đó.
+        - Bên không nhắc tới -> cả hai trường null. Hạch không rõ bên -> unsided_description.
+    values:
+      normal:
+        label: Không thấy hạch bệnh lý
+        gloss: không thấy hạch bệnh lý
+        say: [không thấy hạch bệnh lý]
+      reactive:
+        label: Nghĩ tới hạch viêm phản ứng
+        gloss: nghĩ tới hạch viêm phản ứng
+        say: [nghĩ tới hạch viêm phản ứng]
+        cue_priority: 3
+        cues: ['viêm|phản ứng']
+      indeterminate:
+        label: Cần phân biệt hạch viêm / hạch bệnh lý
+        gloss: cần phân biệt hạch viêm / hạch bệnh lý
+        fna: true
+        say: [cần phân biệt hạch viêm và hạch bệnh lý]
+        # checked first: "phân biệt ... hạch bệnh lý" also contains a suspicious cue
+        cue_priority: 1
+        cues: ['phân biệt|chưa loại trừ']
+      suspicious:
+        label: Nghi hạch bệnh lý
+        gloss: nghi hạch bệnh lý
+        fna: true
+        say: [nghi hạch bệnh lý, hạch di căn]
+        cue_priority: 2
+        cues: ['mất rốn|vi vôi hóa|dạng nang|hoại tử|tròn|tăng sinh mạch|nghi ngờ|di căn|bệnh lý']
+    note: >-
+      "Không thấy hạch" is read by the lymph grammar rules in lexicon.py. Other impressions are inferred from the free description with `cues`, checked by
+      ascending cue_priority; say phrases are matched by the cues.
+
+  lymph.description:
+    label: Mô tả hạch
+    kind: text
+  comparison:
+    label: So với lần trước
+    kind: text
+
+  postop.procedure:
+    label: Phẫu thuật
+    kind: choice
+    values:
+      total:
+        label: Cắt toàn bộ
+        say: [đã cắt toàn bộ tuyến giáp]
+        patterns:
+          - '(?:đã )?(?:phẫu thuật |mổ )?cắt (?:toàn bộ|hoàn toàn) (?:tuyến giáp|hai_thùy)'
+      right_lobectomy:
+        label: Cắt thùy phải
+      left_lobectomy:
+        label: Cắt thùy trái
+    note: Lobectomy side is captured by the post-op grammar rule in lexicon.py.
+
+  postop.remnant:
+    label: Mô giáp còn lại
+    kind: choice
+    values:
+      none:
+        label: Không còn mô giáp
+        say: [không còn mô giáp]
+        patterns: ['(?:không thấy|không còn) mô giáp(?: còn lại| tồn dư| sót)?']
+      present:
+        label: Còn mô giáp
+        say: [còn mô giáp]
+        patterns: ['còn (?:ít |một phần )?mô giáp(?: còn lại| tồn dư)?']
+
+  postop.bed:
+    label: Giường tuyến giáp
+    kind: text
+  impression:
+    label: Kết luận
+    kind: text
+
+# --------------------------------------------------------------------------------------------
+# Scoring. Points live on the values above; this block holds what is not a value property.
+# --------------------------------------------------------------------------------------------
+scoring:
+  categories: [composition, echogenicity, shape, margin, echogenic_foci]
+  echogenic_foci_additive: true
+  exempt_compositions:
+    note: >-
+      Nốt nang hoặc bọt biển: 0 điểm thành phần, không cộng thêm các nhóm khác, không coi các
+      nhóm khác là thiếu.
+    values: [cystic, spongiform]
+  undescribed_defaults:
+    note: >-
+      Quy ước khoa (phiếu bác sĩ duyệt 04/11/2026): nốt hỗn hợp chủ yếu nang thường không được
+      mô tả hồi âm, hình dạng, bờ, nốt tăng âm; các nhóm không mô tả lấy mức 'không xác định'
+      của ACR và báo cho bác sĩ. Nốt đặc thiếu đặc điểm KHÔNG dùng quy ước này mà tính tạm (cận
+      dưới).
+    applies_to:
+      - {composition: mixed_cystic_solid, predominant: cystic}
+    values:
+      echogenicity: indeterminate
+      shape: wider_than_tall
+      margin: indeterminate
+      echogenic_foci: [none]
+  tr_levels:
+    - {level: TR1, min_points: 0, max_points: 0, name: Benign}
+    - {level: TR2, min_points: 1, max_points: 2, name: Not suspicious}
+    - {level: TR3, min_points: 3, max_points: 3, name: Mildly suspicious}
+    - {level: TR4, min_points: 4, max_points: 6, name: Moderately suspicious}
+    - {level: TR5, min_points: 7, max_points: null, name: Highly suspicious}
+  tr_levels_note: >-
+    ACR định nghĩa TR1 = 0 điểm, TR2 = 2 điểm; tổng 1 điểm ACR không quy định. Theo phiếu khoa
+    xếp TR2 và nhắc bác sĩ kiểm tra (không FNA, không theo dõi ở cả hai mức).
+  recommendations_mm:
+    TR1: {fna_min: null, follow_up_min: null}
+    TR2: {fna_min: null, follow_up_min: null}
+    TR3: {fna_min: 25, follow_up_min: 15}
+    TR4: {fna_min: 15, follow_up_min: 10}
+    TR5: {fna_min: 10, follow_up_min: 5}
+  follow_up_schedule:
+    TR3: 1, 3 và 5 năm
+    TR4: 1, 2, 3 và 5 năm
+    TR5: hằng năm trong 5 năm
+
+# --------------------------------------------------------------------------------------------
+# Inference rules: what may be read from dictation that does not say a value outright.
+# The rule-based extractor applies them (and flags the result); the LLM prompt states them.
+# --------------------------------------------------------------------------------------------
+inferences:
+  - id: N01
+    issue: COMPOSITION_INFERRED
+    source: Phiếu bác sĩ duyệt 04/11/2026, quy tắc N01
+    when_present: [echogenicity]
+    when_missing: [composition, kind]
+    set: {composition: solid}
+    prompt: >-
+      "nhân <hồi âm>" không nói thành phần (vd "nhân giảm âm") -> composition = solid.
+    message: >-
+      {nodule}: không nói thành phần, hệ thống suy ra 'nhân đặc' từ hồi âm; cần xác nhận.
+
+# --------------------------------------------------------------------------------------------
+# Constraints: combinations of nodule values that contradict ACR TI-RADS. Each one becomes a
+# physician-facing check and a benchmark metric (model output that breaks a constraint the gold
+# does not break). `if` holds when every listed field has one of the values; the constraint
+# fires when any `forbid` entry holds (a list = one of these values, {not: [...]} = a value
+# outside the list). Multi-valued fields hold when any item matches.
+# --------------------------------------------------------------------------------------------
+constraints:
+  - id: CYSTIC_NOT_ANECHOIC
+    source: ACR TI-RADS 2017 lexicon - anechoic applies to cystic nodules
+    severity: warning
+    if: {composition: [cystic]}
+    forbid: {echogenicity: {not: [anechoic]}}
+    message: '{nodule}: thành phần nang nhưng hồi âm không phải trống âm.'
+  - id: ANECHOIC_NOT_CYSTIC
+    source: ACR TI-RADS 2017 lexicon - anechoic applies to cystic or almost completely cystic nodules
+    severity: warning
+    if: {echogenicity: [anechoic]}
+    forbid: {composition: [solid, mixed_cystic_solid]}
+    message: '{nodule}: hồi âm trống âm nhưng thành phần là {features}; kiểm tra lại.'
+  - id: SPONGIFORM_CONFLICT
+    source: >-
+      ACR TI-RADS 2017 - spongiform is reserved for benign-appearing nodules; suspicious
+      features call the composition into question
+    severity: warning
+    if: {composition: [spongiform]}
+    anchor: composition
+    forbid:
+      echogenic_foci: [punctate_echogenic_foci]
+      shape: [taller_than_wide]
+      margin: [extrathyroidal_extension]
+    message: '{nodule}: dạng bọt biển nhưng có {features}; nên kiểm tra lại thành phần.'
+  - id: FOCI_NONE_COMBINED
+    source: ACR TI-RADS 2017 - "none" excludes every other echogenic focus
+    severity: error
+    if: {echogenic_foci: [none]}
+    forbid: {echogenic_foci: {not: [none]}}
+    message: "{nodule}: vừa ghi 'không vôi hóa' vừa ghi có nốt tăng âm."
+  - id: PREDOMINANT_NOT_MIXED
+    source: Phiếu bác sĩ duyệt 04/11/2026 - thành phần chủ yếu chỉ dùng cho nốt hỗn hợp
+    severity: warning
+    if: {predominant: [solid, cystic]}
+    anchor: predominant
+    forbid: {composition: [cystic, spongiform, solid, indeterminate_calcification]}
+    message: '{nodule}: có "thành phần chủ yếu" nhưng thành phần là {features}, không phải hỗn hợp.'

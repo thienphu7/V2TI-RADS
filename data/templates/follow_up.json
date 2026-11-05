@@ -1,0 +1,47 @@
+{
+  "id": "follow_up",
+  "name": "Theo dõi nốt (so sánh lần trước)",
+  "kind": "follow_up",
+  "builtin": true,
+  "technique": "Siêu âm tuyến giáp với đầu dò linear tần số 6-15 MHz",
+  "blocks": [
+    {
+      "type": "history",
+      "title": "Tiền sử",
+      "enabled": true
+    },
+    {
+      "type": "lobe",
+      "title": "Thùy phải",
+      "enabled": true,
+      "side": "right"
+    },
+    {
+      "type": "lobe",
+      "title": "Thùy trái",
+      "enabled": true,
+      "side": "left"
+    },
+    {
+      "type": "isthmus",
+      "title": "Eo tuyến",
+      "enabled": true
+    },
+    {
+      "type": "unlocated_nodules",
+      "title": "Nốt chưa rõ vị trí",
+      "enabled": true
+    },
+    {
+      "type": "comparison",
+      "title": "So với kết quả cũ",
+      "enabled": true
+    },
+    {
+      "type": "lymph_nodes",
+      "title": "Khảo sát khác",
+      "enabled": true
+    }
+  ],
+  "phrases": {}
+}

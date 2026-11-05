@@ -1,0 +1,247 @@
+"""Streaming dictation: voice activity detection, partial and final decoding.
+
+Audio arrives as 16 kHz mono PCM16 chunks. An adaptive energy VAD cuts it into utterances
+(the physician pauses between report lines). While an utterance is open, the growing buffer
+is re-decoded every ``partial_interval_s`` for a partial transcript; when it closes, it is
+decoded once more as the final segment. Decoding runs one job at a time, finals first.
+"""
+
+import array
+import asyncio
+import contextlib
+import logging
+import math
+from collections import deque
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+
+from app.core.errors import AppError
+from app.services.interfaces import AsrEngine
+
+logger = logging.getLogger(__name__)
+
+SAMPLE_RATE = 16000
+FRAME_BYTES = SAMPLE_RATE * 2 * 20 // 1000  # 20 ms of PCM16
+BYTES_PER_S = SAMPLE_RATE * 2
+
+PartialCallback = Callable[[int, str], Awaitable[None]]
+FinalCallback = Callable[[int, str, datetime, datetime], Awaitable[None]]
+ErrorCallback = Callable[[str, str], Awaitable[None]]
+
+
+def frame_dbfs(frame: bytes) -> float:
+    """RMS level of a PCM16 frame in dBFS."""
+    samples = array.array("h")
+    samples.frombytes(frame[: len(frame) - len(frame) % 2])
+    if not samples:
+        return -100.0
+    rms = math.sqrt(sum(s * s for s in samples) / len(samples))
+    return 20 * math.log10(rms / 32768 + 1e-9)
+
+
+@dataclass
+class VadConfig:
+    """Utterance segmentation thresholds."""
+
+    start_frames: int = 3  # 60 ms above threshold opens an utterance
+    end_silence_ms: int = 400  # the pause between two dictated report lines
+    preroll_ms: int = 300
+    min_voiced_ms: int = 250  # shorter bursts (a cough, a click) are dropped
+    max_utterance_s: float = 12.0
+    cut_window_s: float = 2.0  # a too-long utterance is cut at the quietest frame in this window
+    margin_db: float = 10.0
+    floor_db: float = -48.0
+
+
+@dataclass
+class _Job:
+    kind: str
+    utterance: int
+    audio: bytes
+    started: datetime
+    ended: datetime
+
+
+class DictationSession:
+    """One microphone stream bound to one report."""
+
+    def __init__(
+        self,
+        engine: Callable[[], AsrEngine],
+        on_partial: PartialCallback,
+        on_final: FinalCallback,
+        on_error: ErrorCallback,
+        partial_interval_s: float = 0.6,
+        vad: VadConfig | None = None,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> None:
+        """Create a session; decoding starts on the first utterance."""
+        self._engine = engine
+        self._on_partial = on_partial
+        self._on_final = on_final
+        self._on_error = on_error
+        self._partial_interval = partial_interval_s
+        self._cfg = vad or VadConfig()
+        self._t0 = clock()
+        self._pending = b""
+        self._processed = 0  # bytes since session start
+        self._noise_db = -55.0
+        self._speech_run = 0
+        self._silence_run = 0
+        self._preroll: deque[bytes] = deque(maxlen=self._cfg.preroll_ms // 20)
+        self._utt: bytearray | None = None
+        self._utt_start = 0
+        self._utt_id = 0
+        self._speech_flags: list[bool] = []  # per frame of the open utterance
+        self._levels: list[float] = []
+        self._last_partial = 0
+        self._finals: deque[_Job] = deque()
+        self._partial: _Job | None = None
+        self._wake = asyncio.Event()
+        self._worker = asyncio.create_task(self._run())
+
+    @property
+    def in_utterance(self) -> bool:
+        """Whether speech is currently being captured."""
+        return self._utt is not None
+
+    def _time(self, offset_bytes: int) -> datetime:
+        return self._t0 + timedelta(seconds=offset_bytes / BYTES_PER_S)
+
+    async def feed(self, pcm: bytes) -> None:
+        """Consume a chunk of audio."""
+        data = self._pending + pcm
+        usable = len(data) - len(data) % FRAME_BYTES
+        self._pending = data[usable:]
+        for i in range(0, usable, FRAME_BYTES):
+            self._frame(data[i : i + FRAME_BYTES])
+
+    def _frame(self, frame: bytes) -> None:
+        cfg = self._cfg
+        db = frame_dbfs(frame)
+        threshold = max(self._noise_db + cfg.margin_db, cfg.floor_db)
+        speech = db > threshold
+        self._processed += len(frame)
+        if self._utt is None:
+            if not speech:
+                self._noise_db = 0.95 * self._noise_db + 0.05 * max(db, -75.0)
+            self._preroll.append(frame)
+            self._speech_run = self._speech_run + 1 if speech else 0
+            if self._speech_run >= cfg.start_frames:
+                frames = len(self._preroll)
+                self._open(b"".join(self._preroll), self._processed - frames * FRAME_BYTES,
+                           [False] * (frames - self._speech_run) + [True] * self._speech_run,
+                           [-100.0] * (frames - 1) + [db])  # fmt: skip
+                self._preroll.clear()
+            return
+        self._utt.extend(frame)
+        self._speech_flags.append(speech)
+        self._levels.append(db)
+        self._silence_run = 0 if speech else self._silence_run + 1
+        duration_s = len(self._utt) / BYTES_PER_S
+        if self._silence_run * 20 >= cfg.end_silence_ms:
+            self._close_utterance()
+        elif duration_s >= cfg.max_utterance_s:
+            self._cut_long_utterance()
+        elif (
+            self._processed - self._last_partial
+        ) / BYTES_PER_S >= self._partial_interval and duration_s >= 0.8:
+            self._last_partial = self._processed
+            self._partial = _Job(
+                "partial",
+                self._utt_id,
+                bytes(self._utt),
+                self._time(self._utt_start),
+                self._time(self._processed),
+            )
+            self._wake.set()
+
+    def _open(self, audio: bytes, start: int, flags: list[bool], levels: list[float]) -> None:
+        self._utt = bytearray(audio)
+        self._utt_start = start
+        self._utt_id += 1
+        self._speech_flags = flags
+        self._levels = levels
+        self._silence_run = 0
+        self._last_partial = self._processed
+
+    def _cut_long_utterance(self) -> None:
+        """Split at the quietest frame near the end instead of in the middle of a word."""
+        assert self._utt is not None
+        window = int(self._cfg.cut_window_s * 50)
+        n = len(self._levels)
+        lo = max(1, n - window)
+        cut = min(range(lo, n), key=lambda i: self._levels[i])
+        rest = bytes(self._utt[cut * FRAME_BYTES :])
+        rest_flags, rest_levels = self._speech_flags[cut:], self._levels[cut:]
+        start = self._utt_start + cut * FRAME_BYTES
+        self._utt = self._utt[: cut * FRAME_BYTES]
+        self._speech_flags, self._levels = self._speech_flags[:cut], self._levels[:cut]
+        self._silence_run = 0
+        self._close_utterance()
+        self._open(rest, start, rest_flags, rest_levels)
+
+    def _close_utterance(self) -> None:
+        if self._utt is None:
+            return
+        # keep ~200 ms of the trailing silence
+        trailing = max(0, self._silence_run * FRAME_BYTES - 10 * FRAME_BYTES)
+        audio = bytes(self._utt[: len(self._utt) - trailing])
+        if sum(self._speech_flags) * 20 >= self._cfg.min_voiced_ms:
+            self._finals.append(
+                _Job(
+                    "final",
+                    self._utt_id,
+                    audio,
+                    self._time(self._utt_start),
+                    self._time(self._utt_start + len(audio)),
+                )
+            )
+        if self._partial is not None and self._partial.utterance == self._utt_id:
+            self._partial = None
+        self._utt = None
+        self._speech_run = 0
+        self._wake.set()
+
+    async def flush(self) -> None:
+        """Close the open utterance (pause / stop) and wait until it is decoded."""
+        self._close_utterance()
+        while self._finals:
+            await asyncio.sleep(0.02)
+
+    async def close(self) -> None:
+        """Flush and stop the decoding worker."""
+        await self.flush()
+        self._worker.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await self._worker
+
+    async def _run(self) -> None:
+        while True:
+            await self._wake.wait()
+            self._wake.clear()
+            while self._finals or self._partial is not None:
+                if self._finals:
+                    job = self._finals[0]
+                    text = await self._decode(job)
+                    self._finals.popleft()
+                    if text:
+                        await self._on_final(job.utterance, text, job.started, job.ended)
+                    continue
+                job = self._partial  # type: ignore[assignment]
+                self._partial = None
+                if job is not None and job.utterance == self._utt_id and self._utt is not None:
+                    text = await self._decode(job)
+                    if text and self._utt is not None and job.utterance == self._utt_id:
+                        await self._on_partial(job.utterance, text)
+
+    async def _decode(self, job: _Job) -> str:
+        try:
+            return (await self._engine().transcribe(job.audio, SAMPLE_RATE)).strip()
+        except AppError as err:
+            await self._on_error(err.code, err.message)
+        except Exception as err:  # a decoding failure must not kill the stream
+            logger.exception("ASR decoding failed")
+            await self._on_error("ASR_FAILED", f"{type(err).__name__}: {err}")
+        return ""

@@ -1,0 +1,689 @@
+"""Report case use cases and the derivation pipeline.
+
+Pipeline (recomputed on every read): transcript -> extraction (suggestions + evidence) ->
+merge with physician overrides -> ACR scoring -> report rendering -> completeness checks.
+Only physician input is stored; everything derived is rebuilt, so the editor, the
+reminders and the printed report can never disagree.
+"""
+
+import json
+import uuid
+from collections.abc import Callable
+from datetime import UTC, datetime
+from pathlib import Path
+
+from app.core.errors import (
+    FinalizationBlockedError,
+    InvalidFieldError,
+    PatientNotFoundError,
+    ReportFinalizedError,
+    ReportNotFinalizedError,
+    ReportNotFoundError,
+    SegmentNotFoundError,
+    TemplateNotFoundError,
+    TemplateReadOnlyError,
+)
+from app.domain.dictation.extraction import SegmentInput, extract
+from app.domain.findings.fields import is_valid_value, merge, spec_for
+from app.domain.report.render import (
+    DEFAULT_LABELS,
+    SECTION_TITLES,
+    ReportContext,
+    dims_list,
+    render_report,
+)
+from app.domain.tirads.rules import TiradsRules, rules_from_ontology
+from app.domain.tirads.scoring import NoduleFeatures, assess, not_scored
+from app.domain.tirads.validation import (
+    ReportFacts,
+    check_nodule,
+    check_report,
+    completed_checks,
+    nodule_label,
+)
+from app.messages.vi import FIELD_LABELS, OPTION_LABELS
+from app.ontology import get_ontology
+from app.schemas.assessment import Issue, NoduleAssessment, Severity, TrStatus
+from app.schemas.extraction import TiradsExtraction
+from app.schemas.findings import FieldState, FieldStatus, FieldValue, Override
+from app.schemas.reports import (
+    ConfirmationKind,
+    NoduleView,
+    Order,
+    OverrideWrite,
+    PatientStudy,
+    ReportCreate,
+    ReportEvent,
+    ReportRead,
+    ReportStatus,
+    ReportSummary,
+    ReportUpdate,
+    SegmentSource,
+    StoredReport,
+    TranscriptSegment,
+)
+from app.schemas.templates import ReportTemplate, TemplateKind, TemplateWrite
+from app.services.interfaces import Extractor, ReportStore
+
+EDITABLE_SECTIONS = ("technique", "description", "conclusion")
+_DATA_EVENTS = {
+    "segment_added",
+    "segment_edited",
+    "segment_deleted",
+    "override",
+    "override_cleared",
+}
+
+
+def now() -> datetime:
+    """Current UTC time."""
+    return datetime.now(UTC)
+
+
+def load_rules() -> TiradsRules:
+    """The ACR rule set, built from the configured ontology."""
+    return rules_from_ontology(get_ontology())
+
+
+def load_builtin_templates(directory: str) -> dict[str, ReportTemplate]:
+    """Read built-in templates from data/templates/*.json."""
+    out: dict[str, ReportTemplate] = {}
+    for path in sorted(Path(directory).glob("*.json")):
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if "blocks" in raw:
+            tpl = ReportTemplate.model_validate({**raw, "builtin": True})
+            out[tpl.id] = tpl
+    return out
+
+
+def _features(fields: dict[str, FieldState], nid: int) -> NoduleFeatures:
+    def v(key: str) -> FieldValue:
+        st = fields.get(f"nodules.{nid}.{key}")
+        return st.value if st else None
+
+    foci = v("echogenic_foci")
+    return NoduleFeatures(
+        composition=_str(v("composition")),
+        echogenicity=_str(v("echogenicity")),
+        shape=_str(v("shape")),
+        margin=_str(v("margin")),
+        echogenic_foci=tuple(foci) if isinstance(foci, list) and foci else None,
+        dimensions_mm=tuple(dims_list(v("size"))),
+        predominant=_str(v("predominant")),
+    )
+
+
+def is_non_mass(fields: dict[str, FieldState], nid: int) -> bool:
+    """Whether the item is a non-mass lesion (no TI-RADS) rather than a nodule."""
+    st = fields.get(f"nodules.{nid}.kind")
+    return st is not None and st.value not in (None, "nodule")
+
+
+def _assess(fields: dict[str, FieldState], nid: int, rules: TiradsRules) -> NoduleAssessment:
+    if is_non_mass(fields, nid):
+        return not_scored(nid, tuple(dims_list(fields[f"nodules.{nid}.size"].value)))
+    return assess(nid, _features(fields, nid), rules)
+
+
+def _str(value: FieldValue) -> str | None:
+    return value if isinstance(value, str) else None
+
+
+def _describe_value(path: str, value: FieldValue) -> str:
+    spec = spec_for(path)
+    if value is None:
+        return "chưa xác định"
+    if spec is None:
+        return str(value)
+    options = OPTION_LABELS.get(spec.key, {})
+    if isinstance(value, list):
+        return ", ".join(options.get(v, v) for v in value)
+    if isinstance(value, dict):
+        return " x ".join(f"{d:g}" for d in value.values() if d is not None) + " mm"
+    if isinstance(value, str):
+        return options.get(value, value)
+    return str(value)
+
+
+def _field_title(path: str, label_of: dict[int, str]) -> str:
+    parts = path.split(".")
+    spec = spec_for(path)
+    label = FIELD_LABELS.get(spec.key, path) if spec else path
+    if parts[0] == "nodules":
+        return f"{label_of.get(int(parts[1]), nodule_label(int(parts[1])))} – {label}"  # noqa: RUF001
+    return label
+
+
+def to_contract(fields: dict[str, FieldState], ids: list[int]) -> TiradsExtraction:
+    """Effective findings expressed in the tirads_extraction 1.1 contract."""
+
+    def v(path: str) -> FieldValue:
+        st = fields.get(path)
+        return st.value if st else None
+
+    def ev(path: str) -> str | None:
+        st = fields.get(path)
+        return (
+            st.evidence.phrase
+            if st and st.evidence and st.status is not FieldStatus.CONFIRMED
+            else None
+        )
+
+    def dims(path: str) -> dict[str, float | None]:
+        value = v(path)
+        return dict(value) if isinstance(value, dict) else {}
+
+    def item(path: str) -> dict[str, FieldValue]:
+        return {"value": v(path), "evidence": ev(path)}
+
+    def location(p: str) -> dict[str, FieldValue]:
+        return {"lobe": v(p + "lobe"), "segment": v(p + "segment"), "evidence": ev(p + "lobe")}
+
+    nodules: list[dict[str, object]] = []
+    non_mass: list[dict[str, object]] = []
+    for nid in ids:
+        p = f"nodules.{nid}."
+        size = {**dims(p + "size"), "evidence": ev(p + "size")}
+        if is_non_mass(fields, nid):
+            non_mass.append(
+                {
+                    "kind": v(p + "kind"),
+                    "location": location(p),
+                    "size": size,
+                    "margin": item(p + "margin"),
+                    "definition": item(p + "definition"),
+                }
+            )
+            continue
+        nodules.append(
+            {
+                "nodule_id": len(nodules) + 1,
+                "location": location(p),
+                "size": size,
+                **{
+                    k: item(p + k)
+                    for k in (
+                        "composition",
+                        "predominant",
+                        "echogenicity",
+                        "shape",
+                        "margin",
+                        "definition",
+                        "echogenic_foci",
+                        "physician_tirads",
+                    )
+                },
+                "other_description": v(p + "other_description"),
+            }
+        )
+    return TiradsExtraction.model_validate(
+        {
+            "gland": {
+                "right_lobe": dims("gland.right_lobe"),
+                "left_lobe": dims("gland.left_lobe"),
+                "isthmus_thickness": v("gland.isthmus_thickness"),
+                "isthmus_thickness_mm": v("gland.isthmus_thickness_mm"),
+                "echotexture": v("gland.echotexture"),
+                "vascularity": v("gland.vascularity"),
+            },
+            "nodules": nodules,
+            "non_mass_lesions": non_mass,
+            "lymph_nodes": {
+                **{
+                    side: {
+                        "impression": v(f"lymph.{side}.status"),
+                        "description": v(f"lymph.{side}.description"),
+                    }
+                    for side in ("right", "left")
+                },
+                "unsided_description": v("lymph.unsided.description"),
+            },
+            "other_findings": None,
+            "physician_impression": v("impression"),
+        }
+    )
+
+
+class ReportService:
+    """Case management and the derivation pipeline."""
+
+    def __init__(
+        self,
+        store: ReportStore,
+        rules: TiradsRules,
+        builtin_templates: dict[str, ReportTemplate],
+        extractor: Extractor = extract,
+        clock: Callable[[], datetime] = now,
+    ) -> None:
+        """Wire the service to its store, rule set, templates and extractor."""
+        self._store = store
+        self._rules = rules
+        self._builtin = builtin_templates
+        self._extract = extractor
+        self._now = clock
+
+    # -- templates -------------------------------------------------------------
+    def list_templates(self) -> list[ReportTemplate]:
+        """Built-in templates first, then custom ones."""
+        return [*self._builtin.values(), *self._store.list_templates()]
+
+    def get_template(self, template_id: str) -> ReportTemplate:
+        """One template."""
+        for tpl in self.list_templates():
+            if tpl.id == template_id:
+                return tpl
+        raise TemplateNotFoundError(f"Template {template_id} not found")
+
+    def save_template(self, body: TemplateWrite, template_id: str | None = None) -> ReportTemplate:
+        """Create a custom template, or update one (built-ins are read-only)."""
+        if template_id is not None:
+            if template_id in self._builtin:
+                raise TemplateReadOnlyError("Built-in templates are read-only")
+            self.get_template(template_id)
+        tpl = ReportTemplate(
+            id=template_id or f"custom-{uuid.uuid4().hex[:8]}", builtin=False, **body.model_dump()
+        )
+        self._store.save_template(tpl)
+        return tpl
+
+    def delete_template(self, template_id: str) -> None:
+        """Remove a custom template."""
+        if template_id in self._builtin:
+            raise TemplateReadOnlyError("Built-in templates are read-only")
+        self.get_template(template_id)
+        self._store.delete_template(template_id)
+
+    # -- cases -----------------------------------------------------------------
+    def _load(self, report_id: str) -> StoredReport:
+        report = self._store.get_report(report_id)
+        if report is None:
+            raise ReportNotFoundError(f"Report {report_id} not found")
+        return report
+
+    def _load_draft(self, report_id: str) -> StoredReport:
+        report = self._load(report_id)
+        if report.status is ReportStatus.FINALIZED:
+            raise ReportFinalizedError("Report is finalized; reopen it to edit")
+        return report
+
+    def _save(
+        self,
+        report: StoredReport,
+        kind: str,
+        summary: str,
+        payload: dict[str, object] | None = None,
+    ) -> ReportRead:
+        report.updated_at = self._now()
+        if kind in _DATA_EVENTS:
+            report.state.data_revision += 1
+        self._store.save_report(report)
+        self._store.add_event(report.id, kind, summary, payload)
+        return self.view(report)
+
+    def create(self, body: ReportCreate) -> ReportRead:
+        """Open a new draft case."""
+        if self._store.get_patient(body.patient_id) is None:
+            raise PatientNotFoundError(f"Patient {body.patient_id} not found")
+        self.get_template(body.template_id)
+        ts = self._now()
+        order = body.order or Order(ordered_at=ts)
+        report = StoredReport(
+            id=str(uuid.uuid4()),
+            patient_id=body.patient_id,
+            template_id=body.template_id,
+            created_at=ts,
+            updated_at=ts,
+            order=order,
+        )
+        return self._save(report, "created", "Tạo ca mới")
+
+    def get(self, report_id: str) -> ReportRead:
+        """Full case view."""
+        return self.view(self._load(report_id))
+
+    def list_reports(self) -> list[ReportSummary]:
+        """Case list rows."""
+        rows = []
+        for report in self._store.list_reports():
+            v = self.view(report)
+            # a provisional level is a lower bound, shown as "≥TR4"
+            levels = [
+                ("≥" if n.assessment.tr_status is not TrStatus.COMPLETE else "")
+                + n.assessment.tr_level
+                for n in v.nodules
+                if n.assessment.tr_level
+            ]
+            rows.append(
+                ReportSummary(
+                    id=v.id,
+                    status=v.status,
+                    patient=v.patient,
+                    template_id=v.template_id,
+                    created_at=v.created_at,
+                    updated_at=v.updated_at,
+                    finalized_at=v.finalized_at,
+                    printed_at=v.printed_at,
+                    order=v.order,
+                    nodule_count=len(v.nodules),
+                    highest_tr=max(levels, key=lambda t: t[-1], default=None),
+                )
+            )
+        return rows
+
+    def update(self, report_id: str, body: ReportUpdate) -> ReportRead:
+        """Change template, order details or signatories."""
+        report = self._load_draft(report_id)
+        changes = []
+        if body.template_id is not None and body.template_id != report.template_id:
+            tpl = self.get_template(body.template_id)
+            report.template_id = tpl.id
+            changes.append(f"đổi mẫu báo cáo: {tpl.name}")
+        if body.order is not None:
+            report.order = body.order
+            changes.append("cập nhật thông tin chỉ định")
+        if body.doctor_name is not None:
+            report.state.doctor_name = body.doctor_name
+            changes.append("cập nhật bác sĩ")
+        if body.typist_name is not None:
+            report.state.typist_name = body.typist_name
+            changes.append("cập nhật thư ký")
+        return self._save(report, "updated", "; ".join(changes).capitalize() or "Cập nhật")
+
+    # -- transcript ------------------------------------------------------------
+    def add_segment(
+        self,
+        report_id: str,
+        text: str,
+        source: SegmentSource,
+        engine: str | None = None,
+        started_at: datetime | None = None,
+        ended_at: datetime | None = None,
+    ) -> ReportRead:
+        """Append a final utterance (ASR) or a typed line."""
+        report = self._load_draft(report_id)
+        text = text.strip()
+        ts = started_at or self._now()
+        seg = TranscriptSegment(
+            id=uuid.uuid4().hex[:12],
+            text=text,
+            original_text=text,
+            source=source,
+            engine=engine,
+            started_at=ts,
+            ended_at=ended_at,
+        )
+        report.state.transcript.append(seg)
+        who = "giọng nói" if source is SegmentSource.ASR else "nhập tay"
+        return self._save(report, "segment_added", f"Thêm câu từ {who}: “{text[:80]}”")
+
+    def edit_segment(self, report_id: str, segment_id: str, text: str) -> ReportRead:
+        """Correct a transcript line; the ASR original is kept."""
+        report = self._load_draft(report_id)
+        seg = next((s for s in report.state.transcript if s.id == segment_id), None)
+        if seg is None:
+            raise SegmentNotFoundError(f"Segment {segment_id} not found")
+        old = seg.text
+        seg.text = text.strip()
+        seg.edited = seg.text != seg.original_text
+        return self._save(
+            report, "segment_edited", f"Sửa transcript: “{old[:60]}” → “{seg.text[:60]}”"
+        )
+
+    def delete_segment(self, report_id: str, segment_id: str) -> ReportRead:
+        """Remove a transcript line."""
+        report = self._load_draft(report_id)
+        before = len(report.state.transcript)
+        report.state.transcript = [s for s in report.state.transcript if s.id != segment_id]
+        if len(report.state.transcript) == before:
+            raise SegmentNotFoundError(f"Segment {segment_id} not found")
+        return self._save(report, "segment_deleted", "Xóa một câu transcript")
+
+    # -- physician decisions ---------------------------------------------------
+    def set_override(self, report_id: str, path: str, body: OverrideWrite) -> ReportRead:
+        """Store the physician's value for a field; later dictation never replaces it."""
+        report = self._load_draft(report_id)
+        value = None if body.unknown else body.value
+        if not is_valid_value(path, value) or (value is None and not body.unknown):
+            raise InvalidFieldError(f"Invalid value for {path}", {"path": path})
+        view = self.view(report)
+        current = view.fields.get(path)
+        report.state.overrides[path] = Override(
+            value=value,
+            at=self._now().isoformat(),
+            suggestion=current.suggestion if current else None,
+        )
+        label_of = {n.id: nodule_label(n.index, n.non_mass) for n in view.nodules}
+        if path.endswith("._added"):
+            summary = "Thêm nốt thủ công"
+        elif path.endswith("._removed"):
+            summary = f"Xóa {label_of.get(int(path.split('.')[1]), nodule_label(0))}"
+        else:
+            summary = f"Bác sĩ chọn {_field_title(path, label_of)}: {_describe_value(path, value)}"
+            if (
+                current is not None
+                and current.suggestion is not None
+                and current.suggestion != value
+            ):
+                summary += f" (hệ thống đề xuất: {_describe_value(path, current.suggestion)})"
+        return self._save(report, "override", summary, {"path": path, "value": value})
+
+    def clear_override(self, report_id: str, path: str) -> ReportRead:
+        """Drop the physician value so the field follows dictation again."""
+        report = self._load_draft(report_id)
+        report.state.overrides.pop(path, None)
+        return self._save(report, "override_cleared", f"Bỏ lựa chọn của bác sĩ: {path}")
+
+    def confirm(self, report_id: str, kind: ConfirmationKind) -> ReportRead:
+        """Accept every pending suggestion, or every default phrase in use."""
+        report = self._load_draft(report_id)
+        view = self.view(report)
+        ts = self._now().isoformat()
+        if kind is ConfirmationKind.SUGGESTIONS:
+            pending = [s for s in view.fields.values() if s.status is FieldStatus.SUGGESTED]
+            for st in pending:
+                report.state.overrides[st.path] = Override(
+                    value=st.value, at=ts, suggestion=st.suggestion
+                )
+            summary = f"Xác nhận {len(pending)} thông tin từ giọng nói"
+        else:
+            keys = view.report.defaults_in_use
+            report.state.confirmed_defaults = sorted({*report.state.confirmed_defaults, *keys})
+            summary = "Xác nhận mô tả mặc định: " + ", ".join(
+                DEFAULT_LABELS.get(k, k) for k in keys
+            )
+        return self._save(report, "confirmed", summary)
+
+    def set_section_edit(self, report_id: str, key: str, text: str) -> ReportRead:
+        """Replace a section with the physician's own text (stops auto-update)."""
+        report = self._load_draft(report_id)
+        if key == "diagnosis":
+            report.order.clinical_diagnosis = text.strip()
+            return self._save(report, "section_edited", "Sửa CHẨN ĐOÁN")
+        if key not in EDITABLE_SECTIONS:
+            raise InvalidFieldError(f"Unknown section {key}", {"section": key})
+        report.state.section_edits[key] = text
+        report.state.section_edited_rev[key] = report.state.data_revision
+        return self._save(report, "section_edited", f"Sửa tay mục {SECTION_TITLES[key]}")
+
+    def clear_section_edit(self, report_id: str, key: str) -> ReportRead:
+        """Return a section to the generated text."""
+        report = self._load_draft(report_id)
+        report.state.section_edits.pop(key, None)
+        report.state.section_edited_rev.pop(key, None)
+        return self._save(
+            report, "section_restored", f"Khôi phục mục {SECTION_TITLES.get(key, key)} tự động"
+        )
+
+    # -- lifecycle -------------------------------------------------------------
+    def finalize(self, report_id: str) -> ReportRead:
+        """Sign the report: pending suggestions are confirmed; errors block signing."""
+        report = self._load_draft(report_id)
+        view = self.view(report)
+        errors = [i for i in view.issues if i.severity is Severity.ERROR]
+        if errors:
+            raise FinalizationBlockedError(
+                "Report has errors", {"issues": [i.model_dump() for i in errors]}
+            )
+        ts = self._now()
+        for st in view.fields.values():
+            if st.status is FieldStatus.SUGGESTED:
+                report.state.overrides[st.path] = Override(
+                    value=st.value, at=ts.isoformat(), suggestion=st.suggestion
+                )
+        report.state.confirmed_defaults = sorted(
+            {*report.state.confirmed_defaults, *view.report.defaults_in_use}
+        )
+        report.status = ReportStatus.FINALIZED
+        report.finalized_at = ts
+        warnings = sum(1 for i in view.issues if i.severity is Severity.WARNING)
+        return self._save(report, "finalized", f"Hoàn tất báo cáo (còn {warnings} cảnh báo)")
+
+    def reopen(self, report_id: str) -> ReportRead:
+        """Return a finalized report to draft for editing."""
+        report = self._load(report_id)
+        report.status = ReportStatus.DRAFT
+        report.finalized_at = None
+        report.printed_at = None  # the printed copy no longer matches once edited
+        return self._save(report, "reopened", "Mở lại báo cáo để chỉnh sửa")
+
+    def mark_printed(self, report_id: str) -> ReportRead:
+        """Record that the completed report was sent to the printer."""
+        report = self._load(report_id)
+        if report.status is not ReportStatus.FINALIZED:
+            raise ReportNotFinalizedError("Complete the report before printing")
+        report.printed_at = self._now()
+        return self._save(report, "printed", "In báo cáo")
+
+    def patient_studies(self, patient_id: str) -> list[PatientStudy]:
+        """All ultrasound reports of a patient, newest order first."""
+        if self._store.get_patient(patient_id) is None:
+            raise PatientNotFoundError(f"Patient {patient_id} not found")
+        names = {t.id: t.name for t in self.list_templates()}
+        studies = []
+        for report in self._store.list_reports():
+            if report.patient_id != patient_id:
+                continue
+            v = self.view(report)
+            levels = [n.assessment.tr_level for n in v.nodules if n.assessment.tr_level]
+            conclusion = next(s for s in v.report.sections if s.key == "conclusion")
+            studies.append(
+                PatientStudy(
+                    id=v.id,
+                    status=v.status,
+                    ordered_at=v.order.ordered_at,
+                    finalized_at=v.finalized_at,
+                    printed_at=v.printed_at,
+                    order_name=v.order.order_name,
+                    template_name=names.get(v.template_id, v.template_id),
+                    nodule_count=len(v.nodules),
+                    highest_tr=max(levels, key=lambda t: t[-1], default=None),
+                    conclusion=[line.text for line in conclusion.lines],
+                )
+            )
+        return sorted(studies, key=lambda s: s.ordered_at, reverse=True)
+
+    def events(self, report_id: str) -> list[ReportEvent]:
+        """Audit trail."""
+        self._load(report_id)
+        return self._store.list_events(report_id)
+
+    # -- derivation ------------------------------------------------------------
+    def view(self, report: StoredReport) -> ReportRead:
+        """Rebuild everything derived from the stored physician input."""
+        patient = self._store.get_patient(report.patient_id)
+        if patient is None:
+            raise PatientNotFoundError(f"Patient {report.patient_id} not found")
+        template = self.get_template(report.template_id)
+        state = report.state
+        segments = [
+            SegmentInput(id=s.id, text=s.text, at=s.started_at.isoformat())
+            for s in state.transcript
+        ]
+        extraction = self._extract(segments)
+        fields, ids = merge(extraction, state.overrides)
+        assessments: dict[int, NoduleAssessment] = {
+            nid: _assess(fields, nid, self._rules) for nid in ids
+        }
+        doc = render_report(
+            ReportContext(
+                template=template,
+                patient=patient,
+                order=report.order,
+                fields=fields,
+                nodule_ids=ids,
+                assessments=assessments,
+                section_edits=state.section_edits,
+                confirmed_defaults=state.confirmed_defaults,
+            )
+        )
+        nodules: list[NoduleView] = []
+        counters = {False: 0, True: 0}
+        for nid in ids:
+            kind = is_non_mass(fields, nid)
+            counters[kind] += 1
+            nodules.append(
+                NoduleView(id=nid, index=counters[kind], assessment=assessments[nid], non_mass=kind)
+            )
+        issues: list[Issue] = []
+        for n in nodules:
+            issues.extend(
+                check_nodule(n.id, nodule_label(n.index, n.non_mass), fields, n.assessment)
+            )
+        proc = fields["postop.procedure"].value
+        removed = (
+            {"right", "left"}
+            if proc == "total"
+            else (
+                {"right"}
+                if proc == "right_lobectomy"
+                else {"left"}
+                if proc == "left_lobectomy"
+                else set()
+            )
+        )
+        facts = ReportFacts(
+            fields=fields,
+            nodule_ids=ids,
+            defaults_in_use=doc.defaults_in_use,
+            default_labels=DEFAULT_LABELS,
+            stale_sections=self._stale_sections(report),
+            section_titles=SECTION_TITLES,
+            clinical_diagnosis=report.order.clinical_diagnosis,
+            template_name=template.name,
+            template_is_normal=template.kind is TemplateKind.NORMAL,
+            removed_lobes=removed,
+        )
+        issues.extend(check_report(facts))
+        satisfied = completed_checks(
+            [(n.id, nodule_label(n.index, n.non_mass), n.assessment) for n in nodules], facts
+        )
+        return ReportRead(
+            id=report.id,
+            status=report.status,
+            patient=patient,
+            template_id=template.id,
+            created_at=report.created_at,
+            updated_at=report.updated_at,
+            finalized_at=report.finalized_at,
+            printed_at=report.printed_at,
+            order=report.order,
+            doctor_name=state.doctor_name,
+            typist_name=state.typist_name,
+            transcript=state.transcript,
+            fields=fields,
+            nodules=nodules,
+            issues=issues,
+            checklist=[*issues, *satisfied],
+            report=doc,
+            extraction=to_contract(fields, ids),
+            rules_version=self._rules.rules_version,
+        )
+
+    @staticmethod
+    def _stale_sections(report: StoredReport) -> list[str]:
+        state = report.state
+        return [
+            k
+            for k, rev in state.section_edited_rev.items()
+            if k in state.section_edits and state.data_revision > rev
+        ]

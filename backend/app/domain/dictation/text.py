@@ -1,0 +1,199 @@
+"""Canonical token stream for Vietnamese dictation.
+
+ASR models emit numbers as words ("MƯỜI MỘT CHẤM NĂM"), typed text uses digits ("11.5",
+"1/3", "KT", "T4"). Both are mapped to one form: lower-case words plus number tokens, so
+the extractor sees "kích thước #11.5 nhân #9" either way.
+"""
+
+import re
+import unicodedata
+from dataclasses import dataclass
+
+DIGIT_WORDS: dict[str, int] = {
+    "không": 0, "một": 1, "mốt": 1, "hai": 2, "ba": 3, "bốn": 4, "tư": 4, "năm": 5,
+    "lăm": 5, "nhăm": 5, "sáu": 6, "bảy": 7, "bẩy": 7, "tám": 8, "chín": 9,
+}  # fmt: skip
+_STARTERS = {"một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "bẩy", "tám", "chín"}
+_AFTER_TENS = {
+    "một",
+    "mốt",
+    "hai",
+    "ba",
+    "bốn",
+    "tư",
+    "năm",
+    "lăm",
+    "nhăm",
+    "sáu",
+    "bảy",
+    "bẩy",
+    "tám",
+    "chín",
+}
+_COLLOQUIAL_UNITS = {"lăm": 5, "nhăm": 5, "mốt": 1, "tư": 4}
+_DECIMAL = {"chấm", "phẩy"}
+_DIGITS_RE = re.compile(r"\d+(?:\.\d+)?$")
+
+# Old-style tone placement ("hoá") -> new style ("hóa").
+_TONE_FIX = {
+    "oá": "óa", "oà": "òa", "oả": "ỏa", "oã": "õa", "oạ": "ọa",
+    "oé": "óe", "oè": "òe", "oẻ": "ỏe", "oẽ": "õe", "oẹ": "ọe",
+    "uý": "úy", "uỳ": "ùy", "uỷ": "ủy", "uỹ": "ũy", "uỵ": "ụy",
+}  # fmt: skip
+# Only an open syllable moves its tone ("hoá" -> "hóa"); before a final consonant or vowel the
+# tone already sits on the second vowel in both styles ("toàn", "ngoài", "khuỷu" stay as they are).
+_OLD_TONE = re.compile("(?:" + "|".join(_TONE_FIX) + r")(?![^\W\d_])")
+
+# Orthographic variants that mean the same thing; ASR confusions are handled in the lexicon
+# instead, so the explanation can say a match was approximate.
+_REWRITES: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"\bacr\s*-?\s*(?=ti)"), " "),
+    (re.compile(r"\bti[\s\-]*r(?:ads?|át|at)(?![^\W\d_])"), " tirads "),
+    (re.compile(r"\bt\s?([1-5])\b"), r" tirads \1 "),
+    (re.compile(r"\bk\s*t\b"), " kích thước "),
+    (re.compile(r"(\d)\s*/\s*(\d)"), r"\1 phần \2"),
+    (re.compile(r"(?<=\d)\s*[x\u00d7*]\s*(?=\d)"), " nhân "),
+    (re.compile(r"(\d),(\d)"), r"\1.\2"),
+    (re.compile(r"(\d)(mm|cm|ml)\b"), r"\1 \2"),
+    (re.compile(r"\bhai bên\b"), " hai_bên "),
+    (re.compile(r"\bhai thùy\b"), " hai_thùy "),
+]
+_PUNCT = re.compile(r"(?<!\d)\.|\.(?!\d)|[^\w\s.]")
+
+
+@dataclass(frozen=True)
+class Token:
+    """A canonical word, or a number when ``value`` is set."""
+
+    text: str
+    value: float | None = None
+
+
+def clean_text(text: str) -> str:
+    """Lower-case NFC text with unified tone placement."""
+    s = unicodedata.normalize("NFC", text).lower()
+    return _OLD_TONE.sub(lambda m: _TONE_FIX[m.group(0)], s)
+
+
+def tokenize(text: str) -> list[Token]:
+    """Split dictation into canonical tokens with spoken numbers converted to values."""
+    s = clean_text(text)
+    for pattern, repl in _REWRITES:
+        s = pattern.sub(repl, s)
+    # "hai_bên" / "hai_thùy" stay one word so "hai" is not read as a number
+    return _convert_numbers(_PUNCT.sub(" ", s).split())
+
+
+def _convert_numbers(words: list[str]) -> list[Token]:
+    out: list[Token] = []
+    i = 0
+    while i < len(words):
+        parsed = _read_number(words, i)
+        if parsed is None:
+            out.append(Token(words[i]))
+            i += 1
+            continue
+        value, i = parsed
+        out.append(Token("#", value))
+    return out
+
+
+def _is_digit_token(word: str) -> bool:
+    return bool(_DIGITS_RE.match(word))
+
+
+def _read_number(words: list[str], i: int) -> tuple[float, int] | None:
+    n = len(words)
+    integer = _read_integer(words, i, allow_pair=True)
+    if integer is None:
+        # "không chấm năm" = 0.5; a bare "không" is negation
+        if not (words[i] == "không" and i + 2 < n and words[i + 1] in _DECIMAL):
+            return None
+        integer = (0, i + 1)
+    value, j = integer
+    if isinstance(value, float):  # already "11.5"
+        return value, j
+    if j + 1 < n and words[j] in _DECIMAL:
+        frac = _read_fraction(words, j + 1, value)
+        if frac is not None:
+            digits, k = frac
+            return float(f"{value}.{digits}"), k
+    return float(value), j
+
+
+def _read_integer(words: list[str], i: int, allow_pair: bool) -> tuple[int | float, int] | None:
+    n = len(words)
+    w = words[i]
+    if _is_digit_token(w):
+        return (float(w) if "." in w else int(w)), i + 1
+    if w == "mười":
+        value, j = 10, i + 1
+        if j < n and words[j] in _AFTER_TENS:
+            value += DIGIT_WORDS[words[j]]
+            j += 1
+        return value, j
+    if w not in _STARTERS:
+        return None
+    d, j = DIGIT_WORDS[w], i + 1
+    if j < n and words[j] == "trăm":
+        value, j = d * 100, j + 1
+        if j + 1 < n and words[j] in ("linh", "lẻ") and words[j + 1] in _STARTERS:
+            return value + DIGIT_WORDS[words[j + 1]], j + 2
+        rest = _read_integer(words, j, allow_pair=False) if j < n else None
+        if rest is not None and isinstance(rest[0], int) and 10 <= rest[0] < 100:
+            return value + rest[0], rest[1]
+        return value, j
+    if j < n and words[j] == "mươi":
+        value, j = d * 10, j + 1
+        if j < n and words[j] in _AFTER_TENS:
+            value += DIGIT_WORDS[words[j]]
+            j += 1
+        return value, j
+    if d >= 2 and j < n and words[j] in _COLLOQUIAL_UNITS:
+        return d * 10 + _COLLOQUIAL_UNITS[words[j]], j + 1  # "bốn lăm" = 45
+    if (
+        allow_pair
+        and d >= 2
+        and j < n
+        and words[j] in _STARTERS
+        and not (j + 1 < n and words[j + 1] in _DECIMAL)
+    ):
+        return d * 10 + DIGIT_WORDS[words[j]], j + 1  # colloquial "năm tám" = 58
+    return d, j
+
+
+def _read_fraction(words: list[str], j: int, integer: int) -> tuple[str, int] | None:
+    n = len(words)
+    w = words[j]
+    if _is_digit_token(w) and "." not in w:
+        return w, j + 1
+    if w == "không":  # leading zeros are read out: "sáu chấm không năm" = 6.05
+        digits, k = "0", j + 1
+        while k < n and words[k] in DIGIT_WORDS and len(digits) < 3:
+            digits += str(DIGIT_WORDS[words[k]])
+            k += 1
+            if digits[-1] != "0":
+                break
+        return digits, k
+    if w == "mười" or (w in _STARTERS and j + 1 < n and words[j + 1] == "mươi"):
+        compound = _read_integer(words, j, allow_pair=False)
+        if compound is not None:
+            return str(int(compound[0])), compound[1]
+    if w not in DIGIT_WORDS:
+        return None
+    k = j + 1
+    # volumes such as "không chấm năm sáu" (0.56) keep two decimals; sizes keep one
+    if (
+        integer == 0
+        and k < n
+        and words[k] in DIGIT_WORDS
+        and not (k + 1 < n and words[k + 1] in _DECIMAL)
+    ):
+        return f"{DIGIT_WORDS[w]}{DIGIT_WORDS[words[k]]}", k + 1
+    return str(DIGIT_WORDS[w]), k
+
+
+def format_number(value: float) -> str:
+    """Render a number the way reports write it (11.0 -> "11", 0.030 -> "0.03")."""
+    text = f"{value:.2f}".rstrip("0").rstrip(".")
+    return text or "0"

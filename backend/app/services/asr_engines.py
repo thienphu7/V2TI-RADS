@@ -1,0 +1,192 @@
+"""Lifecycle of the local ASR engines: at most one model is loaded at a time."""
+
+import asyncio
+import importlib.util
+import logging
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+from app.adapters.asr.phowhisper import PhoWhisperAsrEngine
+from app.adapters.asr.zipformer import ZipformerAsrEngine
+from app.core.config import Settings
+from app.core.errors import ModelNotReadyError
+from app.schemas.asr import AsrStatus, EngineMode, EngineState, EngineStatus
+from app.services.interfaces import LocalAsrEngine
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class EngineSlot:
+    """One selectable engine and its current state."""
+
+    mode: EngineMode
+    label: str
+    model: str
+    device: str
+    factory: Callable[[], LocalAsrEngine] | None
+    state: EngineState = EngineState.IDLE
+    message: str | None = None
+    engine: LocalAsrEngine | None = None
+
+    def __post_init__(self) -> None:
+        """Engines without a factory are reported as not installed."""
+        if self.factory is None:
+            self.state = EngineState.UNAVAILABLE
+
+
+class AsrEngineManager:
+    """Loads the local engines and switches the active one.
+
+    With ``keep_loaded`` every installed engine stays in memory, so switching modes is
+    instant (both together need ~4.5 GB RAM and ~2 GB VRAM). Without it only the active
+    engine is loaded and switching waits for the other model to load.
+    """
+
+    def __init__(
+        self, slots: list[EngineSlot], default_mode: EngineMode, keep_loaded: bool = True
+    ) -> None:
+        """Register the engines; nothing is loaded yet."""
+        self._slots = {s.mode: s for s in slots}
+        self._active: EngineMode | None = None
+        self._default = default_mode
+        self._keep_loaded = keep_loaded
+        self._lock = asyncio.Lock()
+        self._tasks: list[asyncio.Task[None]] = []
+
+    @property
+    def default_mode(self) -> EngineMode:
+        """Engine selected at start-up."""
+        return self._default
+
+    def status(self) -> AsrStatus:
+        """States for the model selector."""
+        return AsrStatus(
+            active=self._active,
+            engines=[
+                EngineStatus(
+                    mode=s.mode,
+                    label=s.label,
+                    model=s.model,
+                    device=s.device,
+                    state=s.state,
+                    message=s.message,
+                )
+                for s in self._slots.values()
+            ],
+        )
+
+    async def _load(self, slot: EngineSlot) -> None:
+        async with self._lock:  # one model loads at a time
+            if slot.state in (EngineState.UNAVAILABLE, EngineState.READY):
+                return
+            if not self._keep_loaded:
+                for other in self._slots.values():
+                    if other is not slot and other.engine is not None:
+                        await asyncio.to_thread(other.engine.unload)
+                        other.engine = None
+                        other.state = EngineState.IDLE
+            assert slot.factory is not None
+            slot.state, slot.message = EngineState.LOADING, None
+            try:
+                engine = slot.factory()
+                await asyncio.to_thread(engine.load)
+            except Exception as err:  # missing CUDA, corrupt files: shown to the user, not fatal
+                logger.exception("Loading ASR engine %s failed", slot.mode)
+                slot.state, slot.message = EngineState.ERROR, f"{type(err).__name__}: {err}"
+                return
+            slot.engine, slot.state = engine, EngineState.READY
+
+    async def activate(self, mode: EngineMode) -> None:
+        """Make ``mode`` the active engine, loading it if needed."""
+        self._active = mode
+        await self._load(self._slots[mode])
+
+    def activate_in_background(self, mode: EngineMode) -> None:
+        """Switch at once; a model that is not loaded yet loads in the background."""
+        self._active = mode
+        slot = self._slots[mode]
+        if slot.state in (EngineState.IDLE, EngineState.ERROR):
+            slot.state, slot.message = EngineState.LOADING, None
+        self._tasks.append(asyncio.create_task(self._load(slot)))
+
+    def preload_in_background(self) -> None:
+        """Load the default engine first, then (with keep_loaded) the others."""
+        self.activate_in_background(self._default)
+        if self._keep_loaded:
+            for slot in self._slots.values():
+                if slot.mode is not self._default:
+                    self._tasks.append(asyncio.create_task(self._load(slot)))
+
+    def ready_engine(self) -> LocalAsrEngine:
+        """The active engine if it is loaded."""
+        if self._active is None:
+            raise ModelNotReadyError("No ASR engine selected")
+        slot = self._slots[self._active]
+        if slot.engine is None or slot.state is not EngineState.READY:
+            raise ModelNotReadyError(
+                slot.message or f"{slot.label} is not ready", {"state": slot.state.value}
+            )
+        return slot.engine
+
+    async def shutdown(self) -> None:
+        """Unload everything."""
+        await asyncio.gather(*self._tasks, return_exceptions=True)
+        for slot in self._slots.values():
+            if slot.engine is not None:
+                await asyncio.to_thread(slot.engine.unload)
+                slot.engine = None
+
+
+def _missing(module: str) -> bool:
+    return importlib.util.find_spec(module) is None
+
+
+def build_engine_manager(settings: Settings) -> AsrEngineManager:
+    """Create the two engines from settings, marking missing ones as unavailable."""
+    zip_dir, pho_dir = settings.asr_zipformer_dir, settings.asr_phowhisper_dir
+    fast_reason = (
+        "Chưa cài sherpa-onnx (uv sync --extra asr)"
+        if _missing("sherpa_onnx")
+        else "Chưa cấu hình V2T_ASR_ZIPFORMER_DIR"
+        if not zip_dir
+        else f"Không thấy model tại {zip_dir}"
+        if not Path(zip_dir).is_dir()
+        else None
+    )
+    accurate_reason = (
+        "Chưa cài faster-whisper (uv sync --extra asr)"
+        if _missing("faster_whisper")
+        else "Chưa cấu hình V2T_ASR_PHOWHISPER_DIR"
+        if not pho_dir
+        else f"Không thấy model.bin tại {pho_dir}"
+        if not (Path(pho_dir) / "model.bin").is_file()
+        else None
+    )
+    fast = EngineSlot(
+        mode=EngineMode.FAST,
+        label="Nhanh (Zipformer)",
+        model=ZipformerAsrEngine.name,
+        device="CPU · FP32",
+        factory=None
+        if fast_reason
+        else (lambda: ZipformerAsrEngine(zip_dir, settings.asr_zipformer_threads)),
+        message=fast_reason,
+    )
+    accurate = EngineSlot(
+        mode=EngineMode.ACCURATE,
+        label="Tối ưu (PhoWhisper)",
+        model=PhoWhisperAsrEngine.name,
+        device=f"{settings.asr_phowhisper_device.upper()} · {settings.asr_phowhisper_compute_type}",
+        factory=None
+        if accurate_reason
+        else (
+            lambda: PhoWhisperAsrEngine(
+                pho_dir, settings.asr_phowhisper_device, settings.asr_phowhisper_compute_type
+            )
+        ),
+        message=accurate_reason,
+    )
+    default = EngineMode(settings.asr_default_engine)
+    return AsrEngineManager([fast, accurate], default, keep_loaded=settings.asr_keep_loaded)

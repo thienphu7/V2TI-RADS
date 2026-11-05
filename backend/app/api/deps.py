@@ -1,0 +1,18 @@
+"""Shared FastAPI dependencies (services live on app.state, built in main.create_app)."""
+
+from fastapi import Request
+
+from app.services.asr_engines import AsrEngineManager
+from app.services.reports import ReportService
+
+
+def get_reports(request: Request) -> ReportService:
+    """Report case service."""
+    service: ReportService = request.app.state.reports
+    return service
+
+
+def get_engines(request: Request) -> AsrEngineManager:
+    """ASR engine manager."""
+    manager: AsrEngineManager = request.app.state.engines
+    return manager

@@ -43,3 +43,10 @@ eval/**/work/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local app data (SQLite with demo cases)
+data/local/
+
+# UI build
+ui/node_modules/
+ui/dist/

@@ -1,0 +1,91 @@
+// Finalize confirmation, blocking errors, and the template editor.
+import { useState } from "react";
+import { Modal } from "../components/common.jsx";
+
+export function FinalizeDialog({ report, onClose }) {
+  const warnings = report.issues.filter((i) => i.severity === "warning");
+  const pendingSug = Object.values(report.fields).filter((f) => f.status === "suggested").length;
+  const pendingDef = report.report.defaults_in_use.length;
+  return (
+    <Modal title="Hoàn tất báo cáo" onClose={onClose}
+      footer={<><button className="btn" value="cancel">Quay lại bổ sung</button>
+        <button className="btn primary" value="ok">Hoàn tất và xem bản in</button></>}>
+      {(pendingSug > 0 || pendingDef > 0) && (
+        <div>Khi hoàn tất, {pendingSug > 0 && <b>{pendingSug} thông tin từ giọng nói</b>}
+          {pendingSug > 0 && pendingDef > 0 && " và "}{pendingDef > 0 && <b>{pendingDef} mô tả mặc định</b>} đang hiển thị sẽ được xác nhận.</div>
+      )}
+      {warnings.length ? (
+        <div><b>Còn {warnings.length} cảnh báo:</b>
+          {warnings.map((w, i) => <div key={i} className="rem warning"><i />{w.message}</div>)}</div>
+      ) : <div>Không còn cảnh báo.</div>}
+    </Modal>
+  );
+}
+
+export function BlockedDialog({ errors, onClose }) {
+  return (
+    <Modal title="Chưa thể hoàn tất báo cáo" onClose={onClose}
+      footer={<button className="btn primary" value="ok">Đã hiểu</button>}>
+      <div>Cần xử lý các mâu thuẫn sau:</div>
+      {errors.map((e, i) => <div key={i} className="rem error"><i />{e.message}</div>)}
+    </Modal>
+  );
+}
+
+const PHRASE_LABELS = {
+  mobility: "Câu di động", parenchyma: "Nhu mô mặc định", vascularity: "Tưới máu mặc định",
+  isthmus: "Eo tuyến mặc định", lymph: "Hạch cổ mặc định", conclusion_normal: "Kết luận bình thường",
+  conclusion_lymph: "Kết luận hạch bình thường", postop_bed: "Giường tuyến giáp mặc định",
+};
+
+export function TemplateEditor({ template, defaultPhrases, onClose }) {
+  const [name, setName] = useState(template.builtin ? `${template.name} – của tôi` : template.name);
+  const [technique, setTechnique] = useState(template.technique);
+  const [blocks, setBlocks] = useState(template.blocks.map((b) => ({ ...b })));
+  const [phrases, setPhrases] = useState({ ...defaultPhrases, ...template.phrases });
+  const update = (i, patch) => setBlocks(blocks.map((b, j) => (j === i ? { ...b, ...patch } : b)));
+  const move = (i, d) => {
+    const j = i + d;
+    if (j < 0 || j >= blocks.length) return;
+    const next = [...blocks];
+    [next[i], next[j]] = [next[j], next[i]];
+    setBlocks(next);
+  };
+  const body = () => ({ name: name.trim() || template.name, kind: template.kind, technique, blocks, phrases });
+  return (
+    <Modal wide title="Tùy chỉnh mẫu báo cáo" onClose={(v) => onClose(v, body())}
+      footer={<>
+        {!template.builtin && <><button className="btn danger" value="delete" formNoValidate>Xóa mẫu</button><span className="spacer" /></>}
+        <button className="btn" value="cancel" formNoValidate>Hủy</button>
+        {!template.builtin && <button className="btn" value="update">Lưu mẫu này</button>}
+        <button className="btn primary" value="new">Lưu thành mẫu mới</button>
+      </>}>
+      <label className="field"><span>Tên mẫu</span><input value={name} onChange={(e) => setName(e.target.value)} required /></label>
+      <label className="field"><span>Kỹ thuật</span><input value={technique} onChange={(e) => setTechnique(e.target.value)} /></label>
+      <div className="field"><span>Các mục trong MÔ TẢ (bật/tắt, đổi tên, sắp xếp)</span>
+        <div className="blocks">
+          {blocks.map((b, i) => (
+            <div className="block-row" key={i}>
+              <input type="checkbox" checked={b.enabled} title="Hiển thị mục này" onChange={(e) => update(i, { enabled: e.target.checked })} />
+              <input type="text" value={b.title} aria-label="Tiêu đề mục" onChange={(e) => update(i, { title: e.target.value })} />
+              <button type="button" className="btn ghost" title="Lên" onClick={() => move(i, -1)}>↑</button>
+              <button type="button" className="btn ghost" title="Xuống" onClick={() => move(i, 1)}>↓</button>
+              {b.type === "custom" ? <button type="button" className="btn ghost danger" title="Xóa"
+                onClick={() => setBlocks(blocks.filter((_, j) => j !== i))}>✕</button> : <span />}
+              {b.type === "custom" && <textarea value={b.text || ""} placeholder="Nội dung, mỗi dòng một ý"
+                onChange={(e) => update(i, { text: e.target.value })} />}
+            </div>
+          ))}
+        </div>
+        <button type="button" className="link small" onClick={() => setBlocks([...blocks, { type: "custom", title: "Ghi chú", enabled: true, text: "" }])}>
+          + Thêm mục văn bản tự do</button>
+      </div>
+      <div className="field"><span>Câu mặc định (hiển thị là “mặc định chưa xác nhận” cho tới khi bác sĩ xác nhận)</span>
+        {Object.entries(PHRASE_LABELS).map(([k, l]) => (
+          <label className="field" key={k}><span>{l}</span>
+            <input value={phrases[k] || ""} onChange={(e) => setPhrases({ ...phrases, [k]: e.target.value })} /></label>
+        ))}
+      </div>
+    </Modal>
+  );
+}

@@ -1,30 +1,120 @@
 # Voice2TI-RADS
 
-Voice-to-structured thyroid ultrasound reporting: physician dictation (Vietnamese) → ASR → LLM feature extraction → ACR TI-RADS rule engine → structured report.
+Voice-to-structured thyroid ultrasound reporting for a second screen next to the ultrasound
+machine: the physician dictates in Vietnamese, a local ASR model transcribes, findings are
+extracted into the ACR TI-RADS structure, the report fills in, missing or conflicting items are
+flagged, and the physician confirms, previews and prints. It assists; the physician decides.
+
+Everything runs on the local machine: audio, transcripts and reports never leave it.
 
 ## Quick start
 
+### Docker (recommended)
+
 ```bash
-make setup        # install dependencies (uv) and pre-commit hooks
-cp .env.example .env
-make run          # API on http://localhost:8000 (docs at /docs)
-make ui           # Streamlit UI on http://localhost:8501
+cp .env.example .env       # set ZIPFORMER_HOST_DIR / PHOWHISPER_HOST_DIR (and V2T_PORT if 8000 is taken)
+make up                    # docker compose up -d --build: API + UI + local ASR, GPU passed through
 ```
 
-The default `.env` uses fake ASR/LLM adapters, so the demo runs without a GPU.
+Open http://localhost:8000 (or your `V2T_PORT`) in Chrome or Edge. The first build downloads
+the CUDA libraries (~2 GB); later starts take seconds. Requires Docker Desktop with WSL2 and an
+NVIDIA driver on Windows. `make down` stops it; cases persist in the `appdata` volume.
+
+### Local
+
+```bash
+make setup                 # once: uv sync --all-extras, pre-commit hooks, build the UI
+cp .env.example .env       # then set V2T_ASR_ZIPFORMER_DIR / V2T_ASR_PHOWHISPER_DIR
+make run                   # API + UI on http://localhost:8000 (API docs at /docs)
+make ui-dev                # optional: hot-reload UI on http://localhost:5173
+```
+
+`uv sync` is only needed again when dependencies change. Use `make run` / `make check` (they
+pass `--all-extras`): a plain `uv run` or `uv sync` removes the ASR extras from the venv, and the
+next `uv sync --extra asr` reinstalls them.
+
+The first start creates `data/local/voice2tirads.sqlite3` with mock patients and demo cases;
+`make reset-demo` restores them.
+
+### ASR models (optional)
+
+The app runs without models (typed transcript, demo cases); the microphone is enabled once an
+engine is ready. Point `.env` at the local models produced by `eval/asr/`:
+
+| Mode | Setting | Folder |
+| --- | --- | --- |
+| Nhanh (Zipformer, CPU) | `V2T_ASR_ZIPFORMER_DIR` | snapshot of `hynt/Zipformer-30M-RNNT-6000h` (encoder/decoder/joiner `.onnx`) |
+| Tối ưu (PhoWhisper, GPU) | `V2T_ASR_PHOWHISPER_DIR` | CTranslate2 export of `vinai/PhoWhisper-large` (`eval/asr/convert.py`) |
+
+Both models are loaded at start-up and kept in memory (~4.5 GB RAM, ~2 GB VRAM), so switching
+between Nhanh and Tối ưu is instant, even mid-dictation. PhoWhisper-large takes ~20 s to load the
+first time. Set `V2T_ASR_KEEP_LOADED=false` to keep only the active model on smaller machines.
+
+## Demo cases
+
+| Patient (mock) | Scenario |
+| --- | --- |
+| Nguyễn Thị Lan | Correct recognition: complete nodule, TR4, follow-up |
+| Trần Văn Minh | Misrecognition: real Zipformer output ("phôi hóa thô"), calcification missing until corrected |
+| Phạm Quốc Bảo | Missing information: no size, composition, shape, calcification or lymph nodes |
+| Lê Thị Hoa | Physician override: dictation said "đồng âm", the physician chose "giảm âm" |
+| Hoàng Thị Mai | Completed normal study, ready to print |
+| Nguyễn Thị Lan, Lê Thị Hoa | Also have an earlier, printed study (Lịch sử khám) |
+| Vũ Đức Anh | Empty case for live dictation |
+
+Workflow: open a case → choose Nhanh or Tối ưu → turn on the microphone (or F9) → dictate → watch the transcript and
+report → click a choice to confirm or correct a finding → check the reminders → **Hoàn tất** →
+A4 preview → **In báo cáo** (status becomes **Đã in**).
+
+## How it works
+
+`Audio → VAD → ASR → transcript → rule-based extraction → findings (suggested / confirmed /
+missing) → ACR TI-RADS scoring → report from template → completeness checks`
+
+- Extraction (`backend/app/domain/dictation/`) re-reads the whole transcript after each
+  utterance, so corrections and edited lines are handled; every suggestion keeps the transcript
+  line and the lexicon rule that produced it (shown under each finding).
+- Physician choices are stored as overrides and are never replaced by later dictation.
+- ACR TI-RADS knowledge lives in one ontology, `data/ontology/tirads.yaml`: points, levels,
+  FNA / follow-up thresholds, field values and labels, dictation phrases, constraints and
+  inference rules. Scoring, the dictation normalizer, the checks, the LLM prompt, the extraction
+  schema and the SLM benchmark are all derived from it (`make ontology`, see
+  [docs/ontology.md](docs/ontology.md)). A TI-RADS level the physician states is compared, never used.
+- Normal phrases the physician did not dictate ("Hiện không thấy hạch bệnh lý") are shown as
+  unconfirmed defaults until confirmed: not mentioned is not normal.
+- Templates (`data/templates/`) define the description blocks and default phrases; physicians
+  can save their own variants from the UI.
+
+## Known limitations
+
+- Extraction is rule-based Vietnamese pattern matching tuned on the synthetic scripts; unusual
+  phrasing is missed (it then shows as missing, not guessed). The `Extractor` interface allows an
+  LLM extractor later.
+- Nodules are numbered in dictation order; editing the transcript so that nodules reorder can
+  attach earlier overrides to a different nodule.
+- VAD is energy-based; in a noisy room or with continuous speech, utterances are cut at 12 s.
+- The microphone path was tested in the browser with a recording fed into the audio pipeline;
+  a real microphone was not available in the test environment.
+- No image analysis: reminders only reflect what was dictated, typed or confirmed.
+- Address and phone numbers in `data/templates/report_header.json` are placeholders; the logo is
+  `ui/public/assets/logo.svg`.
+- No login, roles, HIS/RIS/PACS integration or multi-user locking (out of MVP scope).
 
 ## Repository layout
 
-See [docs/CONVENTIONS.md](docs/CONVENTIONS.md) §2 for the full structure, layering rules and team conventions.
+See [docs/CONVENTIONS.md](docs/CONVENTIONS.md) §2 for the structure and team conventions, and
+[docs/api.md](docs/api.md) for the API.
 
 | Path | Purpose |
 | --- | --- |
-| `backend/app/` | FastAPI application |
-| `ui/` | Streamlit front end (HTTP client only) |
+| `backend/app/` | FastAPI app: API, services, domain (extraction, TI-RADS, report), adapters |
+| `ui/` | React + Vite UI, built to `ui/dist` and served by the API — see `docs/adr/0002` |
 | `data/schemas/` | Extraction/assessment JSON schemas and TI-RADS rules |
+| `data/templates/` | Built-in report templates and the printed header |
 | `eval/` | Evaluation scripts and results |
 | `docs/` | Conventions, API contract, ADRs |
 
 ## Contributing
 
-Read [docs/CONVENTIONS.md](docs/CONVENTIONS.md) before opening a PR.
+Read [docs/CONVENTIONS.md](docs/CONVENTIONS.md) before opening a PR. `make check` runs ruff,
+mypy and the tests; `uv run pytest -m model` runs the real-model test (set `V2T_TEST_AUDIO`).

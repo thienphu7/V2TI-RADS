@@ -20,8 +20,23 @@ class Settings(BaseSettings):
     llm_base_url: str = "http://localhost:11434"
     llm_model: str = "qwen2.5:7b-instruct"
     llm_timeout_s: float = 60.0
-    prompt_extraction_version: str = "v1"
-    rules_path: str = "data/schemas/tirads_rules.json"
+    prompt_extraction_version: str = "v2"
+    # ACR TI-RADS knowledge (points, vocabulary, constraints); see docs/ontology.md
+    ontology_path: str = "data/ontology/tirads.yaml"
+    templates_dir: str = "data/templates"
+    db_path: str = "data/local/voice2tirads.sqlite3"
+    seed_demo: bool = True
+    ui_dir: str = "ui/dist"
+    # Local ASR engines; empty paths mean the engine is reported as not installed.
+    asr_default_engine: str = "fast"
+    asr_preload: bool = True
+    # keep both engines in memory so switching modes is instant
+    asr_keep_loaded: bool = True
+    asr_zipformer_dir: str = ""
+    asr_zipformer_threads: int = 4
+    asr_phowhisper_dir: str = ""
+    asr_phowhisper_device: str = "cuda"
+    asr_phowhisper_compute_type: str = "int8_float16"
 
 
 @lru_cache

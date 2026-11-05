@@ -42,3 +42,66 @@ class LlmInvalidOutputError(AppError):
 
     code = "LLM_INVALID_OUTPUT"
     http_status = 502
+
+
+class PatientNotFoundError(AppError):
+    """Requested patient does not exist."""
+
+    code = "PATIENT_NOT_FOUND"
+    http_status = 404
+
+
+class SegmentNotFoundError(AppError):
+    """Requested transcript segment does not exist."""
+
+    code = "SEGMENT_NOT_FOUND"
+    http_status = 404
+
+
+class TemplateNotFoundError(AppError):
+    """Requested report template does not exist."""
+
+    code = "TEMPLATE_NOT_FOUND"
+    http_status = 404
+
+
+class TemplateReadOnlyError(AppError):
+    """Built-in templates cannot be changed; save a copy instead."""
+
+    code = "TEMPLATE_READ_ONLY"
+    http_status = 409
+
+
+class ReportFinalizedError(AppError):
+    """A finalized report must be reopened before it is edited."""
+
+    code = "REPORT_FINALIZED"
+    http_status = 409
+
+
+class FinalizationBlockedError(AppError):
+    """The report still has errors that must be fixed before signing."""
+
+    code = "FINALIZATION_BLOCKED"
+    http_status = 409
+
+
+class InvalidFieldError(AppError):
+    """Unknown field path or a value outside the field's options."""
+
+    code = "INVALID_FIELD"
+    http_status = 422
+
+
+class ModelNotReadyError(AppError):
+    """The requested ASR engine is not installed or not loaded."""
+
+    code = "MODEL_NOT_READY"
+    http_status = 503
+
+
+class ReportNotFinalizedError(AppError):
+    """Only a completed report can be printed."""
+
+    code = "REPORT_NOT_FINALIZED"
+    http_status = 409
