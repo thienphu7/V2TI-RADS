@@ -82,7 +82,7 @@ def _canonical_numbers(tokens: list[str]) -> list[str]:
             t = "linh"
         elif t == "ngàn":
             t = "nghìn"
-        if t == "mươi" and nxt in DIGITS[1:] + ["mốt", "tư", "lăm", "nhăm", "bẩy"]:
+        if t == "mươi" and nxt in [*DIGITS[1:], "mốt", "tư", "lăm", "nhăm", "bẩy"]:
             continue
         out.append(t)
     return out
