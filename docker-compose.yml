@@ -1,18 +1,26 @@
 services:
   api:
     build: { context: ., dockerfile: docker/api.Dockerfile }
+    restart: unless-stopped
     env_file: .env
-    ports: ["8000:8000"]
-    depends_on: [ollama]
-  ui:
-    build: { context: ., dockerfile: docker/ui.Dockerfile }
     environment:
-      V2T_API_URL: http://api:8000
-    ports: ["8501:8501"]
-    depends_on: [api]
+      # container paths; the host folders are set in .env (ZIPFORMER_HOST_DIR, PHOWHISPER_HOST_DIR)
+      V2T_ASR_ZIPFORMER_DIR: /models/zipformer
+      V2T_ASR_PHOWHISPER_DIR: /models/phowhisper
+    volumes:
+      - ${ZIPFORMER_HOST_DIR:-./models/zipformer}:/models/zipformer:ro
+      - ${PHOWHISPER_HOST_DIR:-./models/phowhisper}:/models/phowhisper:ro
+      - appdata:/srv/data/local
+    ports: ["127.0.0.1:${V2T_PORT:-8000}:8000"]
+    deploy:
+      resources:
+        reservations:
+          devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
   ollama:
+    profiles: ["llm"]  # started only with: docker compose --profile llm up
     image: ollama/ollama:latest
     ports: ["11434:11434"]
     volumes: [ollama:/root/.ollama]
 volumes:
+  appdata:
   ollama:

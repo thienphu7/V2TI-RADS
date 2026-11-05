@@ -1,8 +1,27 @@
+# Voice2TI-RADS: one image serving the API, the built React UI and the local ASR engines.
+
+# --- UI build ---------------------------------------------------------------
+FROM node:22-slim AS ui
+WORKDIR /ui
+COPY ui/package.json ui/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY ui/ ./
+RUN npm run build
+
+# --- API --------------------------------------------------------------------
 FROM python:3.11-slim
-COPY --from=ghcr.io/astral-sh/uv:0.4 /uv /bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /bin/uv
 WORKDIR /srv
-COPY pyproject.toml ./
-RUN uv sync --no-dev
+ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_PYTHON_DOWNLOADS=never
+COPY pyproject.toml uv.lock .python-version ./
+# dependencies first so code changes do not re-download the CUDA wheels
+RUN uv sync --frozen --no-dev --extra asr --no-install-project
 COPY backend ./backend
 COPY data ./data
-CMD ["uv", "run", "uvicorn", "app.main:app", "--app-dir", "backend", "--host", "0.0.0.0", "--port", "8000"]
+COPY --from=ui /ui/dist ./ui/dist
+# CTranslate2 (PhoWhisper on GPU) loads cuBLAS / cuDNN from the nvidia-* wheels
+ENV LD_LIBRARY_PATH=/srv/.venv/lib/python3.11/site-packages/nvidia/cublas/lib:/srv/.venv/lib/python3.11/site-packages/nvidia/cudnn/lib \
+    V2T_DB_PATH=/srv/data/local/voice2tirads.sqlite3 \
+    V2T_UI_DIR=/srv/ui/dist
+EXPOSE 8000
+CMD ["/srv/.venv/bin/uvicorn", "app.main:app", "--app-dir", "backend", "--host", "0.0.0.0", "--port", "8000"]

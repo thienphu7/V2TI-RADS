@@ -1,33 +1,64 @@
-.PHONY: setup run ui up down check fmt test eval
+.PHONY: setup run ui-build ui-dev up down check fmt test eval reset-demo ontology bench-check bench bench-score
+
+# `uv run` syncs the venv to exactly what it is asked for; without --all-extras it would
+# uninstall the ASR libraries and the next run would reinstall ~2 GB of CUDA wheels.
+UV_RUN = uv run --all-extras
 
 setup:
 	uv sync --all-extras
-	uv run pre-commit install
+	$(UV_RUN) pre-commit install
+	npm --prefix ui ci
+	npm --prefix ui run build
 
 run:
-	uv run uvicorn app.main:app --app-dir backend --reload --port 8000
+	$(UV_RUN) uvicorn app.main:app --app-dir backend --reload --port 8000
 
-ui:
-	uv run streamlit run ui/app.py --server.port 8501
+ui-build:  # the API serves ui/dist at http://localhost:8000
+	npm --prefix ui ci
+	npm --prefix ui run build
+
+ui-dev:  # hot-reload UI on http://localhost:5173, proxied to the API on :8000
+	npm --prefix ui run dev
+
+reset-demo:
+	rm -f data/local/voice2tirads.sqlite3*
 
 up:
-	docker compose up --build
+	docker compose up -d --build
 
 down:
 	docker compose down
 
 fmt:
-	uv run ruff format .
-	uv run ruff check --fix .
+	$(UV_RUN) ruff format .
+	$(UV_RUN) ruff check --fix .
+
+ontology:  # rewrite schema, rules JSON, prompts and Cypher from data/ontology/tirads.yaml
+	cd backend && $(UV_RUN) python -m app.ontology.export
 
 check:
-	uv run ruff format --check .
-	uv run ruff check .
-	uv run mypy backend/app
-	uv run pytest -m "not model"
+	cd backend && $(UV_RUN) python -m app.ontology.export --check
+	$(UV_RUN) ruff format --check .
+	$(UV_RUN) ruff check .
+	$(UV_RUN) mypy backend/app
+	$(UV_RUN) pytest -m "not model"
 
 test:
-	uv run pytest -m "not model"
+	$(UV_RUN) pytest -m "not model"
 
 eval:
-	uv run python -m eval.run --split dev
+	$(UV_RUN) python -m eval.run --split dev
+
+# SLM extraction benchmark (eval/llm). MODELS="qwen3:4b gemma3:4b" or empty for all; LAYER=clean | asr:<engine>
+MODELS ?=
+LAYER ?= clean
+BENCH_MODELS = $(if $(MODELS),--models $(MODELS),--all)
+
+bench-check:  # preflight: generated files, gold vs ontology, few-shot, Ollama, pulled models
+	$(UV_RUN) python eval/llm/run_benchmark.py --check $(BENCH_MODELS) --layer $(LAYER)
+
+bench:
+	$(UV_RUN) python eval/llm/run_benchmark.py $(BENCH_MODELS) --layer $(LAYER)
+
+bench-score:
+	$(UV_RUN) python eval/llm/score.py
