@@ -1,6 +1,11 @@
-"""Rule-engine output (mirrors data/schemas/tirads_assessment.schema.json) and report view."""
+"""Rule-engine output and report view.
+
+``TiradsAssessment`` is the rule-engine contract; data/schemas/tirads_assessment.schema.json is
+generated from it (``make ontology``), so the file cannot drift from the code.
+"""
 
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -81,6 +86,15 @@ class NoduleAssessment(BaseModel):
     missing_features: list[str]
     defaulted_features: list[str] = []  # not described, scored with the rule-set defaults
     issues: list[Issue] = []
+
+
+class TiradsAssessment(BaseModel):
+    """Everything the rule engine derives for one report; never produced by the LLM."""
+
+    schema_version: Literal["1.1"] = "1.1"
+    rules_version: str
+    nodules: list[NoduleAssessment]
+    report_issues: list[Issue] = []
 
 
 class SpanStatus(StrEnum):

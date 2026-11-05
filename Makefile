@@ -1,4 +1,4 @@
-.PHONY: setup run ui-build ui-dev up down check fmt test eval reset-demo ontology bench-check bench bench-score
+.PHONY: setup run ui-build ui-dev up down check fmt test reset-demo ontology bench-check bench bench-score
 
 # `uv run` syncs the venv to exactly what it is asked for; without --all-extras it would
 # uninstall the ASR libraries and the next run would reinstall ~2 GB of CUDA wheels.
@@ -45,9 +45,6 @@ check:
 
 test:
 	$(UV_RUN) pytest -m "not model"
-
-eval:
-	$(UV_RUN) python -m eval.run --split dev
 
 # SLM extraction benchmark (eval/llm). MODELS="qwen3:4b gemma3:4b" or empty for all; LAYER=clean | asr:<engine>
 MODELS ?=

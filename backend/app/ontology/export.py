@@ -14,6 +14,7 @@ from pathlib import Path
 from app.ontology import REPO_ROOT, Ontology, get_ontology
 from app.ontology.artifacts import (
     GENERATED_NOTE,
+    assessment_schema,
     cypher_graph,
     extraction_schema,
     rules_document,
@@ -39,6 +40,7 @@ def _prompt_file(onto: Ontology, evidence: bool) -> str:
 GENERATED: dict[str, Callable[[Ontology], str]] = {
     "data/schemas/tirads_extraction.schema.json": lambda o: _json(extraction_schema(o)),
     "data/schemas/tirads_rules.json": lambda o: _json(rules_document(o)),
+    "data/schemas/tirads_assessment.schema.json": lambda o: _json(assessment_schema(o)),
     "data/ontology/generated/tirads.cypher": cypher_graph,
     f"backend/app/prompts/extraction/{PROMPT_VERSION}/system.md": lambda o: _prompt_file(o, True),
     "eval/llm/system_prompt.md": lambda o: _prompt_file(o, False),
