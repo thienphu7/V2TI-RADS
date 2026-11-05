@@ -1,0 +1,328 @@
+"""Score SLM predictions against the gold extraction JSON, field by field.
+
+A case fails ("critical error") when any of these is wrong — each changes the clinical
+meaning of the report: invalid JSON, lobe size, nodule count per lobe, nodule size,
+physician TI-RADS, a lymph node that needs FNA (impression "indeterminate" or "suspicious")
+on either side. Nodules are matched within each lobe by size,
+so a model that lists nodules in another order is not penalised.
+
+End-to-end TR: predicted features run through the project's own ACR scoring
+(app.domain.tirads.scoring.assess) and the level is compared with the gold ACR level.
+
+Everything clinical comes from the ontology (data/ontology/tirads.yaml): the schema, the scored
+fields (eval: field), the lymph impressions that call for FNA (fna: true), the rule set, and
+the constraints. `constraint_ok` is the share of predicted nodules that break no ACR constraint
+the gold nodule does not also break (a model that invents a contradiction loses here).
+
+Usage:
+  uv run python eval/llm/score.py            # all files in eval/results/llm/predictions
+"""
+
+import csv
+import json
+import math
+import statistics
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+import jsonschema
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "backend"))
+sys.path.insert(0, str(ROOT / "eval" / "llm"))
+from prompt import expected_cases, is_final  # noqa: E402
+
+from app.domain.tirads.rules import rules_from_ontology  # noqa: E402
+from app.domain.tirads.scoring import NoduleFeatures, assess  # noqa: E402
+from app.ontology import get_ontology  # noqa: E402
+from app.ontology.artifacts import extraction_schema  # noqa: E402
+
+CASES = ROOT / "eval/llm/data/cases.jsonl"
+PRED_DIR = ROOT / "eval/results/llm/predictions"
+RES_DIR = ROOT / "eval/results/llm"
+MODELS = ROOT / "eval/llm/models.json"
+ONTOLOGY = get_ontology()
+SCHEMA = extraction_schema(ONTOLOGY)
+RULES = rules_from_ontology(ONTOLOGY)
+# nodule fields scored one by one ("nodule.margin" -> "margin")
+FIELDS = tuple(k.split(".", 1)[1] for k in ONTOLOGY.eval_fields("field") if k.startswith("nodule."))
+LYMPH_FNA = ONTOLOGY.flagged("lymph.status", "fna")
+CONSTRAINT_FIELDS = sorted({f for c in ONTOLOGY.constraints for f in (*c.if_, *c.forbid)})
+TOL = 0.051
+
+
+def dims(d: dict | None) -> tuple[float, ...]:
+    """Non-null dimensions, sorted (axis order is a reading convention, values matter)."""
+    if not isinstance(d, dict):
+        return ()
+    vals = []
+    for k in ("length_mm", "width_mm", "ap_mm"):
+        v = d.get(k)
+        if isinstance(v, int | float):
+            vals.append(float(v))
+    return tuple(sorted(vals))
+
+
+def same_dims(a: tuple, b: tuple) -> bool:
+    return len(a) == len(b) and all(abs(x - y) <= TOL for x, y in zip(a, b, strict=True))
+
+
+def val(n: dict, field: str):
+    """Comparable value of one nodule field."""
+    if field == "segment":
+        return (n.get("location") or {}).get("segment")
+    v = (n.get(field) or {}).get("value")
+    return tuple(sorted(v)) if isinstance(v, list) else v
+
+
+def match(gold: list[dict], pred: list[dict]) -> list[tuple[dict, dict | None]]:
+    """Greedy one-to-one match by size distance (then by reading order)."""
+    free = list(range(len(pred)))
+    pairs = []
+    for gi, g in enumerate(gold):
+        gd = dims(g.get("size"))
+
+        def cost(pi: int, gd=gd, gi=gi) -> tuple[float, int]:
+            pd = dims(pred[pi].get("size"))
+            d = sum(abs(x - y) for x, y in zip(gd, pd, strict=False)) if len(gd) == len(pd) else 1e6
+            return d, abs(pi - gi)
+
+        if free:
+            best = min(free, key=cost)
+            free.remove(best)
+            pairs.append((g, pred[best]))
+        else:
+            pairs.append((g, None))
+    return pairs
+
+
+def e2e_level(n: dict) -> str | None:
+    """TR level the project's rule engine gives to the predicted features."""
+    foci = val(n, "echogenic_foci")
+    f = NoduleFeatures(
+        composition=val(n, "composition"),
+        echogenicity=val(n, "echogenicity"),
+        shape=val(n, "shape"),
+        margin=val(n, "margin"),
+        echogenic_foci=foci if foci else None,
+        dimensions_mm=dims(n.get("size")),
+        predominant=val(n, "predominant"),
+    )
+    return assess(1, f, RULES).tr_level
+
+
+def broken(n: dict) -> set[str]:
+    """Ids of the ontology constraints a nodule breaks."""
+    values = {f: val(n, f) for f in CONSTRAINT_FIELDS}
+    return {v.constraint.id for v in ONTOLOGY.violations(values)}
+
+
+def score_case(gold: dict, raw: str) -> tuple[dict, list[str]]:
+    """Per-field (correct, total) counts and the list of critical errors."""
+    r: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+    crit: list[str] = []
+    try:
+        pred = json.loads(raw)
+        jsonschema.validate(pred, SCHEMA)
+        r["json_valid"] = [1, 1]
+    except (ValueError, jsonschema.ValidationError):
+        r["json_valid"] = [0, 1]
+        try:
+            pred = json.loads(raw)
+            if not isinstance(pred, dict):
+                pred = {}
+        except ValueError:
+            pred = {}
+        crit.append("JSON không hợp lệ")
+    gland = pred.get("gland") if isinstance(pred.get("gland"), dict) else {}
+    for lobe in ("right_lobe", "left_lobe"):
+        ok = same_dims(dims(gold["gland"][lobe]), dims(gland.get(lobe)))
+        r["lobe_size"][0] += ok
+        r["lobe_size"][1] += 1
+        if not ok:
+            crit.append(f"kích thước {lobe}")
+    r["echotexture"][1] += 1
+    r["echotexture"][0] += gold["gland"]["echotexture"] == gland.get("echotexture")
+    pnods = [n for n in pred.get("nodules") or [] if isinstance(n, dict)]
+    for side in ("right", "left"):
+        g = [n for n in gold["nodules"] if n["location"]["lobe"] == side]
+        p = [n for n in pnods if (n.get("location") or {}).get("lobe") == side]
+        r["nodule_count"][1] += 1
+        if len(g) == len(p):
+            r["nodule_count"][0] += 1
+        else:
+            crit.append(f"số nốt {side}: gold {len(g)} / pred {len(p)}")
+        for gn, pn in match(g, p):
+            pn = pn or {}
+            ok = same_dims(dims(gn["size"]), dims(pn.get("size")))
+            r["nodule_size"][0] += ok
+            r["nodule_size"][1] += 1
+            if not ok:
+                crit.append(f"kích thước nốt {gn['nodule_id']}")
+            for k in FIELDS:
+                if val(gn, k) is None:
+                    continue
+                r["nodule_" + k][1] += 1
+                r["nodule_" + k][0] += val(gn, k) == val(pn, k)
+            ok = val(gn, "physician_tirads") == val(pn, "physician_tirads")
+            r["physician_tirads"][0] += ok
+            r["physician_tirads"][1] += 1
+            if not ok:
+                crit.append(f"TI-RADS bác sĩ nốt {gn['nodule_id']}")
+            r["e2e_tr"][1] += 1
+            r["e2e_tr"][0] += bool(pn) and e2e_level(pn) == val(gn, "physician_tirads")
+            if pn:
+                r["constraint_ok"][1] += 1
+                r["constraint_ok"][0] += not (broken(pn) - broken(gn))
+    p_lymph = pred.get("lymph_nodes") if isinstance(pred.get("lymph_nodes"), dict) else {}
+    for side in ("right", "left"):
+        g_imp = gold["lymph_nodes"][side]["impression"]
+        p_side = p_lymph.get(side) if isinstance(p_lymph.get(side), dict) else {}
+        p_imp = p_side.get("impression")
+        if g_imp is not None:
+            r["lymph_impression"][1] += 1
+            r["lymph_impression"][0] += p_imp == g_imp
+        # critical: the report would add or drop a lymph-node FNA recommendation
+        r["lymph_fna"][1] += 1
+        ok = (g_imp in LYMPH_FNA) == (p_imp in LYMPH_FNA)
+        r["lymph_fna"][0] += ok
+        if not ok:
+            crit.append(f"hạch {side} cần FNA: gold {g_imp} / pred {p_imp}")
+    return r, crit
+
+
+def wilson(k: int, n: int, z: float = 1.96) -> str:
+    """95% Wilson interval for a proportion."""
+    if not n:
+        return ""
+    p = k / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return f"{max(0, c - h):.3f}-{min(1, c + h):.3f}"
+
+
+def pct(xs: list[float], q: float) -> float:
+    xs = sorted(xs)
+    return round(xs[min(len(xs) - 1, int(q * len(xs)))], 2) if xs else 0.0
+
+
+def main() -> None:
+    gold = {c["id"]: c for c in map(json.loads, CASES.read_text("utf-8").splitlines())}
+    meta = {m["tag"]: m for m in json.loads(MODELS.read_text("utf-8"))} if MODELS.exists() else {}
+    summary, per_case = [], []
+    for path in sorted(PRED_DIR.glob("*.jsonl")):
+        records = [json.loads(x) for x in path.read_text("utf-8").splitlines() if x.strip()]
+        # latest record per case; cases whose latest run failed for infrastructure reasons
+        # (Ollama stopped) are not the model's result and are left out until rerun
+        latest = {r["id"]: r for r in records}
+        preds = [r for r in latest.values() if is_final(r)]
+        if not preds:
+            continue
+        model, layer = preds[0]["model"], preds[0]["layer"]
+        prompt = preds[0].get("prompt", "")
+        expected = len(expected_cases(layer))
+        tot: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+        ok_n, lat, tps = 0, [], []
+        for p in preds:
+            g = gold[p["id"]]
+            r, crit = score_case(g["gold"], p.get("output") or "")
+            for k, (a, b) in r.items():
+                tot[k][0] += a
+                tot[k][1] += b
+            ok_n += not crit
+            lat.append(p["latency_s"])
+            if p.get("output_tokens") and p.get("gen_s"):
+                tps.append(p["output_tokens"] / p["gen_s"])
+            per_case.append(
+                {
+                    "model": model,
+                    "layer": layer,
+                    "prompt": prompt,
+                    "id": p["id"],
+                    "type": g["type"],
+                    "ok": not crit,
+                    "latency_s": p["latency_s"],
+                    "critical_errors": " | ".join(crit) or p.get("error") or "",
+                }
+            )
+        last = preds[-1]
+        n = len(preds)
+        row = {
+            "model": model,
+            "family": meta.get(model, {}).get("family", ""),
+            "params": last.get("params") or meta.get(model, {}).get("params", ""),
+            "quant": last.get("quant", ""),
+            "layer": layer,
+            "prompt": prompt,
+            "digest": (last.get("digest") or "")[:12],
+            "n": n,
+            "expected": expected,
+            "complete": n == expected,
+            "case_ok": round(ok_n / n, 4),
+            "case_ok_ci": wilson(ok_n, n),
+        }
+        for k in (
+            "json_valid",
+            "lobe_size",
+            "nodule_count",
+            "nodule_size",
+            "physician_tirads",
+            "e2e_tr",
+            "constraint_ok",
+            "lymph_fna",
+            "lymph_impression",
+            "echotexture",
+            *("nodule_" + f for f in FIELDS),
+        ):
+            a, b = tot.get(k, [0, 0])
+            row[k] = round(a / b, 4) if b else ""
+        row.update(
+            latency_p50_s=pct(lat, 0.5),
+            latency_p95_s=pct(lat, 0.95),
+            tok_s=round(statistics.median(tps), 1) if tps else "",
+            vram_mb=last.get("vram_mb", ""),
+            size_mb=last.get("size_mb", ""),
+        )
+        summary.append(row)
+    summary.sort(key=lambda r: (r["prompt"], r["layer"], -r["case_ok"], r["latency_p50_s"]))
+    prompts = {r["prompt"] for r in summary}
+    if len(prompts) > 1:
+        print(f"WARNING: several prompt versions {sorted(prompts)}; compare rows of one only")
+    partial = [
+        f"{r['model']} {r['layer']} {r['n']}/{r['expected']}" for r in summary if not r["complete"]
+    ]
+    if partial:
+        print("WARNING: incomplete runs, not comparable yet: " + "; ".join(partial))
+    RES_DIR.mkdir(parents=True, exist_ok=True)
+    for name, rows in (("summary.csv", summary), ("per_case.csv", per_case)):
+        if rows:
+            with (RES_DIR / name).open("w", newline="", encoding="utf-8-sig") as f:
+                w = csv.DictWriter(f, fieldnames=list(rows[0]))
+                w.writeheader()
+                w.writerows(rows)
+    (RES_DIR / "summary.json").write_text(
+        json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8"
+    )
+    cols = (
+        "model",
+        "layer",
+        "prompt",
+        "n",
+        "case_ok",
+        "json_valid",
+        "nodule_size",
+        "physician_tirads",
+        "e2e_tr",
+        "constraint_ok",
+        "latency_p50_s",
+        "vram_mb",
+    )
+    print("  ".join(f"{c:>14}" for c in cols))
+    for r in summary:
+        print("  ".join(f"{r[c]!s:>14}" for c in cols))
+
+
+if __name__ == "__main__":
+    main()

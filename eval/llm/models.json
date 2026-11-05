@@ -1,0 +1,18 @@
+[
+  {"tag": "qwen3.5:0.8b",        "family": "Qwen3.5",   "params": "0.8B", "tier": "tiny"},
+  {"tag": "gemma3:1b",           "family": "Gemma 3",   "params": "1B",   "tier": "tiny"},
+  {"tag": "llama3.2:1b",         "family": "Llama 3.2", "params": "1.2B", "tier": "tiny"},
+  {"tag": "qwen3:1.7b",          "family": "Qwen3",     "params": "1.7B", "tier": "tiny"},
+  {"tag": "qwen3.5:2b",          "family": "Qwen3.5",   "params": "2B",   "tier": "tiny"},
+  {"tag": "llama3.2:3b",         "family": "Llama 3.2", "params": "3.2B", "tier": "small"},
+  {"tag": "granite4:micro",      "family": "Granite 4", "params": "3B",   "tier": "small"},
+  {"tag": "ministral-3:3b",      "family": "Ministral 3", "params": "3B", "tier": "small"},
+  {"tag": "phi4-mini",           "family": "Phi-4",     "params": "3.8B", "tier": "small"},
+  {"tag": "qwen3:4b",            "family": "Qwen3",     "params": "4B",   "tier": "small"},
+  {"tag": "qwen3.5:4b",          "family": "Qwen3.5",   "params": "4B",   "tier": "small"},
+  {"tag": "gemma3:4b",           "family": "Gemma 3",   "params": "4B",   "tier": "small"},
+  {"tag": "gemma4:e2b",          "family": "Gemma 4",   "params": "E2B",  "tier": "small"},
+  {"tag": "qwen2.5:7b-instruct", "family": "Qwen2.5",   "params": "7.6B", "tier": "reference"},
+  {"tag": "llama3.1:8b",         "family": "Llama 3.1", "params": "8B",   "tier": "reference"},
+  {"tag": "qwen3:8b",            "family": "Qwen3",     "params": "8.2B", "tier": "reference"}
+]
