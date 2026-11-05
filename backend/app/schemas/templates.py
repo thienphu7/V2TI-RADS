@@ -1,0 +1,64 @@
+"""Structured report templates (built-in ones live in data/templates/)."""
+
+from enum import StrEnum
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class BlockType(StrEnum):
+    """Building blocks of the MÔ TẢ section."""
+
+    HISTORY = "history"
+    LOBE = "lobe"
+    ISTHMUS = "isthmus"
+    UNLOCATED_NODULES = "unlocated_nodules"
+    LYMPH_NODES = "lymph_nodes"
+    COMPARISON = "comparison"
+    POSTOP = "postop"
+    CUSTOM = "custom"
+
+
+class TemplateKind(StrEnum):
+    """What kind of case a template is meant for."""
+
+    NORMAL = "normal"
+    NODULE = "nodule"
+    FOLLOW_UP = "follow_up"
+    POSTOP = "postop"
+    CUSTOM = "custom"
+
+
+class TemplateBlock(BaseModel):
+    """One block of the description, in print order."""
+
+    model_config = ConfigDict(frozen=True)
+
+    type: BlockType
+    title: str
+    enabled: bool = True
+    side: str | None = None
+    text: str | None = None
+
+
+class ReportTemplate(BaseModel):
+    """Report structure and default phrases a physician can customise."""
+
+    model_config = ConfigDict(frozen=True)
+
+    id: str
+    name: str
+    kind: TemplateKind
+    builtin: bool = False
+    technique: str
+    blocks: list[TemplateBlock]
+    phrases: dict[str, str] = Field(default_factory=dict)
+
+
+class TemplateWrite(BaseModel):
+    """Create or update a custom template."""
+
+    name: str = Field(min_length=1, max_length=120)
+    kind: TemplateKind = TemplateKind.CUSTOM
+    technique: str
+    blocks: list[TemplateBlock]
+    phrases: dict[str, str] = Field(default_factory=dict)

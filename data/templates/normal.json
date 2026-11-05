@@ -1,0 +1,37 @@
+{
+  "id": "normal",
+  "name": "Tuyến giáp bình thường",
+  "kind": "normal",
+  "builtin": true,
+  "technique": "Siêu âm tuyến giáp với đầu dò linear tần số 6-15 MHz",
+  "blocks": [
+    {
+      "type": "history",
+      "title": "Tiền sử",
+      "enabled": true
+    },
+    {
+      "type": "lobe",
+      "title": "Thùy phải",
+      "enabled": true,
+      "side": "right"
+    },
+    {
+      "type": "lobe",
+      "title": "Thùy trái",
+      "enabled": true,
+      "side": "left"
+    },
+    {
+      "type": "isthmus",
+      "title": "Eo tuyến",
+      "enabled": true
+    },
+    {
+      "type": "lymph_nodes",
+      "title": "Khảo sát khác",
+      "enabled": true
+    }
+  ],
+  "phrases": {}
+}

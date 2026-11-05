@@ -1,0 +1,13 @@
+{
+  "_note": "Thông tin in ở đầu báo cáo. Logo bệnh viện: ui/public/assets/logo.svg.",
+  "hospital": "BỆNH VIỆN ĐA KHOA QUỐC TẾ TIMES CITY",
+  "department": "KHOA CHẨN ĐOÁN HÌNH ẢNH",
+  "address": "...",
+  "tel": "",
+  "fax": "",
+  "hotline": "",
+  "emergency": "",
+  "logo": "assets/logo.svg",
+  "signer_title": "BÁC SĨ CHẨN ĐOÁN",
+  "typist_title": "THƯ KÝ"
+}

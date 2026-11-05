@@ -1,0 +1,67 @@
+"""Findings state shared by extraction, the rule engine, report rendering and the API.
+
+Findings are a flat map from field path (e.g. ``nodules.1.echogenicity``) to a value. Three
+layers are kept apart: what the extractor suggested from the transcript, what the physician
+set (overrides), and the effective value that drives scoring and the report.
+"""
+
+from enum import StrEnum
+
+from pydantic import BaseModel, ConfigDict
+
+FieldValue = str | float | bool | list[str] | dict[str, float | None] | None
+
+
+class FieldStatus(StrEnum):
+    """Where an effective value comes from."""
+
+    CONFIRMED = "confirmed"  # set or accepted by the physician
+    SUGGESTED = "suggested"  # extracted from dictation, not yet confirmed
+    MISSING = "missing"  # never mentioned
+    UNKNOWN = "unknown"  # physician marked it as not determinable
+
+
+class Evidence(BaseModel):
+    """Transcript span that produced a suggestion, shown to the physician as-is."""
+
+    model_config = ConfigDict(frozen=True)
+
+    segment_id: str
+    quote: str
+    phrase: str
+    rule: str
+    rule_label: str
+    fuzzy: bool = False
+    at: str | None = None
+
+
+class Suggestion(BaseModel):
+    """Value proposed by the extractor."""
+
+    model_config = ConfigDict(frozen=True)
+
+    value: FieldValue
+    evidence: Evidence
+
+
+class Override(BaseModel):
+    """Value set by the physician; never replaced by later dictation."""
+
+    model_config = ConfigDict(frozen=True)
+
+    value: FieldValue
+    at: str
+    suggestion: FieldValue = None
+
+
+class FieldState(BaseModel):
+    """Effective value of one field with its provenance."""
+
+    model_config = ConfigDict(frozen=True)
+
+    path: str
+    value: FieldValue
+    status: FieldStatus
+    suggestion: FieldValue = None
+    evidence: Evidence | None = None
+    overridden: bool = False

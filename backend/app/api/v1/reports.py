@@ -1,7 +1,135 @@
-"""Report endpoints (full pipeline, retrieval, validation)."""
+"""Report case endpoints: CRUD, transcript, physician decisions, validation, finalization."""
 
-from fastapi import APIRouter
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, status
+
+from app.api.deps import get_reports
+from app.schemas.assessment import Issue
+from app.schemas.reports import (
+    ConfirmationCreate,
+    OverrideWrite,
+    ReportCreate,
+    ReportEvent,
+    ReportRead,
+    ReportSummary,
+    ReportUpdate,
+    SectionEditWrite,
+    SegmentCreate,
+    SegmentSource,
+    SegmentUpdate,
+)
+from app.services.reports import ReportService
 
 router = APIRouter(prefix="/reports", tags=["reports"])
+Service = Annotated[ReportService, Depends(get_reports)]
 
-# TODO(sv3): POST /reports, GET /reports/{report_id}, POST /reports/{report_id}/validation.
+
+@router.get("")
+async def list_reports(service: Service) -> list[ReportSummary]:
+    """Case list, most recently updated first."""
+    return service.list_reports()
+
+
+@router.post("", status_code=status.HTTP_201_CREATED)
+async def create_report(body: ReportCreate, service: Service) -> ReportRead:
+    """Open a new draft case."""
+    return service.create(body)
+
+
+@router.get("/{report_id}")
+async def get_report(report_id: str, service: Service) -> ReportRead:
+    """Full case view with derived findings, assessment, issues and report text."""
+    return service.get(report_id)
+
+
+@router.patch("/{report_id}")
+async def update_report(report_id: str, body: ReportUpdate, service: Service) -> ReportRead:
+    """Change template, order details or signatories."""
+    return service.update(report_id, body)
+
+
+@router.post("/{report_id}/transcript-segments", status_code=status.HTTP_201_CREATED)
+async def create_segment(report_id: str, body: SegmentCreate, service: Service) -> ReportRead:
+    """Append a typed transcript line."""
+    return service.add_segment(report_id, body.text, SegmentSource.TYPED)
+
+
+@router.patch("/{report_id}/transcript-segments/{segment_id}")
+async def update_segment(
+    report_id: str, segment_id: str, body: SegmentUpdate, service: Service
+) -> ReportRead:
+    """Correct a transcript line."""
+    return service.edit_segment(report_id, segment_id, body.text)
+
+
+@router.delete("/{report_id}/transcript-segments/{segment_id}")
+async def delete_segment(report_id: str, segment_id: str, service: Service) -> ReportRead:
+    """Remove a transcript line."""
+    return service.delete_segment(report_id, segment_id)
+
+
+@router.put("/{report_id}/overrides/{field_path}")
+async def put_override(
+    report_id: str, field_path: str, body: OverrideWrite, service: Service
+) -> ReportRead:
+    """Physician value for one field."""
+    return service.set_override(report_id, field_path, body)
+
+
+@router.delete("/{report_id}/overrides/{field_path}")
+async def delete_override(report_id: str, field_path: str, service: Service) -> ReportRead:
+    """Let the field follow dictation again."""
+    return service.clear_override(report_id, field_path)
+
+
+@router.post("/{report_id}/confirmations")
+async def create_confirmation(
+    report_id: str, body: ConfirmationCreate, service: Service
+) -> ReportRead:
+    """Accept all pending suggestions or default phrases."""
+    return service.confirm(report_id, body.kind)
+
+
+@router.put("/{report_id}/section-edits/{section_key}")
+async def put_section_edit(
+    report_id: str, section_key: str, body: SectionEditWrite, service: Service
+) -> ReportRead:
+    """Replace a section with the physician's text."""
+    return service.set_section_edit(report_id, section_key, body.text)
+
+
+@router.delete("/{report_id}/section-edits/{section_key}")
+async def delete_section_edit(report_id: str, section_key: str, service: Service) -> ReportRead:
+    """Return a section to the generated text."""
+    return service.clear_section_edit(report_id, section_key)
+
+
+@router.post("/{report_id}/validation")
+async def validate_report(report_id: str, service: Service) -> list[Issue]:
+    """Re-run the rule engine and completeness checks."""
+    return service.get(report_id).issues
+
+
+@router.post("/{report_id}/finalization")
+async def finalize_report(report_id: str, service: Service) -> ReportRead:
+    """Sign the report (409 FINALIZATION_BLOCKED while errors remain)."""
+    return service.finalize(report_id)
+
+
+@router.delete("/{report_id}/finalization")
+async def reopen_report(report_id: str, service: Service) -> ReportRead:
+    """Reopen a finalized report for editing."""
+    return service.reopen(report_id)
+
+
+@router.post("/{report_id}/prints")
+async def create_print(report_id: str, service: Service) -> ReportRead:
+    """Record a print of the completed report (409 REPORT_NOT_FINALIZED otherwise)."""
+    return service.mark_printed(report_id)
+
+
+@router.get("/{report_id}/events")
+async def list_events(report_id: str, service: Service) -> list[ReportEvent]:
+    """Audit trail, newest first."""
+    return service.events(report_id)

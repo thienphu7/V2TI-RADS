@@ -1,0 +1,647 @@
+"""Rule-based extraction of findings from the final transcript.
+
+The whole transcript is re-read after every change, so corrections ("bờ đều à không bờ không
+đều") and edited segments are handled by "last mention wins". Each suggestion carries the
+transcript span and lexicon rule that produced it. An LLM extractor can replace this module
+as long as it returns the same ``ExtractionResult``.
+"""
+
+import bisect
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+
+from app.domain.dictation.lexicon import COMPILED, EventKind, Rule
+from app.domain.dictation.text import Token, format_number, tokenize
+from app.messages.vi import FIELD_LABELS, OPTION_LABELS
+from app.ontology import get_ontology
+from app.schemas.findings import Evidence, FieldValue, Suggestion
+
+_ROMAN = {1: "I", 2: "II", 3: "III", 4: "IV", 5: "V", 6: "VI", 7: "VII"}
+_NUM_REF = re.compile(r"#(\d+)")
+# lymph impression cues from the ontology, most specific first
+_NODE_CUES: list[tuple[str, re.Pattern[str]]] = [
+    (value, re.compile("|".join(spec.cues)))
+    for value, spec in sorted(
+        get_ontology().field("lymph.status").values.items(),
+        key=lambda item: item[1].cue_priority or 0,
+    )
+    if spec.cues
+]
+_SIDE_WORD = re.compile(r"\b(phải|trái)\b")
+_UNIT_CM = {"cm", "xen ti mét", "phân"}
+_HYPO_WORDS = {"rất giảm âm", "giảm âm"}
+_VASCULARITY = {"bình thường": "normal", "tăng": "increased", "tăng mạnh": "markedly_increased"}
+_SEGMENTS = {"trên": "upper", "giữa": "middle", "dưới": "lower"}
+_SIDES = {"phải": "right", "trái": "left"}
+# A later segment containing these is new findings, not more conclusion text.
+_BODY_KINDS = {
+    EventKind.FOCI,
+    EventKind.SHAPE,
+    EventKind.MARGIN,
+    EventKind.BOUNDARY,
+    EventKind.NUMBERS,
+    EventKind.LYMPH_NORMAL,
+    EventKind.VASCULARITY,
+    EventKind.MOBILITY,
+    EventKind.SEGMENT,
+    EventKind.POSTOP,
+    EventKind.POSTOP_REMNANT,
+}
+
+
+@dataclass(frozen=True)
+class SegmentInput:
+    """One final transcript segment."""
+
+    id: str
+    text: str
+    at: str | None = None
+
+
+@dataclass(frozen=True)
+class ExtractionResult:
+    """Suggestions keyed by field path, plus the nodules that were mentioned."""
+
+    suggestions: dict[str, Suggestion]
+    nodule_ids: list[int]
+    nodule_evidence: dict[int, Evidence]
+
+
+@dataclass(frozen=True)
+class _Event:
+    start: int
+    end: int
+    rule: Rule
+    match: re.Match[str]
+
+
+@dataclass
+class _Nodule:
+    id: int
+    evidence: Evidence
+    values: dict[str, Suggestion] = field(default_factory=dict)
+    lobe_explicit: bool = False
+
+
+class _Stream:
+    """Transcript segments joined into one canonical string with number references."""
+
+    def __init__(self, segments: Sequence[SegmentInput]) -> None:
+        self.segments = list(segments)
+        self.numbers: list[float] = []
+        parts: list[str] = []
+        self.starts: list[int] = []
+        pos = 0
+        token_lists = _join_split_decimals([tokenize(seg.text) for seg in self.segments])
+        for tokens in token_lists:
+            words = []
+            for tok in tokens:
+                if tok.value is None:
+                    words.append(tok.text)
+                else:
+                    words.append(f"#{len(self.numbers)}")
+                    self.numbers.append(tok.value)
+            text = " ".join(words)
+            self.starts.append(pos)
+            parts.append(text)
+            pos += len(text) + 3  # " | "
+        self.text = " | ".join(parts)
+
+    def segment_index(self, pos: int) -> int:
+        return max(0, bisect.bisect_right(self.starts, pos) - 1)
+
+    def segment_at(self, pos: int) -> SegmentInput:
+        return self.segments[self.segment_index(pos)]
+
+    def number(self, ref: str) -> float:
+        return self.numbers[int(ref.lstrip("#"))]
+
+    def render(self, start: int, end: int) -> str:
+        """Readable text for a span: numbers restored, "nhân" between numbers as "x"."""
+        span = _NUM_REF.sub(
+            lambda m: format_number(self.numbers[int(m.group(1))]), self.text[start:end]
+        )
+        span = re.sub(r"\s*\|\s*", ", ", span).replace("_", " ")
+        span = re.sub(r"(?<=\d) nhân (?=\d)", " x ", span)
+        span = re.sub(
+            r"\bnhóm (\d)\b", lambda m: f"nhóm {_ROMAN.get(int(m.group(1)), m.group(1))}", span
+        )
+        span = re.sub(
+            r"\bnhóm (vii|vi|iv|v|iii|ii|i)\b", lambda m: f"nhóm {m.group(1).upper()}", span
+        )
+        return span.strip(" ,")
+
+
+def _join_split_decimals(token_lists: list[list[Token]]) -> list[list[Token]]:
+    """Rejoin "mười một" | "chấm ba ..." when an utterance boundary fell inside a number."""
+    out = [list(tokens) for tokens in token_lists]
+    for k in range(1, len(out)):
+        prev, cur = out[k - 1], out[k]
+        if (
+            len(cur) >= 2
+            and cur[0].text in ("chấm", "phẩy")
+            and cur[1].value is not None
+            and prev
+            and prev[-1].value is not None
+            and float(prev[-1].value).is_integer()
+            and float(cur[1].value).is_integer()
+        ):
+            merged = float(f"{int(prev[-1].value)}.{int(cur[1].value)}")
+            prev[-1] = Token("#", merged)
+            rest = cur[2:]
+            # the rest of the size ("nhân 10.3 nhân 9.2") stays with the number it continues
+            i = 0
+            while i < len(rest) and (rest[i].value is not None or rest[i].text in ("nhân", "x")):
+                i += 1
+            prev.extend(rest[:i])
+            out[k] = rest[i:]
+    return out
+
+
+def _match_events(text: str) -> list[_Event]:
+    found = [
+        _Event(m.start(), m.end(), rule, m)
+        for rule, pattern in COMPILED
+        for m in pattern.finditer(text)
+        if m.end() > m.start()
+    ]
+    found.sort(key=lambda e: (e.start, -(e.end - e.start)))
+    events: list[_Event] = []
+    last_end = -1
+    for ev in found:
+        if ev.start >= last_end:
+            events.append(ev)
+            last_end = ev.end
+    return events
+
+
+def _option_label(field_key: str, value: str) -> str:
+    return OPTION_LABELS.get(field_key, {}).get(value, value)
+
+
+class _Machine:
+    """Walks matched phrases in order, tracking which lobe / nodule / section is current."""
+
+    def __init__(self, stream: _Stream, body_segments: set[int]) -> None:
+        self.s = stream
+        self.body_segments = body_segments
+        self.conclusion_segment = -1
+        self.out: dict[str, Suggestion] = {}
+        self.nodules: list[_Nodule] = []
+        self.cur: _Nodule | None = None
+        self.lobe: str | None = None
+        self.pending: dict[str, Suggestion] = {}
+        self.mode = "body"
+        self.mode_start = 0
+        self.lymph_side: str | None = None
+        self.impression: list[str] = []
+        self._span_event: _Event | None = None
+        self.lobe_suggestion: Suggestion | None = None
+        self.fresh_location = False  # a lobe / segment was named since the last nodule
+
+    # -- helpers ---------------------------------------------------------------
+    def evidence(self, ev: _Event, label: str) -> Evidence:
+        seg = self.s.segment_at(ev.start)
+        phrase = self.s.render(ev.start, ev.end)
+        return Evidence(
+            segment_id=seg.id,
+            quote=seg.text,
+            phrase=phrase,
+            rule=ev.rule.id,
+            rule_label=f"“{phrase}” → {label}",
+            fuzzy=ev.rule.fuzzy,
+            at=seg.at,
+        )
+
+    def suggest(self, ev: _Event, value: FieldValue, label: str) -> Suggestion:
+        return Suggestion(value=value, evidence=self.evidence(ev, label))
+
+    def close_nodule(self) -> None:
+        if self.cur is not None:
+            self.nodules.append(self.cur)
+            self.cur = None
+
+    def new_nodule(self, ev: _Event) -> _Nodule:
+        self.close_nodule()
+        nid = len(self.nodules) + 1
+        nodule = _Nodule(id=nid, evidence=self.evidence(ev, f"Nốt {nid}"))
+        if self.lobe_suggestion is not None:
+            nodule.values["lobe"] = self.lobe_suggestion  # evidence is the "thùy ..." phrase
+        nodule.values.update(self.pending)
+        self.pending = {}
+        self.fresh_location = False
+        self.cur = nodule
+        return nodule
+
+    def end_mode(self, pos: int) -> None:
+        ev = self._span_event
+        if ev is None or self.mode == "body":
+            self.mode = "body"
+            return
+        if self.mode == "lymph":
+            text = self.s.render(self.mode_start, pos)
+            text = re.sub(r"^hạch(?: cổ)?(?: (?:bên )?(?:phải|trái))?\s*", "", text).strip(" ,")
+            side = self.lymph_side or "unsided"
+            if text:
+                self.out[f"lymph.{side}.description"] = self.suggest(ev, text, "mô tả hạch")
+                status = _lymph_impression(text)
+                if side != "unsided" and status is not None:
+                    self.out[f"lymph.{side}.status"] = self.suggest(
+                        ev, status, _option_label("lymph.status", status)
+                    )
+        elif self.mode in ("comparison", "postop_bed"):
+            text = self.s.render(self.mode_start, pos)
+            key = "comparison" if self.mode == "comparison" else "postop.bed"
+            if text:
+                self.out[key] = self.suggest(ev, text, FIELD_LABELS[key])
+        elif self.mode == "conclusion":
+            text = self.s.render(self.mode_start, pos)
+            if text:
+                self.impression.append(text)
+                self.lymph_conclusion(ev, text)
+        self.mode = "body"
+
+    def lymph_conclusion(self, ev: _Event, text: str) -> None:
+        """Read the node impression from a dictated conclusion line.
+
+        "hạch nhóm IV bên phải cần phân biệt ..." is the physician's own impression, so it sets
+        that side's status over any guess from the description.
+        """
+        for part in re.split(r"[,;.]|(?=\bhạch(?: cổ)? (?:nhóm|bên|phải|trái)\b)", text):
+            if "hạch" not in part:
+                continue
+            side = _SIDES.get(m.group(1)) if (m := _SIDE_WORD.search(part)) else None
+            status = _lymph_impression(part)
+            if side is not None and status is not None:
+                self.out[f"lymph.{side}.status"] = self.suggest(
+                    ev, status, _option_label("lymph.status", status)
+                )
+
+    def start_mode(self, mode: str, ev: _Event, start: int, close: bool = True) -> None:
+        self.end_mode(ev.start)
+        if close:
+            self.close_nodule()
+        self.mode = mode
+        self.mode_start = start
+        self._span_event = ev
+
+    # -- dispatch --------------------------------------------------------------
+    def handle(self, ev: _Event) -> None:
+        kind = ev.rule.kind
+        if self.mode == "conclusion":
+            seg = self.s.segment_index(ev.start)
+            if seg != self.conclusion_segment and seg in self.body_segments:
+                self.end_mode(self.s.starts[seg])  # findings dictated after the conclusion
+            elif kind is EventKind.LYMPH_NORMAL:
+                self.set_lymph_normal(ev)  # "không thấy hạch ..." in the conclusion still counts
+                return
+            else:
+                return  # the conclusion is kept as the physician's own words
+        handler = getattr(self, f"on_{kind.value}", None)
+        if handler is not None:
+            handler(ev)
+
+    def on_lobe(self, ev: _Event) -> None:
+        self.enter_lobe(ev, ev.rule.value or "")
+
+    def enter_lobe(self, ev: _Event, value: str) -> None:
+        if self.mode != "body":
+            self.end_mode(ev.start)
+        label = _option_label("nodule.lobe", value)
+        if self.cur is not None and "lobe" not in self.cur.values and "size" not in self.cur.values:
+            self.cur.values["lobe"] = self.suggest(ev, value, label)
+            self.cur.lobe_explicit = True
+            return
+        self.close_nodule()
+        self.lobe = value
+        self.lobe_suggestion = self.suggest(ev, value, label)
+        self.pending = {}
+        self.fresh_location = True
+
+    def on_segment(self, ev: _Event) -> None:
+        if self.mode != "body":
+            self.end_mode(ev.start)
+        word = ev.match.group(1) if ev.match.lastindex else ""
+        value = ev.rule.value or _SEGMENTS.get(word, "")
+        if not value:
+            return
+        sug = self.suggest(ev, value, _option_label("nodule.segment", value))
+        if (
+            self.cur is not None
+            and "segment" not in self.cur.values
+            and "size" not in self.cur.values
+        ):
+            self.cur.values["segment"] = sug
+        else:
+            self.close_nodule()
+            self.pending["segment"] = sug
+            self.fresh_location = True
+
+    def on_detail(self, ev: _Event) -> None:
+        text = ev.match.group(1)
+        sug = self.suggest(ev, text, text)
+        if self.cur is not None and "size" not in self.cur.values:
+            self.cur.values["detail"] = sug
+        else:
+            self.pending["detail"] = sug
+
+    def on_isthmus_thickness(self, ev: _Event) -> None:
+        self.enter_lobe(ev, "isthmus")
+        value = ev.rule.value or ""
+        self.out["gland.isthmus_thickness"] = self.suggest(
+            ev, value, _option_label("gland.isthmus_thickness", value)
+        )
+
+    def on_non_mass(self, ev: _Event) -> None:
+        if self.mode != "body":
+            self.end_mode(ev.start)
+        value = ev.rule.value or ""
+        nodule = self.new_nodule(ev)
+        nodule.values["kind"] = self.suggest(ev, value, _option_label("nodule.kind", value))
+
+    def on_nodule(self, ev: _Event) -> None:
+        if self.mode != "body":
+            self.end_mode(ev.start)
+        nodule = self.new_nodule(ev)
+        if ev.match.group(1) == "nang":
+            nodule.values["composition"] = self.suggest(
+                ev, "cystic", _option_label("nodule.composition", "cystic")
+            )
+
+    def target(self, ev: _Event) -> _Nodule | None:
+        """Nodule a feature belongs to.
+
+        After a new location ("thùy trái 1/3 giữa ...") a feature without "có nhân" starts a
+        nodule (ASR often drops those words); otherwise it adds to the last nodule, e.g. a line
+        dictated after the conclusion.
+        """
+        if self.mode == "lymph":
+            return None
+        if self.cur is None:
+            if self.nodules and not self.fresh_location:
+                self.cur = self.nodules.pop()
+            else:
+                self.new_nodule(ev)
+        return self.cur
+
+    def set_feature(self, ev: _Event, key: str, value: str) -> None:
+        nodule = self.target(ev)
+        if nodule is not None:
+            nodule.values[key] = self.suggest(ev, value, _option_label(f"nodule.{key}", value))
+
+    def on_composition(self, ev: _Event) -> None:
+        value = ev.rule.value or ""
+        nodule = self.target(ev)
+        if nodule is None:
+            return
+        current = nodule.values.get("composition")
+        if current is not None and current.value == "mixed_cystic_solid" and value != current.value:
+            # "nhân hỗn hợp ... tổ chức đặc" describes the solid part of a mixed nodule
+            if value in ("solid", "cystic") and "predominant" not in nodule.values:
+                nodule.values["predominant"] = self.suggest(
+                    ev, value, _option_label("nodule.predominant", value)
+                )
+            return
+        nodule.values["composition"] = self.suggest(
+            ev, value, _option_label("nodule.composition", value)
+        )
+
+    def on_predominant(self, ev: _Event) -> None:
+        self.set_feature(ev, "predominant", ev.rule.value or "")
+
+    def on_echogenicity(self, ev: _Event) -> None:
+        self.set_feature(ev, "echogenicity", ev.rule.value or "")
+
+    def on_shape(self, ev: _Event) -> None:
+        self.set_feature(ev, "shape", ev.rule.value or "")
+
+    def on_margin(self, ev: _Event) -> None:
+        self.set_feature(ev, "margin", ev.rule.value or "")
+
+    def on_boundary(self, ev: _Event) -> None:
+        self.set_feature(ev, "definition", ev.rule.value or "")
+
+    def on_foci(self, ev: _Event) -> None:
+        value = ev.rule.value or ""
+        nodule = self.target(ev)
+        if nodule is None:
+            return
+        previous = nodule.values.get("echogenic_foci")
+        items = (
+            list(previous.value)
+            if previous is not None and isinstance(previous.value, list)
+            else []
+        )
+        if value not in items:
+            items.append(value)
+        label = ", ".join(_option_label("nodule.echogenic_foci", v) for v in items)
+        nodule.values["echogenic_foci"] = self.suggest(ev, items, label)
+
+    def on_foci_unspecified(self, ev: _Event) -> None:
+        nodule = self.target(ev)
+        if nodule is not None and "echogenic_foci" not in nodule.values:
+            nodule.values["foci_unspecified"] = self.suggest(ev, True, "vôi hóa chưa rõ loại")
+
+    def on_tirads(self, ev: _Event) -> None:
+        refs = [g for g in ev.match.groups() if g]
+        level = int(self.s.number(refs[-1])) if refs else 0
+        if not 1 <= level <= 5:
+            return
+        nodule = self.cur or (self.nodules[-1] if self.nodules else None)
+        if nodule is None or self.mode == "lymph":
+            return
+        value = f"TR{level}"
+        nodule.values["physician_tirads"] = self.suggest(ev, value, value)
+
+    def on_numbers(self, ev: _Event) -> None:
+        if self.mode != "body":
+            return
+        keyword = ev.match.group(1)
+        values: list[float] = []
+        is_cm = False
+        for tok in (ev.match.group(2) or "").split():
+            if tok.startswith("#"):
+                values.append(self.s.number(tok))
+            elif tok in _UNIT_CM:
+                is_cm = True
+        if is_cm:
+            values = [v * 10 for v in values]
+        if self.cur is not None:
+            if "size" in self.cur.values and keyword is None:
+                return
+            dims = values[:1] if keyword == "đường kính" else values[:3]
+            size = _dims(dims)
+            label = " x ".join(format_number(v) for v in dims) + " mm"
+            self.cur.values["size"] = self.suggest(ev, size, label)
+        elif self.lobe in ("right", "left"):
+            path = f"gland.{self.lobe}_lobe"
+            if path in self.out and keyword is None:
+                return
+            label = " x ".join(format_number(v) for v in values[:3]) + " mm"
+            self.out[path] = self.suggest(ev, _dims(values[:3]), label)
+        elif self.lobe == "isthmus" and values:
+            self.out["gland.isthmus_thickness_mm"] = self.suggest(
+                ev, values[0], f"{format_number(values[0])} mm"
+            )
+
+    def on_gland_texture(self, ev: _Event) -> None:
+        self.close_nodule()
+        groups = {g for g in ev.match.groups() if g}
+        if "đồng nhất" in groups:
+            value = "homogeneous"
+        elif groups & _HYPO_WORDS:
+            value = "hypo_heterogeneous"  # "nhu mô giảm âm (không đồng nhất)"
+        elif "không đồng nhất" in groups:
+            value = "heterogeneous"
+        else:
+            return
+        self.out["gland.echotexture"] = self.suggest(
+            ev, value, _option_label("gland.echotexture", value)
+        )
+
+    def on_vascularity(self, ev: _Event) -> None:
+        value = ev.rule.value or _VASCULARITY.get(ev.match.group(1) or "", "")
+        if not value:
+            return
+        if self.cur is not None and self.mode == "body":
+            self.cur.values["other_description"] = self.suggest(
+                ev, self.s.render(ev.start, ev.end), "mô tả khác"
+            )
+            return
+        self.out["gland.vascularity"] = self.suggest(
+            ev, value, _option_label("gland.vascularity", value)
+        )
+
+    def on_mobility(self, ev: _Event) -> None:
+        self.out["gland.mobility"] = self.suggest(ev, "normal", "di động theo nhịp nuốt")
+
+    def on_lymph(self, ev: _Event) -> None:
+        side = _SIDES.get(ev.match.group(1) or "")
+        if self.mode == "lymph" and side is None:
+            return  # "có một hạch", "rốn hạch" continue the current description
+        self.start_mode("lymph", ev, ev.start)
+        self.lymph_side = side
+
+    def on_lymph_normal(self, ev: _Event) -> None:
+        # "hạch cổ trái không thấy hạch bệnh lý": the side was named just before
+        current = self.lymph_side if self.mode == "lymph" else None
+        self.end_mode(ev.start)
+        self.close_nodule()
+        self.set_lymph_normal(ev, current)
+
+    def set_lymph_normal(self, ev: _Event, current_side: str | None = None) -> None:
+        side = ev.match.group(1)
+        sides = [current_side] if current_side and side is None else ["right", "left"]
+        if side in ("phải", "bên phải"):
+            sides = ["right"]
+        elif side in ("trái", "bên trái"):
+            sides = ["left"]
+        for s in sides:
+            self.out[f"lymph.{s}.status"] = self.suggest(
+                ev, "normal", _option_label("lymph.status", "normal")
+            )
+
+    def on_conclusion(self, ev: _Event) -> None:
+        self.start_mode("conclusion", ev, ev.end)
+        self.conclusion_segment = self.s.segment_index(ev.start)
+
+    def on_comparison(self, ev: _Event) -> None:
+        if self.mode == "conclusion":
+            return
+        # a comparison remark refers to the nodule just described, so it stays open
+        self.start_mode("comparison", ev, ev.end, close=False)
+
+    def on_postop(self, ev: _Event) -> None:
+        side = ev.match.group(1) if ev.match.lastindex else None
+        value = ev.rule.value or ("right_lobectomy" if side == "phải" else "left_lobectomy")
+        self.out["postop.procedure"] = self.suggest(
+            ev, value, _option_label("postop.procedure", value)
+        )
+
+    def on_postop_remnant(self, ev: _Event) -> None:
+        value = ev.rule.value or ""
+        self.out["postop.remnant"] = self.suggest(ev, value, _option_label("postop.remnant", value))
+
+    def on_postop_bed(self, ev: _Event) -> None:
+        self.start_mode("postop_bed", ev, ev.end)
+
+    def finish(self) -> ExtractionResult:
+        self.end_mode(len(self.s.text))
+        self.close_nodule()
+        if self.impression:
+            ev_seg = self.s.segments[-1]
+            text = "; ".join(self.impression)
+            self.out["impression"] = Suggestion(
+                value=text,
+                evidence=Evidence(
+                    segment_id=ev_seg.id,
+                    quote=ev_seg.text,
+                    phrase=text,
+                    rule="conclusion",
+                    rule_label="lời kết luận của bác sĩ",
+                    at=ev_seg.at,
+                ),
+            )
+        for nodule in self.nodules:
+            _apply_inferences(nodule)
+            for key, sug in nodule.values.items():
+                self.out[f"nodules.{nodule.id}.{key}"] = sug
+        return ExtractionResult(
+            suggestions=self.out,
+            nodule_ids=[n.id for n in self.nodules],
+            nodule_evidence={n.id: n.evidence for n in self.nodules},
+        )
+
+
+def _lymph_impression(text: str) -> str | None:
+    """Impression of a described lymph node; None leaves the choice to the physician."""
+    for value, cue in _NODE_CUES:
+        if cue.search(text):
+            return value
+    return None
+
+
+def _apply_inferences(nodule: _Nodule) -> None:
+    """Ontology inference rules (e.g. N01: an echogenicity without a composition is solid).
+
+    The inferred value keeps the evidence of the phrase it was read from and the rule id, so
+    the physician sees it as inferred.
+    """
+    values = nodule.values
+    for rule in get_ontology().inferences:
+        if any(f not in values for f in rule.when_present) or any(
+            f in values for f in rule.when_missing
+        ):
+            continue
+        source = values[rule.when_present[0]]
+        for key, value in rule.set.items():
+            label = _option_label(f"nodule.{key}", value)
+            feature = FIELD_LABELS[f"nodule.{key}"]
+            values[key] = Suggestion(
+                value=value,
+                evidence=source.evidence.model_copy(
+                    update={
+                        "rule": rule.id,
+                        "rule_label": (
+                            f"không nói {feature}, “{source.evidence.phrase}” → suy ra {label}"
+                        ),
+                    }
+                ),
+            )
+
+
+def _dims(values: list[float]) -> dict[str, float | None]:
+    padded: list[float | None] = [*values[:3], None, None, None]
+    return {"length_mm": padded[0], "width_mm": padded[1], "ap_mm": padded[2]}
+
+
+def extract(segments: Sequence[SegmentInput]) -> ExtractionResult:
+    """Extract suggestions from the final transcript segments, in dictation order."""
+    stream = _Stream(segments)
+    events = _match_events(stream.text)
+    body = {stream.segment_index(ev.start) for ev in events if ev.rule.kind in _BODY_KINDS}
+    machine = _Machine(stream, body)
+    for ev in events:
+        machine.handle(ev)
+    return machine.finish()

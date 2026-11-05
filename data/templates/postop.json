@@ -1,0 +1,44 @@
+{
+  "id": "postop",
+  "name": "Sau phẫu thuật tuyến giáp",
+  "kind": "postop",
+  "builtin": true,
+  "technique": "Siêu âm tuyến giáp với đầu dò linear tần số 6-15 MHz",
+  "blocks": [
+    {
+      "type": "history",
+      "title": "Tiền sử",
+      "enabled": true
+    },
+    {
+      "type": "postop",
+      "title": "Tình trạng sau phẫu thuật",
+      "enabled": true
+    },
+    {
+      "type": "lobe",
+      "title": "Thùy phải",
+      "enabled": true,
+      "side": "right"
+    },
+    {
+      "type": "lobe",
+      "title": "Thùy trái",
+      "enabled": true,
+      "side": "left"
+    },
+    {
+      "type": "unlocated_nodules",
+      "title": "Nốt chưa rõ vị trí",
+      "enabled": true
+    },
+    {
+      "type": "lymph_nodes",
+      "title": "Khảo sát khác",
+      "enabled": true
+    }
+  ],
+  "phrases": {
+    "conclusion_normal": "Hiện chưa phát hiện bất thường tại vùng giường tuyến giáp."
+  }
+}

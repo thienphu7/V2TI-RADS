@@ -1,0 +1,170 @@
+"""Vietnamese dictation phrases mapped to ACR TI-RADS values and report fields.
+
+Phrase -> value vocabulary is read from the ontology (data/ontology/tirads.yaml); this module
+adds the grammar around it. Patterns run
+on the canonical token stream from ``text.tokenize``: lower-case words, numbers written as
+``#<index>`` and transcript segment boundaries as ``|``. Rules marked ``fuzzy`` match
+frequent ASR confusions observed in the benchmark; the UI says the match was approximate.
+"""
+
+import re
+from dataclasses import dataclass
+from enum import StrEnum
+
+from app.ontology import get_ontology
+
+N = r"#\d+"
+
+
+class EventKind(StrEnum):
+    """What a matched phrase means to the extractor's state machine."""
+
+    LOBE = "lobe"
+    SEGMENT = "segment"
+    DETAIL = "detail"
+    NODULE = "nodule"
+    NON_MASS = "non_mass"
+    ISTHMUS_THICKNESS = "isthmus_thickness"
+    COMPOSITION = "composition"
+    PREDOMINANT = "predominant"
+    ECHOGENICITY = "echogenicity"
+    GLAND_TEXTURE = "gland_texture"
+    SHAPE = "shape"
+    MARGIN = "margin"
+    BOUNDARY = "boundary"
+    FOCI = "foci"
+    FOCI_UNSPECIFIED = "foci_unspecified"
+    IGNORE = "ignore"
+    TIRADS = "tirads"
+    NUMBERS = "numbers"
+    VASCULARITY = "vascularity"
+    MOBILITY = "mobility"
+    LYMPH = "lymph"
+    LYMPH_NORMAL = "lymph_normal"
+    CONCLUSION = "conclusion"
+    COMPARISON = "comparison"
+    POSTOP = "postop"
+    POSTOP_REMNANT = "postop_remnant"
+    POSTOP_BED = "postop_bed"
+
+
+@dataclass(frozen=True)
+class Rule:
+    """One phrase pattern. ``value`` None means the value comes from a capture group."""
+
+    id: str
+    kind: EventKind
+    pattern: str
+    value: str | None = None
+    fuzzy: bool = False
+
+
+def _r(kind: EventKind, value: str | None, pattern: str, fuzzy: bool = False) -> Rule:
+    return Rule(
+        id=f"{kind}:{value}:{len(pattern)}", kind=kind, pattern=pattern, value=value, fuzzy=fuzzy
+    )
+
+
+def _vocab(kind: EventKind, field_key: str) -> list[Rule]:
+    """Phrase rules of one ontology field: its patterns, then its ASR confusions (fuzzy)."""
+    values = get_ontology().field(field_key).values
+    exact = [_r(kind, v, pat) for v, val in values.items() for pat in val.patterns]
+    fuzzy = [_r(kind, v, pat, fuzzy=True) for v, val in values.items() for pat in val.asr]
+    return exact + fuzzy
+
+
+K = EventKind
+# Grammar (where a nodule starts, numbers, sections, lymph nodes) is written here; the
+# vocabulary (which phrase means which value) comes from the ontology via _vocab.
+RULES: list[Rule] = [
+    # location
+    *_vocab(K.LOBE, "nodule.lobe"),
+    _r(K.SEGMENT, None, rf"{N} phần {N} (trên|giữa|dưới)"),
+    _r(K.SEGMENT, None, r"(?:cực|phần) (trên|dưới)"),
+    *_vocab(K.SEGMENT, "nodule.segment"),
+    _r(K.DETAIL, None, r"(sát (?:eo|bao giáp|bao tuyến|vỏ bao)(?: phía (?:trước|sau))?)"),
+    # isthmus thickness; it also moves the location to the isthmus
+    *_vocab(K.ISTHMUS_THICKNESS, "gland.isthmus_thickness"),
+    # non-mass lesion: described like a nodule but never given a TI-RADS level
+    *_vocab(K.NON_MASS, "nodule.kind"),
+    # nodule start; "nốt tăng âm" inside a nodule is an echogenic focus, not a new nodule
+    _r(K.NODULE, None, rf"(?:có|thấy|xuất hiện) (?:{N} )?(nhân|nốt|khối|nang)(?! tăng âm)"),
+    _r(K.NODULE, None, rf"(nhân|nốt) (?:thứ|số) {N}"),
+    _r(
+        K.NODULE,
+        None,
+        r"(nhân|nốt|khối)(?= (?:đặc|hỗn hợp|giảm|rất|đồng|tăng|trống|dạng|bọt"
+        r"|kích thước|đường kính|bờ|nang))",
+    ),
+    *_vocab(K.COMPOSITION, "nodule.composition"),
+    *_vocab(K.PREDOMINANT, "nodule.predominant"),
+    # parenchyma
+    _r(
+        K.GLAND_TEXTURE,
+        None,
+        r"nhu mô(?: tuyến giáp| tuyến| hai_thùy)?(?: (rất giảm âm|giảm âm|tăng âm|thô))?"
+        r" (không đồng nhất|đồng nhất)",
+    ),
+    _r(
+        K.GLAND_TEXTURE,
+        None,
+        r"nhu mô(?: tuyến giáp| tuyến| hai_thùy)? (rất giảm âm|giảm âm|tăng âm)",
+    ),
+    *_vocab(K.ECHOGENICITY, "nodule.echogenicity"),
+    *_vocab(K.SHAPE, "nodule.shape"),
+    *_vocab(K.MARGIN, "nodule.margin"),
+    *_vocab(K.BOUNDARY, "nodule.definition"),
+    # echogenic foci (additive)
+    _r(K.IGNORE, None, r"không (?:kèm |có )?(?:xảo ảnh )?đuôi sao chổi(?: lớn)?"),
+    *_vocab(K.FOCI, "nodule.echogenic_foci"),
+    _r(K.FOCI_UNSPECIFIED, None, r"(?:có )?vôi hóa(?! (?:thô|lớn|cục|viền|vỏ|ngoại vi|vành|vòng))"),
+    # TI-RADS stated by the physician; "3 à 4" keeps the correction
+    _r(K.TIRADS, None, rf"tirads ({N})(?: (?:à|hay|hoặc|nhầm|à không) ({N}))?"),
+    _r(
+        K.TIRADS,
+        None,
+        rf"(?:tê|tây|thi rát|ty rát|tia rát|thirat|tri áp) ({N})(?: (?:à|hay) ({N}))?",
+        fuzzy=True,
+    ),
+    # sizes: up to five numbers with separators and units
+    _r(
+        K.NUMBERS,
+        None,
+        rf"(?:(kích thước|đường kính) )?({N}(?: (?:nhân|x|và|mm|cm|ml|mi li mét|mi li|xen ti mét"
+        rf"|phân))*(?: {N}(?: (?:nhân|x|và|mm|cm|ml|mi li mét|mi li|xen ti mét|phân))*){{0,4}})",
+    ),
+    # gland
+    _r(
+        K.VASCULARITY,
+        None,
+        r"tưới máu(?: mô tuyến| nhu mô| tuyến)?(?: trên doppler)? (bình thường|tăng mạnh|tăng)",
+    ),
+    *_vocab(K.VASCULARITY, "gland.vascularity"),
+    _r(K.MOBILITY, None, r"di động (?:theo nhịp nuốt|tốt|khi nuốt)"),
+    # lymph nodes
+    _r(
+        K.LYMPH_NORMAL,
+        None,
+        r"(?:không thấy|chưa thấy|không có|không phát hiện) hạch(?: cổ)?"
+        r"(?: (?:bệnh lý|bất thường|to|nghi ngờ))?(?: vùng cổ)?(?: (hai_bên|bên phải|bên trái))?",
+    ),
+    _r(
+        K.LYMPH_NORMAL,
+        None,
+        r"hạch(?: cổ)?(?: (hai_bên|phải|trái))? (?:bình thường|không to|không bất thường)",
+    ),
+    _r(K.LYMPH, None, r"hạch(?: cổ)?(?: (?:bên )?(phải|trái))?"),
+    _r(K.IGNORE, None, rf"nhóm (?:{N}|i{{1,3}}|iv|v|vi{{1,2}})"),  # lymph node level, not a size
+    # sections
+    _r(K.CONCLUSION, None, r"kết luận"),
+    _r(K.COMPARISON, None, r"so với (?:lần|kết quả|lần khám)(?: siêu âm)?(?: trước| cũ)?"),
+    # post-operative
+    *_vocab(K.POSTOP, "postop.procedure"),
+    _r(K.POSTOP, None, r"(?:đã )?(?:phẫu thuật |mổ )?cắt (?:thùy|bán phần) (phải|trái)"),
+    *_vocab(K.POSTOP_REMNANT, "postop.remnant"),
+    _r(K.POSTOP_BED, None, r"giường tuyến giáp|vùng giường giáp|giường giáp"),
+]
+
+COMPILED: list[tuple[Rule, re.Pattern[str]]] = [
+    (rule, re.compile(rf"(?<![^\s|])(?:{rule.pattern})(?![^\s|])")) for rule in RULES
+]

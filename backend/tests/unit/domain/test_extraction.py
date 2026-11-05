@@ -1,0 +1,122 @@
+from app.domain.dictation.extraction import SegmentInput, extract
+
+
+def run(*lines: str) -> dict[str, object]:
+    result = extract([SegmentInput(id=f"s{i}", text=t) for i, t in enumerate(lines)])
+    return {k: v.value for k, v in result.suggestions.items()}
+
+
+def test_single_nodule_dictation_yields_all_acr_features() -> None:
+    v = run(
+        "thùy trái 1 phần 3 giữa có nhân đặc tăng âm",
+        "bờ đều giới hạn rõ",
+        "trục song song",
+        "bên trong có vôi hóa thô",
+        "KT 11 chấm 3 nhân 10 chấm 3 nhân 9 chấm 2 0 chấm 56 tirads 4",
+    )
+    assert v["nodules.1.lobe"] == "left"
+    assert v["nodules.1.segment"] == "middle"
+    assert v["nodules.1.composition"] == "solid"
+    assert v["nodules.1.echogenicity"] == "hyperechoic"
+    assert v["nodules.1.margin"] == "smooth"
+    assert v["nodules.1.shape"] == "wider_than_tall"
+    assert v["nodules.1.echogenic_foci"] == ["macrocalcifications"]
+    assert v["nodules.1.size"] == {"length_mm": 11.3, "width_mm": 10.3, "ap_mm": 9.2}
+    assert v["nodules.1.physician_tirads"] == "TR4"
+
+
+def test_lobe_dimensions_come_before_nodules() -> None:
+    v = run("thùy phải kích thước 11 nhân 11 nhân 58 3 chấm 7", "thùy trái 13 nhân 11 nhân 50")
+    assert v["gland.right_lobe"] == {"length_mm": 11, "width_mm": 11, "ap_mm": 58}
+    assert v["gland.left_lobe"] == {"length_mm": 13, "width_mm": 11, "ap_mm": 50}
+
+
+def test_each_location_starts_a_new_nodule() -> None:
+    result = extract(
+        [
+            SegmentInput("a", "thùy phải 1/3 dưới có nhân đặc rất giảm âm"),
+            SegmentInput("b", "thùy trái 1/3 trên có nang đường kính 2 chấm 4 tirads 1"),
+        ]
+    )
+    v = {k: s.value for k, s in result.suggestions.items()}
+    assert result.nodule_ids == [1, 2]
+    assert v["nodules.2.composition"] == "cystic"
+    assert v["nodules.2.size"] == {"length_mm": 2.4, "width_mm": None, "ap_mm": None}
+
+
+def test_echogenic_dots_inside_a_nodule_are_foci_not_a_new_nodule() -> None:
+    result = extract(
+        [SegmentInput("a", "có nhân hỗn hợp chủ yếu tổ chức đặc đồng âm có nốt tăng âm lấm tấm")]
+    )
+    v = {k: s.value for k, s in result.suggestions.items()}
+    assert result.nodule_ids == [1]
+    assert v["nodules.1.composition"] == "mixed_cystic_solid"
+    assert v["nodules.1.predominant"] == "solid"
+    assert v["nodules.1.echogenic_foci"] == ["punctate_echogenic_foci"]
+
+
+def test_later_correction_wins() -> None:
+    v = run("có nhân đặc giảm âm bờ đều", "à không bờ không đều", "tirads 3 à 4")
+    assert v["nodules.1.margin"] == "irregular"
+    assert v["nodules.1.physician_tirads"] == "TR4"
+
+
+def test_asr_variants_match_with_fuzzy_flag() -> None:
+    result = extract(
+        [SegmentInput("a", "THỦY PHẢI MỘT PHẦN BA DƯỚI CÓ NHÂN ĐẶC ĐẤT GIẢM ÂM TÂY NĂM")]
+    )
+    echo = result.suggestions["nodules.1.echogenicity"]
+    assert echo.value == "very_hypoechoic"
+    assert echo.evidence.fuzzy
+    assert result.suggestions["nodules.1.physician_tirads"].value == "TR5"
+
+
+def test_conclusion_is_kept_but_findings_after_it_are_extracted() -> None:
+    v = run(
+        "thùy trái có nhân đặc tăng âm",
+        "kết luận nhân tăng âm thùy trái T4",
+        "hạch nhóm 6 bên phải nghĩ tới hạch viêm phản ứng",
+        "bên trong không có vi vôi hóa",
+    )
+    assert "nhóm VI" in str(v["impression"])
+    assert v["nodules.1.echogenic_foci"] == ["none"]
+    assert "nodules.2.lobe" not in v
+
+
+def test_lymph_node_description_spans_its_size_line() -> None:
+    v = run(
+        "hạch cổ phải nhóm VI có một hạch còn quan sát rõ rốn hạch",
+        "KT 8 chấm 8 nhân 5 phẩy 5",
+        "hạch cổ trái không thấy hạch bệnh lý",
+    )
+    assert "lymph.right.status" not in v  # no impression said: the physician chooses
+    assert (
+        v["lymph.right.description"]
+        == "nhóm VI có 1 hạch còn quan sát rõ rốn hạch, kích thước 8.8 x 5.5"
+    )
+    assert v["lymph.left.status"] == "normal"
+
+
+def test_evidence_points_to_the_segment_and_phrase() -> None:
+    result = extract([SegmentInput("seg-7", "thùy phải có nhân giảm âm", at="2026-11-04T10:00:00")])
+    ev = result.suggestions["nodules.1.echogenicity"].evidence
+    assert ev.segment_id == "seg-7"
+    assert ev.phrase == "giảm âm"
+    assert ev.at == "2026-11-04T10:00:00"
+    assert result.suggestions["nodules.1.lobe"].evidence.phrase == "thùy phải"
+
+
+def test_number_split_across_utterances_is_rejoined() -> None:
+    v = run("có nhân đặc giảm âm kt mười một", "chấm ba nhân mười chấm ba nhân chín chấm hai")
+    assert v["nodules.1.size"] == {"length_mm": 11.3, "width_mm": 10.3, "ap_mm": 9.2}
+
+
+def test_dictated_lymph_conclusion_sets_that_sides_impression() -> None:
+    v = run(
+        "hạch cổ trái nhóm 4 có 1 hạch còn quan sát rõ rốn hạch",
+        "kích thước 7 nhân 4",
+        "kết luận hạch nhóm 4 bên trái nghĩ tới hạch viêm phản ứng",
+    )
+    assert v["lymph.left.status"] == "reactive"
+    v = run("kết luận hạch nhóm 3 bên phải cần phân biệt hạch viêm và hạch bệnh lý")
+    assert v["lymph.right.status"] == "indeterminate"

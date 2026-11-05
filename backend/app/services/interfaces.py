@@ -1,6 +1,11 @@
 """Interfaces implemented by adapters."""
 
+from collections.abc import Sequence
 from typing import Protocol
+
+from app.domain.dictation.extraction import ExtractionResult, SegmentInput
+from app.schemas.reports import Patient, ReportEvent, StoredReport
+from app.schemas.templates import ReportTemplate
 
 
 class AsrEngine(Protocol):
@@ -11,9 +16,85 @@ class AsrEngine(Protocol):
         ...
 
 
+class LocalAsrEngine(AsrEngine, Protocol):
+    """ASR engine whose model is loaded into this process (one at a time)."""
+
+    name: str
+
+    def load(self) -> None:
+        """Load the model; may take seconds and raise if files or devices are missing."""
+        ...
+
+    def unload(self) -> None:
+        """Release the model and its device memory."""
+        ...
+
+
 class LlmClient(Protocol):
     """Structured-output LLM client."""
 
     async def extract(self, system_prompt: str, transcript: str, schema: dict[str, object]) -> str:
         """Return raw JSON text conforming to the given schema."""
+        ...
+
+
+class Extractor(Protocol):
+    """Transcript-to-findings extractor (rule-based today, LLM later)."""
+
+    def __call__(self, segments: Sequence[SegmentInput]) -> ExtractionResult:
+        """Return suggestions with evidence for the final transcript."""
+        ...
+
+
+class ReportStore(Protocol):
+    """Persistence for patients, cases, audit trail and custom templates."""
+
+    def save_patient(self, patient: Patient) -> None:
+        """Insert or replace a patient."""
+        ...
+
+    def list_patients(self) -> list[Patient]:
+        """All patients."""
+        ...
+
+    def get_patient(self, patient_id: str) -> Patient | None:
+        """One patient or None."""
+        ...
+
+    def save_report(self, report: StoredReport) -> None:
+        """Insert or replace a case."""
+        ...
+
+    def get_report(self, report_id: str) -> StoredReport | None:
+        """One case or None."""
+        ...
+
+    def list_reports(self) -> list[StoredReport]:
+        """All cases."""
+        ...
+
+    def count_reports(self) -> int:
+        """Number of cases."""
+        ...
+
+    def add_event(
+        self, report_id: str, kind: str, summary: str, payload: dict[str, object] | None = None
+    ) -> None:
+        """Append an audit entry."""
+        ...
+
+    def list_events(self, report_id: str) -> list[ReportEvent]:
+        """Audit trail of a case."""
+        ...
+
+    def save_template(self, template: ReportTemplate) -> None:
+        """Insert or replace a custom template."""
+        ...
+
+    def list_templates(self) -> list[ReportTemplate]:
+        """Custom templates."""
+        ...
+
+    def delete_template(self, template_id: str) -> None:
+        """Remove a custom template."""
         ...

@@ -1,0 +1,236 @@
+"""Patients, report cases and their API request/response models."""
+
+from datetime import date, datetime
+from enum import StrEnum
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.schemas.assessment import Issue, NoduleAssessment, ReportDocument
+from app.schemas.extraction import TiradsExtraction
+from app.schemas.findings import FieldState, FieldValue, Override
+
+
+class Gender(StrEnum):
+    """Patient gender as printed on the report."""
+
+    MALE = "male"
+    FEMALE = "female"
+
+
+class ReportStatus(StrEnum):
+    """Report lifecycle."""
+
+    DRAFT = "draft"
+    FINALIZED = "finalized"
+
+
+class SegmentSource(StrEnum):
+    """Where a transcript segment came from."""
+
+    ASR = "asr"
+    TYPED = "typed"
+    SEED = "seed"
+
+
+class PatientHistory(BaseModel):
+    """History items printed at the top of the description; None = not recorded."""
+
+    personal_thyroid_cancer: bool | None = None
+    family_thyroid_cancer: bool | None = None
+    radiation_exposure: bool | None = None
+    thyroid_diseases: list[str] | None = None
+
+
+class Patient(BaseModel):
+    """Mock patient record."""
+
+    id: str
+    pid: int
+    full_name: str
+    gender: Gender
+    date_of_birth: date
+    history: PatientHistory = PatientHistory()
+
+
+class Order(BaseModel):
+    """Imaging order details printed in the report header."""
+
+    ordered_at: datetime
+    exam_type: str = "Ngoại trú"
+    service: str = "Siêu âm"
+    order_name: str = "Siêu âm tuyến giáp"
+    rpid: str = ""
+    clinical_diagnosis: str = ""
+
+
+class TranscriptSegment(BaseModel):
+    """One final utterance. ``original_text`` keeps what ASR produced before edits."""
+
+    id: str
+    text: str
+    original_text: str
+    source: SegmentSource
+    engine: str | None = None
+    started_at: datetime
+    ended_at: datetime | None = None
+    edited: bool = False
+
+
+class ReportState(BaseModel):
+    """Everything the physician produced for one case; derived data is recomputed."""
+
+    transcript: list[TranscriptSegment] = []
+    overrides: dict[str, Override] = {}
+    section_edits: dict[str, str] = {}
+    # data_revision counts changes to transcript and findings; a hand-edited section is stale
+    # once the revision moves past the one it was edited at
+    data_revision: int = 0
+    section_edited_rev: dict[str, int] = {}
+    confirmed_defaults: list[str] = []
+    doctor_name: str = ""
+    typist_name: str = ""
+
+
+class StoredReport(BaseModel):
+    """Persisted case row."""
+
+    id: str
+    patient_id: str
+    template_id: str
+    status: ReportStatus = ReportStatus.DRAFT
+    created_at: datetime
+    updated_at: datetime
+    finalized_at: datetime | None = None
+    printed_at: datetime | None = None
+    order: Order
+    state: ReportState = ReportState()
+
+
+class ReportCreate(BaseModel):
+    """Open a new case for a patient."""
+
+    patient_id: str
+    template_id: str = "nodule"
+    order: Order | None = None
+
+
+class ReportUpdate(BaseModel):
+    """Editable case metadata."""
+
+    template_id: str | None = None
+    order: Order | None = None
+    doctor_name: str | None = None
+    typist_name: str | None = None
+
+
+class SegmentCreate(BaseModel):
+    """Typed transcript line."""
+
+    text: str = Field(min_length=1, max_length=2000)
+
+
+class SegmentUpdate(BaseModel):
+    """Corrected transcript line."""
+
+    text: str = Field(max_length=2000)
+
+
+class OverrideWrite(BaseModel):
+    """Physician value for one field; null with ``unknown`` marks it not determinable."""
+
+    value: FieldValue = None
+    unknown: bool = False
+
+
+class SectionEditWrite(BaseModel):
+    """Free-text replacement of a report section."""
+
+    text: str = Field(max_length=10000)
+
+
+class ConfirmationKind(StrEnum):
+    """What a one-click confirmation accepts."""
+
+    SUGGESTIONS = "suggestions"
+    DEFAULTS = "defaults"
+
+
+class ConfirmationCreate(BaseModel):
+    """Accept all pending suggestions or default phrases."""
+
+    kind: ConfirmationKind
+
+
+class ReportEvent(BaseModel):
+    """Audit trail entry."""
+
+    id: int
+    at: datetime
+    kind: str
+    summary: str
+
+
+class ReportSummary(BaseModel):
+    """Row of the case list."""
+
+    id: str
+    status: ReportStatus
+    patient: Patient
+    template_id: str
+    created_at: datetime
+    updated_at: datetime
+    finalized_at: datetime | None
+    printed_at: datetime | None
+    order: Order
+    nodule_count: int
+    highest_tr: str | None
+
+
+class PatientStudy(BaseModel):
+    """A previous ultrasound of the same patient, for the history panel."""
+
+    id: str
+    status: ReportStatus
+    ordered_at: datetime
+    finalized_at: datetime | None
+    printed_at: datetime | None
+    order_name: str
+    template_name: str
+    nodule_count: int
+    highest_tr: str | None
+    conclusion: list[str]
+
+
+class NoduleView(BaseModel):
+    """Nodule identity plus rule-engine result."""
+
+    id: int
+    index: int  # counted separately for nodules and non-mass lesions
+    assessment: NoduleAssessment
+    non_mass: bool = False
+
+
+class ReportRead(BaseModel):
+    """Full case view: stored state plus everything derived from it."""
+
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    id: str
+    status: ReportStatus
+    patient: Patient
+    template_id: str
+    created_at: datetime
+    updated_at: datetime
+    finalized_at: datetime | None
+    printed_at: datetime | None
+    order: Order
+    doctor_name: str
+    typist_name: str
+    transcript: list[TranscriptSegment]
+    fields: dict[str, FieldState]
+    nodules: list[NoduleView]
+    issues: list[Issue]
+    checklist: list[Issue]
+    report: ReportDocument
+    extraction: TiradsExtraction
+    rules_version: str
