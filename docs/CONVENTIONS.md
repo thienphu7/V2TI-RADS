@@ -32,8 +32,7 @@ A single repository, `voice2tirads`, organized by responsibility rather than by 
 voice2tirads/
 ├─ .github/
 │  ├─ workflows/ci.yml          # lint, type check and tests on every PR
-│  ├─ PULL_REQUEST_TEMPLATE.md
-│  └─ CODEOWNERS
+│  └─ PULL_REQUEST_TEMPLATE.md
 ├─ backend/
 │  ├─ app/
 │  │  ├─ main.py                # FastAPI app factory, routers, middleware
@@ -45,13 +44,14 @@ voice2tirads/
 │  │  ├─ adapters/
 │  │  │  ├─ asr/                # phowhisper.py, whisper.py, fake.py
 │  │  │  └─ llm/                # ollama.py, vllm.py, fake.py
-│  │  ├─ prompts/               # extraction/v1/system.md, few_shots.jsonl
+│  │  ├─ ontology/              # loads data/ontology/tirads.yaml, generates schemas and prompts
+│  │  ├─ prompts/               # extraction/v2/system.template.md (+ generated system.md)
 │  │  └─ messages/vi.py         # all physician-facing text
 │  └─ tests/                    # unit/, integration/, fixtures/
 ├─ ui/                          # React + Vite app, built to ui/dist and served by FastAPI
 ├─ data/
 │  ├─ ontology/                 # tirads.yaml: the ACR TI-RADS knowledge everything derives from
-│  ├─ schemas/                  # tirads_extraction.schema.json, tirads_rules.json (generated), tirads_assessment.schema.json
+│  ├─ schemas/                  # tirads_extraction.schema.json, tirads_rules.json, tirads_assessment.schema.json (all generated)
 │  ├─ synthetic/                # synthetic transcripts + gold labels (JSONL)
 │  └─ templates/                # report templates
 ├─ eval/                        # evaluation scripts and results/
@@ -251,7 +251,7 @@ Prompts, schemas and rules are treated as code: versioned, tested and measured. 
 
 - Records are JSONL with `id` (`syn-0001`), `transcript`, `expected`, and `meta` (`generator`, `model`, `created_at`, `reviewed_by`, `split`).
 - The train/dev/test split (60/20/20) is fixed once; only reviewed records enter `test`.
-- `make eval` writes results to `eval/results/<date>-<prompt-version>-<model>.md`, covering per-field accuracy, TR accuracy, issue precision/recall, ASR WER and p50/p95 latency.
+- Benchmarks live in `eval/asr/` and `eval/llm/` (`make bench-check`, `make bench`, `make bench-score`). Raw outputs stay off the repo; a reviewed summary is committed as `eval/results/<date>-<topic>.md` (e.g. `2026-11-03-asr-benchmark.md`), covering per-field accuracy, TR accuracy, WER and p50/p95 latency as relevant.
 - Any PR changing a prompt, model or rule MUST include a before/after eval table.
 - Notebooks live in `notebooks/`, are stripped of outputs (`nbstripout`), and reusable code moves into `app/`.
 
@@ -270,7 +270,7 @@ CI MUST be green to merge, and it runs without a GPU: ASR and LLM are replaced b
 
 **Environment**
 
-- `make setup`, `make run` (API + built UI), `make ui-dev` (Vite dev server with hot reload, proxied to the API), `make ui-build`, `make up` (Docker Compose: api with the UI and local ASR; ollama under the `llm` profile), `make check`, `make eval`. Every routine command lives in the `Makefile`.
+- `make setup`, `make run` (API + built UI), `make ui-dev` (Vite dev server with hot reload, proxied to the API), `make ui-build`, `make up` (Docker Compose: api with the UI and local ASR; ollama under the `llm` profile), `make check`, `make ontology`, `make bench-check` / `make bench` / `make bench-score`. Every routine command lives in the `Makefile`.
 - `uv sync` is only needed after dependencies change; daily runs use `make run` or `make up`.
 - Default ports: API and UI `8000`, Vite dev server `5173`, Ollama `11434`.
 - A new clone MUST run the demo with fake adapters in under 10 minutes by following the README.

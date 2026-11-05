@@ -1,94 +1,308 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "voice2tirads/tirads_assessment/1.0",
-  "title": "Voice2TI-RADS – Kết quả đánh giá (output của rule engine)",
-  "description": "Do rule engine (SV3) sinh ra từ tirads_extraction + tirads_rules.json, hoàn toàn bằng code, không qua LLM. Báo cáo cuối = extraction + assessment, ghép theo nodule_id.",
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["schema_version", "rules_version", "nodules", "report_issues"],
+  "$id": "voice2tirads/tirads_assessment/1.1",
+  "$comment": "GENERATED from app.schemas.assessment.TiradsAssessment by `make ontology`; do not edit. Rules ACR-TIRADS-2017/1.2.",
   "$defs": {
-    "issue": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["code", "severity", "field", "message"],
+    "Issue": {
+      "description": "Completeness or consistency finding shown to the physician.",
       "properties": {
         "code": {
-          "description": "Mã lỗi cố định, ví dụ: MISSING_FEATURE, SIZE_MISSING, TR_MISMATCH, SHAPE_SIZE_CONFLICT, FOCI_NONE_COMBINED, CYSTIC_NOT_ANECHOIC.",
-          "type": "string",
-          "pattern": "^[A-Z][A-Z0-9_]*$"
+          "title": "Code",
+          "type": "string"
         },
         "severity": {
-          "description": "error = mâu thuẫn logic, phải sửa trước khi ký; warning = thiếu thông tin hoặc nghi ngờ; info = ghi chú.",
-          "type": "string",
-          "enum": ["error", "warning", "info"]
+          "$ref": "#/$defs/Severity"
         },
         "field": {
-          "description": "Trường liên quan, dạng đường dẫn, vd 'nodules[0].margin'. null nếu không gắn với trường cụ thể.",
-          "type": ["string", "null"]
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Field"
         },
-        "message": { "description": "Câu nhắc hiển thị cho bác sĩ, tiếng Việt.", "type": "string" }
-      }
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "done": {
+          "default": false,
+          "title": "Done",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "code",
+        "severity",
+        "field",
+        "message"
+      ],
+      "title": "Issue",
+      "type": "object"
+    },
+    "NoduleAssessment": {
+      "description": "Rule-engine result for one nodule.",
+      "properties": {
+        "nodule_id": {
+          "title": "Nodule Id",
+          "type": "integer"
+        },
+        "max_dimension_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Max Dimension Mm"
+        },
+        "points": {
+          "$ref": "#/$defs/Points"
+        },
+        "tr_level": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Tr Level"
+        },
+        "tr_status": {
+          "$ref": "#/$defs/TrStatus"
+        },
+        "recommendation": {
+          "$ref": "#/$defs/Recommendation"
+        },
+        "missing_features": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Missing Features",
+          "type": "array"
+        },
+        "defaulted_features": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Defaulted Features",
+          "type": "array"
+        },
+        "issues": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Issue"
+          },
+          "title": "Issues",
+          "type": "array"
+        }
+      },
+      "required": [
+        "nodule_id",
+        "max_dimension_mm",
+        "points",
+        "tr_level",
+        "tr_status",
+        "recommendation",
+        "missing_features"
+      ],
+      "title": "NoduleAssessment",
+      "type": "object"
+    },
+    "Points": {
+      "description": "Points per ACR category; None when the category was not described.",
+      "properties": {
+        "composition": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Composition"
+        },
+        "echogenicity": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Echogenicity"
+        },
+        "shape": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Shape"
+        },
+        "margin": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Margin"
+        },
+        "echogenic_foci": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Echogenic Foci"
+        },
+        "total": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Total"
+        }
+      },
+      "title": "Points",
+      "type": "object"
+    },
+    "Recommendation": {
+      "description": "Management recommendation with its rationale.",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/RecommendationAction"
+        },
+        "rationale": {
+          "title": "Rationale",
+          "type": "string"
+        },
+        "threshold_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Threshold Mm"
+        },
+        "schedule": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Schedule"
+        }
+      },
+      "required": [
+        "action",
+        "rationale"
+      ],
+      "title": "Recommendation",
+      "type": "object"
+    },
+    "RecommendationAction": {
+      "description": "ACR management recommendation.",
+      "enum": [
+        "fna",
+        "follow_up",
+        "none",
+        "undetermined"
+      ],
+      "title": "RecommendationAction",
+      "type": "string"
+    },
+    "Severity": {
+      "description": "Issue severity: errors block finalisation, warnings and info do not.",
+      "enum": [
+        "error",
+        "warning",
+        "info"
+      ],
+      "title": "Severity",
+      "type": "string"
+    },
+    "TrStatus": {
+      "description": "How complete the TI-RADS computation is.",
+      "enum": [
+        "complete",
+        "provisional",
+        "insufficient",
+        "not_scored"
+      ],
+      "title": "TrStatus",
+      "type": "string"
     }
   },
+  "description": "Everything the rule engine derives for one report; never produced by the LLM.",
   "properties": {
-    "schema_version": { "const": "1.0" },
-    "rules_version": { "description": "Phiên bản bộ luật đã dùng (vd 'ACR-TIRADS-2017/1.0').", "type": "string" },
+    "schema_version": {
+      "const": "1.1",
+      "default": "1.1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "rules_version": {
+      "title": "Rules Version",
+      "type": "string"
+    },
     "nodules": {
-      "type": "array",
       "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["nodule_id", "max_dimension_mm", "points", "tr_level", "tr_status", "recommendation", "missing_features", "issues"],
-        "properties": {
-          "nodule_id": { "type": "integer", "minimum": 1 },
-          "max_dimension_mm": { "description": "Kích thước lớn nhất, dùng cho ngưỡng FNA.", "type": ["number", "null"] },
-          "points": {
-            "description": "Điểm từng nhóm. null = không tính được do thiếu thông tin.",
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["composition", "echogenicity", "shape", "margin", "echogenic_foci", "total"],
-            "properties": {
-              "composition": { "type": ["integer", "null"] },
-              "echogenicity": { "type": ["integer", "null"] },
-              "shape": { "type": ["integer", "null"] },
-              "margin": { "type": ["integer", "null"] },
-              "echogenic_foci": { "type": ["integer", "null"] },
-              "total": { "type": ["integer", "null"] }
-            }
-          },
-          "tr_level": { "type": ["string", "null"], "enum": ["TR1", "TR2", "TR3", "TR4", "TR5", null] },
-          "tr_status": {
-            "description": "complete = đủ 5 nhóm (hoặc được miễn theo luật nang/bọt biển); provisional = thiếu nhóm nhưng tạm tính coi nhóm thiếu là 0 điểm, TR thật chỉ có thể bằng hoặc cao hơn; insufficient = thiếu quá nhiều, không tính.",
-            "type": "string",
-            "enum": ["complete", "provisional", "insufficient"]
-          },
-          "recommendation": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["action", "rationale"],
-            "properties": {
-              "action": {
-                "description": "fna = chọc hút tế bào kim nhỏ; follow_up = theo dõi; none = không cần FNA/theo dõi; undetermined = thiếu TR hoặc kích thước.",
-                "type": "string",
-                "enum": ["fna", "follow_up", "none", "undetermined"]
-              },
-              "rationale": { "type": "string" }
-            }
-          },
-          "missing_features": {
-            "description": "Các nhóm đặc điểm bác sĩ chưa mô tả (đã loại những nhóm được miễn).",
-            "type": "array",
-            "uniqueItems": true,
-            "items": { "type": "string", "enum": ["size", "composition", "echogenicity", "shape", "margin", "echogenic_foci"] }
-          },
-          "issues": { "type": "array", "items": { "$ref": "#/$defs/issue" } }
-        }
-      }
+        "$ref": "#/$defs/NoduleAssessment"
+      },
+      "title": "Nodules",
+      "type": "array"
     },
     "report_issues": {
-      "description": "Vấn đề ở mức cả báo cáo (vd chưa nhắc hạch, chưa có kết luận).",
-      "type": "array",
-      "items": { "$ref": "#/$defs/issue" }
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Issue"
+      },
+      "title": "Report Issues",
+      "type": "array"
     }
-  }
+  },
+  "required": [
+    "rules_version",
+    "nodules"
+  ],
+  "title": "TiradsAssessment",
+  "type": "object"
 }

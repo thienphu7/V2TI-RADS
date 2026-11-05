@@ -9,6 +9,7 @@ import json
 from typing import Any
 
 from app.ontology.model import NODULE_PREFIX, NotIn, Ontology
+from app.schemas.assessment import TiradsAssessment
 
 JsonDict = dict[str, Any]
 GENERATED_NOTE = "GENERATED from data/ontology/tirads.yaml by `make ontology`; do not edit."
@@ -216,6 +217,20 @@ def extraction_schema(onto: Ontology) -> JsonDict:
             " tham số 'format' của Ollama."
         ),
         **body,
+    }
+
+
+def assessment_schema(onto: Ontology) -> JsonDict:
+    """JSON Schema of the rule-engine output, generated from the Pydantic contract."""
+    schema = TiradsAssessment.model_json_schema(mode="serialization")
+    return {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$id": "voice2tirads/tirads_assessment/1.1",
+        "$comment": (
+            "GENERATED from app.schemas.assessment.TiradsAssessment by `make ontology`;"
+            f" do not edit. Rules {onto.standard.rules_version}."
+        ),
+        **schema,
     }
 
 

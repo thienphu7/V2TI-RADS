@@ -36,6 +36,9 @@ eval/results/*.jsonl
 eval/results/**/per_file.csv
 eval/results/**/summary.json
 eval/results/**/summary.csv
+eval/results/**/per_case.csv
+eval/results/**/predictions/
+eval/results/**/archive/
 eval/**/work/
 
 # OS / IDE
@@ -50,3 +53,6 @@ data/local/
 # UI build
 ui/node_modules/
 ui/dist/
+
+# Local tooling
+.claude/
