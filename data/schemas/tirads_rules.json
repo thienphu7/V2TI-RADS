@@ -1,5 +1,6 @@
 {
-  "rules_version": "ACR-TIRADS-2017/1.0",
+  "_generated": "GENERATED from data/ontology/tirads.yaml by `make ontology`; do not edit.",
+  "rules_version": "ACR-TIRADS-2017/1.2",
   "source": "ACR TI-RADS White Paper (Tessler et al., JACR 2017)",
   "points": {
     "composition": {
@@ -24,10 +25,10 @@
     "margin": {
       "smooth": 0,
       "ill_defined": 0,
-      "indeterminate": 0,
       "lobulated": 2,
       "irregular": 2,
-      "extrathyroidal_extension": 3
+      "extrathyroidal_extension": 3,
+      "indeterminate": 0
     },
     "echogenic_foci": {
       "none": 0,
@@ -40,21 +41,204 @@
   "echogenic_foci_additive": true,
   "exempt_compositions": {
     "_note": "Nốt nang hoặc bọt biển: 0 điểm thành phần, không cộng thêm các nhóm khác, không coi các nhóm khác là thiếu.",
-    "values": ["cystic", "spongiform"]
+    "values": [
+      "cystic",
+      "spongiform"
+    ]
+  },
+  "undescribed_defaults": {
+    "_note": "Quy ước khoa (phiếu bác sĩ duyệt 04/11/2026): nốt hỗn hợp chủ yếu nang thường không được mô tả hồi âm, hình dạng, bờ, nốt tăng âm; các nhóm không mô tả lấy mức 'không xác định' của ACR và báo cho bác sĩ. Nốt đặc thiếu đặc điểm KHÔNG dùng quy ước này mà tính tạm (cận dưới).",
+    "applies_to": [
+      {
+        "composition": "mixed_cystic_solid",
+        "predominant": "cystic"
+      }
+    ],
+    "values": {
+      "echogenicity": "indeterminate",
+      "shape": "wider_than_tall",
+      "margin": "indeterminate",
+      "echogenic_foci": [
+        "none"
+      ]
+    }
   },
   "tr_levels": [
-    { "level": "TR1", "min_points": 0, "max_points": 1 },
-    { "level": "TR2", "min_points": 2, "max_points": 2 },
-    { "level": "TR3", "min_points": 3, "max_points": 3 },
-    { "level": "TR4", "min_points": 4, "max_points": 6 },
-    { "level": "TR5", "min_points": 7, "max_points": null }
+    {
+      "level": "TR1",
+      "min_points": 0,
+      "max_points": 0,
+      "name": "Benign"
+    },
+    {
+      "level": "TR2",
+      "min_points": 1,
+      "max_points": 2,
+      "name": "Not suspicious"
+    },
+    {
+      "level": "TR3",
+      "min_points": 3,
+      "max_points": 3,
+      "name": "Mildly suspicious"
+    },
+    {
+      "level": "TR4",
+      "min_points": 4,
+      "max_points": 6,
+      "name": "Moderately suspicious"
+    },
+    {
+      "level": "TR5",
+      "min_points": 7,
+      "max_points": null,
+      "name": "Highly suspicious"
+    }
   ],
-  "_tr_levels_note": "ACR định nghĩa TR1 = 0 điểm, TR2 = 2 điểm; tổng 1 điểm không có mức riêng, ở đây xếp vào TR1 (không FNA). Nhóm cần xác nhận lại với bác sĩ.",
+  "_tr_levels_note": "ACR định nghĩa TR1 = 0 điểm, TR2 = 2 điểm; tổng 1 điểm ACR không quy định. Theo phiếu khoa xếp TR2 và nhắc bác sĩ kiểm tra (không FNA, không theo dõi ở cả hai mức).",
   "recommendations_mm": {
-    "TR1": { "fna_min": null, "follow_up_min": null },
-    "TR2": { "fna_min": null, "follow_up_min": null },
-    "TR3": { "fna_min": 25, "follow_up_min": 15 },
-    "TR4": { "fna_min": 15, "follow_up_min": 10 },
-    "TR5": { "fna_min": 10, "follow_up_min": 5 }
-  }
+    "TR1": {
+      "fna_min": null,
+      "follow_up_min": null
+    },
+    "TR2": {
+      "fna_min": null,
+      "follow_up_min": null
+    },
+    "TR3": {
+      "fna_min": 25.0,
+      "follow_up_min": 15.0
+    },
+    "TR4": {
+      "fna_min": 15.0,
+      "follow_up_min": 10.0
+    },
+    "TR5": {
+      "fna_min": 10.0,
+      "follow_up_min": 5.0
+    }
+  },
+  "follow_up_schedule": {
+    "TR3": "1, 3 và 5 năm",
+    "TR4": "1, 2, 3 và 5 năm",
+    "TR5": "hằng năm trong 5 năm"
+  },
+  "constraints": [
+    {
+      "id": "CYSTIC_NOT_ANECHOIC",
+      "source": "ACR TI-RADS 2017 lexicon - anechoic applies to cystic nodules",
+      "severity": "warning",
+      "if": {
+        "composition": [
+          "cystic"
+        ]
+      },
+      "forbid": {
+        "echogenicity": {
+          "not": [
+            "anechoic"
+          ]
+        }
+      },
+      "message": "{nodule}: thành phần nang nhưng hồi âm không phải trống âm."
+    },
+    {
+      "id": "ANECHOIC_NOT_CYSTIC",
+      "source": "ACR TI-RADS 2017 lexicon - anechoic applies to cystic or almost completely cystic nodules",
+      "severity": "warning",
+      "if": {
+        "echogenicity": [
+          "anechoic"
+        ]
+      },
+      "forbid": {
+        "composition": [
+          "solid",
+          "mixed_cystic_solid"
+        ]
+      },
+      "message": "{nodule}: hồi âm trống âm nhưng thành phần là {features}; kiểm tra lại."
+    },
+    {
+      "id": "SPONGIFORM_CONFLICT",
+      "source": "ACR TI-RADS 2017 - spongiform is reserved for benign-appearing nodules; suspicious features call the composition into question",
+      "severity": "warning",
+      "if": {
+        "composition": [
+          "spongiform"
+        ]
+      },
+      "anchor": "composition",
+      "forbid": {
+        "echogenic_foci": [
+          "punctate_echogenic_foci"
+        ],
+        "shape": [
+          "taller_than_wide"
+        ],
+        "margin": [
+          "extrathyroidal_extension"
+        ]
+      },
+      "message": "{nodule}: dạng bọt biển nhưng có {features}; nên kiểm tra lại thành phần."
+    },
+    {
+      "id": "FOCI_NONE_COMBINED",
+      "source": "ACR TI-RADS 2017 - \"none\" excludes every other echogenic focus",
+      "severity": "error",
+      "if": {
+        "echogenic_foci": [
+          "none"
+        ]
+      },
+      "forbid": {
+        "echogenic_foci": {
+          "not": [
+            "none"
+          ]
+        }
+      },
+      "message": "{nodule}: vừa ghi 'không vôi hóa' vừa ghi có nốt tăng âm."
+    },
+    {
+      "id": "PREDOMINANT_NOT_MIXED",
+      "source": "Phiếu bác sĩ duyệt 04/11/2026 - thành phần chủ yếu chỉ dùng cho nốt hỗn hợp",
+      "severity": "warning",
+      "if": {
+        "predominant": [
+          "solid",
+          "cystic"
+        ]
+      },
+      "anchor": "predominant",
+      "forbid": {
+        "composition": [
+          "cystic",
+          "spongiform",
+          "solid",
+          "indeterminate_calcification"
+        ]
+      },
+      "message": "{nodule}: có \"thành phần chủ yếu\" nhưng thành phần là {features}, không phải hỗn hợp."
+    }
+  ],
+  "inferences": [
+    {
+      "id": "N01",
+      "issue": "COMPOSITION_INFERRED",
+      "source": "Phiếu bác sĩ duyệt 04/11/2026, quy tắc N01",
+      "when_present": [
+        "echogenicity"
+      ],
+      "when_missing": [
+        "composition",
+        "kind"
+      ],
+      "set": {
+        "composition": "solid"
+      },
+      "prompt": "\"nhân <hồi âm>\" không nói thành phần (vd \"nhân giảm âm\") -> composition = solid.",
+      "message": "{nodule}: không nói thành phần, hệ thống suy ra 'nhân đặc' từ hồi âm; cần xác nhận."
+    }
+  ]
 }
