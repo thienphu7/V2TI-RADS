@@ -22,7 +22,7 @@ This document defines the engineering standards for the Voice2TI-RADS repository
 | Physician-facing UI text and validation messages | Vietnamese |
 | LLM prompts and synthetic transcripts | Vietnamese, matching the clinical input |
 
-**Governance.** The authoritative copy lives at `docs/CONVENTIONS.md`. The initial adoption follows the standard 1-approval rule; subsequent changes require a PR approved by all three team members.
+**Governance.** The authoritative copy lives at `docs/CONVENTIONS.md`. Changes go through a normal PR with the standard 1-approval rule.
 
 ## 2. Repository Structure
 
@@ -48,7 +48,7 @@ voice2tirads/
 │  │  ├─ prompts/               # extraction/v1/system.md, few_shots.jsonl
 │  │  └─ messages/vi.py         # all physician-facing text
 │  └─ tests/                    # unit/, integration/, fixtures/
-├─ ui/                          # Streamlit app; calls the API only
+├─ ui/                          # React + Vite app, built to ui/dist and served by FastAPI
 ├─ data/
 │  ├─ schemas/                  # tirads_extraction.schema.json, tirads_assessment.schema.json, tirads_rules.json
 │  ├─ synthetic/                # synthetic transcripts + gold labels (JSONL)
@@ -66,18 +66,16 @@ voice2tirads/
 - `api` → `services` → `domain`. `services` reach `adapters` only through interfaces.
 - `domain/tirads` is pure Python: no FastAPI, file or network I/O.
 - `adapters` implement `AsrEngine` and `LlmClient`; switching PhoWhisper/Whisper or Ollama/vLLM is a configuration change, not a code change.
-- `ui/` talks to the backend over HTTP only.
+- `ui/` talks to the backend over HTTP only (REST under `/api/v1` plus the dictation WebSocket); it never imports backend code. In production the built `ui/dist` is served by FastAPI, so one process serves API and UI.
 
 **Never committed:** `.env`, model weights, audio files, notebook outputs, `__pycache__`, `.venv`. These are covered by `.gitignore`; large files are shared via the team drive.
 
-## 3. Git Workflow
+The team follows GitHub Flow with an integration branch: `main` holds production releases only and `develop` collects finished, tested work. All work lands in `develop` through short-lived branches merged by pull request; `develop` is merged into `main` by a release PR.
 
-The team follows GitHub Flow: `main` is the only long-lived branch, and all work lands through short-lived branches merged by pull request.
+**Branch protection on `main` and `develop`**
 
-**Branch protection on `main`**
-
-- Direct pushes, force pushes and deletion are blocked.
-- Only **Squash and merge** is enabled; branches are deleted automatically after merge.
+- Direct pushes, force pushes and deletion are blocked; CI must pass.
+- PRs into `develop` and the release PR into `main` use **Create a merge commit**. Merged branches are kept for history and are not reused; new work starts from `develop`.
 
 **Branch naming:** `<type>/<short-description>` — lowercase, kebab-case, English, ~50 characters max. GitHub issues are not required; the PR description carries the context of the change.
 
@@ -102,7 +100,7 @@ The team follows GitHub Flow: `main` is the only long-lived branch, and all work
 
 ## 4. Python Coding Standards
 
-Python 3.11 with `uv` for dependencies, `ruff` for formatting and linting (line length 100), `mypy` for type checking and `pytest` for tests, all configured in `pyproject.toml`. `make check` runs the full suite locally; install hooks once with `uv run pre-commit install`.
+Python 3.11 (pinned in `.python-version`) with `uv` for dependencies, `ruff` for formatting and linting (line length 100), `mypy` for type checking and `pytest` for tests, all configured in `pyproject.toml`. `make check` runs the full suite locally; install hooks once with `uv run pre-commit install`.
 
 **Naming**
 
@@ -216,7 +214,7 @@ The API is REST/JSON on FastAPI under `/api/v1`. The contract is agreed in `docs
 
 TI-RADS inconsistencies are **not** HTTP errors: the report returns 201 and lists them in `issues`.
 
-**Versioning:** additive optional fields are allowed in `v1`; renaming, removing or retyping a field requires `v2` or approval from all three members. Any change to `app/schemas/` or `data/schemas/` MUST update `docs/api.md`.
+**Versioning:** additive optional fields are allowed in `v1`; renaming, removing or retyping a field requires `v2`. Any change to `app/schemas/` or `data/schemas/` MUST update `docs/api.md`.
 
 ## 7. AI Components, Schemas and Rule Engine
 
@@ -271,7 +269,8 @@ CI MUST be green to merge, and it runs without a GPU: ASR and LLM are replaced b
 
 **Environment**
 
-- `make setup`, `make run` (API), `make ui` (Streamlit), `make up` (Docker Compose: api, ui, ollama), `make check`, `make eval`. Every routine command lives in the `Makefile`.
-- Default ports: API `8000`, UI `8501`, Ollama `11434`.
+- `make setup`, `make run` (API + built UI), `make ui-dev` (Vite dev server with hot reload, proxied to the API), `make ui-build`, `make up` (Docker Compose: api with the UI and local ASR; ollama under the `llm` profile), `make check`, `make eval`. Every routine command lives in the `Makefile`.
+- `uv sync` is only needed after dependencies change; daily runs use `make run` or `make up`.
+- Default ports: API and UI `8000`, Vite dev server `5173`, Ollama `11434`.
 - A new clone MUST run the demo with fake adapters in under 10 minutes by following the README.
 - Secrets and API keys stay in local `.env` and GitHub Secrets; `.env.example` holds placeholders only. A leaked key is revoked immediately.
