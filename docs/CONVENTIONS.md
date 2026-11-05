@@ -70,14 +70,12 @@ voice2tirads/
 
 **Never committed:** `.env`, model weights, audio files, notebook outputs, `__pycache__`, `.venv`. These are covered by `.gitignore`; large files are shared via the team drive.
 
-## 3. Git Workflow
+The team follows GitHub Flow with an integration branch: `main` holds production releases only and `develop` collects finished, tested work. All work lands in `develop` through short-lived branches merged by pull request; `develop` is merged into `main` by a release PR.
 
-The team follows GitHub Flow: `main` is the only long-lived branch, and all work lands through short-lived branches merged by pull request.
+**Branch protection on `main` and `develop`**
 
-**Branch protection on `main`**
-
-- Direct pushes, force pushes and deletion are blocked.
-- Only **Squash and merge** is enabled; branches are deleted automatically after merge.
+- Direct pushes, force pushes and deletion are blocked; CI must pass.
+- PRs into `develop` and the release PR into `main` use **Create a merge commit**. Merged branches are kept for history and are not reused; new work starts from `develop`.
 
 **Branch naming:** `<type>/<short-description>` — lowercase, kebab-case, English, ~50 characters max. GitHub issues are not required; the PR description carries the context of the change.
 
