@@ -4,7 +4,7 @@ Date: 2026-11-05
 
 ## Status
 
-Proposed (changes CONVENTIONS §2 and §7; needs the approval of all three team members)
+Accepted (changes CONVENTIONS §2 and §7)
 
 ## Context
 
