@@ -1,3 +1,68 @@
 # API Contract
 
-TODO(sv3): document request/response examples for each endpoint in CONVENTIONS.md §6.
+REST/JSON under `/api/v1`; the generated OpenAPI spec is at `/docs`. Errors use the format in
+CONVENTIONS.md §6. A "report" is one ultrasound case: patient, order, transcript, physician
+decisions, and everything derived from them.
+
+## Data model in one paragraph
+
+Only physician input is stored: transcript segments (ASR, typed or seed), overrides (the
+physician's value for a field), hand-edited sections and confirmed default phrases. Every
+read rebuilds the rest: rule-based extraction (suggestions with evidence) → merge with
+overrides → ACR TI-RADS scoring → report rendering → completeness checks. Each field in
+`fields` has a `status`: `confirmed`, `suggested` (from dictation, not yet confirmed),
+`missing` (never mentioned) or `unknown` (marked not determinable). Report spans carry the
+same provenance plus `default` for normal phrases the physician has not confirmed.
+
+## Endpoints
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/reports` | Case list (summary rows) |
+| `POST` | `/reports` | Open a draft case `{patient_id, template_id, order?}` |
+| `GET` | `/reports/{report_id}` | Full case view (`ReportRead`) |
+| `PATCH` | `/reports/{report_id}` | Template, order, doctor / typist names |
+| `POST` | `/reports/{report_id}/transcript-segments` | Typed line `{text}` |
+| `PATCH` / `DELETE` | `/reports/{report_id}/transcript-segments/{segment_id}` | Correct / remove a line (ASR original kept) |
+| `PUT` / `DELETE` | `/reports/{report_id}/overrides/{field_path}` | Physician value `{value}` or `{unknown: true}` / follow dictation again |
+| `POST` | `/reports/{report_id}/confirmations` | `{kind: "suggestions" \| "defaults"}` accept all |
+| `PUT` / `DELETE` | `/reports/{report_id}/section-edits/{section_key}` | Free-text section (`diagnosis`, `technique`, `description`, `conclusion`) / restore |
+| `POST` | `/reports/{report_id}/validation` | Re-run checks, returns issues |
+| `POST` / `DELETE` | `/reports/{report_id}/finalization` | Complete (409 `FINALIZATION_BLOCKED` while errors remain) / reopen (clears the print mark) |
+| `POST` | `/reports/{report_id}/prints` | Record a print of the completed report (409 `REPORT_NOT_FINALIZED` otherwise) |
+| `GET` | `/reports/{report_id}/events` | Audit trail |
+| `WS` | `/reports/{report_id}/dictation` | Microphone stream (below) |
+| `GET` | `/patients`, `/patients/{patient_id}` | Mock patients |
+| `GET` | `/patients/{patient_id}/reports` | The patient's ultrasound history (newest first, with conclusion lines) |
+| `GET` / `POST` | `/templates` | Built-in + custom templates / save custom |
+| `PUT` / `DELETE` | `/templates/{template_id}` | Update / delete custom (built-ins: 409 `TEMPLATE_READ_ONLY`) |
+| `GET` | `/field-definitions` | Labels, options, ACR terms and points, thresholds, constraints and `ontology_version` (all generated from `data/ontology/tirads.yaml`) |
+| `GET` | `/report-header` | Hospital header for the printout |
+| `GET` | `/asr/engines` | Engine states (`unavailable`, `idle`, `loading`, `ready`, `error`) |
+| `PUT` | `/asr/active-engine` | `{mode: "fast" \| "accurate"}`; instant when the engine is loaded, otherwise loads in the background (202) |
+| `GET` | `/health`, `/version` | Liveness, versions |
+
+Field paths: `gland.right_lobe`, `gland.echotexture`, `nodules.{id}.echogenicity`,
+`nodules.{id}.size`, `lymph.right.status`, `comparison`, `postop.procedure`, …
+(`backend/app/domain/findings/fields.py`). `nodules.{id}._added` / `._removed` add or remove a
+nodule.
+
+## Dictation WebSocket
+
+Client → server: binary frames of 16 kHz mono PCM16 (the UI sends 100 ms chunks), and JSON
+`{"type": "pause" | "resume" | "stop"}`.
+
+Server → client:
+
+```json
+{"type": "state", "state": "listening", "engine": "zipformer-30m-rnnt"}
+{"type": "partial", "utterance": 3, "text": "thùy phải một phần ba dưới có nhân"}
+{"type": "final", "utterance": 3, "segment": {"id": "…", "text": "…", "source": "asr", "…": "…"}}
+{"type": "report", "report": {"…": "full ReportRead after re-extraction"}}
+{"type": "error", "code": "MODEL_NOT_READY", "message": "…"}
+```
+
+The active engine is read for every utterance, so switching modes during dictation takes effect
+from the next sentence without reconnecting. An utterance ends after 400 ms of silence or at 12 s (cut at the quietest point). Partials
+are re-decoded every 0.6 s (Zipformer) or 1.5 s (PhoWhisper); only finals are stored and
+extracted.

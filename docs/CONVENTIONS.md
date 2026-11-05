@@ -50,7 +50,8 @@ voice2tirads/
 │  └─ tests/                    # unit/, integration/, fixtures/
 ├─ ui/                          # Streamlit app; calls the API only
 ├─ data/
-│  ├─ schemas/                  # tirads_extraction.schema.json, tirads_assessment.schema.json, tirads_rules.json
+│  ├─ ontology/                 # tirads.yaml: the ACR TI-RADS knowledge everything derives from
+│  ├─ schemas/                  # tirads_extraction.schema.json, tirads_rules.json (generated), tirads_assessment.schema.json
 │  ├─ synthetic/                # synthetic transcripts + gold labels (JSONL)
 │  └─ templates/                # report templates
 ├─ eval/                        # evaluation scripts and results/
@@ -136,7 +137,7 @@ Python 3.11 with `uv` for dependencies, `ruff` for formatting and linting (line 
 - Configuration comes from one `Settings` class (pydantic-settings) with the `V2T_` prefix. No hard-coded URLs, paths, model names or thresholds; every new variable goes into `.env.example`.
 - Endpoints are `async`; blocking model inference runs in a thread pool, and outbound HTTP uses a shared `httpx.AsyncClient` with timeouts.
 
-**Physician-facing text** lives only in `app/messages/vi.py` and is referenced by code (e.g. `MSG["TR_MISMATCH"]`), never inlined in logic.
+**Physician-facing text** is imported only from `app/messages/vi.py` (domain labels and constraint messages originate in the ontology and are exposed there) and is referenced by code (e.g. `MSG["TR_MISMATCH"]`), never inlined in logic.
 
 ## 5. Comments and Docstrings
 
@@ -226,25 +227,25 @@ Prompts, schemas and rules are treated as code: versioned, tested and measured. 
 
 1. ASR converts audio to text without altering content.
 2. The LLM extracts features into `tirads_extraction.schema.json`; unmentioned features stay `null`, and each value carries its verbatim `evidence`.
-3. The rule engine (`domain/tirads`, driven by `tirads_rules.json`) produces `tirads_assessment.schema.json`: points, TR level, recommendation, missing features and issues.
+3. The rule engine (`domain/tirads`, driven by the ontology `data/ontology/tirads.yaml`) produces `tirads_assessment.schema.json`: points, TR level, recommendation, missing features and issues.
 4. The final report is rendered from a template; the LLM never writes the conclusion.
 
 **Schemas**
 
-- `data/schemas/` is the single source of truth; Pydantic models in `app/schemas/` MUST match it, verified by a test.
-- Enum values follow the ACR TI-RADS lexicon in English `snake_case` (e.g. `composition`: `cystic`, `spongiform`, `mixed_cystic_solid`, `solid`). Mapping from Vietnamese dictation to enums lives in one dictionary owned by SV1, not in prompts or code.
+- The extraction schema is generated from the ontology (`make ontology`); Pydantic models in `app/schemas/` MUST match it, verified by a test.
+- Enum values follow the ACR TI-RADS lexicon in English `snake_case` (e.g. `composition`: `cystic`, `spongiform`, `mixed_cystic_solid`, `solid`). Values, their Vietnamese phrases and the mapping from dictation to enums live in the ontology (`data/ontology/tirads.yaml`, owned by SV1); prompts, schemas, the normalizer and the benchmark are generated from it (see `docs/ontology.md`, ADR 0004).
 - Additive changes bump the minor version; renaming or removing fields bumps the major version.
 
 **Prompts and LLM calls**
 
-- Prompts are files under `app/prompts/<task>/v<N>/` (`system.md`, `few_shots.jsonl`), never inline strings. A changed prompt becomes a new version, selected via `V2T_PROMPT_EXTRACTION_VERSION`.
+- Prompts are templates under `app/prompts/<task>/v<N>/` (`system.template.md`), rendered with the ontology vocabulary into `system.md`; never inline strings. A changed prompt becomes a new version, selected via `V2T_PROMPT_EXTRACTION_VERSION`.
 - Few-shot examples come from the train split only.
 - `temperature = 0` with structured JSON output. Output is validated against the schema; on failure, retry once with the error, then return `LLM_INVALID_OUTPUT`.
 - Scores or TR levels stated by the LLM are never used.
 
 **Rule engine**
 
-- Points, TR thresholds and FNA/follow-up sizes come from `tirads_rules.json`, not hard-coded values.
+- Points, TR thresholds, FNA/follow-up sizes and value constraints come from the ontology, not hard-coded values.
 - Each check emits an issue with a stable `code` (e.g. `MISSING_FEATURE`, `TR_MISMATCH`, `CYSTIC_NOT_ANECHOIC`), a `severity` (`error`/`warning`/`info`) and a message key in `messages/vi.py`.
 - Each check is a small, order-independent function with at least one passing and one failing test.
 
