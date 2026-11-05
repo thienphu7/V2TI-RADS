@@ -1,0 +1,107 @@
+// Shared small components: icons, theme toggle, modal dialog.
+import { useEffect, useRef, useState } from "react";
+
+const paths = {
+  mic: "M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0M12 17v4m-3 0h6",
+  pause: "M9 6v12M15 6v12",
+  sun: "M12 4V2m0 20v-2m8-8h2M2 12h2m13.66-5.66 1.41-1.41M4.93 19.07l1.41-1.41m0-11.32L4.93 4.93m14.14 14.14-1.41-1.41M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z",
+  moon: "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z",
+  back: "M15 18l-6-6 6-6",
+  bolt: "M13 2 4 14h7l-1 8 9-12h-7l1-8Z",
+  target: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-5a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0-3a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z",
+  history: "M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5m4-1v5l3 2",
+  close: "M6 6l12 12M18 6 6 18",
+  check: "M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9",
+  quote: "M4 5h16v11H8l-4 4V5Zm4 5h8M8 8h5",
+  list: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
+  send: "M4 12 20 4l-4 16-4-7-8-1Z",
+  copy: "M9 9h10v12H9zM5 15V3h10",
+  tick: "M5 12l5 5L20 7",
+};
+
+export function Icon({ name, size = 18, strokeWidth = 2, className = "" }) {
+  return (
+    <svg className={`icon ${className}`} width={size} height={size} viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={paths[name]} />
+    </svg>
+  );
+}
+
+/** Assistant mark used by the typing widget: a speech bubble with a spark. */
+export function AgentLogo({ size = 26 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M6 6h20a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H14l-6 5v-5H6a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3Z" fill="currentColor" opacity=".95" />
+      <path d="M16 9.5l1.4 3.1 3.1 1.4-3.1 1.4L16 18.5l-1.4-3.1-3.1-1.4 3.1-1.4Z" fill="var(--agent-spark, #ffd166)" />
+      <circle cx="22.5" cy="11.5" r="1.3" fill="var(--agent-spark, #ffd166)" />
+    </svg>
+  );
+}
+
+export function Spinner({ size = 16 }) {
+  return <span className="spinner" style={{ width: size, height: size }} aria-hidden="true" />;
+}
+
+function readTheme() {
+  try {
+    return localStorage.getItem("v2t-theme") || "light";
+  } catch {
+    return "light";
+  }
+}
+
+export function ThemeToggle() {
+  const [theme, setTheme] = useState(readTheme);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem("v2t-theme", theme);
+    } catch {
+      /* private mode: keep the theme for this session only */
+    }
+  }, [theme]);
+  const next = theme === "light" ? "dark" : "light";
+  return (
+    <button className="btn ghost icon-btn" onClick={() => setTheme(next)}
+      title={theme === "light" ? "Chuyển giao diện tối" : "Chuyển giao diện sáng"}
+      aria-label={theme === "light" ? "Chuyển giao diện tối" : "Chuyển giao diện sáng"}>
+      <Icon name={theme === "light" ? "moon" : "sun"} />
+    </button>
+  );
+}
+
+/** Native <dialog>; onClose receives the value of the button that closed it. */
+export function Modal({ title, children, footer, onClose, wide = false }) {
+  const ref = useRef(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    const dlg = ref.current;
+    if (!dlg.open) dlg.showModal();
+    const handle = () => closeRef.current(dlg.returnValue);
+    dlg.addEventListener("close", handle);
+    return () => dlg.removeEventListener("close", handle);
+  }, []);
+  return (
+    <dialog ref={ref} className={wide ? "wide" : ""}>
+      <form method="dialog">
+        <div className="dlg-head">{title}</div>
+        <div className="dlg-body">{children}</div>
+        <div className="dlg-foot">{footer}</div>
+      </form>
+    </dialog>
+  );
+}
+
+export function Drawer({ title, onClose, children }) {
+  return (
+    <aside className="drawer">
+      <div className="drawer-head">
+        <b>{title}</b>
+        <button className="btn ghost icon-btn" onClick={onClose} aria-label="Đóng"><Icon name="close" /></button>
+      </div>
+      <div className="drawer-body">{children}</div>
+    </aside>
+  );
+}
