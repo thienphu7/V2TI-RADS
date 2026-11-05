@@ -1,5 +1,8 @@
 # SLM extraction benchmark
 
+> Lưu ý cần đọc [`HANDOFF.md`](HANDOFF.md) trước: tài liệu đó đủ bối cảnh,
+> input, quy trình và đầu ra mong đợi.
+
 Chọn một SLM chạy local (Ollama) cho bước **transcript → JSON trích xuất** (`TiradsExtraction`,
 `data/schemas/tirads_extraction.schema.json`, bản 1.1). Tính điểm TI-RADS, khuyến nghị và báo cáo do
 rule engine của project làm, nên benchmark chấm đúng việc của LLM: trích xuất.
