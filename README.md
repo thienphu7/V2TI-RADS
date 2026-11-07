@@ -51,6 +51,11 @@ rules read, a physician's choice or the TI-RADS score. It runs on a local Ollama
 ollama pull qwen3:1.7b      # local run (Ollama 0.40.15); Docker: docker compose exec ollama ollama pull qwen3:1.7b
 ```
 
+In Docker the `ollama` service publishes port 11434, so quit an Ollama app running on the
+host (and remove it from start-up). To reuse the host's models instead of downloading them
+again, set `OLLAMA_MODELS_DIR` in `.env` to the host's model folder (its `OLLAMA_MODELS`); the
+`ollama` CLI and the SLM benchmark then talk to the container on localhost:11434.
+
 Set `V2T_LLM_BACKEND=ollama` and `V2T_LLM_MODEL` in `.env` (`off` disables it). The app sends
 exactly the request the SLM benchmark measures (same prompt, few-shot cases, schema and
 options; the version is logged at start-up), so switching to the model the benchmark picks is
