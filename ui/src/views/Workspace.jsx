@@ -1,18 +1,19 @@
-// Dictation workspace: report (left 60%); findings, reminders and transcript (right 40%).
+// Case workspace: dictation bar on top; TI-RADS scoring (sections rail, score strip, findings) on the
+// left; the report as it will print, or the transcript, on the right.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
 import { Dictation } from "../audio/dictation.js";
 import { Icon, ThemeToggle } from "../components/common.jsx";
 import PatientHistory from "../components/PatientHistory.jsx";
-import SplitStack from "../components/SplitStack.jsx";
-import TypeChat from "../workspace/TypeChat.jsx";
-import { printStatus, sameValue, toast } from "../util.js";
+import PidChip from "../components/PidChip.jsx";
+import { age, genderLabel, sameValue, toast, workflowStatus } from "../util.js";
 import DictationControl from "../workspace/DictationControl.jsx";
 import { BlockedDialog, FinalizeDialog, TemplateEditor } from "../workspace/Dialogs.jsx";
 import FindingsPanel, { findingTabs, tabFor } from "../workspace/FindingsPanel.jsx";
 import ReportPanel from "../workspace/ReportPanel.jsx";
-import { RemindersPanel, TranscriptPanel } from "../workspace/SidePanels.jsx";
+import { RemindersPanel, TranscriptPanel, TypeLine } from "../workspace/SidePanels.jsx";
+import "../workspace/workspace.css";
 
 const AUTO_FOLLOW_MS = 15000;
 
@@ -28,14 +29,15 @@ export default function Workspace({ id }) {
   const [loadingFor, setLoadingFor] = useState(0);
   const [tab, setTab] = useState("gland");
   const [dialog, setDialog] = useState(null);
-  const [pane, setPane] = useState("report"); // which pane shows on tablets / phones
+  const [pane, setPane] = useState("assist"); // which pane shows on tablets / phones
+  const [docTab, setDocTab] = useState("report"); // report or transcript in the right column
   const [leftPct, setLeftPct] = useState(() => {
-    try { return Number(localStorage.getItem("v2t-left-pct-2")) || 40; } catch { return 40; }
+    try { return Number(localStorage.getItem("v2t-assist-pct")) || 56; } catch { return 56; }
   });
   const mainRef = useRef(null);
   const saveLeft = (v) => {
     setLeftPct(v);
-    try { localStorage.setItem("v2t-left-pct-2", String(v)); } catch { /* session only */ }
+    try { localStorage.setItem("v2t-assist-pct", String(v)); } catch { /* session only */ }
   };
 
   // drag the divider between the report and the assist panes
@@ -45,7 +47,7 @@ export default function Workspace({ id }) {
     try { el.setPointerCapture(e.pointerId); } catch { /* synthetic or lost pointer */ }
     el.classList.add("dragging");
     const box = mainRef.current.getBoundingClientRect();
-    const pct = (x) => Math.min(72, Math.max(32, ((x - box.left) / box.width) * 100));
+    const pct = (x) => Math.min(70, Math.max(38, ((x - box.left) / box.width) * 100));
     const onMove = (ev) => setLeftPct(pct(ev.clientX));
     const onUp = (ev) => {
       el.removeEventListener("pointermove", onMove);
@@ -59,9 +61,10 @@ export default function Workspace({ id }) {
   const nudgeColumns = (e) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
-    saveLeft(Math.min(72, Math.max(32, leftPct + (e.key === "ArrowLeft" ? -2 : 2))));
+    saveLeft(Math.min(70, Math.max(38, leftPct + (e.key === "ArrowLeft" ? -2 : 2))));
   };
-  const [flash, setFlash] = useState({ paths: [], n: 0 });
+  const keyActions = useRef(null); // shortcuts that need the loaded case; set on every render
+  const [flash, setFlash] = useState({ paths: [], rows: false, n: 0 });
   const root = useRef(null);
   const dictation = useRef(null);
   const reportRef = useRef(null);
@@ -80,7 +83,7 @@ export default function Workspace({ id }) {
         const target = tabFor(changed.find((p) => p.startsWith("nodules.")) || changed[0]);
         if (target) setTab(target);
       }
-      setFlash((f) => ({ paths: changed, n: f.n + 1 }));
+      setFlash((f) => ({ paths: changed, rows: fromVoice, n: f.n + 1 }));
     }
     setReport(next);
   }, []);
@@ -166,18 +169,24 @@ export default function Workspace({ id }) {
   }, []);
 
   useEffect(() => {
+    // F9 microphone; Alt+1…9 open a section (gland, nodules, lymph)
     const onKey = (e) => {
-      if (e.key === "F9") { e.preventDefault(); toggleMic(); }
+      if (e.key === "F9") { e.preventDefault(); toggleMic(); return; }
+      if (!e.altKey || e.ctrlKey || e.metaKey || !keyActions.current) return;
+      const k = e.code;
+      if (/^Digit[1-9]$/.test(k)) { e.preventDefault(); keyActions.current.section(Number(k.slice(5)) - 1); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [toggleMic]);
 
-  // flash changed fields (report spans and findings rows)
+  // flash what changed: report spans always; findings rows only when the change came from the voice,
+  // since a row the physician just clicked already shows the new choice under the pointer
   useLayoutEffect(() => {
     if (!root.current || !flash.paths.length) return;
     for (const p of flash.paths) {
-      root.current.querySelectorAll(`[data-field="${p}"], [data-attr="${p}"]`).forEach((el) => {
+      const sel = flash.rows ? `[data-field="${p}"], [data-attr="${p}"]` : `[data-field="${p}"]`;
+      root.current.querySelectorAll(sel).forEach((el) => {
         el.classList.remove("flash");
         void el.offsetWidth; // restart the animation
         el.classList.add("flash");
@@ -212,6 +221,7 @@ export default function Workspace({ id }) {
       root.current.querySelectorAll(field === "defaults" ? "[data-default]" : ".s-suggested").forEach(flashEl);
       return undefined;
     }
+    setPane("assist");
     const path = field.replace(/\.tirads$/, ".physician_tirads");
     const t = tabFor(path);
     if (t) { setTab(t); lastTabClick.current = Date.now(); }
@@ -285,25 +295,41 @@ export default function Workspace({ id }) {
   }
 
   const tabs = findingTabs(report);
+  keyActions.current = {
+    section: (i) => { if (tabs[i]) { setTab(tabs[i].id); setPane("assist"); lastTabClick.current = Date.now(); } },
+  };
   const currentTab = tabs.some((t) => t.id === tab) ? tab : "gland";
   const template = ref.templates.find((t) => t.id === report.template_id);
-  const status = printStatus(report);
+  const status = workflowStatus(report);
+  const p = report.patient;
+  const openItems = report.checklist.filter((i) => !i.done).length; // same count as the reminders list
+  const lastSeg = report.transcript[report.transcript.length - 1];
+  const caption = partial || lastSeg?.text || "";
 
   return (
-    <div className="ws" ref={root}>
-      <header className="ws-head">
-        <div className="head-left">
-          <button className="btn ghost" onClick={() => navigate("#/cases")} title="Danh sách hồ sơ"><Icon name="back" />Hồ sơ</button>
-          <span className={`badge ${status.cls}`}>{status.label}</span>
+    <div className="ws wsx" ref={root}>
+      <header className="wx-bar">
+        <div className="wx-id">
+          <button className="wx-back" onClick={() => navigate("#/cases")} aria-label="Về danh sách hồ sơ" title="Danh sách hồ sơ">
+            <Icon name="back" size={20} />
+          </button>
+          <div className="wx-who">
+            <PidChip pid={p.pid} />
+            <span className="wx-person">{p.full_name}, {genderLabel(p.gender).toLowerCase()}, {age(p.date_of_birth)} tuổi</span>
+          </div>
+          <span className={`wx-status ${status.cls}`}>{status.label}</span>
         </div>
         <DictationControl dictState={dictState} level={level} engines={engines} readonly={readonly} elapsed={elapsed}
-          error={micError} switching={resumeAfterLoad.current} loadingFor={loadingFor} onToggle={toggleMic} onMode={switchMode} />
-        <div className="head-actions">
+          error={micError} switching={resumeAfterLoad.current} loadingFor={loadingFor} onToggle={toggleMic} onMode={switchMode}
+          caption={caption} live={Boolean(partial)} />
+        <div className="wx-actions">
           <ThemeToggle />
           <button className="btn ghost" onClick={() => setDialog({ kind: "history" })} title="Các lần siêu âm trước của bệnh nhân">
-            <Icon name="history" />Lịch sử khám</button>
-          <button className="btn primary" onClick={() => (readonly ? navigate(`#/cases/${id}/preview`) : startFinalize())}>
-            {readonly ? "Xem bản in" : "Hoàn tất"}</button>
+            <Icon name="history" />Lịch sử</button>
+          <button className="wx-finish" onClick={() => (readonly ? navigate(`#/cases/${id}/preview`) : startFinalize())}>
+            {readonly ? "Xem bản in" : "Hoàn tất"}
+            {!readonly && openItems > 0 && <span className="wx-finish-n" title="Mục còn thiếu hoặc cần xác nhận">{openItems}</span>}
+          </button>
         </div>
       </header>
       {readonly ? (
@@ -311,30 +337,41 @@ export default function Workspace({ id }) {
           <button className="link" onClick={() => act(() => api.reopen(id))}>Mở lại để chỉnh sửa</button></div>
       ) : <div />}
       <div className="pane-switch" role="group" aria-label="Chọn khung hiển thị">
-        <button aria-pressed={pane === "report"} onClick={() => setPane("report")}>Báo cáo</button>
         <button aria-pressed={pane === "assist"} onClick={() => setPane("assist")}>
-          Trích xuất & lời đọc{report.issues.length ? ` (${report.issues.length})` : ""}</button>
+          Chấm TI-RADS{openItems ? ` (${openItems})` : ""}</button>
+        <button aria-pressed={pane === "report"} onClick={() => setPane("report")}>Báo cáo</button>
       </div>
-      <div className={`ws-main show-${pane}`} ref={mainRef} style={{ "--left": `${leftPct}%` }}>
-        <ReportPanel report={report} templates={ref.templates} readonly={readonly} onFieldClick={focusField}
-          onTemplateChange={(tid) => act(() => api.updateReport(id, { template_id: tid }))}
-          onTemplateEdit={() => setDialog({ kind: "template" })}
-          onSaveSection={(key, text) => act(() => api.editSection(id, key, text))}
-          onSign={(k, v) => act(() => api.updateReport(id, { [k]: v }))}>
-          {!readonly && <TypeChat transcript={report.transcript} onSend={(text) => act(() => api.addSegment(id, text))} />}
-        </ReportPanel>
-        <div className="col-splitter" role="separator" aria-orientation="vertical" tabIndex={0}
-          aria-label="Kéo để đổi độ rộng" title="Kéo để đổi độ rộng · bấm đúp để đặt lại"
-          onPointerDown={startColumnDrag} onKeyDown={nudgeColumns} onDoubleClick={() => saveLeft(54)} />
-        <SplitStack className="right" storageKey="v2t-right-panels-2" defaults={[60, 18, 22]}>
+      <div className={`wx-main show-${pane}`} ref={mainRef} style={{ "--left": `${leftPct}%` }}>
+        <section className="wx-assist" aria-label="Chấm TI-RADS">
           <FindingsPanel report={report} defs={ref.defs} templates={ref.templates} tab={currentTab} readonly={readonly} h={h}
-            onTab={(t) => { setTab(t); lastTabClick.current = Date.now(); }} />
-          <RemindersPanel checklist={report.checklist} readonly={readonly} onFocus={focusField}
-            onConfirm={(kind) => act(() => api.confirm(id, kind))} />
-          <TranscriptPanel transcript={report.transcript} partial={partial} readonly={readonly}
-            onEdit={(segId, text) => act(() => api.editSegment(id, segId, text))}
-            onDelete={(segId) => act(() => api.deleteSegment(id, segId))} />
-        </SplitStack>
+            onTab={(t) => { setTab(t); lastTabClick.current = Date.now(); }}
+            reminders={<RemindersPanel checklist={report.checklist} readonly={readonly} onFocus={focusField}
+              onConfirm={(kind) => act(() => api.confirm(id, kind))} />} />
+        </section>
+        <div className="col-splitter" role="separator" aria-orientation="vertical" tabIndex={0}
+          aria-label="Kéo để đổi độ rộng" title="Kéo để đổi độ rộng, bấm đúp để đặt lại"
+          onPointerDown={startColumnDrag} onKeyDown={nudgeColumns} onDoubleClick={() => saveLeft(56)} />
+        <section className="wx-doc" aria-label="Báo cáo">
+          <div className="wx-doc-tabs" role="tablist">
+            <button role="tab" aria-selected={docTab === "report"} onClick={() => setDocTab("report")}>Báo cáo</button>
+            <button role="tab" aria-selected={docTab === "transcript"} onClick={() => setDocTab("transcript")}>
+              Lời đọc <span className="wx-count">{report.transcript.length}</span></button>
+          </div>
+          {docTab === "report" ? (
+            <ReportPanel report={report} templates={ref.templates} readonly={readonly} onFieldClick={focusField}
+              onTemplateChange={(tid) => act(() => api.updateReport(id, { template_id: tid }))}
+              onTemplateEdit={() => setDialog({ kind: "template" })}
+              onSaveSection={(key, text) => act(() => api.editSection(id, key, text))}
+              onSign={(k, v) => act(() => api.updateReport(id, { [k]: v }))} />
+          ) : (
+            <div className="wx-tx">
+              <TranscriptPanel transcript={report.transcript} partial={partial} readonly={readonly}
+                onEdit={(segId, text) => act(() => api.editSegment(id, segId, text))}
+                onDelete={(segId) => act(() => api.deleteSegment(id, segId))} />
+              {!readonly && <TypeLine onSend={(text) => act(() => api.addSegment(id, text))} />}
+            </div>
+          )}
+        </section>
       </div>
       {dialog?.kind === "finalize" && (
         <FinalizeDialog report={report} onClose={async (v) => {

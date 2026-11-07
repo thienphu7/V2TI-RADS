@@ -1,0 +1,228 @@
+/* Case workspace (#/cases/<id>). Read from about a metre away while the probe is in the other hand:
+   the PID, the microphone state with the sentence just heard, and the TI-RADS score strip are the
+   things the eye goes to; everything else stays quiet. Colour carries meaning only:
+   blue = live / suggested by voice, pink = still missing, the TR scale = suspicion level. */
+
+.wsx { --bar-h: 76px; --rail-w: 214px; background: var(--bg); }
+.wsx .lv1, .wsx .lv2 { --lv: var(--tr-ok); --lv-bg: var(--tr-ok-bg); }
+.wsx .lv3 { --lv: var(--tr-3); --lv-bg: var(--tr-3-bg); }
+.wsx .lv4 { --lv: var(--tr-4); --lv-bg: var(--tr-4-bg); }
+.wsx .lv5 { --lv: var(--tr-5); --lv-bg: var(--tr-5-bg); }
+.wsx .lv0 { --lv: var(--muted); --lv-bg: var(--hover); }
+
+/* ---- top bar: who, microphone, finish ---- */
+.wx-bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 640px) minmax(0, 1fr); align-items: center;
+  gap: 16px; min-height: var(--bar-h); padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.wx-id { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.wx-back { flex: none; width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel);
+  color: var(--ink); display: grid; place-items: center; }
+.wx-back:hover { background: var(--hover); }
+.wx-who { display: grid; min-width: 0; }
+.wx-who .cl-pid { font-size: 20px; margin-left: -9px; white-space: nowrap; }
+.wx-person { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wx-status { flex: none; font-size: 13px; font-weight: 600; padding: 3px 10px 3px 8px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 6px; }
+.wx-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.wx-status.draft { background: var(--brand-soft); color: var(--brand); }
+.wx-status.ready { background: var(--pink-soft); color: var(--brand-pink); }
+.wx-status.printed { background: var(--tr-ok-bg); color: var(--tr-ok); }
+.wx-actions { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+.wx-finish { display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 12px; padding: 10px 18px;
+  font: 600 15px/1 var(--font-display); background: var(--ink); color: var(--panel); white-space: nowrap; }
+.wx-finish:hover { filter: brightness(1.15); }
+.wx-finish-n { min-width: 22px; padding: 3px 7px; border-radius: 999px; background: var(--brand-pink); color: #fff;
+  font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* the dictation unit sits centred in the bar; the sentence just heard is its largest text */
+.wsx .dictate { width: 100%; margin: 0; padding: 6px 8px 6px 6px; border-radius: 18px; gap: 12px; background: var(--hover); }
+.wsx .mic-btn { width: 52px; height: 52px; background: var(--brand); }
+.wsx .mic-btn.listening { background: var(--brand-pink); }
+.wsx .mic-btn.listening .mic-ring { border-color: color-mix(in srgb, var(--brand-pink) 40%, transparent); }
+.wsx .dictate-text { flex: 1; min-width: 0; max-width: none; }
+.wsx .dictate-status { font-size: 13px; font-weight: 600; color: var(--muted); }
+.wsx .dictate.has-error .dictate-status { color: var(--err); }
+.dictate-caption { font: 500 16px/1.35 var(--font); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dictate-caption::before { content: "“"; color: var(--faint); }
+.dictate-caption::after { content: "”"; color: var(--faint); }
+.dictate-caption.live { color: var(--brand); }
+.dictate-caption.live::after { content: "▍"; color: var(--brand); animation: caret 1s steps(2) infinite; }
+@keyframes caret { 50% { opacity: 0; } }
+.wsx .mode-switch { flex: none; }
+.wsx .mode { min-width: 0; padding: 5px 12px; }
+.wsx .mode-note { display: none; }
+.wsx .mode.on { background: var(--brand-soft); color: var(--brand); box-shadow: inset 0 0 0 1.5px var(--brand); }
+.wsx .mode.st-unavailable .mode-top, .wsx .mode.st-error .mode-top { text-decoration: line-through; text-decoration-thickness: 1px; }
+
+/* ---- two columns: scoring | document ---- */
+.wx-main { display: grid; grid-template-columns: var(--left, 56%) 9px minmax(0, 1fr); min-height: 0; }
+.wx-assist, .wx-doc { min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.wx-assist { background: var(--panel); }
+
+/* sections rail + findings */
+.fx { flex: 1; min-height: 0; display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); }
+.fx-rail { min-height: 0; overflow: auto; border-right: 1px solid var(--line); background: var(--bg); display: flex; flex-direction: column; }
+.fx-tabs { display: grid; gap: 2px; padding: 10px 8px; }
+.fx-tabs button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 46px; padding: 8px 10px 8px 12px; border: 0;
+  border-radius: 10px; background: none; color: var(--muted); font-weight: 600; font-size: 15px; text-align: left; position: relative; }
+.fx-tabs button:hover { background: var(--hover); color: var(--ink); }
+.fx-tabs button[aria-selected="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 0 var(--line), inset 0 0 0 1px var(--line); }
+.fx-tabs button[aria-selected="true"]::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px;
+  border-radius: 3px; background: var(--brand); }
+.fx-tab-name { flex: 1; min-width: 0; }
+.fx-tr { font: 700 12.5px/1 var(--font-display); padding: 4px 7px; border-radius: 6px; background: var(--lv-bg); color: var(--lv); }
+.fx-need { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--brand-pink); color: #fff;
+  font-size: 12px; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
+.fx-tabs .fx-add { min-height: 40px; color: var(--brand); font-weight: 600; border: 1px dashed color-mix(in srgb, var(--brand) 45%, transparent); }
+.fx-tabs .fx-add:hover { background: var(--brand-soft); color: var(--brand); }
+
+/* shortcut hint on each section, shown on hover / keyboard focus only */
+.fx-key { display: none; font: 600 10.5px/1 var(--font); color: var(--faint); border: 1px solid var(--line); border-radius: 5px; padding: 3px 5px; }
+.fx-tabs button:hover .fx-key, .fx-tabs:focus-within .fx-key { display: inline-block; }
+.fx-tabs button:hover .fx-need, .fx-tabs:focus-within .fx-need { display: none; }
+
+/* reminders, compact, under the rail */
+.fx-rail .p-reminders { border-top: 1px solid var(--line); flex: 1; min-height: 0; }
+.fx-rail .panel-head { background: none; border-left: 0; padding: 12px 14px 4px; font-size: 14px; }
+.fx-rail .panel-head .icon { color: var(--brand-pink); }
+.fx-rail .panel-head .aside { white-space: nowrap; font-size: 12px; }
+.fx-rail .panel-head .icon { flex: none; }
+.fx-rail .reminders { padding: 4px 14px 16px; overflow: visible; }
+.fx-rail .rem { font-size: 13px; line-height: 1.4; padding: 5px 0; }
+.fx-rail .rem.warning i { background: var(--brand-pink); }
+.fx-rail .rem.done { display: none; }
+.fx-rail .rem.info .go { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+.fx-body { min-height: 0; overflow: auto; padding: 16px 22px 40px; scroll-padding: 80px; }
+.fx-title { font: 600 20px/1.3 var(--font-display); margin: 4px 0 6px; color: var(--ink); }
+
+/* the TI-RADS strip: pinned to the top of the findings so the level is in view while choosing features */
+.score { position: sticky; top: -16px; z-index: 3; margin: -16px -22px 14px; padding: 14px 22px 12px;
+  background: var(--panel); border-bottom: 1px solid var(--line); box-shadow: 0 10px 18px -16px rgba(15, 23, 42, .5); }
+.score-row { display: flex; align-items: stretch; gap: 14px; }
+.score-scale { list-style: none; margin: 0; padding: 0; flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px; border-radius: 12px; overflow: hidden; }
+.score-scale li { display: grid; }
+.score-scale button { position: relative; display: grid; align-content: center; justify-items: center; gap: 1px; padding: 7px 4px;
+  border: 0; background: var(--hover); color: var(--faint); font: inherit; cursor: pointer;
+  transition: background-color .2s, color .2s, box-shadow .15s; }
+.score-scale button:hover:not(:disabled) { color: var(--lv); background: var(--lv-bg); }
+.score-scale button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.score-scale button:disabled { cursor: default; }
+.score-scale b { font: 700 15px/1.1 var(--font-display); }
+.score-scale span, .score-scale em { font-size: 11.5px; font-style: normal; white-space: nowrap; }
+/* the level printed on the report */
+.score-scale li.now button { background: var(--lv); color: #fff; }
+.score-scale li.now span, .score-scale li.now em { color: rgba(255, 255, 255, .88); }
+.score-scale li.now b { font-size: 20px; }
+:root[data-theme="dark"] .score-scale li.now button { color: var(--panel); }
+:root[data-theme="dark"] .score-scale li.now span, :root[data-theme="dark"] .score-scale li.now em { color: color-mix(in srgb, var(--panel) 80%, transparent); }
+.score-scale li.now button:hover:not(:disabled) { background: var(--lv); filter: brightness(1.06); }
+.score-scale li.now em { font-weight: 600; }
+/* a provisional score can only go up: the reachable levels are hatched in their own colour */
+.score-scale li.maybe button { color: var(--lv); background: repeating-linear-gradient(135deg, var(--lv-bg) 0 6px, var(--panel) 6px 12px); }
+/* when the physician chose another level, the points-based one stays tinted */
+.score-scale li.calc button { color: var(--lv); background: var(--lv-bg); }
+.score-scale em.calc { color: var(--lv); font-weight: 600; }
+.score-scale em.heard { color: var(--brand); font-weight: 600; }
+.score-scale li.now em.heard { color: #fff; }
+.score-mismatch { margin-top: 8px; font-size: 13px; color: var(--muted); }
+.score-mismatch.error { color: var(--brand-pink); font-weight: 600; }
+.score-total { flex: none; min-width: 82px; display: grid; align-content: center; justify-items: center; padding: 4px 10px;
+  border-radius: 12px; border: 1.5px solid var(--lv); color: var(--lv); }
+.score-total b { font: 700 28px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.score-total span { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.score-cats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.score-cats button { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 4px 10px; font-size: 13.5px;
+  color: var(--muted); display: inline-flex; align-items: baseline; gap: 6px; }
+.score-cats button b { font: 700 15px/1 var(--font-display); color: var(--ink); font-variant-numeric: tabular-nums; }
+.score-cats button:hover { border-color: var(--faint); color: var(--ink); }
+.score-cats button.miss { border: 1.5px dashed var(--brand-pink); background: var(--pink-soft); color: var(--brand-pink); }
+.score-cats button.miss b { color: var(--brand-pink); }
+.score-rec { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-top: 10px; font-size: 13.5px; color: var(--text); }
+.score-rec b { font: 600 15px/1.3 var(--font-display); color: var(--ink); }
+.score-rec .link { margin-left: auto; }
+.score-nonmass .score-rec { margin-top: 0; }
+
+/* findings rows: missing ones are marked where they get fixed */
+.wsx .attr { padding: 14px 0; }
+.wsx .attr.need { border-left: 3px solid var(--brand-pink); padding-left: 14px; margin-left: -17px;
+  background: linear-gradient(90deg, var(--pink-soft), transparent 70%); border-bottom-style: solid; }
+.need-note { font-size: 13px; color: var(--brand-pink); font-weight: 600; min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+.wsx .attr { transition: background-color .25s ease, border-color .25s ease; }
+
+/* option chips: hover only hints, it never hides the current choice; a press gives instant feedback
+   before the server answers; the chosen state keeps its colours under the pointer */
+.wsx .chip { transition: background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease, transform .08s ease; }
+.wsx .chip:not([aria-pressed="true"]):not(.on-unknown):hover:not(:disabled) { background: var(--hover); border-color: var(--faint); }
+.wsx .chip:active:not(:disabled) { transform: scale(.96); }
+.wsx .chip:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.wsx .chip.on-confirmed, .wsx .chip.on-confirmed:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); color: var(--panel); }
+.wsx .chip.on-confirmed:hover:not(:disabled) { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 18%, transparent); }
+.wsx .chip.on-suggested, .wsx .chip.on-suggested:hover:not(:disabled) { border: 1.5px dashed var(--brand); color: var(--brand); background: var(--brand-soft); }
+.wsx .chip.on-suggested:hover:not(:disabled) { border-style: solid; box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent); }
+.wsx .chip.on-unknown, .wsx .chip.on-unknown:hover:not(:disabled) { border-color: var(--warn); color: var(--warn); background: var(--warn-soft); }
+@media (prefers-reduced-motion: reduce) { .wsx .chip, .wsx .attr { transition: none; } .wsx .chip:active:not(:disabled) { transform: none; } }
+.wsx .attr-label .pts { font: 700 14px/1 var(--font-display); color: var(--ink); }
+
+/* ---- document column: report or transcript ---- */
+.wx-doc-tabs { display: flex; gap: 4px; padding: 8px 14px 0; border-bottom: 1px solid var(--line); background: var(--bg); }
+.wx-doc-tabs button { border: 0; background: none; padding: 9px 14px; border-radius: 10px 10px 0 0; font-weight: 600; font-size: 15px;
+  color: var(--muted); display: inline-flex; gap: 8px; align-items: center; margin-bottom: -1px; border: 1px solid transparent; }
+.wx-doc-tabs button[aria-selected="true"] { background: var(--panel); color: var(--ink); border-color: var(--line); border-bottom-color: var(--panel); }
+.wx-count { font-size: 12px; padding: 1px 7px; border-radius: 999px; background: var(--hover); color: var(--muted); font-variant-numeric: tabular-nums; }
+.wx-doc .left { flex: 1; min-height: 0; background: var(--panel); }
+.wx-doc .toolbar { padding: 8px 18px; }
+.wx-doc .report-scroll { padding: 16px 18px 40px; background: var(--bg); }
+.wx-doc .paper { padding: 18px 24px; font-size: 14.5px; }
+.wx-doc .s-suggested { background: var(--brand-soft); border-bottom-color: var(--brand); }
+.wx-doc .s-missing { background: var(--pink-soft); color: var(--brand-pink); }
+.wx-tx { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--panel); }
+.wx-tx .p-transcript { flex: 1; border-bottom: 0; }
+.wx-tx .panel-head { display: none; }
+.wx-tx .transcript { padding: 10px 18px; }
+.wx-tx .seg-line { padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+.wx-tx .seg-line time { color: var(--muted); }
+.type-line { display: flex; gap: 10px; align-items: flex-end; padding: 12px 14px; border-top: 1px solid var(--line); background: var(--bg); }
+.type-line textarea { flex: 1; min-width: 0; resize: none; border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px;
+  background: var(--panel); color: var(--ink); line-height: 1.45; }
+.type-line textarea:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 20%, transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .dictate-caption.live::after { animation: none; }
+}
+
+/* narrower desktops: the bar wraps the microphone onto its own row */
+@media (max-width: 1280px) {
+  .wx-bar { grid-template-columns: minmax(0, 1fr) auto; }
+  .wsx .dictate { grid-column: 1 / -1; grid-row: 2; }
+  .wsx { --rail-w: 188px; }
+}
+/* tablet and phone: one pane at a time */
+@media (max-width: 1024px) {
+  .wx-main { grid-template-columns: 1fr; }
+  .wx-main .col-splitter { display: none; }
+  .wx-main.show-report .wx-assist, .wx-main.show-assist .wx-doc { display: none; }
+  .wsx .dictate { order: 0; flex-basis: auto; }
+}
+@media (max-width: 720px) {
+  .wx-bar { padding: 8px 10px; gap: 8px 10px; }
+  .wx-person, .wx-actions .btn.ghost:not(.icon-btn) { display: none; }
+  .wx-status { display: none; }
+  .wx-who .cl-pid { font-size: 17px; }
+  .wx-finish { padding: 9px 12px; }
+  .wsx .mode-switch { display: none; }
+  .fx { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .fx-rail { border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
+  .fx-tabs { display: flex; overflow-x: auto; padding: 8px; scrollbar-width: none; }
+  .fx-tabs button { width: auto; flex: none; min-height: 40px; }
+  .fx-tabs button[aria-selected="true"]::before { left: 10px; right: 10px; top: auto; bottom: 0; width: auto; height: 3px; }
+  .fx-rail .p-reminders { display: none; }
+  .fx-key { display: none !important; }
+  .fx-body { padding: 12px 14px 30px; }
+  .wsx .attr.need { margin-left: -14px; padding-left: 11px; }
+  .score { position: static; margin: -12px -14px 12px; padding: 12px 14px; }
+  .score-row { flex-direction: column; gap: 8px; }
+  .score-scale span { display: none; }
+  .score-total { grid-auto-flow: column; gap: 6px; align-items: baseline; justify-content: start; min-width: 0; }
+}

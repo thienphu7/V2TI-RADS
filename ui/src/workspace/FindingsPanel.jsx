@@ -1,11 +1,12 @@
-// Right panel, top: extracted findings as choices. One click confirms or corrects a value;
-// the line under each choice explains where the suggestion came from.
-import { useEffect, useState } from "react";
+// Findings workspace: a rail of sections (gland, each nodule, lymph & other) with what still needs
+// attention, the TI-RADS score strip for the selected nodule, and every finding as one-click choices.
+// The line under each choice explains where the suggestion came from.
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "../components/common.jsx";
 import { capitalize, fmtClock, fmtNum } from "../util.js";
 
 const NODULE_ROWS = ["lobe", "segment", "detail", "size", "composition", "predominant", "echogenicity",
-  "shape", "margin", "definition", "echogenic_foci", "physician_tirads", "other_description", "kind"];
+  "shape", "margin", "definition", "echogenic_foci", "other_description", "kind"];
 // A non-mass lesion is read in full (location, size, definition, margin) but never scored.
 const NON_MASS_ROWS = ["kind", "lobe", "segment", "detail", "size", "margin", "definition"];
 const GLAND_ROWS = ["gland.right_lobe", "gland.left_lobe", "gland.echotexture", "gland.vascularity",
@@ -88,7 +89,7 @@ function DraftInput({ value, onCommit, className = "", ...rest }) {
     onBlur={() => v !== value && onCommit(v)} onKeyDown={(e) => e.key === "Enter" && e.target.blur()} {...rest} />;
 }
 
-function AttrRow({ path, def, fs, points, readonly, h }) {
+function AttrRow({ path, def, fs, points, need, readonly, h }) {
   if (!def) return null;
   fs = fs || { value: null, status: "missing", path };
   const cat = def.acr_category;
@@ -137,8 +138,10 @@ function AttrRow({ path, def, fs, points, readonly, h }) {
       onCommit={(t) => h.setValue(path, t.trim() || null)} />;
   }
   return (
-    <div className="attr" data-attr={path}>
+    <div className={`attr ${need ? "need" : ""}`} data-attr={path}>
+      {/* the gap note sits on the label line, so the choices do not move when it clears */}
       <div className="attr-label">{capitalize(def.label)}
+        {need && <span className="need-note" title={need}>{need}</span>}
         {cat && <span className="pts">{points === null || points === undefined ? "—" : `+${points}`}</span>}</div>
       {control}
       <Why fs={fs} def={def} readonly={readonly} onRevert={h.revert} />
@@ -146,21 +149,120 @@ function AttrRow({ path, def, fs, points, readonly, h }) {
   );
 }
 
-export default function FindingsPanel({ report, defs, templates, tab, onTab, readonly, h }) {
+const CATS = [["composition", "Thành phần"], ["echogenicity", "Hồi âm"], ["shape", "Hình dạng"],
+  ["margin", "Bờ"], ["echogenic_foci", "Ổ tăng âm"]];
+const ACTION = { fna: "Chọc hút tế bào (FNA)", follow_up: "Theo dõi định kỳ", none: "Không cần FNA",
+  undetermined: "Chưa đủ dữ liệu để khuyến nghị" };
+const trClass = (tr) => (tr ? `lv${tr.replace(/\D/g, "")}` : "lv0");
+
+/** TI-RADS for one nodule, kept at the top of the findings while they scroll. The filled cell on the
+ *  TR1–TR5 scale is the level that goes into the report: the one computed from the points, or the one
+ *  the physician picked (a click on the scale; a second click removes it). When they differ, the
+ *  points-based level stays marked so both are visible. Then the five category points (a missing
+ *  one jumps to its row) and the management advice. */
+function Scoreboard({ n, defs, readonly, stated, mismatch, onPick, onJump, onRemove }) {
+  const a = n.assessment;
+  const pick = stated?.status === "missing" || stated?.status === "unknown" ? null : stated?.value ?? null;
+  const provisional = a.tr_status !== "complete";
+  const byPhysician = a.level_source === "physician";
+  const computedLevel = byPhysician ? a.computed_level : a.tr_level;
+  const current = defs.tr_levels.findIndex((l) => l.level === a.tr_level);
+  const th = defs.thresholds_mm[a.tr_level] || {};
+  const thText = !a.tr_level ? "" : th.fna_min
+    ? `FNA khi ≥ ${th.fna_min} mm, theo dõi khi ≥ ${th.follow_up_min} mm`
+    : "Không cần FNA ở mức này";
+  const range = (l) => (l.max_points === null ? `≥ ${l.min_points}` : l.min_points === l.max_points
+    ? `${l.min_points}` : `${l.min_points}–${l.max_points}`);
+  return (
+    <div className={`score ${trClass(a.tr_level)}`} title={defs.acr_reference}>
+      <div className="score-row">
+        <ol className="score-scale" data-attr={`nodules.${n.id}.physician_tirads`}
+          aria-label={`Mức in trên báo cáo ${a.tr_level || "chưa có"}${byPhysician ? ", do bác sĩ chọn" : ""}; bấm một mức để chọn TI-RADS`}>
+          {defs.tr_levels.map((l, i) => {
+            const state = i === current ? "now" : provisional && current >= 0 && i > current ? "maybe" : "";
+            const heard = pick === l.level && stated?.status === "suggested";
+            const calc = byPhysician && computedLevel === l.level;
+            let note = <span>{range(l)} điểm</span>;
+            if (i === current && byPhysician) note = <em>Bác sĩ chọn</em>;
+            else if (calc) note = <em className="calc">Theo điểm</em>;
+            else if (heard) note = <em className="heard">BS đã đọc</em>;
+            const title = i === current && byPhysician ? `${l.level} do bác sĩ chọn, bấm lại để trở về mức theo điểm`
+              : `Chọn ${l.level} để in trên báo cáo`;
+            return (
+              <li key={l.level} className={`${trClass(l.level)} ${state} ${calc ? "calc" : ""}`}>
+                <button disabled={readonly} aria-pressed={i === current && byPhysician} onClick={() => onPick(l.level)} title={title}>
+                  <b>{l.level}</b>{note}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        <div className="score-total">
+          <b>{a.points.total ?? "?"}</b>
+          <span>{provisional ? "điểm, tạm tính" : "điểm ACR"}</span>
+        </div>
+      </div>
+      <div className="score-cats">
+        {CATS.map(([k, label]) => {
+          const pts = a.points[k];
+          const miss = pts === null || pts === undefined;
+          return (
+            <button key={k} className={miss ? "miss" : ""} onClick={() => onJump(`nodules.${n.id}.${k}`)}
+              title={miss ? `Chưa có ${label.toLowerCase()}, bấm để chọn` : `${label}: ${pts} điểm`}>
+              {label} <b>{miss ? "?" : pts}</b>
+            </button>
+          );
+        })}
+      </div>
+      {mismatch && <div className={`score-mismatch ${mismatch.severity}`} role="status">{mismatch.message}</div>}
+      <div className="score-rec">
+        <b>{ACTION[a.recommendation.action] || a.recommendation.action}</b>
+        <span>{a.recommendation.rationale}{a.max_dimension_mm ? `, lớn nhất ${fmtNum(a.max_dimension_mm)} mm` : ""}.</span>
+        {thText && <span className="muted">{a.tr_level}: {thText}.</span>}
+        {!readonly && <button className="link danger small" onClick={onRemove}>Xóa nốt</button>}
+      </div>
+    </div>
+  );
+}
+
+export default function FindingsPanel({ report, defs, templates, tab, onTab, readonly, h, reminders }) {
   const tabs = findingTabs(report);
   const f = report.fields;
-  let body;
+  const body = useRef(null);
+
+  // open checklist items, keyed by field and counted per section, so gaps show where they are fixed
+  const need = {};
+  const needPerTab = {};
+  for (const item of report.checklist) {
+    if (item.done || item.severity === "info") continue;
+    need[item.field] = item.message.replace(/^(Nốt|Vùng KTK) \d+: /, "");
+    const t = tabFor(item.field);
+    if (t) needPerTab[t] = (needPerTab[t] || 0) + 1;
+  }
+
+  const jump = (path) => {
+    const el = body.current?.querySelector(`[data-attr="${path}"]`);
+    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+    if (el) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
+  };
+
+  const row = (path, def, extra = {}) => (
+    <AttrRow key={path} path={path} def={def} fs={f[path]} need={need[path]} readonly={readonly} h={h} {...extra} />
+  );
+
+  let content;
   if (tab === "gland") {
-    body = GLAND_ROWS.map((p) => <AttrRow key={p} path={p} def={defs.fields[p]} fs={f[p]} readonly={readonly} h={h} />);
+    content = <><h2 className="fx-title">Nhu mô tuyến giáp</h2>{GLAND_ROWS.map((p) => row(p, defs.fields[p]))}</>;
   } else if (tab === "other") {
     const kind = templates.find((t) => t.id === report.template_id)?.kind;
     const rows = ["lymph.right.status", "lymph.right.description", "lymph.left.status", "lymph.left.description"];
     if (f["lymph.unsided.description"]?.value) rows.push("lymph.unsided.description");
     if (kind === "follow_up" || f.comparison?.value) rows.push("comparison");
     if (kind === "postop" || f["postop.procedure"]?.value || f["postop.bed"]?.value) rows.push("postop.procedure", "postop.remnant", "postop.bed");
-    body = (
+    content = (
       <>
-        {rows.map((p) => <AttrRow key={p} path={p} def={defs.fields[p]} fs={f[p]} readonly={readonly} h={h} />)}
+        <h2 className="fx-title">Hạch cổ và nhận xét khác</h2>
+        {rows.map((p) => row(p, defs.fields[p]))}
         <div className="attr">
           <div className="attr-label">Lời kết luận bác sĩ đọc</div>
           <div>{f.impression?.value ? <q>{f.impression.value}</q> : <span className="muted">Chưa đọc kết luận</span>}</div>
@@ -173,50 +275,55 @@ export default function FindingsPanel({ report, defs, templates, tab, onTab, rea
     const n = report.nodules.find((x) => x.id === nid);
     if (n) {
       const a = n.assessment;
-      const th = defs.thresholds_mm[a.tr_level] || {};
-      const thText = a.tr_level ? (th.fna_min ? `Ngưỡng ACR ${a.tr_level}: FNA ≥ ${th.fna_min} mm, theo dõi ≥ ${th.follow_up_min} mm`
-        : `Ngưỡng ACR ${a.tr_level}: không cần FNA`) : "";
-      const statusText = { complete: "", provisional: " · tạm tính, còn thiếu đặc điểm", insufficient: " · chưa đủ dữ liệu",
-        not_scored: "" }[a.tr_status];
       const comp = f[`nodules.${nid}.composition`]?.value;
       const rows = n.non_mass ? NON_MASS_ROWS : NODULE_ROWS.filter((k) => k !== "predominant" || comp === "mixed_cystic_solid");
-      const title = n.non_mass ? "Vùng không tạo khối · không chấm TI-RADS"
-        : a.tr_level ? `${a.tr_status === "complete" ? "" : "≥ "}${a.tr_level}` : "Chưa tính được TI-RADS";
-      body = (
+      content = (
         <>
-          <div className="nsum" title={`${defs.acr_reference} · ${report.rules_version}`}>
-            <b>{title}</b>
-            {a.points.total !== null && ` · ${a.points.total} điểm`}{statusText}
-            {a.max_dimension_mm && ` · lớn nhất ${fmtNum(a.max_dimension_mm)} mm`}
-            {!n.non_mass && <div>{a.recommendation.rationale}</div>}
-            <div className="muted small">{!n.non_mass && thText}
-              {!readonly && <>{!n.non_mass && " · "}<button className="link danger small" onClick={() => h.removeNodule(nid)}>
-                {n.non_mass ? "Xóa vùng này" : "Xóa nốt này"}</button></>}</div>
-          </div>
+          {n.non_mass ? (
+            <div className="score lv0 score-nonmass">
+              <div className="score-rec"><b>Vùng không tạo khối</b><span>Không chấm TI-RADS cho vùng này.</span>
+                {!readonly && <button className="link danger small" onClick={() => h.removeNodule(nid)}>Xóa vùng này</button>}</div>
+            </div>
+          ) : (
+            <Scoreboard n={n} defs={defs} readonly={readonly} onJump={jump} onRemove={() => h.removeNodule(nid)}
+              stated={f[`nodules.${nid}.physician_tirads`]}
+              mismatch={report.checklist.find((i) => !i.done && i.field === `nodules.${nid}.physician_tirads`)}
+              onPick={(level) => {
+                const path = `nodules.${nid}.physician_tirads`;
+                const fs = f[path] || { value: null, status: "missing", path };
+                // a second click on the level the physician set removes it; on a voice suggestion it confirms
+                if (fs.value === level && fs.status === "confirmed" && fs.overridden) return h.revert(path);
+                return h.choose(path, "choice", level, fs);
+              }} />
+          )}
           {rows.map((k) => {
             const path = `nodules.${nid}.${k}`;
             const def = defs.fields[`nodule.${k}`];
-            return <AttrRow key={path} path={path} def={def} fs={f[path]} readonly={readonly} h={h}
-              points={def?.acr_category ? a.points[def.acr_category] : undefined} />;
+            return row(path, def, { points: def?.acr_category ? a.points[def.acr_category] : undefined });
           })}
         </>
       );
     }
   }
+
   return (
-    <div className="panel p-findings">
-      <div className="panel-head"><Icon name="list" size={17} />Thông tin trích xuất</div>
-      <div className="tabs" role="tablist">
-        {tabs.map((t) => (
-          <button key={t.id} role="tab" aria-selected={t.id === tab} onClick={() => onTab(t.id)}>
-            {t.label}{t.tr && <span className="tr-pill">{t.provisional ? "≥" : ""}{t.tr}</span>}
-          </button>
-        ))}
-        {!readonly && <button onClick={h.addNodule} title="Thêm nốt thủ công">+ Nốt</button>}
-      </div>
-      <div className="findings-body">
-        {body}
-      </div>
+    <div className="fx">
+      <nav className="fx-rail" aria-label="Phần của báo cáo">
+        <div className="fx-tabs" role="tablist">
+          {tabs.map((t, i) => (
+            <button key={t.id} role="tab" aria-selected={t.id === tab} onClick={() => onTab(t.id)}
+              className={t.tr ? trClass(t.tr) : ""} title={i < 9 ? `Alt+${i + 1}` : undefined}>
+              <span className="fx-tab-name">{t.label}</span>
+              {t.tr && <span className="fx-tr">{t.provisional ? "≥" : ""}{t.tr}</span>}
+              {needPerTab[t.id] > 0 && <span className="fx-need" title={`${needPerTab[t.id]} mục cần xem`}>{needPerTab[t.id]}</span>}
+              {i < 9 && <kbd className="fx-key" aria-hidden="true">Alt {i + 1}</kbd>}
+            </button>
+          ))}
+          {!readonly && <button className="fx-add" onClick={h.addNodule}>+ Thêm nốt</button>}
+        </div>
+        {reminders}
+      </nav>
+      <div className="fx-body" ref={body}>{content}</div>
     </div>
   );
 }

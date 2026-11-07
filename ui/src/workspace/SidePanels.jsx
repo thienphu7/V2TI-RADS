@@ -1,4 +1,4 @@
-// Right panel, middle and bottom: completeness reminders, then the live transcript.
+// Workspace side pieces: completeness reminders, the transcript and typed lines.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../components/common.jsx";
 import { fmtClock } from "../util.js";
@@ -65,6 +65,29 @@ function SegmentLine({ seg, readonly, onEdit, onDelete }) {
       )}
       <button className="x" title="Xóa câu" aria-label="Xóa câu" disabled={readonly} onClick={() => onDelete(seg.id)}>✕</button>
     </div>
+  );
+}
+
+/** Type a sentence instead of speaking it; it is added to the dictation and extracted the same way. */
+export function TypeLine({ onSend }) {
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  async function send() {
+    const value = text.trim();
+    if (!value || sending) return;
+    setSending(true);
+    await onSend(value);
+    setSending(false);
+    setText("");
+  }
+  return (
+    <form className="type-line" onSubmit={(e) => { e.preventDefault(); send(); }}>
+      <textarea rows={2} value={text} aria-label="Gõ thêm câu thay cho đọc"
+        placeholder="Gõ thêm câu thay cho đọc, ví dụ: thùy phải có nhân đặc giảm âm, bờ đều"
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} />
+      <button className="btn primary" disabled={!text.trim() || sending}><Icon name="send" size={16} />Thêm</button>
+    </form>
   );
 }
 

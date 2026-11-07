@@ -17,6 +17,9 @@ const paths = {
   send: "M4 12 20 4l-4 16-4-7-8-1Z",
   copy: "M9 9h10v12H9zM5 15V3h10",
   tick: "M5 12l5 5L20 7",
+  lock: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
+  arrow: "M7 17 17 7M8 7h9v9",
+  print: "M7 9V3h10v6M7 18H4v-8h16v8h-3M7 14h10v7H7z",
 };
 
 export function Icon({ name, size = 18, strokeWidth = 2, className = "" }) {
@@ -36,6 +39,16 @@ export function AgentLogo({ size = 26 }) {
       <path d="M16 9.5l1.4 3.1 3.1 1.4-3.1 1.4L16 18.5l-1.4-3.1-3.1-1.4 3.1-1.4Z" fill="var(--agent-spark, #ffd166)" />
       <circle cx="22.5" cy="11.5" r="1.3" fill="var(--agent-spark, #ffd166)" />
     </svg>
+  );
+}
+
+/** The hospital logo (public/assets/logo.svg). The file has wide empty margins, so it is shown
+ *  through a window cropped to the drawing; --logo-h sets the visible height. */
+export function Logo({ className = "" }) {
+  return (
+    <span className={`logo-box ${className}`}>
+      <img src="/assets/logo.svg" alt="Vinmec" />
+    </span>
   );
 }
 
