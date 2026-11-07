@@ -1,0 +1,164 @@
+"""Background SLM extraction: one job at a time, after dictation pauses.
+
+The SLM takes seconds, the rules milliseconds, so the case view never waits for it. Every
+transcript change asks for a run; requests for the same case collapse into one that starts
+``debounce_s`` after the last change. Only one model call runs at a time, because the SLM shares
+the GPU with PhoWhisper. A finished run is handed to ``on_result``, which stores it with the case
+only if the transcript has not changed meanwhile.
+"""
+
+import asyncio
+import contextlib
+import hashlib
+import logging
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from pydantic import ValidationError
+
+from app.core.errors import AppError
+from app.ontology.prompt import ExtractionRequest
+from app.schemas.extraction import TiradsExtraction
+from app.schemas.reports import SlmRecord, SlmState
+from app.services.interfaces import LlmClient
+
+logger = logging.getLogger(__name__)
+
+
+def transcript_hash(lines: Sequence[str]) -> str | None:
+    """Identity of a transcript as the SLM reads it; None when there is nothing to read."""
+    text = transcript_text(lines)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16] if text else None
+
+
+def transcript_text(lines: Sequence[str]) -> str:
+    """Transcript lines as the SLM receives them (one dictated line per text line)."""
+    return "\n".join(line.strip() for line in lines if line.strip())
+
+
+@dataclass
+class _Job:
+    transcript_hash: str
+    text: str
+    due: float
+
+
+class SlmRunner:
+    """Queue of SLM extractions with a single worker on the event loop."""
+
+    def __init__(
+        self,
+        client: LlmClient,
+        request: ExtractionRequest,
+        on_result: Callable[[str, SlmRecord], None],
+        debounce_s: float = 1.5,
+    ) -> None:
+        """Create the runner; the worker starts with the first request."""
+        self.client = client
+        self.request = request
+        self._on_result = on_result
+        self._debounce_s = debounce_s
+        self._pending: dict[str, _Job] = {}
+        self._running: tuple[str, str] | None = None
+        self._wake: asyncio.Event | None = None
+        self._worker: asyncio.Task[None] | None = None
+
+    @property
+    def model(self) -> str:
+        """Model name sent to the server."""
+        return self.client.model
+
+    def state_of(self, report_id: str, digest: str) -> SlmState | None:
+        """QUEUED or RUNNING when a run for this transcript is under way, else None."""
+        if self._running == (report_id, digest):
+            return SlmState.RUNNING
+        job = self._pending.get(report_id)
+        return SlmState.QUEUED if job and job.transcript_hash == digest else None
+
+    def submit(self, report_id: str, digest: str, text: str) -> None:
+        """Ask for a run of this transcript (replaces an older pending one for the case)."""
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:  # called outside the event loop (e.g. a plain unit test)
+            logger.debug("no event loop; SLM run for %s skipped", report_id)
+            return
+        self._pending[report_id] = _Job(digest, text, time.monotonic() + self._debounce_s)
+        if self._worker is None or self._worker.done():
+            self._wake = asyncio.Event()
+            self._worker = loop.create_task(self._work(), name="slm-worker")
+        assert self._wake is not None
+        self._wake.set()
+
+    async def _work(self) -> None:
+        assert self._wake is not None
+        wake = self._wake
+        while True:
+            if not self._pending:
+                wake.clear()
+                await wake.wait()
+                continue
+            report_id, job = min(self._pending.items(), key=lambda kv: kv[1].due)
+            delay = job.due - time.monotonic()
+            if delay > 0:
+                wake.clear()
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(wake.wait(), delay)
+                continue
+            del self._pending[report_id]
+            self._running = (report_id, job.transcript_hash)
+            try:
+                record = await self.run(job.transcript_hash, job.text)
+            finally:
+                self._running = None
+            try:
+                self._on_result(report_id, record)
+            except Exception:
+                logger.exception("storing the SLM result of %s failed", report_id)
+
+    async def run(self, digest: str, text: str) -> SlmRecord:
+        """One extraction; failures become a record with an error code, never an exception."""
+        started = time.monotonic()
+        extraction: TiradsExtraction | None = None
+        code: str | None = None
+        message: str | None = None
+        messages = self.request.messages(text)
+        for attempt in (1, 2):  # retry once when the answer does not fit the contract
+            try:
+                raw = await self.client.complete_json(
+                    messages, self.request.schema, self.request.options
+                )
+                extraction = TiradsExtraction.model_validate_json(raw)
+                code = message = None
+                break
+            except ValidationError as err:
+                code, message = "LLM_INVALID_OUTPUT", str(err)[:500]
+                logger.warning("SLM answer invalid (attempt %d): %s", attempt, message)
+            except AppError as err:
+                code, message = err.code, err.message
+                break
+            except Exception as err:  # never let the worker die on an unexpected failure
+                logger.exception("SLM run failed")
+                code, message = "LLM_ERROR", f"{type(err).__name__}: {err}"[:500]
+                break
+        duration = round(time.monotonic() - started, 2)
+        logger.info("SLM %s %s in %.1fs", self.model, code or "ok", duration)
+        return SlmRecord(
+            transcript_hash=digest,
+            model=self.model,
+            request_version=self.request.version,
+            extraction=extraction,
+            error_code=code,
+            error_message=message,
+            finished_at=datetime.now(UTC),
+            duration_s=duration,
+        )
+
+    async def aclose(self) -> None:
+        """Stop the worker and close the client."""
+        if self._worker is not None:
+            self._worker.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._worker
+        await self.client.aclose()

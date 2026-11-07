@@ -3,10 +3,15 @@
 The template (prompts/extraction/<version>/system.template.md) holds the instructions that are
 not vocabulary; every "phrase -> value" line and every allowed inference comes from the
 ontology, so the prompt names exactly the values the schema accepts and the normalizer reads.
-The app and the SLM benchmark both call ``system_prompt``.
+The app and the SLM benchmark both call ``system_prompt``; ``extraction_request`` bundles the
+prompt with the few-shot turns, schema and decoding options exactly as the benchmark sends them.
 """
 
+import hashlib
+import json
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from app.ontology.model import FieldKind, Ontology
 
@@ -57,3 +62,79 @@ def system_prompt(onto: Ontology, version: str = "v2", evidence: bool = True) ->
     if "{{" in out:
         raise ValueError(f"unfilled placeholder in prompt template {version}")
     return out.strip() + "\n"
+
+
+# Decoding options of the SLM benchmark (eval/llm/prompt.py). The app sends the same ones so that
+# a model's benchmark score holds in the app; changing them changes the request version.
+LLM_OPTIONS: dict[str, int | float] = {
+    "temperature": 0,
+    "seed": 0,
+    "num_ctx": 8192,
+    "num_predict": 3072,
+}
+USER_PREFIX = "Lời bác sĩ:\n"
+
+
+@dataclass(frozen=True)
+class ExtractionRequest:
+    """Everything an SLM receives besides the transcript, and the version that identifies it."""
+
+    system: str
+    few_shot: tuple[dict[str, str], ...]
+    schema: dict[str, Any]
+    options: dict[str, int | float]
+    version: str
+
+    def messages(self, transcript: str) -> list[dict[str, str]]:
+        """Chat messages for one transcript (lines joined by newlines)."""
+        return [
+            {"role": "system", "content": self.system},
+            *self.few_shot,
+            {"role": "user", "content": USER_PREFIX + transcript},
+        ]
+
+
+def few_shot_turns(examples: list[dict[str, Any]]) -> tuple[dict[str, str], ...]:
+    """Few-shot examples ({input, gold}) as user/assistant turns."""
+    turns: list[dict[str, str]] = []
+    for ex in examples:
+        turns.append({"role": "user", "content": USER_PREFIX + ex["input"]})
+        turns.append({"role": "assistant", "content": json.dumps(ex["gold"], ensure_ascii=False)})
+    return tuple(turns)
+
+
+def request_version(
+    onto: Ontology,
+    system: str,
+    schema: dict[str, Any],
+    few_shot: tuple[dict[str, str], ...],
+    options: dict[str, int | float],
+) -> str:
+    """Version of an SLM request; the benchmark's PROMPT_VERSION uses the same formula."""
+    digest = hashlib.sha256(
+        json.dumps(
+            {"system": system, "schema": schema, "few_shot": list(few_shot), "options": options},
+            sort_keys=True,
+            ensure_ascii=False,
+        ).encode("utf-8")
+    ).hexdigest()[:8]
+    return f"onto{onto.ontology_version}-{digest}"
+
+
+def extraction_request(onto: Ontology, version: str = "v2") -> ExtractionRequest:
+    """The app's SLM request: the benchmark prompt (null evidence), few-shot cases and schema."""
+    from app.ontology.artifacts import extraction_schema  # avoid an import cycle at load time
+
+    path = PROMPTS_DIR / version / "few_shots.jsonl"
+    examples = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
+    system = system_prompt(onto, version, evidence=False)
+    schema = extraction_schema(onto)
+    few = few_shot_turns(examples)
+    options = dict(LLM_OPTIONS)
+    return ExtractionRequest(
+        system=system,
+        few_shot=few,
+        schema=schema,
+        options=options,
+        version=request_version(onto, system, schema, few, options),
+    )

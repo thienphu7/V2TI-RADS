@@ -51,7 +51,7 @@ def client(store, fake_engine) -> Iterator[TestClient]:
         ],
         EngineMode.FAST,
     )
-    settings = Settings(seed_demo=False, asr_preload=True, ui_dir="__none__")
+    settings = Settings(seed_demo=False, asr_preload=True, ui_dir="__none__", llm_backend="off")
     app = create_app(settings=settings, store=store, engines=engines)
     with TestClient(app) as c:
         yield c

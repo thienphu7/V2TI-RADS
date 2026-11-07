@@ -7,6 +7,8 @@ services:
       # container paths; the host folders are set in .env (ZIPFORMER_HOST_DIR, PHOWHISPER_HOST_DIR)
       V2T_ASR_ZIPFORMER_DIR: /models/zipformer
       V2T_ASR_PHOWHISPER_DIR: /models/phowhisper
+      # the SLM server is the ollama service below, reached over the compose network
+      V2T_LLM_BASE_URL: http://ollama:11434
     volumes:
       - ${ZIPFORMER_HOST_DIR:-./models/zipformer}:/models/zipformer:ro
       - ${PHOWHISPER_HOST_DIR:-./models/phowhisper}:/models/phowhisper:ro
@@ -17,10 +19,16 @@ services:
         reservations:
           devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
   ollama:
-    profiles: ["llm"]  # started only with: docker compose --profile llm up
-    image: ollama/ollama:latest
-    ports: ["11434:11434"]
+    # SLM server for findings extraction. Pinned: the benchmark and deployment must run the same
+    # Ollama version. Pull the model once: docker compose exec ollama ollama pull qwen3:1.7b
+    image: ollama/ollama:0.40.15
+    restart: unless-stopped
+    ports: ["127.0.0.1:11434:11434"]
     volumes: [ollama:/root/.ollama]
+    deploy:
+      resources:
+        reservations:
+          devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
 volumes:
   appdata:
   ollama:
