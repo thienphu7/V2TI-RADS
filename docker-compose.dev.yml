@@ -1,0 +1,23 @@
+# Development override: `make dev` (docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d)
+# Runs the built image with the checkout mounted, so code edits need no rebuild.
+services:
+  api:
+    volumes:
+      - ./backend:/srv/backend:ro
+      - ./data:/srv/data:ro
+      - ./ui/dist:/srv/ui/dist:ro  # refresh with `make ui-build`
+      - appdata:/srv/data/local  # cases stay in the volume, over the read-only data mount
+    environment:
+      # file events from a Windows drive do not reach the container, so poll for changes
+      WATCHFILES_FORCE_POLLING: "true"
+    command:
+      - /srv/.venv/bin/uvicorn
+      - app.main:app
+      - --app-dir=backend
+      - --host=0.0.0.0
+      - --port=8000
+      - --reload
+      - --reload-dir=backend/app
+      - --reload-dir=data
+      - --reload-include=*.yaml
+      - --reload-include=*.json

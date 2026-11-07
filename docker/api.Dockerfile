@@ -14,8 +14,10 @@ COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /bin/uv
 WORKDIR /srv
 ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_PYTHON_DOWNLOADS=never
 COPY pyproject.toml uv.lock .python-version ./
-# dependencies first so code changes do not re-download the CUDA wheels
-RUN uv sync --frozen --no-dev --extra asr --no-install-project
+# dependencies first so code changes skip this layer; the uv cache lives in BuildKit, not in the
+# image, so a rebuild of this layer (new lock, new base image) reuses the downloaded CUDA wheels
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --extra asr --no-install-project
 COPY backend ./backend
 COPY data ./data
 COPY --from=ui /ui/dist ./ui/dist

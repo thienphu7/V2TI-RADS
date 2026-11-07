@@ -20,6 +20,11 @@ Open http://localhost:8000 (or your `V2T_PORT`) in Chrome or Edge. The first bui
 the CUDA libraries (~2 GB); later starts take seconds. Requires Docker Desktop with WSL2 and an
 NVIDIA driver on Windows. `make down` stops it; cases persist in the `appdata` volume.
 
+While editing code, use `make dev` instead of `make up`. It runs the same image with `backend/`,
+`data/` and `ui/dist` mounted from the checkout: Python and data edits restart the server
+within seconds (the ASR models reload too), UI edits show after `make ui-build` and a browser
+refresh. Rebuild only when dependencies change. `make up` switches back to the baked image.
+
 ### Local
 
 ```bash

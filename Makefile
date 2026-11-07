@@ -1,4 +1,4 @@
-.PHONY: setup run ui-build ui-dev up down check fmt test reset-demo ontology bench-check bench bench-score
+.PHONY: setup run ui-build ui-dev up dev down check fmt test reset-demo ontology bench-check bench bench-score
 
 # `uv run` syncs the venv to exactly what it is asked for; without --all-extras it would
 # uninstall the ASR libraries and the next run would reinstall ~2 GB of CUDA wheels.
@@ -26,7 +26,10 @@ reset-demo:
 up:
 	docker compose up -d --build
 
-down:
+dev:  # Docker with backend/ and ui/dist mounted: Python edits reload, UI edits need `make ui-build`
+	docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+
+down:  # stops either `make up` or `make dev`
 	docker compose down
 
 fmt:
