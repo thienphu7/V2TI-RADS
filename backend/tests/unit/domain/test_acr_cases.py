@@ -1,7 +1,6 @@
 """Scoring cases from the physician-reviewed handoff (TC01-TC18), with ACR TI-RADS 2017 as the
-reference wherever the handoff differed from it: mixed cystic-solid scores 1 point, TR5 uses the
-10 mm FNA / 5 mm follow-up thresholds, and a capsule or isthmus relation does not change the
-recommendation.
+reference wherever the handoff differed from it: mixed cystic-solid scores 1 point. Management
+follows the department rules in the ontology (fna_always): every TR5 gets FNA whatever the size.
 """
 
 import pytest
@@ -20,7 +19,7 @@ MIXED_CYSTIC = ("mixed_cystic_solid", "cystic")
 # id, (composition, predominant), echogenicity, shape, margin, foci, max_mm, points, level, action
 CASES = [
     ("TC01", ("solid", None), "hypoechoic", "wider_than_tall", "irregular",
-     ("macrocalcifications",), 4.2, 7, "TR5", NONE),
+     ("macrocalcifications",), 4.2, 7, "TR5", FNA),
     ("TC02", ("solid", None), "hypoechoic", "wider_than_tall", "smooth", ("none",), 4.2, 4,
      "TR4", NONE),
     ("TC03", ("solid", None), "isoechoic", "wider_than_tall", "smooth", ("none",), 6, 3, "TR3",
@@ -28,9 +27,9 @@ CASES = [
     ("TC04", MIXED_SOLID, "isoechoic", "wider_than_tall", "smooth", ("none",), 5.1, 2, "TR2",
      NONE),
     ("TC05", ("solid", None), "hypoechoic", "taller_than_wide", "irregular",
-     ("punctate_echogenic_foci",), 4.1, 12, "TR5", NONE),
+     ("punctate_echogenic_foci",), 4.1, 12, "TR5", FNA),
     ("TC06", ("solid", None), "hypoechoic", "taller_than_wide", "irregular", ("none",), 2.5, 9,
-     "TR5", NONE),
+     "TR5", FNA),
     ("TC07", ("cystic", None), None, None, None, None, 2, 0, "TR1", NONE),
     ("TC08", MIXED_SOLID, "isoechoic", "wider_than_tall", "smooth", ("none",), 18.3, 2, "TR2",
      NONE),
@@ -46,7 +45,7 @@ CASES = [
     ("TC14", ("solid", None), "hypoechoic", "wider_than_tall", "smooth", ("none",), 15, 4, "TR4",
      FNA),
     ("TC15", ("solid", None), "hypoechoic", "wider_than_tall", "lobulated",
-     ("punctate_echogenic_foci",), 8, 9, "TR5", FOLLOW),
+     ("punctate_echogenic_foci",), 8, 9, "TR5", FNA),
     ("TC16", ("solid", None), "hypoechoic", "wider_than_tall", "smooth",
      ("macrocalcifications", "peripheral_calcifications"), 12, 7, "TR5", FNA),
     ("TC17", ("solid", None), "hypoechoic", "wider_than_tall", "smooth", ("none",), 6, 4, "TR4",

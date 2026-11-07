@@ -257,6 +257,10 @@ def rules_document(onto: Ontology) -> JsonDict:
         "_tr_levels_note": sc.tr_levels_note,
         "recommendations_mm": {k: v.model_dump() for k, v in sc.recommendations_mm.items()},
         "follow_up_schedule": dict(sc.follow_up_schedule),
+        "fna_always": {
+            "_note": sc.fna_always.note,
+            "rules": [r.model_dump(mode="json") for r in sc.fna_always.rules],
+        },
         "constraints": [
             c.model_dump(mode="json", by_alias=True, exclude_none=True) for c in onto.constraints
         ],

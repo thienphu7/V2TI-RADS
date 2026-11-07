@@ -112,6 +112,22 @@ class Thresholds(_Frozen):
     follow_up_min: float | None
 
 
+class FnaAlwaysRule(_Frozen):
+    """A TR level (optionally only at some locations) that always gets FNA, whatever the size."""
+
+    id: str
+    level: str
+    locations: tuple[str, ...] = ()  # empty = any location
+    reason: str
+
+
+class FnaAlways(_Frozen):
+    """Department rules stricter than the ACR size thresholds."""
+
+    note: str = ""
+    rules: tuple[FnaAlwaysRule, ...] = ()
+
+
 class Scoring(_Frozen):
     """ACR point rules that are not properties of a single value."""
 
@@ -123,6 +139,7 @@ class Scoring(_Frozen):
     tr_levels_note: str = ""
     recommendations_mm: dict[str, Thresholds]
     follow_up_schedule: dict[str, str] = Field(default_factory=dict)
+    fna_always: FnaAlways = FnaAlways()
 
 
 class NotIn(_Frozen):

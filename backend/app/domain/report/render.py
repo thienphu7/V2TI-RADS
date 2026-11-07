@@ -703,8 +703,13 @@ class _Builder:
                 continue
             lobe = self.value(f"nodules.{nid}.lobe")
             where = f" {_LOBE_TEXT[lobe]}" if isinstance(lobe, str) else ""
-            size = format_number(a.max_dimension_mm or 0)
-            item = f"nốt{where} ({a.tr_level}, {size} mm)"
+            # department FNA rules apply whatever the size, which may not be dictated yet
+            size = (
+                f", {format_number(a.max_dimension_mm)} mm"
+                if a.max_dimension_mm is not None
+                else ""
+            )
+            item = f"nốt{where} ({a.tr_level}{size})"
             target = fna
             if a.recommendation.action is RecommendationAction.FOLLOW_UP:
                 target = follow

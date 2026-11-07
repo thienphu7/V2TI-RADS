@@ -33,7 +33,7 @@ from app.domain.report.render import (
     render_report,
 )
 from app.domain.tirads.rules import TiradsRules, rules_from_ontology
-from app.domain.tirads.scoring import NoduleFeatures, assess, not_scored
+from app.domain.tirads.scoring import NoduleFeatures, assess, location_tags, not_scored
 from app.domain.tirads.validation import (
     ReportFacts,
     check_nodule,
@@ -110,6 +110,7 @@ def _features(fields: dict[str, FieldState], nid: int) -> NoduleFeatures:
         echogenic_foci=tuple(foci) if isinstance(foci, list) and foci else None,
         dimensions_mm=tuple(dims_list(v("size"))),
         predominant=_str(v("predominant")),
+        locations=location_tags(_str(v("lobe")), _str(v("detail"))),
     )
 
 

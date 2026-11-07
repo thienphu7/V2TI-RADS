@@ -24,6 +24,17 @@ class SizeThresholds(BaseModel):
     follow_up_min: float | None
 
 
+class FnaAlwaysRule(BaseModel):
+    """FNA whatever the size for this level (at these locations; empty = anywhere)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    id: str
+    level: str
+    locations: list[str] = Field(default_factory=list)
+    reason: str
+
+
 class ExemptCompositions(BaseModel):
     """Compositions scored 0 without adding other categories (cystic, spongiform)."""
 
@@ -61,6 +72,7 @@ class TiradsRules(BaseModel):
     tr_levels: list[LevelRange]
     recommendations_mm: dict[str, SizeThresholds]
     follow_up_schedule: dict[str, str] = Field(default_factory=dict)
+    fna_always: list[FnaAlwaysRule] = Field(default_factory=list)
 
     def level_for(self, total: int) -> str | None:
         """TR level for a points total."""
@@ -95,4 +107,8 @@ def rules_from_ontology(onto: Ontology) -> TiradsRules:
             for k, v in sc.recommendations_mm.items()
         },
         follow_up_schedule=dict(sc.follow_up_schedule),
+        fna_always=[
+            FnaAlwaysRule(id=r.id, level=r.level, locations=list(r.locations), reason=r.reason)
+            for r in sc.fna_always.rules
+        ],
     )

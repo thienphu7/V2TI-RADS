@@ -33,6 +33,17 @@ class NoduleFeatures:
     echogenic_foci: tuple[str, ...] | None = None
     dimensions_mm: tuple[float, ...] = ()
     predominant: str | None = None  # solid / cystic part of a mixed nodule
+    locations: frozenset[str] = frozenset()  # "isthmus", "subcapsular"
+
+
+def location_tags(lobe: str | None, detail: str | None) -> frozenset[str]:
+    """Locations the FNA rules look at: at the isthmus, against the capsule ("sát bao")."""
+    tags = set()
+    if lobe == "isthmus":
+        tags.add("isthmus")
+    if detail and "bao" in detail.lower():
+        tags.add("subcapsular")
+    return frozenset(tags)
 
 
 def max_dimension(dimensions_mm: tuple[float, ...]) -> float | None:
@@ -103,7 +114,9 @@ def assess(nodule_id: int, features: NoduleFeatures, rules: TiradsRules) -> Nodu
             tr_level=level,
             tr_status=TrStatus.COMPLETE,
             missing_features=[] if size else ["size"],
-            recommendation=_recommend(level, TrStatus.COMPLETE, size, [], rules),
+            recommendation=_recommend(
+                level, TrStatus.COMPLETE, size, [], rules, features.locations
+            ),
         )
     per_cat = _category_points(features, rules)
     missing = [c for c in CATEGORIES if per_cat[c] is None]
@@ -123,7 +136,7 @@ def assess(nodule_id: int, features: NoduleFeatures, rules: TiradsRules) -> Nodu
         tr_status=status,
         missing_features=([] if size else ["size"]) + missing,
         defaulted_features=defaulted,
-        recommendation=_recommend(level, status, size, missing, rules),
+        recommendation=_recommend(level, status, size, missing, rules, features.locations),
     )
 
 
@@ -133,12 +146,21 @@ def _recommend(
     size: float | None,
     missing: list[str],
     rules: TiradsRules,
+    locations: frozenset[str] = frozenset(),
 ) -> Recommendation:
     if level is None:
         return Recommendation(
             action=RecommendationAction.UNDETERMINED,
             rationale=RECOMMENDATION_TEXT["undetermined_tr"],
         )
+    # department rules: FNA whatever the size (a provisional level is a lower bound, so a match
+    # stays true when the missing features are described)
+    for rule in rules.fna_always:
+        if rule.level == level and (not rule.locations or locations & set(rule.locations)):
+            return Recommendation(
+                action=RecommendationAction.FNA,
+                rationale=RECOMMENDATION_TEXT["fna_always"].format(reason=rule.reason),
+            )
     limits = rules.recommendations_mm[level]
     fna_min, follow_min = limits.fna_min, limits.follow_up_min
     provisional = status is TrStatus.PROVISIONAL
