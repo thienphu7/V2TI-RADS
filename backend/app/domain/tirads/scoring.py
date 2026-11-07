@@ -1,7 +1,8 @@
 """ACR TI-RADS points, level and management recommendation for one nodule.
 
 Points are derived only from the effective features (physician-confirmed or suggested from
-dictation); a TI-RADS level stated by the physician is compared, never used.
+dictation). A TI-RADS level the physician has confirmed reading becomes the reported level
+(``with_physician_level``); the points-based level is kept alongside for comparison.
 """
 
 from dataclasses import dataclass, replace
@@ -124,6 +125,22 @@ def assess(nodule_id: int, features: NoduleFeatures, rules: TiradsRules) -> Nodu
         missing_features=([] if size else ["size"]) + missing,
         defaulted_features=defaulted,
         recommendation=_recommend(level, status, size, missing, rules),
+    )
+
+
+def with_physician_level(a: NoduleAssessment, level: str, rules: TiradsRules) -> NoduleAssessment:
+    """Report the level the physician confirmed reading; points stay as computed.
+
+    The recommendation follows the reported level with the measured size.
+    """
+    return a.model_copy(
+        update={
+            "tr_level": level,
+            "tr_status": TrStatus.COMPLETE,
+            "level_source": "physician",
+            "computed_level": a.tr_level,
+            "recommendation": _recommend(level, TrStatus.COMPLETE, a.max_dimension_mm, [], rules),
+        }
     )
 
 

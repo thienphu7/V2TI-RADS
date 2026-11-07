@@ -48,6 +48,45 @@ def test_stated_tr_differing_from_complete_score_is_an_error(rules) -> None:
     assert mismatch and mismatch[0].severity is Severity.ERROR
 
 
+_COMPLETE_TR4 = (
+    "thùy phải có nhân đặc giảm âm bờ đều trục song song không vôi hóa kích thước 12 nhân 10 nhân 9"
+)
+
+
+def _physician_reads(level: str) -> dict[str, Override]:
+    return {"nodules.1.physician_tirads": Override(value=level, at="2026-11-04T08:00:00")}
+
+
+def test_confirmed_physician_level_is_reported(rules) -> None:
+    fields, ids, a, doc = build([_COMPLETE_TR4], rules, _physician_reads("TR5"))
+    n = a[ids[0]]
+    assert (n.tr_level, n.level_source, n.computed_level) == ("TR5", "physician", "TR4")
+    assert n.points.total == 4  # points are untouched
+    assert "ACR-TIRADS 5" in section_text(doc, "description")
+    # the recommendation follows the reported level: 12 mm is past the TR5 FNA threshold
+    assert n.recommendation.action.value == "fna"
+    issues = check_nodule(ids[0], 1, fields, n)
+    assert not any(i.severity is Severity.ERROR for i in issues if "TR_" in i.code)
+    note = next(i for i in issues if i.code == "TR_PHYSICIAN_LEVEL")
+    assert note.severity is Severity.WARNING and "TR4, 4 điểm" in note.message
+
+
+def test_confirmed_physician_level_completes_a_provisional_score(rules) -> None:
+    _, ids, a, _ = build(["thùy phải có nhân giảm âm bờ không đều"], rules, _physician_reads("TR4"))
+    n = a[ids[0]]
+    assert n.tr_status.value == "complete" and n.tr_level == "TR4" and n.level_source == "physician"
+
+
+def test_physician_level_equal_to_points_keeps_the_points_source(rules) -> None:
+    _, ids, a, _ = build([_COMPLETE_TR4], rules, _physician_reads("TR4"))
+    assert a[ids[0]].level_source == "points" and a[ids[0]].tr_level == "TR4"
+
+
+def test_dictated_level_alone_does_not_replace_the_points(rules) -> None:
+    _, ids, a, _ = build([_COMPLETE_TR4 + " tirads 5"], rules)
+    assert a[ids[0]].tr_level == "TR4" and a[ids[0]].level_source == "points"
+
+
 def test_stated_tr_with_missing_features_is_only_a_warning(rules) -> None:
     fields, ids, a, _ = build(["thùy phải có nhân giảm âm bờ không đều tirads 5"], rules)
     codes = {i.code: i.severity for i in check_nodule(ids[0], 1, fields, a[ids[0]])}

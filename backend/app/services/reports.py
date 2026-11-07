@@ -33,7 +33,7 @@ from app.domain.report.render import (
     render_report,
 )
 from app.domain.tirads.rules import TiradsRules, rules_from_ontology
-from app.domain.tirads.scoring import NoduleFeatures, assess, not_scored
+from app.domain.tirads.scoring import NoduleFeatures, assess, not_scored, with_physician_level
 from app.domain.tirads.validation import (
     ReportFacts,
     check_nodule,
@@ -122,7 +122,19 @@ def is_non_mass(fields: dict[str, FieldState], nid: int) -> bool:
 def _assess(fields: dict[str, FieldState], nid: int, rules: TiradsRules) -> NoduleAssessment:
     if is_non_mass(fields, nid):
         return not_scored(nid, tuple(dims_list(fields[f"nodules.{nid}.size"].value)))
-    return assess(nid, _features(fields, nid), rules)
+    a = assess(nid, _features(fields, nid), rules)
+    # a level the physician confirmed reading is the reported one; a level only heard in the
+    # dictation stays a suggestion that is compared with the points
+    stated = fields.get(f"nodules.{nid}.physician_tirads")
+    if (
+        stated is not None
+        and stated.status is FieldStatus.CONFIRMED
+        and isinstance(stated.value, str)
+        and stated.value in rules.recommendations_mm
+        and not (stated.value == a.tr_level and a.tr_status is TrStatus.COMPLETE)
+    ):
+        return with_physician_level(a, stated.value, rules)
+    return a
 
 
 def _str(value: FieldValue) -> str | None:

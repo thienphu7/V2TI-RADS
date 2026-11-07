@@ -103,6 +103,27 @@
           },
           "title": "Issues",
           "type": "array"
+        },
+        "level_source": {
+          "default": "points",
+          "enum": [
+            "points",
+            "physician"
+          ],
+          "title": "Level Source",
+          "type": "string"
+        },
+        "computed_level": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Computed Level"
         }
       },
       "required": [
