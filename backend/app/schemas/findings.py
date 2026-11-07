@@ -6,6 +6,7 @@ set (overrides), and the effective value that drives scoring and the report.
 """
 
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -33,6 +34,8 @@ class Evidence(BaseModel):
     rule_label: str
     fuzzy: bool = False
     at: str | None = None
+    # rules = lexicon pattern; slm = filled by the SLM where the rules found nothing
+    source: Literal["rules", "slm"] = "rules"
 
 
 class Suggestion(BaseModel):

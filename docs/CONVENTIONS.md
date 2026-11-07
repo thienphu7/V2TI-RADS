@@ -43,7 +43,7 @@ voice2tirads/
 │  │  ├─ domain/tirads/         # scoring, rules, validation (pure Python, no I/O)
 │  │  ├─ adapters/
 │  │  │  ├─ asr/                # phowhisper.py, whisper.py, fake.py
-│  │  │  └─ llm/                # ollama.py, vllm.py, fake.py
+│  │  │  └─ llm/                # ollama.py, fake.py
 │  │  ├─ ontology/              # loads data/ontology/tirads.yaml, generates schemas and prompts
 │  │  ├─ prompts/               # extraction/v2/system.template.md (+ generated system.md)
 │  │  └─ messages/vi.py         # all physician-facing text
@@ -270,7 +270,7 @@ CI MUST be green to merge, and it runs without a GPU: ASR and LLM are replaced b
 
 **Environment**
 
-- `make setup`, `make run` (API + built UI), `make ui-dev` (Vite dev server with hot reload, proxied to the API), `make ui-build`, `make up` (Docker Compose: api with the UI and local ASR; ollama under the `llm` profile), `make check`, `make ontology`, `make bench-check` / `make bench` / `make bench-score`. Every routine command lives in the `Makefile`.
+- `make setup`, `make run` (API + built UI), `make ui-dev` (Vite dev server with hot reload, proxied to the API), `make ui-build`, `make up` (Docker Compose: api with the UI and local ASR, plus ollama for the SLM), `make check`, `make ontology`, `make bench-check` / `make bench` / `make bench-score`. Every routine command lives in the `Makefile`.
 - `uv sync` is only needed after dependencies change; daily runs use `make run` or `make up`.
 - Default ports: API and UI `8000`, Vite dev server `5173`, Ollama `11434`.
 - A new clone MUST run the demo with fake adapters in under 10 minutes by following the README.

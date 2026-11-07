@@ -8,11 +8,19 @@ decisions, and everything derived from them.
 
 Only physician input is stored: transcript segments (ASR, typed or seed), overrides (the
 physician's value for a field), hand-edited sections and confirmed default phrases. Every
-read rebuilds the rest: rule-based extraction (suggestions with evidence) → merge with
+read rebuilds the rest: rule-based extraction (suggestions with evidence), plus the stored SLM
+answer for the current transcript where the rules found nothing → merge with
 overrides → ACR TI-RADS scoring → report rendering → completeness checks. Each field in
 `fields` has a `status`: `confirmed`, `suggested` (from dictation, not yet confirmed),
 `missing` (never mentioned) or `unknown` (marked not determinable). Report spans carry the
 same provenance plus `default` for normal phrases the physician has not confirmed.
+
+`evidence.source` is `rules` or `slm`. `slm` in the case view gives the SLM state for the
+current transcript: `off`, `idle`, `queued`, `running`, `ready` (with `filled`, the number of
+findings it added) or `error` (`error_code`: `LLM_UNAVAILABLE`, `LLM_MODEL_MISSING`,
+`LLM_TIMEOUT`, `LLM_INVALID_OUTPUT`), plus `model` and `request_version`. Clients poll
+`GET /reports/{id}` while it is `queued` or `running`. Each finished run is logged as the
+event `slm_extracted`.
 
 ## Endpoints
 

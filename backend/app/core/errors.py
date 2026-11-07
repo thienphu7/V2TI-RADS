@@ -105,3 +105,24 @@ class ReportNotFinalizedError(AppError):
 
     code = "REPORT_NOT_FINALIZED"
     http_status = 409
+
+
+class LlmUnavailableError(AppError):
+    """The SLM server (Ollama) cannot be reached."""
+
+    code = "LLM_UNAVAILABLE"
+    http_status = 503
+
+
+class LlmModelMissingError(AppError):
+    """The configured SLM is not pulled on the server."""
+
+    code = "LLM_MODEL_MISSING"
+    http_status = 503
+
+
+class LlmTimeoutError(AppError):
+    """The SLM did not answer in time."""
+
+    code = "LLM_TIMEOUT"
+    http_status = 504

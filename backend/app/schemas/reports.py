@@ -76,6 +76,19 @@ class TranscriptSegment(BaseModel):
     edited: bool = False
 
 
+class SlmRecord(BaseModel):
+    """Last SLM answer for a transcript, stored with the case so a printed report never changes."""
+
+    transcript_hash: str
+    model: str
+    request_version: str
+    extraction: TiradsExtraction | None = None
+    error_code: str | None = None
+    error_message: str | None = None
+    finished_at: datetime
+    duration_s: float
+
+
 class ReportState(BaseModel):
     """Everything the physician produced for one case; derived data is recomputed."""
 
@@ -89,6 +102,7 @@ class ReportState(BaseModel):
     confirmed_defaults: list[str] = []
     doctor_name: str = ""
     typist_name: str = ""
+    slm: SlmRecord | None = None
 
 
 class StoredReport(BaseModel):
@@ -201,6 +215,29 @@ class PatientStudy(BaseModel):
     conclusion: list[str]
 
 
+class SlmState(StrEnum):
+    """Where the SLM is for the current transcript."""
+
+    OFF = "off"  # no SLM configured; findings come from the rules only
+    IDLE = "idle"  # nothing to read yet (empty transcript)
+    QUEUED = "queued"  # waiting for dictation to pause
+    RUNNING = "running"
+    READY = "ready"  # its answer is merged into the findings
+    ERROR = "error"
+
+
+class SlmStatus(BaseModel):
+    """SLM state shown above the findings panel."""
+
+    state: SlmState = SlmState.OFF
+    model: str | None = None
+    request_version: str | None = None
+    filled: int = 0  # findings filled by the SLM that the rules had left empty
+    error_code: str | None = None
+    finished_at: datetime | None = None
+    duration_s: float | None = None
+
+
 class NoduleView(BaseModel):
     """Nodule identity plus rule-engine result."""
 
@@ -234,3 +271,4 @@ class ReportRead(BaseModel):
     report: ReportDocument
     extraction: TiradsExtraction
     rules_version: str
+    slm: SlmStatus = SlmStatus()

@@ -1,7 +1,7 @@
 """Interfaces implemented by adapters."""
 
-from collections.abc import Sequence
-from typing import Protocol
+from collections.abc import Mapping, Sequence
+from typing import Any, Protocol
 
 from app.domain.dictation.extraction import ExtractionResult, SegmentInput
 from app.schemas.reports import Patient, ReportEvent, StoredReport
@@ -31,10 +31,27 @@ class LocalAsrEngine(AsrEngine, Protocol):
 
 
 class LlmClient(Protocol):
-    """Structured-output LLM client."""
+    """Structured-output SLM client (Ollama in production, a fake in tests)."""
 
-    async def extract(self, system_prompt: str, transcript: str, schema: dict[str, object]) -> str:
-        """Return raw JSON text conforming to the given schema."""
+    model: str
+
+    async def complete_json(
+        self,
+        messages: Sequence[Mapping[str, str]],
+        schema: Mapping[str, Any],
+        options: Mapping[str, int | float],
+    ) -> str:
+        """Return the raw JSON text the model produced under the given schema.
+
+        Raises:
+            LlmUnavailableError: The server cannot be reached.
+            LlmModelMissingError: The model is not pulled on the server.
+            LlmTimeoutError: The model did not answer in time.
+        """
+        ...
+
+    async def aclose(self) -> None:
+        """Release the HTTP connection pool."""
         ...
 
 

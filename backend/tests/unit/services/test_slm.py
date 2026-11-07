@@ -1,0 +1,194 @@
+import json
+import sys
+import time
+from collections.abc import Iterator
+from pathlib import Path
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app.adapters.llm.fake import FakeLlmClient
+from app.adapters.llm.ollama import OllamaClient
+from app.core.config import Settings
+from app.core.errors import LlmModelMissingError, LlmUnavailableError
+from app.main import create_app
+from app.ontology import get_ontology
+from app.ontology.prompt import extraction_request
+from app.schemas.extraction import (
+    EchogenicFociField,
+    Location,
+    MarginField,
+    Nodule,
+    NoduleSize,
+    TiradsExtraction,
+)
+from app.services.seed import PATIENTS
+
+ASR_LINE = (
+    "tùy phải 1/3 giữa có nhân đặc giảm âm trục song song phôi hóa thô kích thước 12 nhân 11 nhân 9"
+)
+SLM_ANSWER = TiradsExtraction(
+    nodules=[
+        Nodule(
+            nodule_id=1,
+            location=Location(lobe="right", segment="middle"),
+            size=NoduleSize(length_mm=12, width_mm=11, ap_mm=9),
+            margin=MarginField(value="smooth"),
+            echogenic_foci=EchogenicFociField(value=["macrocalcifications"]),
+        )
+    ]
+).model_dump_json()
+
+
+def make_client(store, llm) -> Iterator[TestClient]:
+    settings = Settings(
+        seed_demo=False, asr_preload=False, ui_dir="__none__", llm_backend="off", llm_debounce_s=0
+    )
+    with TestClient(create_app(settings=settings, store=store, llm=llm)) as c:
+        yield c
+
+
+@pytest.fixture
+def fake() -> FakeLlmClient:
+    return FakeLlmClient(SLM_ANSWER)
+
+
+@pytest.fixture
+def api(store, fake) -> Iterator[TestClient]:
+    yield from make_client(store, fake)
+
+
+def new_case(c: TestClient) -> str:
+    r = c.post("/api/v1/reports", json={"patient_id": PATIENTS[0].id, "template_id": "nodule"})
+    return r.json()["id"]
+
+
+def wait_slm(c: TestClient, rid: str) -> dict:
+    for _ in range(200):
+        view = c.get(f"/api/v1/reports/{rid}").json()
+        if view["slm"]["state"] in ("ready", "error"):
+            return view
+        time.sleep(0.02)
+    raise AssertionError(f"SLM never finished: {view['slm']}")
+
+
+def test_slm_fills_findings_the_rules_missed(api, fake) -> None:
+    rid = new_case(api)
+    first = api.post(f"/api/v1/reports/{rid}/transcript-segments", json={"text": ASR_LINE}).json()
+    assert first["slm"]["state"] in ("queued", "running")
+    assert first["fields"]["nodules.1.echogenic_foci"]["value"] is None
+    view = wait_slm(api, rid)
+    foci = view["fields"]["nodules.1.echogenic_foci"]
+    assert foci["value"] == ["macrocalcifications"]
+    assert foci["status"] == "suggested"
+    assert foci["evidence"]["source"] == "slm"
+    assert view["fields"]["nodules.1.margin"]["value"] == "smooth"
+    assert view["slm"]["filled"] >= 2
+    assert view["slm"]["request_version"] == extraction_request(get_ontology()).version
+    # the rule engine scores the merged findings; the SLM never sets a level
+    assert view["nodules"][0]["assessment"]["tr_status"] == "complete"
+    assert fake.calls[0][-1]["content"].endswith(ASR_LINE)
+    kinds = [e["kind"] for e in api.get(f"/api/v1/reports/{rid}/events").json()]
+    assert "slm_extracted" in kinds
+
+
+def test_physician_choice_beats_the_slm(api) -> None:
+    rid = new_case(api)
+    api.post(f"/api/v1/reports/{rid}/transcript-segments", json={"text": ASR_LINE})
+    api.put(f"/api/v1/reports/{rid}/overrides/nodules.1.margin", json={"value": "irregular"})
+    view = wait_slm(api, rid)
+    assert view["fields"]["nodules.1.margin"]["value"] == "irregular"
+    assert view["fields"]["nodules.1.margin"]["status"] == "confirmed"
+
+
+def test_answer_for_an_old_transcript_is_not_used(api) -> None:
+    rid = new_case(api)
+    api.post(f"/api/v1/reports/{rid}/transcript-segments", json={"text": ASR_LINE})
+    wait_slm(api, rid)
+    view = api.post(
+        f"/api/v1/reports/{rid}/transcript-segments", json={"text": "hạch cổ phải bình thường"}
+    ).json()
+    assert view["slm"]["state"] in ("queued", "running")
+    assert view["fields"]["nodules.1.echogenic_foci"]["value"] is None
+    assert wait_slm(api, rid)["fields"]["nodules.1.echogenic_foci"]["value"] == [
+        "macrocalcifications"
+    ]
+
+
+def test_slm_failure_leaves_the_rules_working(store) -> None:
+    for c in make_client(store, FakeLlmClient(error=LlmUnavailableError("down"))):
+        rid = new_case(c)
+        c.post(f"/api/v1/reports/{rid}/transcript-segments", json={"text": ASR_LINE})
+        view = wait_slm(c, rid)
+        assert view["slm"]["state"] == "error"
+        assert view["slm"]["error_code"] == "LLM_UNAVAILABLE"
+        assert view["fields"]["nodules.1.composition"]["value"] == "solid"
+
+
+def test_invalid_answer_is_retried_once_then_reported(store) -> None:
+    llm = FakeLlmClient("{not json")
+    for c in make_client(store, llm):
+        rid = new_case(c)
+        c.post(f"/api/v1/reports/{rid}/transcript-segments", json={"text": ASR_LINE})
+        assert wait_slm(c, rid)["slm"]["error_code"] == "LLM_INVALID_OUTPUT"
+    assert len(llm.calls) == 2
+
+
+def test_slm_is_off_by_default(client) -> None:
+    rid = new_case(client)
+    view = client.post(f"/api/v1/reports/{rid}/transcript-segments", json={"text": ASR_LINE}).json()
+    assert view["slm"]["state"] == "off"
+
+
+# -- Ollama adapter -------------------------------------------------------------------------
+def ollama(handler) -> OllamaClient:
+    return OllamaClient("http://ollama", "qwen3:1.7b", 5, transport=httpx.MockTransport(handler))
+
+
+@pytest.mark.anyio
+async def test_ollama_request_matches_the_benchmark() -> None:
+    seen: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        seen.append(body)
+        if "think" in body:  # first try: model without a thinking switch
+            return httpx.Response(400, text='"think" is not supported')
+        return httpx.Response(200, json={"message": {"content": SLM_ANSWER}})
+
+    req = extraction_request(get_ontology())
+    out = await ollama(handler).complete_json(req.messages("x"), req.schema, req.options)
+    assert out == SLM_ANSWER
+    assert seen[0]["think"] is False and "think" not in seen[1]
+    assert seen[0]["format"] == req.schema and seen[0]["options"] == req.options
+    assert seen[0]["model"] == "qwen3:1.7b" and seen[0]["stream"] is False
+
+
+@pytest.mark.anyio
+async def test_ollama_errors_are_typed() -> None:
+    missing = ollama(lambda r: httpx.Response(404, json={"error": "model not found"}))
+    with pytest.raises(LlmModelMissingError):
+        await missing.complete_json([], {}, {})
+
+    def refuse(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("refused", request=request)
+
+    with pytest.raises(LlmUnavailableError):
+        await ollama(refuse).complete_json([], {}, {})
+
+
+# -- the app sends exactly what the benchmark measured ---------------------------------------
+BENCH = Path("eval/llm")
+
+
+@pytest.mark.skipif(not (BENCH / "prompt.py").exists(), reason="SLM benchmark not present")
+def test_app_request_is_the_benchmark_request() -> None:
+    sys.path.insert(0, str(BENCH))
+    import prompt as bench  # type: ignore[import-not-found]
+
+    req = extraction_request(get_ontology())
+    assert req.version == bench.PROMPT_VERSION
+    assert list(req.few_shot) == bench.FEW_SHOT
+    assert req.system == bench.SYSTEM and req.schema == bench.SCHEMA
+    assert req.options == bench.OPTIONS

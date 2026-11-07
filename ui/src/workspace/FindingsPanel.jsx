@@ -45,18 +45,43 @@ function shortQuote(quote, phrase) {
   return `${start ? "…" : ""}${quote.slice(start, start + 90)}…`;
 }
 
+const SLM_TEXT = {
+  idle: "AI chờ lời đọc",
+  queued: "AI chờ bác sĩ ngừng đọc…",
+  running: "AI đang đọc lời bác sĩ…",
+};
+const SLM_ERRORS = {
+  LLM_UNAVAILABLE: "AI chưa chạy (Ollama chưa bật)",
+  LLM_MODEL_MISSING: "AI chưa có model, cần ollama pull",
+  LLM_TIMEOUT: "AI trả lời quá thời gian",
+  LLM_INVALID_OUTPUT: "AI trả lời không đúng mẫu",
+};
+
+/** SLM state next to the panel title; the SLM only fills findings the rules left empty. */
+function SlmBadge({ slm }) {
+  if (!slm || slm.state === "off") return null;
+  let text = SLM_TEXT[slm.state];
+  if (slm.state === "ready") text = slm.filled ? `AI điền thêm ${slm.filled} mục` : "AI không thấy mục nào cần điền thêm";
+  if (slm.state === "error") text = SLM_ERRORS[slm.error_code] || "AI gặp lỗi";
+  const title = [slm.model, slm.request_version, slm.duration_s && `${slm.duration_s} s`].filter(Boolean).join(" · ");
+  return <span className={`aside slm slm-${slm.state}`} title={title}>{text}</span>;
+}
+
 function Why({ fs, def, readonly, onRevert }) {
   if (!fs || fs.status === "missing") return null;
   const ev = fs.evidence;
+  const ai = ev?.source === "slm";
   const parts = [];
-  const quote = ev && <><q>{shortQuote(ev.quote, ev.phrase)}</q> · {fmtClock(ev.at)}</>;
-  const rule = ev && <>quy tắc {ev.rule_label}{ev.fuzzy && <span className="fz"> (khớp gần đúng, biến thể nhận diện thường gặp)</span>}</>;
+  const quote = ev && !ai && <><q>{shortQuote(ev.quote, ev.phrase)}</q> · {fmtClock(ev.at)}</>;
+  const rule = ev && (ai
+    ? <span className="ai">{ev.rule_label}, AI đọc từ toàn bộ lời đọc (bộ quy tắc không nhận ra)</span>
+    : <>quy tắc {ev.rule_label}{ev.fuzzy && <span className="fz"> (khớp gần đúng, biến thể nhận diện thường gặp)</span>}</>);
   if (fs.status === "unknown") parts.push(<span className="ovr">Bác sĩ đánh dấu chưa xác định</span>);
   if (fs.overridden && fs.status !== "unknown") parts.push(<span className="ovr">Bác sĩ chọn: {optionLabel(def, fs.value)}</span>);
   if (ev && (fs.overridden || fs.status === "unknown")) {
-    parts.push(<>hệ thống đề xuất {optionLabel(def, fs.suggestion)} từ {quote}, {rule}</>);
+    parts.push(<>hệ thống đề xuất {optionLabel(def, fs.suggestion)}{quote ? <> từ {quote}, </> : ": "}{rule}</>);
   } else if (ev) {
-    parts.push(<>{quote} · {rule}{fs.status === "confirmed" && " · đã xác nhận"}</>);
+    parts.push(<>{quote && <>{quote} · </>}{rule}{fs.status === "confirmed" && " · đã xác nhận"}</>);
   } else if (fs.status === "confirmed") {
     parts.push("Bác sĩ nhập trực tiếp");
   }
@@ -205,7 +230,7 @@ export default function FindingsPanel({ report, defs, templates, tab, onTab, rea
   }
   return (
     <div className="panel p-findings">
-      <div className="panel-head"><Icon name="list" size={17} />Thông tin trích xuất</div>
+      <div className="panel-head"><Icon name="list" size={17} />Thông tin trích xuất<SlmBadge slm={report.slm} /></div>
       <div className="tabs" role="tablist">
         {tabs.map((t) => (
           <button key={t.id} role="tab" aria-selected={t.id === tab} onClick={() => onTab(t.id)}>

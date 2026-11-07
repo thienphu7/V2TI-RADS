@@ -36,6 +36,22 @@ next `uv sync --extra asr` reinstalls them.
 The first start creates `data/local/voice2tirads.sqlite3` with mock patients and demo cases;
 `make reset-demo` restores them.
 
+### SLM for findings extraction (optional)
+
+A small language model reads the transcript in the background and fills the findings the
+rules left empty (useful on noisy ASR text). It never changes the transcript, a value the
+rules read, a physician's choice or the TI-RADS score. It runs on a local Ollama server:
+
+```bash
+ollama pull qwen3:1.7b      # local run (Ollama 0.40.15); Docker: docker compose exec ollama ollama pull qwen3:1.7b
+```
+
+Set `V2T_LLM_BACKEND=ollama` and `V2T_LLM_MODEL` in `.env` (`off` disables it). The app sends
+exactly the request the SLM benchmark measures (same prompt, few-shot cases, schema and
+options; the version is logged at start-up), so switching to the model the benchmark picks is
+a one-line change. The SLM shares the GPU with PhoWhisper: on a 4 GB card prefer a model of
+≤ 2 GB or the Nhanh (CPU) ASR mode.
+
 ### ASR models (optional)
 
 The app runs without models (typed transcript, demo cases); the microphone is enabled once an
@@ -68,13 +84,17 @@ A4 preview → **In báo cáo** (status becomes **Đã in**).
 
 ## How it works
 
-`Audio → VAD → ASR → transcript → rule-based extraction → findings (suggested / confirmed /
-missing) → ACR TI-RADS scoring → report from template → completeness checks`
+`Audio → VAD → ASR → transcript → rule-based extraction (+ SLM in the background, gaps only) →
+findings (suggested / confirmed / missing) → ACR TI-RADS scoring → report from template →
+completeness checks`
 
 - Extraction (`backend/app/domain/dictation/`) re-reads the whole transcript after each
   utterance, so corrections and edited lines are handled; every suggestion keeps the transcript
   line and the lexicon rule that produced it (shown under each finding).
 - Physician choices are stored as overrides and are never replaced by later dictation.
+- The SLM (`backend/app/services/slm.py`) runs after dictation pauses, one job at a time; its
+  answer is stored with the case for that exact transcript and merged only into empty findings
+  (`domain/dictation/slm_merge.py`), labelled "AI" for the physician to confirm.
 - ACR TI-RADS knowledge lives in one ontology, `data/ontology/tirads.yaml`: points, levels,
   FNA / follow-up thresholds, field values and labels, dictation phrases, constraints and
   inference rules. Scoring, the dictation normalizer, the checks, the LLM prompt, the extraction
@@ -87,9 +107,9 @@ missing) → ACR TI-RADS scoring → report from template → completeness check
 
 ## Known limitations
 
-- Extraction is rule-based Vietnamese pattern matching tuned on the synthetic scripts; unusual
-  phrasing is missed (it then shows as missing, not guessed). The `Extractor` interface allows an
-  LLM extractor later.
+- Rule-based extraction is tuned on the synthetic scripts; unusual phrasing is missed and left
+  to the SLM, which may still miss it. The SLM model is provisional (`qwen3:1.7b`) until the
+  benchmark in `eval/llm/` reports.
 - Nodules are numbered in dictation order; editing the transcript so that nodules reorder can
   attach earlier overrides to a different nodule.
 - VAD is energy-based; in a noisy room or with continuous speech, utterances are cut at 12 s.

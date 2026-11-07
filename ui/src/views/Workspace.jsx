@@ -143,6 +143,19 @@ export default function Workspace({ id }) {
     return () => clearInterval(t);
   }, []);
 
+  // the SLM reads the transcript in the background; follow it until its answer is merged
+  const slmState = report?.slm?.state;
+  useEffect(() => {
+    if (slmState !== "queued" && slmState !== "running") return undefined;
+    const t = setInterval(async () => {
+      try {
+        const next = await api.report(id);
+        if (next?.fields) applyReport(next);
+      } catch { /* keep the current view; the next tick retries */ }
+    }, 1500);
+    return () => clearInterval(t);
+  }, [id, slmState, applyReport]);
+
   // listening time and loading time counters
   useEffect(() => {
     if (dictState !== "listening") return undefined;

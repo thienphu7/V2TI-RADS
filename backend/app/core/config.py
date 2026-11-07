@@ -16,10 +16,14 @@ class Settings(BaseSettings):
     asr_engine: str = "fake"
     asr_model: str = "vinai/PhoWhisper-medium"
     max_audio_seconds: int = 300
-    llm_backend: str = "fake"
+    # SLM that fills findings from the transcript: "ollama" or "off" ("fake" also means off).
+    # The model is the only thing to change once the benchmark picks one (eval/llm).
+    llm_backend: str = "off"
     llm_base_url: str = "http://localhost:11434"
-    llm_model: str = "qwen2.5:7b-instruct"
-    llm_timeout_s: float = 60.0
+    llm_model: str = "qwen3:1.7b"
+    llm_timeout_s: float = 180.0
+    # wait this long after the last transcript change before asking the SLM
+    llm_debounce_s: float = 1.5
     prompt_extraction_version: str = "v2"
     # ACR TI-RADS knowledge (points, vocabulary, constraints); see docs/ontology.md
     ontology_path: str = "data/ontology/tirads.yaml"

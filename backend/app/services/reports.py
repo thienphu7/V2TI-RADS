@@ -23,7 +23,8 @@ from app.core.errors import (
     TemplateNotFoundError,
     TemplateReadOnlyError,
 )
-from app.domain.dictation.extraction import SegmentInput, extract
+from app.domain.dictation.extraction import ExtractionResult, SegmentInput, extract
+from app.domain.dictation.slm_merge import SlmSource, merge_slm
 from app.domain.findings.fields import is_valid_value, merge, spec_for
 from app.domain.report.render import (
     DEFAULT_LABELS,
@@ -59,11 +60,15 @@ from app.schemas.reports import (
     ReportSummary,
     ReportUpdate,
     SegmentSource,
+    SlmRecord,
+    SlmState,
+    SlmStatus,
     StoredReport,
     TranscriptSegment,
 )
 from app.schemas.templates import ReportTemplate, TemplateKind, TemplateWrite
 from app.services.interfaces import Extractor, ReportStore
+from app.services.slm import SlmRunner, transcript_hash, transcript_text
 
 EDITABLE_SECTIONS = ("technique", "description", "conclusion")
 _DATA_EVENTS = {
@@ -73,6 +78,7 @@ _DATA_EVENTS = {
     "override",
     "override_cleared",
 }
+_TRANSCRIPT_EVENTS = {"segment_added", "segment_edited", "segment_deleted"}
 
 
 def now() -> datetime:
@@ -261,6 +267,11 @@ class ReportService:
         self._builtin = builtin_templates
         self._extract = extractor
         self._now = clock
+        self._slm: SlmRunner | None = None
+
+    def use_slm(self, runner: SlmRunner | None) -> None:
+        """Let an SLM fill the findings the rules leave empty (None turns it off)."""
+        self._slm = runner
 
     # -- templates -------------------------------------------------------------
     def list_templates(self) -> list[ReportTemplate]:
@@ -318,6 +329,8 @@ class ReportService:
             report.state.data_revision += 1
         self._store.save_report(report)
         self._store.add_event(report.id, kind, summary, payload)
+        if kind in _TRANSCRIPT_EVENTS:
+            self._request_slm(report)
         return self.view(report)
 
     def create(self, body: ReportCreate) -> ReportRead:
@@ -338,8 +351,10 @@ class ReportService:
         return self._save(report, "created", "Tạo ca mới")
 
     def get(self, report_id: str) -> ReportRead:
-        """Full case view."""
-        return self.view(self._load(report_id))
+        """Full case view (asks the SLM to read the transcript if it has not yet)."""
+        report = self._load(report_id)
+        self._request_slm(report)
+        return self.view(report)
 
     def list_reports(self) -> list[ReportSummary]:
         """Case list rows."""
@@ -599,7 +614,7 @@ class ReportService:
             SegmentInput(id=s.id, text=s.text, at=s.started_at.isoformat())
             for s in state.transcript
         ]
-        extraction = self._extract(segments)
+        extraction, slm_status = self._with_slm(report, self._extract(segments))
         fields, ids = merge(extraction, state.overrides)
         assessments: dict[int, NoduleAssessment] = {
             nid: _assess(fields, nid, self._rules) for nid in ids
@@ -677,7 +692,81 @@ class ReportService:
             report=doc,
             extraction=to_contract(fields, ids),
             rules_version=self._rules.rules_version,
+            slm=slm_status,
         )
+
+    # -- SLM ---------------------------------------------------------------------
+    def _request_slm(self, report: StoredReport) -> None:
+        """Queue an SLM run when this draft's transcript has no answer yet."""
+        if self._slm is None or report.status is not ReportStatus.DRAFT:
+            return
+        lines = [s.text for s in report.state.transcript]
+        digest = transcript_hash(lines)
+        record = report.state.slm
+        if digest is None or (record is not None and record.transcript_hash == digest):
+            return
+        if self._slm.state_of(report.id, digest) is None:
+            self._slm.submit(report.id, digest, transcript_text(lines))
+
+    def store_slm_result(self, report_id: str, record: SlmRecord) -> None:
+        """Keep an SLM answer with its case, unless the transcript changed while it ran."""
+        report = self._store.get_report(report_id)
+        if report is None or report.status is not ReportStatus.DRAFT:
+            return
+        if transcript_hash([s.text for s in report.state.transcript]) != record.transcript_hash:
+            return
+        report.state.slm = record
+        self._store.save_report(report)
+        result = (
+            f"lỗi {record.error_code}" if record.error_code else f"xong sau {record.duration_s:g} s"
+        )
+        self._store.add_event(
+            report.id,
+            "slm_extracted",
+            f"AI {record.model} đọc lời bác sĩ: {result}",
+            {"request_version": record.request_version, "error": record.error_message},
+        )
+
+    def _with_slm(
+        self, report: StoredReport, rules: ExtractionResult
+    ) -> tuple[ExtractionResult, SlmStatus]:
+        """Rule suggestions plus the stored SLM answer for this exact transcript."""
+        transcript = report.state.transcript
+        digest = transcript_hash([s.text for s in transcript])
+        record = report.state.slm
+        runner = self._slm
+        status = SlmStatus(
+            state=SlmState.OFF,
+            model=runner.model if runner else None,
+            request_version=runner.request.version if runner else None,
+        )
+        if digest is None:
+            status.state = SlmState.IDLE if runner else SlmState.OFF
+            return rules, status
+        live = runner.state_of(report.id, digest) if runner else None
+        if record is None or record.transcript_hash != digest:
+            if live is not None:
+                status.state = live
+            elif runner is not None and report.status is ReportStatus.DRAFT:
+                status.state = SlmState.QUEUED
+            return rules, status
+        status.model = record.model
+        status.request_version = record.request_version
+        status.finished_at = record.finished_at
+        status.duration_s = record.duration_s
+        if record.extraction is None:
+            status.state = SlmState.ERROR
+            status.error_code = record.error_code
+            return rules, status
+        last = transcript[-1]
+        merged, filled = merge_slm(
+            rules,
+            record.extraction,
+            SlmSource(model=record.model, segment_id=last.id, at=last.started_at.isoformat()),
+        )
+        status.state = SlmState.READY
+        status.filled = filled
+        return merged, status
 
     @staticmethod
     def _stale_sections(report: StoredReport) -> list[str]:
