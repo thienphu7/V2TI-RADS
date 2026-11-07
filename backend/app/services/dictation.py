@@ -45,7 +45,8 @@ class VadConfig:
     """Utterance segmentation thresholds."""
 
     start_frames: int = 3  # 60 ms above threshold opens an utterance
-    end_silence_ms: int = 400  # the pause between two dictated report lines
+    # doctors pause mid-line (e.g. before "nhân" in a size); shorter values split one line
+    end_silence_ms: int = 800
     preroll_ms: int = 300
     min_voiced_ms: int = 250  # shorter bursts (a cough, a click) are dropped
     max_utterance_s: float = 12.0
