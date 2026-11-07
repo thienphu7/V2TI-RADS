@@ -23,8 +23,13 @@ services:
     # Ollama version. Pull the model once: docker compose exec ollama ollama pull qwen3:1.7b
     image: ollama/ollama:0.40.15
     restart: unless-stopped
+    # 11434 is also the port of an Ollama app on the host: quit that app (see README)
     ports: ["127.0.0.1:11434:11434"]
-    volumes: [ollama:/root/.ollama]
+    volumes:
+      - ollama:/root/.ollama
+      # OLLAMA_MODELS_DIR in .env reuses the host's model folder (same Ollama version), so
+      # models are not downloaded twice; unset, models live in the ollama_models volume
+      - ${OLLAMA_MODELS_DIR:-ollama_models}:/root/.ollama/models
     deploy:
       resources:
         reservations:
@@ -32,3 +37,4 @@ services:
 volumes:
   appdata:
   ollama:
+  ollama_models:
