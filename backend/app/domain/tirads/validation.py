@@ -10,6 +10,7 @@ from typing import Any
 
 from app.domain.tirads.scoring import CATEGORIES, missing_labels
 from app.messages.vi import (
+    COMPUTED_LEVEL_UNKNOWN,
     FIELD_LABELS,
     MSG,
     NODULE_LABEL,
@@ -105,11 +106,30 @@ def check_nodule(
                 features=missing_labels(assessment.defaulted_features),
             )
         )
-    if assessment.tr_status is TrStatus.COMPLETE and assessment.points.total == 1:
+    by_points = assessment.level_source == "points"
+    if by_points and assessment.tr_status is TrStatus.COMPLETE and assessment.points.total == 1:
         issues.append(_issue("ONE_POINT", Severity.WARNING, p + "composition", nodule=name))
     stated = value("physician_tirads")
     computed = assessment.tr_level
-    if isinstance(stated, str) and computed is not None and stated != computed:
+    if not by_points:
+        # the physician's confirmed level is reported; say so when the points disagree
+        if assessment.computed_level != assessment.tr_level:
+            total = assessment.points.total
+            issues.append(
+                _issue(
+                    "TR_PHYSICIAN_LEVEL",
+                    Severity.WARNING,
+                    p + "physician_tirads",
+                    nodule=name,
+                    stated=str(assessment.tr_level),
+                    computed=(
+                        f"{assessment.computed_level}, {total} điểm"
+                        if assessment.computed_level and total is not None
+                        else COMPUTED_LEVEL_UNKNOWN
+                    ),
+                )
+            )
+    elif isinstance(stated, str) and computed is not None and stated != computed:
         if assessment.tr_status is TrStatus.COMPLETE:
             issues.append(
                 _issue(

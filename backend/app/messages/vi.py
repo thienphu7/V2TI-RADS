@@ -10,6 +10,9 @@ MSG: dict[str, str] = {
         "{nodule}: TI-RADS bác sĩ đọc ({stated}) khác mức tính theo đặc điểm "
         "({computed}, {points} điểm)."
     ),
+    "TR_PHYSICIAN_LEVEL": (
+        "{nodule}: báo cáo dùng TI-RADS bác sĩ đọc ({stated}); theo đặc điểm là {computed}."
+    ),
     "TR_MISMATCH_PROVISIONAL": (
         "{nodule}: bác sĩ đọc {stated}; mức tạm tính {computed} vì còn thiếu {features}."
     ),
@@ -34,6 +37,8 @@ MSG: dict[str, str] = {
     "TEMPLATE_HAS_NODULES": "Mẫu '{template}' không dành cho ca có nốt; nên đổi mẫu báo cáo.",
 }
 
+# shown in TR_PHYSICIAN_LEVEL when the points do not give a level yet
+COMPUTED_LEVEL_UNKNOWN = "chưa đủ đặc điểm để tính"
 NODULE_LABEL = "Nốt {index}"
 NON_MASS_LABEL = "Vùng không tạo khối {index}"
 

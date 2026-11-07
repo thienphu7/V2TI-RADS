@@ -244,6 +244,7 @@ Prompts, schemas and rules are treated as code: versioned, tested and measured. 
 **Rule engine**
 
 - Points, TR thresholds, FNA/follow-up sizes and value constraints come from the ontology, not hard-coded values.
+- The reported TR level is the one computed from the points, unless the physician has confirmed reading another level (`nodules.N.physician_tirads`, confirmed in the UI): that level is reported and drives the recommendation, the points-based level is kept as `computed_level`, and a `TR_PHYSICIAN_LEVEL` warning states the difference. A level only heard in the dictation is compared, never used.
 - Each check emits an issue with a stable `code` (e.g. `MISSING_FEATURE`, `TR_MISMATCH`, `CYSTIC_NOT_ANECHOIC`), a `severity` (`error`/`warning`/`info`) and a message key in `messages/vi.py`.
 - Each check is a small, order-independent function with at least one passing and one failing test.
 

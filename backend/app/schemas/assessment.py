@@ -86,6 +86,10 @@ class NoduleAssessment(BaseModel):
     missing_features: list[str]
     defaulted_features: list[str] = []  # not described, scored with the rule-set defaults
     issues: list[Issue] = []
+    # where tr_level comes from: the points, or the level the physician confirmed reading;
+    # computed_level keeps the points-based level either way
+    level_source: Literal["points", "physician"] = "points"
+    computed_level: str | None = None
 
 
 class TiradsAssessment(BaseModel):
