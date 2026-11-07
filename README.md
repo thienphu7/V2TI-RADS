@@ -80,6 +80,8 @@ missing) → ACR TI-RADS scoring → report from template → completeness check
   inference rules. Scoring, the dictation normalizer, the checks, the LLM prompt, the extraction
   schema and the SLM benchmark are all derived from it (`make ontology`, see
   [docs/ontology.md](docs/ontology.md)). A TI-RADS level the physician states is compared, never used.
+- Department FNA rules stricter than ACR (TR5 always, TR4 at the isthmus or against the capsule;
+  ADR 0005) are on by default; `V2T_DEPARTMENT_RULES=off` gives pure ACR TI-RADS 2017.
 - Normal phrases the physician did not dictate ("Hiện không thấy hạch bệnh lý") are shown as
   unconfirmed defaults until confirmed: not mentioned is not normal.
 - Templates (`data/templates/`) define the description blocks and default phrases; physicians

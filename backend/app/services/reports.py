@@ -7,6 +7,7 @@ reminders and the printed report can never disagree.
 """
 
 import json
+import logging
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -80,9 +81,15 @@ def now() -> datetime:
     return datetime.now(UTC)
 
 
-def load_rules() -> TiradsRules:
-    """The ACR rule set, built from the configured ontology."""
-    return rules_from_ontology(get_ontology())
+logger = logging.getLogger(__name__)
+
+
+def load_rules(department_rules: bool = True) -> TiradsRules:
+    """The rule set built from the configured ontology, with or without department rules."""
+    rules = rules_from_ontology(get_ontology(), department_rules)
+    applied = ", ".join(f"{r.id} ({r.level})" for r in rules.fna_always) or "none, pure ACR"
+    logger.info("department FNA rules: %s", applied)
+    return rules
 
 
 def load_builtin_templates(directory: str) -> dict[str, ReportTemplate]:

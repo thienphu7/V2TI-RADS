@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     prompt_extraction_version: str = "v2"
     # ACR TI-RADS knowledge (points, vocabulary, constraints); see docs/ontology.md
     ontology_path: str = "data/ontology/tirads.yaml"
+    # Department FNA rules stricter than ACR (ontology scoring.fna_always, ADR 0005).
+    # off = pure ACR TI-RADS 2017, e.g. for another department or while they are reviewed.
+    department_rules: bool = True
     templates_dir: str = "data/templates"
     db_path: str = "data/local/voice2tirads.sqlite3"
     seed_demo: bool = True

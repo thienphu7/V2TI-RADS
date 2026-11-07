@@ -36,7 +36,7 @@ same provenance plus `default` for normal phrases the physician has not confirme
 | `GET` | `/patients/{patient_id}/reports` | The patient's ultrasound history (newest first, with conclusion lines) |
 | `GET` / `POST` | `/templates` | Built-in + custom templates / save custom |
 | `PUT` / `DELETE` | `/templates/{template_id}` | Update / delete custom (built-ins: 409 `TEMPLATE_READ_ONLY`) |
-| `GET` | `/field-definitions` | Labels, options, ACR terms and points, thresholds, constraints and `ontology_version` (all generated from `data/ontology/tirads.yaml`) |
+| `GET` | `/field-definitions` | Labels, options, ACR terms and points, thresholds, constraints, `ontology_version` and the department FNA rules in force, `department_rules` (empty when `V2T_DEPARTMENT_RULES=off`; all generated from `data/ontology/tirads.yaml`) |
 | `GET` | `/report-header` | Hospital header for the printout |
 | `GET` | `/asr/engines` | Engine states (`unavailable`, `idle`, `loading`, `ready`, `error`) |
 | `PUT` | `/asr/active-engine` | `{mode: "fast" \| "accurate"}`; instant when the engine is loaded, otherwise loads in the background (202) |

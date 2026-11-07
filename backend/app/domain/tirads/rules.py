@@ -82,8 +82,12 @@ class TiradsRules(BaseModel):
         return None
 
 
-def rules_from_ontology(onto: Ontology) -> TiradsRules:
-    """Scoring view of the ontology: points per value, levels, thresholds and defaults."""
+def rules_from_ontology(onto: Ontology, department_rules: bool = True) -> TiradsRules:
+    """Scoring view of the ontology: points per value, levels, thresholds and defaults.
+
+    ``department_rules=False`` leaves out the department FNA rules (``scoring.fna_always``),
+    so every recommendation follows ACR TI-RADS 2017 alone.
+    """
     sc = onto.scoring
     return TiradsRules(
         rules_version=onto.standard.rules_version,
@@ -110,5 +114,6 @@ def rules_from_ontology(onto: Ontology) -> TiradsRules:
         fna_always=[
             FnaAlwaysRule(id=r.id, level=r.level, locations=list(r.locations), reason=r.reason)
             for r in sc.fna_always.rules
+            if department_rules
         ],
     )
