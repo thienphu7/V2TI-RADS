@@ -141,7 +141,7 @@ import os, subprocess, time
 os.chdir("/kaggle/working/V2TI-RADS")
 os.environ["PATH"] = os.path.expanduser("~/.local/bin") + ":" + os.environ["PATH"]
 subprocess.run("curl -LsSf https://astral.sh/uv/install.sh | sh", shell=True, check=True)
-subprocess.run("curl -fsSL https://ollama.com/install.sh | sh", shell=True, check=True)
+subprocess.run("curl -fsSL https://ollama.com/install.sh | OLLAMA_VERSION=0.40.15 sh", shell=True, check=True)
 ollama = subprocess.Popen(["ollama", "serve"], stdout=open("ollama.log", "w"), stderr=subprocess.STDOUT)
 time.sleep(5)
 ```
@@ -271,6 +271,8 @@ và link file zip ở 8.1.
 - [ ] Đã đọc `docs/CONVENTIONS.md`; branch, commit và PR đúng quy ước.
 - [ ] Mọi file dự đoán có cùng `PROMPT_VERSION` = `onto1.0-3def7143` (hoặc đúng giá trị người
       giao việc xác nhận) và chạy cùng một GPU, cùng một phiên bản Ollama.
+- [ ] `ollama --version` là `0.40.15` (cài bằng `OLLAMA_VERSION=0.40.15`, mục 5) và được ghi
+      trong `ENV.txt`.
 - [ ] Vòng 1 có đủ 16 model × 30 ca; model nào thiếu thì có ghi lý do.
 - [ ] Vòng 2: shortlist có `complete = True` ở cả 3 lớp (157 / 38 / 38 ca).
 - [ ] Đã nộp zip và `ENV.txt` (8.1); báo cáo đủ các mục trong mẫu (8.2); PR vào `develop`.
