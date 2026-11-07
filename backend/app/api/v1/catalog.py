@@ -104,6 +104,8 @@ async def list_field_definitions(request: Request) -> dict[str, Any]:
         ],
         "tr_levels": [r.model_dump() for r in rules.tr_levels],
         "thresholds_mm": {k: v.model_dump() for k, v in rules.recommendations_mm.items()},
+        # department FNA rules in force (empty when V2T_DEPARTMENT_RULES=off)
+        "department_rules": [r.model_dump() for r in rules.fna_always],
         "follow_up_schedule": rules.follow_up_schedule,
         "default_phrases": DEFAULT_PHRASES,
         "default_labels": DEFAULT_LABELS,

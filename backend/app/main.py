@@ -52,7 +52,7 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         db = store or SqliteStore(settings.db_path)
-        rules = load_rules()
+        rules = load_rules(settings.department_rules)
         service = ReportService(db, rules, load_builtin_templates(settings.templates_dir))
         if settings.seed_demo:
             seed_demo(db, service)

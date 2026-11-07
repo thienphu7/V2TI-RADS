@@ -2,7 +2,7 @@
 grouped nodule sentences, conclusion order and the new findings choices."""
 
 from app.domain.tirads.validation import check_nodule, nodule_label
-from app.schemas.assessment import TrStatus
+from app.schemas.assessment import RecommendationAction, TrStatus
 from tests.unit.domain.test_validation_and_report import build, section_text
 
 
@@ -119,7 +119,7 @@ def test_indeterminate_lymph_node_suggests_node_fna(rules) -> None:
     assert "Khuyến nghị: Nên phối hợp thêm FNA hạch cổ phải." in section_text(doc, "conclusion")
 
 
-def test_tr5_below_5_mm_needs_neither_fna_nor_follow_up(rules) -> None:
+def test_small_tr5_still_needs_fna(rules) -> None:
     _, ids, a, doc = build(
         [
             "thùy phải 1/3 dưới có nhân đặc rất giảm âm bờ không đều trục vuông góc "
@@ -128,4 +128,5 @@ def test_tr5_below_5_mm_needs_neither_fna_nor_follow_up(rules) -> None:
         rules,
     )
     assert a[ids[0]].tr_level == "TR5"
-    assert "Khuyến nghị" not in section_text(doc, "conclusion")
+    assert a[ids[0]].recommendation.action is RecommendationAction.FNA
+    assert "nốt thùy phải (TR5, 4.1 mm)" in section_text(doc, "conclusion")

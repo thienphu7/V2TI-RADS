@@ -7,6 +7,7 @@ reminders and the printed report can never disagree.
 """
 
 import json
+import logging
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -34,7 +35,7 @@ from app.domain.report.render import (
     render_report,
 )
 from app.domain.tirads.rules import TiradsRules, rules_from_ontology
-from app.domain.tirads.scoring import NoduleFeatures, assess, not_scored
+from app.domain.tirads.scoring import NoduleFeatures, assess, location_tags, not_scored
 from app.domain.tirads.validation import (
     ReportFacts,
     check_nodule,
@@ -86,9 +87,15 @@ def now() -> datetime:
     return datetime.now(UTC)
 
 
-def load_rules() -> TiradsRules:
-    """The ACR rule set, built from the configured ontology."""
-    return rules_from_ontology(get_ontology())
+logger = logging.getLogger(__name__)
+
+
+def load_rules(department_rules: bool = True) -> TiradsRules:
+    """The rule set built from the configured ontology, with or without department rules."""
+    rules = rules_from_ontology(get_ontology(), department_rules)
+    applied = ", ".join(f"{r.id} ({r.level})" for r in rules.fna_always) or "none, pure ACR"
+    logger.info("department FNA rules: %s", applied)
+    return rules
 
 
 def load_builtin_templates(directory: str) -> dict[str, ReportTemplate]:
@@ -116,6 +123,7 @@ def _features(fields: dict[str, FieldState], nid: int) -> NoduleFeatures:
         echogenic_foci=tuple(foci) if isinstance(foci, list) and foci else None,
         dimensions_mm=tuple(dims_list(v("size"))),
         predominant=_str(v("predominant")),
+        locations=location_tags(_str(v("lobe")), _str(v("detail"))),
     )
 
 

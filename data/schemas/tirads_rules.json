@@ -123,6 +123,26 @@
     "TR4": "1, 2, 3 và 5 năm",
     "TR5": "hằng năm trong 5 năm"
   },
+  "fna_always": {
+    "_note": "Quy định khoa, chặt hơn ACR: yêu cầu ngày 07/11/2026 của bác sĩ nội trú chuyên khoa Chẩn đoán hình ảnh, Bệnh viện Vinmec Times City; chưa đối chiếu với bác sĩ khác (ADR 0005). Bật / tắt bằng V2T_DEPARTMENT_RULES. Các trường hợp dưới đây luôn chọc hút FNA, không xét ngưỡng kích thước. Mức tạm tính là cận dưới nên vẫn áp dụng khi thiếu đặc điểm. Vị trí: isthmus = nốt ở eo tuyến; subcapsular = phần \"liên quan\" có \"sát bao\" / \"sát vỏ bao\".",
+    "rules": [
+      {
+        "id": "F01",
+        "level": "TR5",
+        "locations": [],
+        "reason": "TR5 luôn chọc hút, kể cả nhân nhỏ"
+      },
+      {
+        "id": "F02",
+        "level": "TR4",
+        "locations": [
+          "isthmus",
+          "subcapsular"
+        ],
+        "reason": "TR4 nằm sát bao tuyến hoặc ở eo tuyến"
+      }
+    ]
+  },
   "constraints": [
     {
       "id": "CYSTIC_NOT_ANECHOIC",

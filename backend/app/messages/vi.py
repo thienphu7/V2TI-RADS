@@ -51,6 +51,7 @@ MSG.update({i.issue: i.message for i in _ONTOLOGY.inferences})
 
 RECOMMENDATION_TEXT: dict[str, str] = {
     "fna": "FNA (kích thước {size} mm ≥ ngưỡng {threshold} mm cho {tr})",
+    "fna_always": "FNA (quy định khoa: {reason}, không xét kích thước)",
     "follow_up": (
         "Theo dõi siêu âm (kích thước {size} mm ≥ {threshold} mm cho {tr}; lịch ACR: {schedule})"
     ),
