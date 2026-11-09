@@ -17,6 +17,11 @@ const paths = {
   send: "M4 12 20 4l-4 16-4-7-8-1Z",
   copy: "M9 9h10v12H9zM5 15V3h10",
   tick: "M5 12l5 5L20 7",
+  lock: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
+  arrow: "M7 17 17 7M8 7h9v9",
+  print: "M7 9V3h10v6M7 18H4v-8h16v8h-3M7 14h10v7H7z",
+  user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0",
+  sidebar: "M4 5h16v14H4zM9.5 5v14",
 };
 
 export function Icon({ name, size = 18, strokeWidth = 2, className = "" }) {
@@ -36,6 +41,16 @@ export function AgentLogo({ size = 26 }) {
       <path d="M16 9.5l1.4 3.1 3.1 1.4-3.1 1.4L16 18.5l-1.4-3.1-3.1-1.4 3.1-1.4Z" fill="var(--agent-spark, #ffd166)" />
       <circle cx="22.5" cy="11.5" r="1.3" fill="var(--agent-spark, #ffd166)" />
     </svg>
+  );
+}
+
+/** The hospital logo (public/assets/logo.svg). The file has wide empty margins, so it is shown
+ *  through a window cropped to the drawing; --logo-h sets the visible height. */
+export function Logo({ className = "" }) {
+  return (
+    <span className={`logo-box ${className}`}>
+      <img src="/assets/logo.svg" alt="Vinmec" />
+    </span>
   );
 }
 
@@ -94,14 +109,22 @@ export function Modal({ title, children, footer, onClose, wide = false }) {
   );
 }
 
+/** Side panel over the page; a click outside it or Esc closes it. */
 export function Drawer({ title, onClose, children }) {
+  useEffect(() => {
+    const key = (e) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, [onClose]);
   return (
-    <aside className="drawer">
-      <div className="drawer-head">
-        <b>{title}</b>
-        <button className="btn ghost icon-btn" onClick={onClose} aria-label="Đóng"><Icon name="close" /></button>
-      </div>
-      <div className="drawer-body">{children}</div>
-    </aside>
+    <div className="drawer-backdrop" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <aside className="drawer" role="dialog" aria-label={title}>
+        <div className="drawer-head">
+          <b>{title}</b>
+          <button className="btn ghost icon-btn" onClick={onClose} aria-label="Đóng"><Icon name="close" /></button>
+        </div>
+        <div className="drawer-body">{children}</div>
+      </aside>
+    </div>
   );
 }

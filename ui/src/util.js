@@ -67,6 +67,13 @@ export function toast(message, ms = 2800) {
   setTimeout(() => el.remove(), ms);
 }
 
+/** Where a case is in the physician's workflow: still being written, done but not printed, printed. */
+export function workflowStatus(report) {
+  if (report.printed_at) return { cls: "printed", label: "Đã in" };
+  if (report.status === "finalized" || report.finalized_at) return { cls: "ready", label: "Chờ in" };
+  return { cls: "draft", label: "Đang soạn" };
+}
+
 /** Print status shown to physicians: a report is "Đã in" once its completed version was printed. */
 export function printStatus(report) {
   return report.printed_at ? { cls: "printed", label: "Đã in" } : { cls: "unprinted", label: "Chưa in" };
