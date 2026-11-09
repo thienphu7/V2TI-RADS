@@ -17,7 +17,7 @@ function modeNote(engine) {
 }
 
 export default function DictationControl({
-  dictState, level, engines, readonly, elapsed, error, switching, loadingFor, onToggle, onMode,
+  dictState, level, engines, readonly, elapsed, error, switching, loadingFor, onToggle, onMode, caption, live,
 }) {
   const active = engines?.engines.find((e) => e.mode === engines.active);
   const ready = active?.state === "ready";
@@ -70,7 +70,10 @@ export default function DictationControl({
       </button>
       <div className="dictate-text" aria-live="polite">
         <div className="dictate-status">{status}</div>
-        <div className="dictate-sub" title={error || active?.message || ""}>{sub}</div>
+        {/* what the recogniser just heard, readable from the probe side of the room */}
+        {caption && !error && !readonly
+          ? <div className={`dictate-caption ${live ? "live" : ""}`} title={sub}>{caption}</div>
+          : <div className="dictate-sub" title={error || active?.message || ""}>{sub}</div>}
       </div>
       <div className="mode-switch" role="radiogroup" aria-label="Chế độ nhận diện">
         {(engines?.engines || []).map((e) => {
