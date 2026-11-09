@@ -252,3 +252,26 @@ def test_checklist_moves_satisfied_items_to_done(client) -> None:
     done = {i["message"] for i in view["checklist"] if i["done"]}
     assert "Chưa có kích thước thùy phải." in done
     assert "Nốt 1: chưa mô tả thành phần." in done
+
+
+def test_history_answered_for_the_case_replaces_the_record(client) -> None:
+    rid = create(client)["id"]
+    history = {
+        "personal_thyroid_cancer": True,
+        "family_thyroid_cancer": False,
+        "radiation_exposure": None,
+        "thyroid_diseases": ["Viêm giáp Hashimoto"],
+    }
+    view = client.patch(f"{API}/reports/{rid}", json={"history": history}).json()
+    assert view["patient"]["history"] == history
+    lines = text_of(view, "description")
+    assert "Tiền sử bản thân bị ung thư tuyến giáp: Có" in lines
+    assert "Tiền sử gia đình bị ung thư tuyến giáp: Không" in lines
+    assert "Viêm giáp Hashimoto" in lines
+    spans = [s for sec in view["report"]["sections"] for ln in sec["lines"] for s in ln["spans"]]
+    assert {s["field"] for s in spans if (s["field"] or "").startswith("history.")} == {
+        "history.personal_thyroid_cancer",
+        "history.family_thyroid_cancer",
+        "history.radiation_exposure",
+        "history.thyroid_diseases",
+    }
