@@ -1,4 +1,4 @@
-// Right panel, middle and bottom: completeness reminders, then the live transcript.
+// Workspace side pieces: completeness reminders, the transcript and typed lines.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../components/common.jsx";
 import { fmtClock } from "../util.js";
@@ -64,6 +64,66 @@ function SegmentLine({ seg, readonly, onEdit, onDelete }) {
         </span>
       )}
       <button className="x" title="Xóa câu" aria-label="Xóa câu" disabled={readonly} onClick={() => onDelete(seg.id)}>✕</button>
+    </div>
+  );
+}
+
+/** Type a sentence instead of speaking it; it is added to the dictation and extracted the same way. */
+export function TypeLine({ onSend }) {
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  async function send() {
+    const value = text.trim();
+    if (!value || sending) return;
+    setSending(true);
+    await onSend(value);
+    setSending(false);
+    setText("");
+  }
+  return (
+    <form className="type-line" onSubmit={(e) => { e.preventDefault(); send(); }}>
+      <textarea rows={2} value={text} aria-label="Gõ thêm câu thay cho đọc"
+        placeholder="Gõ thêm câu thay cho đọc, ví dụ: thùy phải có nhân đặc giảm âm, bờ đều"
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} />
+      <button className="btn primary" disabled={!text.trim() || sending}><Icon name="send" size={16} />Thêm</button>
+    </form>
+  );
+}
+
+/** The latest heard (or typed) line, pinned under the scoring column; the full list opens on demand. */
+export function TranscriptDock({ transcript, partial, onOpen }) {
+  const last = transcript[transcript.length - 1];
+  const text = partial || last?.text;
+  return (
+    <div className={`tx-dock ${partial ? "live" : ""}`}>
+      <Icon name="quote" size={16} />
+      <span className="tx-dock-label">Lời đọc</span>
+      {last && !partial && <time>{fmtClock(last.started_at)}</time>}
+      <span className="tx-dock-text" title={text || ""}>{text || "Chưa có lời đọc."}</span>
+      <button className="tx-dock-all" onClick={onOpen}>Xem tất cả <b>{transcript.length}</b></button>
+    </div>
+  );
+}
+
+/** Every line of the dictation in a window over the workspace: edit, delete, or type a new line. */
+export function TranscriptPopup({ onClose, children }) {
+  const box = useRef(null);
+  useEffect(() => {
+    const key = (e) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", key);
+    box.current?.focus();
+    return () => document.removeEventListener("keydown", key);
+  }, [onClose]);
+  return (
+    <div className="tx-pop-backdrop" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="tx-pop" role="dialog" aria-modal="true" aria-label="Lời đọc" tabIndex={-1} ref={box}>
+        <div className="tx-pop-head">
+          <b>Lời đọc</b>
+          <button className="btn ghost icon-btn" onClick={onClose} aria-label="Đóng"><Icon name="close" /></button>
+        </div>
+        {children}
+      </div>
     </div>
   );
 }

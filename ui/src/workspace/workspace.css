@@ -1,0 +1,391 @@
+/* Case workspace (#/cases/<id>). Read from about a metre away while the probe is in the other hand:
+   the PID, the microphone state with the sentence just heard, and the TI-RADS score strip are the
+   things the eye goes to; everything else stays quiet. Colour carries meaning only:
+   blue = live / suggested by voice, pink = still missing, the TR scale = suspicion level. */
+
+.wsx { --bar-h: 76px; --rail-w: 214px; background: var(--bg); }
+/* TI-RADS scale in the ACR chart colours: green, yellow, light orange, orange, red. Each level has a tint
+   (background), a line (frame) and a text colour dark enough to read on its tint */
+.wsx { --t1: #2f6b12; --t1-bg: #e4f5d6; --t1-line: #5aa832;
+  --t2: #5c5300; --t2-bg: #fffbc4; --t2-line: #fff44f;
+  --t3: #8a4f00; --t3-bg: #ffe3ad; --t3-line: #f0a21a;
+  --t4: #a33c0c; --t4-bg: #ffd5bd; --t4-line: #ee7a3c;
+  --t5: #a11a1a; --t5-bg: #ffd0d0; --t5-line: #df3b3b; }
+:root[data-theme="dark"] .wsx { --t1: #9be07a; --t1-bg: #1b3410; --t1-line: #5aa832;
+  --t2: #fff176; --t2-bg: #36320a; --t2-line: #ffe600;
+  --t3: #ffc56a; --t3-bg: #3b2a0a; --t3-line: #e0961a;
+  --t4: #ffa77a; --t4-bg: #3e1f10; --t4-line: #e5703a;
+  --t5: #ff9a9a; --t5-bg: #431818; --t5-line: #d83a3a; }
+.wsx .lv1 { --lv: var(--t1); --lv-bg: var(--t1-bg); --lv-line: var(--t1-line); }
+.wsx .lv2 { --lv: var(--t2); --lv-bg: var(--t2-bg); --lv-line: var(--t2-line); }
+.wsx .lv3 { --lv: var(--t3); --lv-bg: var(--t3-bg); --lv-line: var(--t3-line); }
+.wsx .lv4 { --lv: var(--t4); --lv-bg: var(--t4-bg); --lv-line: var(--t4-line); }
+.wsx .lv5 { --lv: var(--t5); --lv-bg: var(--t5-bg); --lv-line: var(--t5-line); }
+.wsx .lv0 { --lv: var(--muted); --lv-bg: var(--hover); --lv-line: var(--line); }
+
+/* ---- top bar: who, microphone, finish ---- */
+.wx-bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 640px) minmax(0, 1fr); align-items: center;
+  gap: 16px; min-height: var(--bar-h); padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.wx-id { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.wx-back { flex: none; width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel);
+  color: var(--ink); display: grid; place-items: center; }
+.wx-back:hover { background: var(--hover); }
+/* the back button, then a hairline, then who: PID and the name share one left edge */
+.wx-who { display: grid; gap: 1px; min-width: 0; padding-left: 16px; border-left: 1px solid var(--line); }
+.wx-who .cl-pid { font-size: 20px; margin-left: -9px; white-space: nowrap; }
+.wx-actions { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+/* finish: the one filled button in the bar; the open-item count rides inside it */
+.wx-finish { display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 10px; padding: 9px 12px 9px 16px; min-height: 38px;
+  font: 600 15px/1 var(--font-display); background: var(--ink); color: var(--panel); white-space: nowrap;
+  transition: filter .15s; }
+.wx-finish:hover { filter: brightness(1.15); }
+.wx-finish:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+/* the open-item count is a warning, so it takes the pink */
+.wx-finish-n { min-width: 22px; padding: 3px 7px; border-radius: 999px; background: var(--brand-pink); color: #fff;
+  font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
+
+
+/* the dictation unit sits centred in the bar; the sentence just heard is its largest text */
+.wsx .dictate { width: 100%; margin: 0; padding: 6px 8px 6px 6px; border-radius: 18px; gap: 12px; background: var(--hover); }
+.wsx .mic-btn { width: 52px; height: 52px; background: var(--brand); }
+.wsx .mic-btn.listening { background: var(--brand-pink); }
+.wsx .mic-btn.listening .mic-ring { border-color: color-mix(in srgb, var(--brand-pink) 40%, transparent); }
+.wsx .dictate-text { flex: 1; min-width: 0; max-width: none; }
+.wsx .dictate-status { font-size: 13px; font-weight: 600; color: var(--muted); }
+.wsx .dictate.has-error .dictate-status { color: var(--err); }
+.dictate-caption { font: 500 16px/1.35 var(--font); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dictate-caption::before { content: "“"; color: var(--faint); }
+.dictate-caption::after { content: "”"; color: var(--faint); }
+.dictate-caption.live { color: var(--brand); }
+.dictate-caption.live::after { content: "▍"; color: var(--brand); animation: caret 1s steps(2) infinite; }
+@keyframes caret { 50% { opacity: 0; } }
+.wsx .mode-switch { flex: none; }
+.wsx .mode { min-width: 0; padding: 5px 12px; }
+.wsx .mode-note { display: none; }
+.wsx .mode.on { background: var(--brand-soft); color: var(--brand); box-shadow: inset 0 0 0 1.5px var(--brand); }
+.wsx .mode.st-unavailable .mode-top, .wsx .mode.st-error .mode-top { text-decoration: line-through; text-decoration-thickness: 1px; }
+
+/* ---- two columns: scoring | document ---- */
+.wx-main { display: grid; grid-template-columns: var(--left, 56%) 9px minmax(0, 1fr); min-height: 0; }
+.wx-assist, .wx-doc { min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.wx-assist { background: var(--panel); }
+
+/* sections rail + findings */
+.fx { flex: 1; min-height: 0; display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr);
+  transition: grid-template-columns .22s cubic-bezier(.2, .7, .2, 1); }
+.fx.rail-closed { --rail-w: 60px; }
+.fx-rail { min-height: 0; min-width: 0; overflow-x: hidden; overflow-y: auto; border-right: 1px solid var(--line); background: var(--bg); display: flex; flex-direction: column; }
+.fx-tabs { display: grid; gap: 2px; padding: 8px 8px 10px; }
+.fx-tabs button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 46px; padding: 8px 10px 8px 12px; border: 0;
+  border-radius: 10px; background: none; color: var(--muted); font-weight: 600; font-size: 15px; text-align: left; position: relative; }
+.fx-tabs button:hover { background: var(--hover); color: var(--ink); }
+.fx-tabs button[aria-selected="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 0 var(--line), inset 0 0 0 1px var(--line); }
+.fx-tabs button[aria-selected="true"]::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px;
+  border-radius: 3px; background: var(--brand); }
+.fx-tab-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fx-tab-short { display: none; }
+/* sidebar toggle on its own row, flush left above the sections */
+.fx-toggle { display: grid; place-items: center; width: 34px; height: 32px; margin: 0 0 2px; padding: 0; border: 0;
+  border-radius: 10px; background: none; color: var(--muted); }
+.fx-toggle:hover { background: var(--hover); color: var(--ink); }
+/* folded: short labels (TG, N1, H) coloured by TR, the gap count as a dot, no reminders list */
+.fx-tabs .fx-toggle { min-height: 0; width: 34px; height: 32px; padding: 0; justify-content: center; }
+.fx-tabs .fx-toggle:hover { background: var(--hover); color: var(--ink); }
+.rail-closed .fx-tabs .fx-toggle { width: 100%; }
+.rail-closed .fx-tab-name, .rail-closed .fx-tr, .rail-closed .fx-add span,
+.rail-closed .p-reminders { display: none; }
+.rail-closed .fx-toggle { color: var(--brand); }
+.rail-closed .fx-tabs { padding: 8px 6px; }
+.rail-closed .fx-tabs button { justify-content: center; padding: 8px 4px; }
+.rail-closed .fx-tab-short { display: inline; font: 700 13px/1 var(--font-display); color: inherit; }
+.rail-closed .fx-tabs button.lv1 .fx-tab-short, .rail-closed .fx-tabs button.lv2 .fx-tab-short, .rail-closed .fx-tabs button.lv3 .fx-tab-short,
+.rail-closed .fx-tabs button.lv4 .fx-tab-short, .rail-closed .fx-tabs button.lv5 .fx-tab-short { color: var(--lv); }
+.rail-closed .fx-need { position: absolute; top: 6px; right: 6px; min-width: 8px; width: 8px; height: 8px; padding: 0; font-size: 0; }
+.rail-closed .fx-tabs button:hover .fx-need, .rail-closed .fx-tabs:focus-within .fx-need { display: grid; }
+.fx-tr { font: 700 12.5px/1 var(--font-display); padding: 4px 7px; border-radius: 6px; background: var(--lv-bg); color: var(--lv); }
+.fx-need { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--brand-pink); color: #fff;
+  font-size: 12px; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
+.fx-tabs .fx-add { min-height: 40px; color: var(--brand); font-weight: 600; border: 1px dashed color-mix(in srgb, var(--brand) 45%, transparent); }
+.fx-tabs .fx-add:hover { background: var(--brand-soft); color: var(--brand); }
+
+
+/* reminders, compact, under the rail */
+.fx-rail .p-reminders { border-top: 1px solid var(--line); flex: 1; min-height: 0; }
+.fx-rail .panel-head { background: none; border-left: 0; padding: 12px 12px 4px; font-size: 14px; gap: 6px; white-space: nowrap; }
+.fx-rail .panel-head .icon { color: var(--brand-pink); }
+.fx-rail .panel-head .aside { white-space: nowrap; font-size: 12px; margin-left: auto; }
+.fx-rail .panel-head .icon { flex: none; }
+.fx-rail .reminders { padding: 4px 14px 16px; overflow: visible; }
+.fx-rail .rem { font-size: 13px; line-height: 1.4; padding: 5px 0; }
+.fx-rail .rem.warning i { background: var(--brand-pink); }
+.fx-rail .rem.done { display: none; }
+.fx-rail .rem.info .go { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+.fx-body { min-height: 0; overflow: auto; padding: 16px 22px 40px; scroll-padding: 80px; }
+.fx-title { font: 600 20px/1.3 var(--font-display); margin: 4px 0 6px; color: var(--ink); }
+
+/* the TI-RADS strip: pinned to the top of the findings so the level is in view while choosing features */
+.score { position: sticky; top: -16px; z-index: 3; margin: -16px -22px 14px; padding: 8px 22px 8px;
+  background: var(--panel); border-bottom: 1px solid var(--line); box-shadow: 0 10px 18px -16px rgba(15, 23, 42, .5); }
+.score-row { display: flex; align-items: stretch; gap: 10px; }
+.score-scale { list-style: none; margin: 0; padding: 0; flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px; border-radius: 12px; overflow: hidden; }
+.score-scale li { display: grid; }
+/* the dashed frame follows each cell's own corners, so it is not cut at the rounded ends (TR1, TR5) */
+.score-scale button { border-radius: 4px; }
+.score-scale li:first-child button { border-radius: 12px 4px 4px 12px; }
+.score-scale li:last-child button { border-radius: 4px 12px 12px 4px; }
+.score-scale button { position: relative; display: flex; align-items: center; justify-content: center; gap: 5px;
+  padding: 4px; min-height: 30px; border: 0; background: var(--hover); color: var(--faint); font: inherit; cursor: pointer;
+  transition: background-color .2s, color .2s; }
+.score-scale button:hover:not(:disabled) { color: var(--lv); background: var(--lv-bg); }
+.score-scale button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.score-scale button:disabled { cursor: default; }
+.score-scale b { font: 700 14px/1 var(--font-display); }
+.score-scale span { font-size: 11px; white-space: nowrap; }
+/* the level printed on the report */
+/* chosen level: filled with the level's full colour (as on the ACR chart), dark text */
+.score-scale li.now button { background: var(--lv-line); color: #161616; box-shadow: none; }
+.score-scale li.now b { font-size: 15px; }
+/* the chosen level keeps its own colour, white text and the doctor icon under the pointer; only a light ring shows hover */
+.score-scale li.now button:hover:not(:disabled) { background: var(--lv-line); color: #161616; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5); }
+/* a provisional score can only go up: the reachable levels are hatched in their own colour */
+.score-scale li.maybe button { color: var(--lv); background: repeating-linear-gradient(135deg, var(--lv-bg) 0 6px, var(--panel) 6px 12px); }
+/* who set the level, without words: the doctor's pick (filled) carries a person icon; when it differs,
+   the level from the ACR points keeps a dashed frame; a level heard in the dictation shows a blue dot */
+.who-doc { flex: none; opacity: .95; }
+.score-scale li.calc button { color: var(--lv); background: var(--lv-bg); outline: 1.5px dashed var(--lv-line); outline-offset: -1.5px; }
+.score-scale li.heard button::after { content: ""; position: absolute; top: 5px; right: 6px; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--brand); }
+
+.score-total { flex: none; display: flex; align-items: baseline; gap: 4px; padding: 0 12px; border-radius: 10px;
+  border: 1.5px solid var(--lv); color: var(--lv); align-self: stretch; align-items: center; }
+.score-total b { font: 700 17px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.score-total span { font-size: 12px; color: var(--muted); white-space: nowrap; }
+/* the five ACR categories: what is chosen and its points, readable at a glance */
+.score-cats { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 7px; }
+.score-cats button.noscore .cat-value { color: var(--muted); font-weight: 500; }
+.score-cats button.noscore .cat-pts { background: none; color: var(--faint); }
+.score-cats button { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 6px 4px 9px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 13px; max-width: 100%; }
+.score-cats button:hover { border-color: var(--faint); }
+.cat-label { color: var(--muted); white-space: nowrap; }
+.cat-value { color: var(--ink); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 16ch; }
+.score-cats button.sug .cat-value { color: var(--brand); }
+.cat-pts { min-width: 20px; padding: 1px 6px; border-radius: 6px; background: var(--hover); color: var(--ink); text-align: center;
+  font: 700 13px/1.3 var(--font-display); font-variant-numeric: tabular-nums; }
+.score-cats button.miss { border: 1.5px dashed var(--brand-pink); background: var(--pink-soft); }
+.score-cats button.miss .cat-label { color: var(--brand-pink); }
+.score-cats button.miss .cat-pts { background: none; color: var(--brand-pink); }
+.fx-remove { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.fx-remove button { border: 1px solid var(--line); background: var(--panel); color: var(--err); border-radius: 10px; padding: 7px 14px;
+  font-weight: 600; font-size: 14px; }
+.fx-remove button:hover { background: var(--err-soft); border-color: color-mix(in srgb, var(--err) 40%, transparent); }
+.score-nonmass { padding: 12px 22px; }
+.score-rec { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 13.5px; color: var(--text); }
+.score-rec b { font: 600 15px/1.3 var(--font-display); color: var(--ink); }
+.score-rec .link { margin-left: auto; }
+
+/* findings rows: missing ones are marked where they get fixed */
+/* rows get 14px of air on both sides for the focus tint; negative margins keep labels and chips aligned */
+.wsx .attr { padding: 14px 14px; margin: 0 -14px; border-radius: 10px; }
+.wsx .attr.need { border-left: 3px solid var(--brand-pink); padding-left: 14px; margin-left: -17px; border-radius: 0 10px 10px 0;
+  background: linear-gradient(90deg, var(--pink-soft), transparent 70%); border-bottom-style: solid; }
+.wsx .attr-label { white-space: nowrap; }
+.wsx .attr { transition: background-color .25s ease, border-color .25s ease; }
+
+/* option chips: hover only hints, it never hides the current choice; a press gives instant feedback
+   before the server answers; the chosen state keeps its colours under the pointer */
+.wsx .chip { transition: background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease, transform .08s ease; }
+.wsx .chip:not([aria-pressed="true"]):not(.on-unknown):hover:not(:disabled) { background: var(--hover); border-color: var(--faint); }
+.wsx .chip:active:not(:disabled) { transform: scale(.96); }
+.wsx .chip:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.wsx .chip.on-confirmed, .wsx .chip.on-confirmed:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); color: var(--panel); }
+.wsx .chip.on-confirmed:hover:not(:disabled) { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 18%, transparent); }
+.wsx .chip.on-suggested, .wsx .chip.on-suggested:hover:not(:disabled) { border: 1.5px dashed var(--brand); color: var(--brand); background: var(--brand-soft); }
+.wsx .chip.on-suggested:hover:not(:disabled) { border-style: solid; box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent); }
+.wsx .chip.on-unknown, .wsx .chip.on-unknown:hover:not(:disabled) { border-color: var(--warn); color: var(--warn); background: var(--warn-soft); }
+@media (prefers-reduced-motion: reduce) { .wsx .chip, .wsx .attr { transition: none; } .wsx .chip:active:not(:disabled) { transform: none; } }
+.wsx .attr-label .pts { font: 700 14px/1 var(--font-display); color: var(--ink); }
+
+/* ---- document column: report or transcript ---- */
+.wx-doc .left { flex: 1; min-height: 0; background: var(--panel); }
+/* report header: title, template dropdown, template settings, all on one row */
+.wx-doc .rp-head { display: flex; align-items: center; gap: 10px; padding: 5px 14px; min-height: 44px; flex-wrap: nowrap; }
+.rp-title { margin: 0; font: 600 16px/1 var(--font-display); color: var(--ink); white-space: nowrap; }
+.rp-head .dd { min-width: 0; flex: 0 1 340px; }
+.rp-edit { margin-left: auto; white-space: nowrap; }
+/* section titles of the report in black, like the printed report */
+.wx-doc .section-head h3 { color: var(--ink); }
+.wx-doc .report-scroll { padding: 16px 18px 40px; background: var(--bg); }
+/* the report reads like the printed document: a serif body (the print uses Times), patient block and
+   headings stay in the interface face */
+.wx-doc .paper { padding: 22px 28px; border-radius: 6px; box-shadow: 0 1px 2px rgba(15, 23, 42, .06); }
+/* report text and section titles in Noto Serif (the print switches to Times by itself) */
+.wx-doc .lines { font: 15.5px/1.75 "Noto Serif", "Times New Roman", Georgia, serif; color: var(--ink); }
+.wx-doc .section-head h3 { font-family: "Noto Serif", "Times New Roman", Georgia, serif; font-size: 14.5px; font-weight: 700; letter-spacing: .04em; }
+
+/* where each value came from, marked by colour and a thin underline only (no fills):
+   confirmed = green line, heard but unconfirmed = blue dashed, missing = pink dotted, default = grey italic */
+/* 4px of air each side for the hover / focus tint; the negative margin keeps the text where it was */
+.wx-doc .lines [data-field] { background: none; border: 0; border-radius: 4px; padding: 1px 4px; margin: 0 -4px; font-weight: inherit;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  text-decoration-line: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; text-decoration-skip-ink: auto;
+  transition: background-color .15s, text-decoration-color .15s; }
+.wx-doc .lines .s-confirmed, .wx-doc .lines .s-default_confirmed { text-decoration-color: color-mix(in srgb, var(--tr-ok) 60%, transparent); }
+.wx-doc .lines .s-suggested { color: var(--brand); text-decoration-style: dashed; text-decoration-color: color-mix(in srgb, var(--brand) 55%, transparent); }
+.wx-doc .lines .s-missing { color: var(--brand-pink); font-style: italic; text-decoration-style: dotted; text-decoration-color: currentColor; }
+.wx-doc .lines .s-default { color: var(--muted); font-style: italic; border: 0; text-decoration: underline dotted var(--faint);
+  text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+.wx-doc .lines [data-field]:hover { background: color-mix(in srgb, var(--brand) 9%, transparent); text-decoration-thickness: 2px; }
+
+/* "this is the one": a light wash that fades out; it never changes size, border or colour of the text */
+.wsx .flash { animation: wx-wash .9s ease-out; }
+@keyframes wx-wash { from { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--brand) 14%, transparent); }
+  to { box-shadow: inset 0 0 0 999px transparent; } }
+@media (prefers-reduced-motion: reduce) { .wsx .flash { animation: none; } }
+/* latest dictated line, pinned under the scoring column */
+.tx-dock { flex: none; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 16px; border-top: 1px solid var(--line);
+  background: var(--bg); color: var(--muted); font-size: 14px; }
+.tx-dock .icon { flex: none; color: var(--brand); }
+.tx-dock-label { flex: none; font-weight: 600; color: var(--ink); }
+.tx-dock time { flex: none; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.tx-dock-text { flex: 1; min-width: 0; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-dock.live .tx-dock-text { color: var(--brand); }
+.tx-dock-all { flex: none; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 9px; padding: 5px 10px;
+  font-size: 13px; font-weight: 600; display: inline-flex; gap: 6px; align-items: center; }
+.tx-dock-all:hover { background: var(--hover); }
+.tx-dock-all b { font-variant-numeric: tabular-nums; color: var(--muted); }
+
+/* the whole transcript in a window over the workspace */
+.tx-pop-backdrop { position: fixed; inset: 0; z-index: 45; background: rgba(15, 20, 30, .35); display: grid; place-items: center; padding: 16px;
+  animation: tx-fade .14s ease-out; }
+.tx-pop { width: min(720px, 100%); max-height: min(78vh, 760px); display: flex; flex-direction: column; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 24px 60px -20px rgba(15, 23, 42, .5); outline: none;
+  animation: tx-rise .16s cubic-bezier(.2, .7, .2, 1); overflow: hidden; }
+.tx-pop-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 12px 18px; border-bottom: 1px solid var(--line); }
+.tx-pop-head b { font: 600 17px/1 var(--font-display); color: var(--ink); }
+.tx-pop .p-transcript { flex: 1; min-height: 0; border-bottom: 0; }
+.tx-pop .panel-head { display: none; }
+.tx-pop .transcript { padding: 8px 18px; }
+.tx-pop .seg-line { padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+.tx-pop .seg-line time { color: var(--muted); }
+@keyframes tx-fade { from { opacity: 0; } }
+@keyframes tx-rise { from { opacity: 0; transform: translateY(8px) scale(.985); } }
+
+/* dropdown: fast open, a short fade and slide */
+.dd { position: relative; }
+.dd-btn { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 4px 8px 4px 10px; border-radius: 9px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--ink); font-weight: 600; font-size: 14px; text-align: left;
+  transition: border-color .12s, box-shadow .12s, background-color .12s; }
+.dd-btn:hover:not(:disabled) { border-color: var(--faint); }
+.dd.open .dd-btn, .dd-btn:focus-visible { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent); }
+.dd-value { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dd-chev { flex: none; color: var(--muted); transition: transform .16s cubic-bezier(.2, .7, .2, 1); }
+.dd.open .dd-chev { transform: rotate(180deg); }
+.dd-tag { flex: none; font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); }
+.dd-list { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; min-width: 100%; width: max-content; max-width: min(460px, 80vw);
+  max-height: 320px; overflow: auto; margin: 0; padding: 5px; list-style: none; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 12px; box-shadow: 0 16px 36px -16px rgba(15, 23, 42, .4), 0 2px 6px rgba(15, 23, 42, .06);
+  transform-origin: top left; animation: dd-in .13s cubic-bezier(.2, .7, .2, 1); }
+.dd-list li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 14.5px; color: var(--ink); }
+.dd-list li.active { background: var(--hover); }
+.dd-list li.chosen { font-weight: 600; }
+.dd-check { width: 14px; flex: none; color: var(--brand); font-weight: 700; }
+.dd-opt { flex: 1; }
+@keyframes dd-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .dd-list, .tx-pop, .tx-pop-backdrop, .dd-chev, .fx { animation: none; transition: none; } }
+
+.type-line { display: flex; gap: 10px; align-items: flex-end; padding: 12px 14px; border-top: 1px solid var(--line); background: var(--bg); }
+.type-line textarea { flex: 1; min-width: 0; resize: none; border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px;
+  background: var(--panel); color: var(--ink); line-height: 1.45; }
+.type-line textarea:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 20%, transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .dictate-caption.live::after { animation: none; }
+}
+
+/* narrower desktops: the bar wraps the microphone onto its own row */
+@media (max-width: 1280px) {
+  .wx-bar { grid-template-columns: minmax(0, 1fr) auto; }
+  .wsx .dictate { grid-column: 1 / -1; grid-row: 2; }
+  .wsx { --rail-w: 204px; }
+}
+/* tablet and phone: one pane at a time */
+@media (max-width: 1024px) {
+  .wx-main { grid-template-columns: 1fr; }
+  .wx-main .col-splitter { display: none; }
+  .wx-main.show-report .wx-assist, .wx-main.show-assist .wx-doc { display: none; }
+  .wsx .dictate { order: 0; flex-basis: auto; }
+}
+@media (max-width: 720px) {
+  .wx-bar { padding: 8px 10px; gap: 8px 10px; }
+  .wx-actions .btn.ghost:not(.icon-btn) { display: none; }
+  .wx-who .cl-pid { font-size: 17px; }
+  .wx-finish { padding: 9px 12px; }
+  .wsx .mode-switch { display: none; }
+  .fx { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .fx-rail { border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
+  .fx-tabs { display: flex; overflow-x: auto; padding: 8px; scrollbar-width: none; }
+  .fx-tabs button { width: auto; flex: none; min-height: 40px; }
+  .fx-tabs button[aria-selected="true"]::before { left: 10px; right: 10px; top: auto; bottom: 0; width: auto; height: 3px; }
+  .fx-rail .p-reminders, .fx-toggle { display: none; }
+  .fx.rail-closed { --rail-w: auto; }
+  .rail-closed .fx-tab-name, .rail-closed .fx-tr { display: inline; }
+  .rail-closed .fx-tab-short { display: none; }
+  .tx-dock-label, .tx-dock time { display: none; }
+  .fx-body { padding: 12px 14px 30px; }
+  .wsx .attr { padding: 12px 10px; margin: 0 -10px; }
+  .wsx .attr.need { margin-left: -14px; padding-left: 11px; }
+  .score { position: static; margin: -12px -14px 12px; padding: 12px 14px; }
+  .score-row { flex-direction: column; gap: 8px; }
+  .score-scale span { display: none; }
+  .score-total { align-self: flex-start; padding: 6px 12px; }
+}
+
+/* right-click editor on the report: the same choices as the findings column, at the pointer */
+.ctx-pop { position: fixed; z-index: 40; width: min(460px, calc(100vw - 24px)); max-height: min(70vh, 520px); overflow: auto;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 4px 16px 12px;
+  box-shadow: 0 18px 40px -18px rgba(15, 23, 42, .45), 0 2px 6px rgba(15, 23, 42, .08);
+  animation: ctx-in .12s ease-out; font: 15px/1.5 var(--font); }
+@keyframes ctx-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.ctx-pop .attr { border-bottom: 0; }
+.ctx-pop .attr-label .pts { display: none; }
+.ctx-show { display: block; margin-top: 2px; }
+.ctx-none { padding: 12px 0 4px; display: grid; gap: 6px; justify-items: start; color: var(--muted); font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { .ctx-pop { animation: none; } }
+
+/* short sections edited in the right-click popup */
+.ctx-quick { padding: 12px 0 6px; }
+.ctx-quick textarea { width: 100%; resize: none; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px;
+  background: var(--panel); color: var(--ink); font: 15px/1.6 "Noto Serif", "Times New Roman", Georgia, serif; }
+.ctx-quick textarea:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent); }
+.ctx-list { margin-top: 8px; }
+
+/* doctor / typist names in the patient block: a quiet line until focused, then a soft field */
+.wx-doc .pinfo input.sign { border: 0; border-bottom: 1px solid var(--line); border-radius: 6px 6px 0 0; padding: 2px 6px; margin: -2px 0;
+  background: transparent; font: inherit; font-weight: 500; color: var(--ink); transition: background-color .15s, border-color .15s; }
+.wx-doc .pinfo input.sign::placeholder { color: var(--faint); font-weight: 400; }
+.wx-doc .pinfo input.sign:hover { border-bottom-color: var(--faint); }
+.wx-doc .pinfo input.sign:focus { outline: none; background: var(--brand-soft); border-bottom: 1.5px solid var(--brand); }
+.wx-doc .pinfo input.sign::selection { background: color-mix(in srgb, var(--brand) 30%, transparent); }
+
+/* evidence icon at the bottom-right corner of a findings row; the details open on click */
+.wsx .attr { position: relative; }
+.ev { position: absolute; right: 8px; bottom: 8px; }
+.ev-btn { width: 26px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 7px; background: none; color: var(--faint);
+  transition: background-color .12s, color .12s; }
+.ev-btn:hover, .ev-btn.on { background: var(--hover); color: var(--brand); }
+.ev-pop { position: fixed; left: 0; top: 0; z-index: 40; width: min(380px, 70vw); padding: 10px 12px; border-radius: 12px;
+  background: var(--panel); border: 1px solid var(--line); box-shadow: 0 14px 32px -14px rgba(15, 23, 42, .4); animation: dd-in .12s ease-out; }
+.ev-pop .why { margin: 0; }
+.wsx .attr .chips, .wsx .attr .dims { padding-right: 30px; }
+
+/* AI (SLM) status under the sections rail */
+.fx-slm { padding: 0 14px 6px; font-size: 12.5px; line-height: 1.4; }
+.fx-slm:empty { display: none; }
+.fx-slm .slm { margin: 0; color: var(--muted); }
+.fx-slm .slm-queued, .fx-slm .slm-running { color: var(--brand); }
+.fx-slm .slm-ready { color: var(--tr-ok); }
+.fx-slm .slm-error { color: var(--warn); }
+.rail-closed .fx-slm { display: none; }
