@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import Settings
-from app.domain.tirads.scoring import NoduleFeatures, assess, location_tags
+from app.domain.tirads.scoring import NoduleFeatures, assess, location_tags, with_physician_level
 from app.main import create_app
 from app.schemas.assessment import RecommendationAction
 from app.services.reports import load_rules
@@ -48,6 +48,24 @@ def test_on_applies_the_department_rules() -> None:
         rec = assess(1, features, dept).recommendation
         assert rec.action is RecommendationAction.FNA
         assert "quy định khoa" in rec.rationale
+
+
+def test_department_rules_apply_to_the_level_the_physician_confirms() -> None:
+    # 3 points (TR3) by the features, at the capsule, 12 mm; the physician reads TR4
+    tr3_at_capsule = NoduleFeatures(
+        "solid", "isoechoic", "wider_than_tall", "smooth", ("none",), (12.0,),
+        locations=location_tags("right", "sát bao giáp"),
+    )  # fmt: skip
+    dept = load_rules(department_rules=True)
+    a = assess(1, tr3_at_capsule, dept)
+    assert a.tr_level == "TR3"
+    picked = with_physician_level(a, "TR4", dept, tr3_at_capsule.locations)
+    assert picked.tr_level == "TR4"
+    assert picked.recommendation.action is RecommendationAction.FNA  # F02: TR4 against the capsule
+    acr = with_physician_level(
+        a, "TR4", load_rules(department_rules=False), tr3_at_capsule.locations
+    )
+    assert acr.recommendation.action is RecommendationAction.FOLLOW_UP  # ACR TR4: FNA from 15 mm
 
 
 def test_switch_changes_nothing_but_recommendations() -> None:
