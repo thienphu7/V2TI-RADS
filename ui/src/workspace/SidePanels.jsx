@@ -98,7 +98,7 @@ export function TranscriptDock({ transcript, partial, onOpen }) {
   return (
     <div className={`tx-dock ${partial ? "live" : ""}`}>
       <Icon name="quote" size={16} />
-      <span className="tx-dock-label">Lời đọc</span>
+      <span className="tx-dock-label">Nội dung nhận dạng</span>
       {last && !partial && <time>{fmtClock(last.started_at)}</time>}
       <span className="tx-dock-text" title={text || ""}>{text || "Chưa có lời đọc."}</span>
       <button className="tx-dock-all" onClick={onOpen}>Xem tất cả <b>{transcript.length}</b></button>
@@ -117,9 +117,9 @@ export function TranscriptPopup({ onClose, children }) {
   }, [onClose]);
   return (
     <div className="tx-pop-backdrop" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="tx-pop" role="dialog" aria-modal="true" aria-label="Lời đọc" tabIndex={-1} ref={box}>
+      <div className="tx-pop" role="dialog" aria-modal="true" aria-label="Nội dung nhận dạng" tabIndex={-1} ref={box}>
         <div className="tx-pop-head">
-          <b>Lời đọc</b>
+          <b>Nội dung nhận dạng</b>
           <button className="btn ghost icon-btn" onClick={onClose} aria-label="Đóng"><Icon name="close" /></button>
         </div>
         {children}

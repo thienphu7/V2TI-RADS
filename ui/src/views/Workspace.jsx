@@ -32,7 +32,7 @@ export default function Workspace({ id }) {
   const [pane, setPane] = useState("assist"); // which pane shows on tablets / phones
   const [txOpen, setTxOpen] = useState(false); // full transcript window
   const [leftPct, setLeftPct] = useState(() => {
-    try { return Number(localStorage.getItem("v2t-assist-pct")) || 56; } catch { return 56; }
+    try { return Number(localStorage.getItem("v2t-assist-pct")) || 60; } catch { return 60; }
   });
   const mainRef = useRef(null);
   const saveLeft = (v) => {
@@ -362,7 +362,7 @@ export default function Workspace({ id }) {
         </section>
         <div className="col-splitter" role="separator" aria-orientation="vertical" tabIndex={0}
           aria-label="Kéo để đổi độ rộng" title="Kéo để đổi độ rộng, bấm đúp để đặt lại"
-          onPointerDown={startColumnDrag} onKeyDown={nudgeColumns} onDoubleClick={() => saveLeft(56)} />
+          onPointerDown={startColumnDrag} onKeyDown={nudgeColumns} onDoubleClick={() => saveLeft(60)} />
         <section className="wx-doc" aria-label="Báo cáo">
           <ReportPanel report={report} templates={ref.templates} readonly={readonly} onFieldClick={focusField}
               onTemplateChange={(tid) => act(() => api.updateReport(id, { template_id: tid }))}
