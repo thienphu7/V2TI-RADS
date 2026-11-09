@@ -48,7 +48,7 @@ rules left empty (useful on noisy ASR text). It never changes the transcript, a 
 rules read, a physician's choice or the TI-RADS score. It runs on a local Ollama server:
 
 ```bash
-ollama pull qwen3:1.7b      # local run (Ollama 0.40.15); Docker: docker compose exec ollama ollama pull qwen3:1.7b
+ollama pull qwen3.5:4b      # local run (Ollama 0.40.15); Docker: docker compose exec ollama ollama pull qwen3.5:4b
 ```
 
 In Docker the `ollama` service publishes port 11434, so quit an Ollama app running on the
@@ -120,8 +120,9 @@ completeness checks`
 ## Known limitations
 
 - Rule-based extraction is tuned on the synthetic scripts; unusual phrasing is missed and left
-  to the SLM, which may still miss it. The SLM model is provisional (`qwen3:1.7b`) until the
-  benchmark in `eval/llm/` reports.
+  to the SLM, which may still miss it. The SLM is `qwen3.5:4b`, best on clean text in the SLM
+  benchmark (`eval/results/2026-11-07-slm-benchmark.md`); on a 4 GB GPU Ollama runs part of it
+  on the CPU, which is slow.
 - Nodules are numbered in dictation order; editing the transcript so that nodules reorder can
   attach earlier overrides to a different nodule.
 - VAD is energy-based; in a noisy room or with continuous speech, utterances are cut at 12 s.

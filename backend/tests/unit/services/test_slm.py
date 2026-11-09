@@ -143,7 +143,7 @@ def test_slm_is_off_by_default(client) -> None:
 
 # -- Ollama adapter -------------------------------------------------------------------------
 def ollama(handler) -> OllamaClient:
-    return OllamaClient("http://ollama", "qwen3:1.7b", 5, transport=httpx.MockTransport(handler))
+    return OllamaClient("http://ollama", "qwen3.5:4b", 5, transport=httpx.MockTransport(handler))
 
 
 @pytest.mark.anyio
@@ -162,7 +162,7 @@ async def test_ollama_request_matches_the_benchmark() -> None:
     assert out == SLM_ANSWER
     assert seen[0]["think"] is False and "think" not in seen[1]
     assert seen[0]["format"] == req.schema and seen[0]["options"] == req.options
-    assert seen[0]["model"] == "qwen3:1.7b" and seen[0]["stream"] is False
+    assert seen[0]["model"] == "qwen3.5:4b" and seen[0]["stream"] is False
 
 
 @pytest.mark.anyio

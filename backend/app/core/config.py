@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     # The model is the only thing to change once the benchmark picks one (eval/llm).
     llm_backend: str = "off"
     llm_base_url: str = "http://localhost:11434"
-    llm_model: str = "qwen3:1.7b"
+    llm_model: str = "qwen3.5:4b"
     llm_timeout_s: float = 180.0
     # wait this long after the last transcript change before asking the SLM
     llm_debounce_s: float = 1.5
