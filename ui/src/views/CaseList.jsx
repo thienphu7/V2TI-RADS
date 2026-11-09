@@ -82,9 +82,7 @@ export default function CaseList() {
 
       <div className="cl-head">
         <h1>Hồ sơ siêu âm tuyến giáp</h1>
-        <p className="muted">
-          {data ? `${counts.draft} ca đang soạn · ${counts.ready} ca chờ in` : "Đang tải danh sách…"}
-        </p>
+        {!data && <p className="muted">Đang tải danh sách…</p>}
       </div>
 
       <div className="cl-toolbar">
