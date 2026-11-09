@@ -20,7 +20,7 @@ services:
           devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
   ollama:
     # SLM server for findings extraction. Pinned: the benchmark and deployment must run the same
-    # Ollama version. Pull the model once: docker compose exec ollama ollama pull qwen3:1.7b
+    # Ollama version. Pull the model once: docker compose exec ollama ollama pull qwen3.5:4b
     image: ollama/ollama:0.40.15
     restart: unless-stopped
     # 11434 is also the port of an Ollama app on the host: quit that app (see README)
