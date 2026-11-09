@@ -17,7 +17,13 @@ from app.core.errors import AppError
 from app.core.logging import configure_logging
 from app.ontology import get_ontology
 from app.ontology.prompt import extraction_request
-from app.services.asr_engines import AsrEngineManager, build_engine_manager
+from app.services.asr_engines import (
+    AsrEngineManager,
+    DictationVad,
+    build_dictation_vad,
+    build_engine_manager,
+)
+from app.services.dictation import VadConfig
 from app.services.interfaces import LlmClient
 from app.services.reports import ReportService, load_builtin_templates, load_rules
 from app.services.seed import seed_demo
@@ -61,6 +67,8 @@ def create_app(
         service.use_slm(slm)
         app.state.store, app.state.rules, app.state.reports = db, rules, service
         app.state.engines = manager
+        # injected (fake) engines get the plain energy VAD: their test audio is tones
+        app.state.vad = DictationVad(VadConfig()) if engines else build_dictation_vad(settings)
         if settings.asr_preload:
             manager.preload_in_background()
         yield

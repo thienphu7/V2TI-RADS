@@ -1,9 +1,11 @@
 """Zipformer-30M RNN-T (hynt/Zipformer-30M-RNNT-6000h) on CPU via sherpa-onnx."""
 
 import asyncio
+import tempfile
 from pathlib import Path
 from typing import Any
 
+from app.adapters.asr.biasing import HOTWORDS_SCORE, write_bpe_vocab, write_hotwords
 from app.core.errors import ModelNotReadyError
 
 
@@ -20,11 +22,17 @@ class ZipformerAsrEngine:
 
     name = "zipformer-30m-rnnt"
 
-    def __init__(self, model_dir: str, num_threads: int = 4) -> None:
-        """Point the engine at the folder with encoder/decoder/joiner ONNX files."""
+    def __init__(self, model_dir: str, num_threads: int = 4, hotwords: bool = True) -> None:
+        """Point the engine at the folder with encoder/decoder/joiner ONNX files.
+
+        ``hotwords`` biases the beam search toward the TI-RADS terms (adapters/asr/biasing.py);
+        it needs the model's bpe.model and is skipped without it.
+        """
         self._dir = Path(model_dir)
         self._threads = num_threads
+        self._hotwords = hotwords
         self._recognizer: Any = None
+        self.hotwords_active = False
 
     def load(self) -> None:
         """Create the recognizer."""
@@ -33,6 +41,17 @@ class ZipformerAsrEngine:
         tokens = self._dir / "tokens.txt"
         if not tokens.exists():
             tokens = self._dir / "config.json"  # the HF repo ships tokens.txt under this name
+        biasing: dict[str, Any] = {}
+        bpe_model = self._dir / "bpe.model"
+        if self._hotwords and bpe_model.is_file():
+            work = Path(tempfile.mkdtemp(prefix="v2t-hotwords-"))  # the model folder is read-only
+            biasing = {
+                "hotwords_file": str(write_hotwords(work)),
+                "hotwords_score": HOTWORDS_SCORE,
+                "modeling_unit": "bpe",
+                "bpe_vocab": str(write_bpe_vocab(bpe_model, work)),
+            }
+        self.hotwords_active = bool(biasing)
         self._recognizer = sherpa_onnx.OfflineRecognizer.from_transducer(
             encoder=str(_find(self._dir, "encoder")),
             decoder=str(_find(self._dir, "decoder")),
@@ -43,6 +62,7 @@ class ZipformerAsrEngine:
             feature_dim=80,
             decoding_method="modified_beam_search",
             max_active_paths=4,
+            **biasing,
         )
 
     def unload(self) -> None:
@@ -61,7 +81,7 @@ class ZipformerAsrEngine:
         self._recognizer.decode_stream(stream)
         return str(stream.result.text).strip().lower()
 
-    async def transcribe(self, audio: bytes, sample_rate_hz: int) -> str:
+    async def transcribe(self, audio: bytes, sample_rate_hz: int, context: str = "") -> str:
         """Transcribe in a worker thread."""
         if sample_rate_hz != 16000:
             raise ValueError("Zipformer expects 16 kHz audio")

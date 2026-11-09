@@ -1,6 +1,6 @@
 import pytest
 
-from app.domain.dictation.text import format_number, tokenize
+from app.domain.dictation.text import format_number, rejoin_split_numbers, tokenize
 
 
 def values(text: str) -> list[float]:
@@ -42,3 +42,37 @@ def test_both_sides_phrase_is_not_a_number() -> None:
 def test_format_number_drops_trailing_zeros() -> None:
     assert format_number(11.0) == "11"
     assert format_number(0.030) == "0.03"
+
+
+@pytest.mark.parametrize(
+    ("lines", "expected"),
+    [
+        (["kt mười một", "chấm ba nhân mười"], ["kt mười một chấm ba nhân mười", ""]),
+        (["sáu chấm", "không năm"], ["sáu chấm không năm", ""]),
+        (["11.3 x 10", ".3 x 9.2"], ["11.3 x 10 chấm 3 x 9.2", ""]),
+    ],
+)
+def test_numbers_cut_by_an_utterance_boundary_are_rejoined(lines, expected) -> None:
+    assert rejoin_split_numbers(lines) == expected
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        ["tirads ba", "không có vi vôi hóa"],  # a negation, not a digit
+        ["nhân mười một", "không vôi hóa"],
+        ["tirads bốn", "mười hai nhân mười"],  # two numbers, nothing joining them
+        ["kích thước năm mươi", "ba phẩy bảy"],  # a size and a volume
+        ["kt mười", "một chấm ba"],
+        ["thùy phải có nhân", "đặc giảm âm"],  # "nhân" the nodule
+        ["kích thước bốn nhân ba nhân hai", "nhân đặc giảm âm"],
+        ["bờ đều giới hạn rõ.", "mười hai nhân mười"],
+    ],
+)
+def test_lines_not_split_inside_a_number_are_left_alone(lines) -> None:
+    assert rejoin_split_numbers(lines) == lines
+
+
+def test_a_digit_before_a_tens_number_is_not_paired() -> None:
+    assert values("năm bốn mươi lăm") == [5, 45]  # not 54 and a stray "mươi lăm"
+    assert values("năm tám") == [58]

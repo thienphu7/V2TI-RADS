@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from app.domain.dictation.lexicon import COMPILED, EventKind, Rule
-from app.domain.dictation.text import Token, format_number, tokenize
+from app.domain.dictation.text import format_number, rejoin_split_numbers, tokenize
 from app.messages.vi import FIELD_LABELS, OPTION_LABELS
 from app.ontology import get_ontology
 from app.schemas.findings import Evidence, FieldValue, Suggestion
@@ -93,7 +93,8 @@ class _Stream:
         parts: list[str] = []
         self.starts: list[int] = []
         pos = 0
-        token_lists = _join_split_decimals([tokenize(seg.text) for seg in self.segments])
+        texts = rejoin_split_numbers([seg.text for seg in self.segments])
+        token_lists = [tokenize(text) for text in texts]
         for tokens in token_lists:
             words = []
             for tok in tokens:
@@ -131,32 +132,6 @@ class _Stream:
             r"\bnhóm (vii|vi|iv|v|iii|ii|i)\b", lambda m: f"nhóm {m.group(1).upper()}", span
         )
         return span.strip(" ,")
-
-
-def _join_split_decimals(token_lists: list[list[Token]]) -> list[list[Token]]:
-    """Rejoin "mười một" | "chấm ba ..." when an utterance boundary fell inside a number."""
-    out = [list(tokens) for tokens in token_lists]
-    for k in range(1, len(out)):
-        prev, cur = out[k - 1], out[k]
-        if (
-            len(cur) >= 2
-            and cur[0].text in ("chấm", "phẩy")
-            and cur[1].value is not None
-            and prev
-            and prev[-1].value is not None
-            and float(prev[-1].value).is_integer()
-            and float(cur[1].value).is_integer()
-        ):
-            merged = float(f"{int(prev[-1].value)}.{int(cur[1].value)}")
-            prev[-1] = Token("#", merged)
-            rest = cur[2:]
-            # the rest of the size ("nhân 10.3 nhân 9.2") stays with the number it continues
-            i = 0
-            while i < len(rest) and (rest[i].value is not None or rest[i].text in ("nhân", "x")):
-                i += 1
-            prev.extend(rest[:i])
-            out[k] = rest[i:]
-    return out
 
 
 def _match_events(text: str) -> list[_Event]:
@@ -467,6 +442,7 @@ class _Machine:
                 is_cm = True
         if is_cm:
             values = [v * 10 for v in values]
+        values = _drop_misheard_times(values, ev.match.group(2) or "")
         if self.cur is not None:
             if "size" in self.cur.values and keyword is None:
                 return
@@ -474,7 +450,9 @@ class _Machine:
             size = _dims(dims)
             label = " x ".join(format_number(v) for v in dims) + " mm"
             self.cur.values["size"] = self.suggest(ev, size, label)
-        elif self.lobe in ("right", "left"):
+        elif self.lobe in ("right", "left") and len(values) >= 2:
+            # a lobe is always given in two or three dimensions; a lone number after "thùy
+            # trái" is something else ("thùy trái 1 phần 3", a misheard segment)
             path = f"gland.{self.lobe}_lobe"
             if path in self.out and keyword is None:
                 return
@@ -629,6 +607,27 @@ def _apply_inferences(nodule: _Nodule) -> None:
                     }
                 ),
             )
+
+
+def _drop_misheard_times(values: list[float], span: str) -> list[float]:
+    """Remove a 5 that stands for "nhân" in a size read without separators.
+
+    ASR often hears "nhân" as "năm" (5): "mười lăm năm mười hai năm bốn mươi lăm" is
+    15 x 12 x 45, not 15, 5, 12, 5, 45. Only when no separator was heard at all and there are
+    more numbers than three dimensions (a trailing decimal is the volume and is kept).
+    """
+    words = span.split()
+    if "nhân" in words or "x" in words:
+        return values
+    volume = values[-1:] if values and not values[-1].is_integer() else []
+    dims = values[: len(values) - len(volume)]
+    i = 1
+    while len(dims) > 3 and i < len(dims) - 1:
+        if dims[i] == 5:
+            del dims[i]
+        else:
+            i += 1
+    return dims + volume if len(dims) <= 3 else values
 
 
 def _dims(values: list[float]) -> dict[str, float | None]:

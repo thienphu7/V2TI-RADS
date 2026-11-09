@@ -8,10 +8,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.adapters.asr.phowhisper import PhoWhisperAsrEngine
+from app.adapters.asr.speech_gate import SileroSpeechGate, SileroStream
 from app.adapters.asr.zipformer import ZipformerAsrEngine
 from app.core.config import Settings
 from app.core.errors import ModelNotReadyError
 from app.schemas.asr import AsrStatus, EngineMode, EngineState, EngineStatus
+from app.services.dictation import SpeechCheck, SpeechProb, VadConfig
 from app.services.interfaces import LocalAsrEngine
 
 logger = logging.getLogger(__name__)
@@ -143,6 +145,41 @@ def _missing(module: str) -> bool:
     return importlib.util.find_spec(module) is None
 
 
+@dataclass
+class DictationVad:
+    """How dictation sessions find utterances; built once, applied to every session."""
+
+    config: VadConfig
+    speech_prob: Callable[[], SpeechProb] | None = None  # one stream per session
+    has_speech: SpeechCheck | None = None
+
+
+def build_dictation_vad(settings: Settings) -> DictationVad:
+    """Silero VAD when configured and faster-whisper is installed, else the energy VAD."""
+    silero_ok = not _missing("faster_whisper")
+    if settings.asr_vad == "silero" and silero_ok:
+        from faster_whisper.vad import get_vad_model
+
+        get_vad_model()  # load once at startup, not on the first utterance
+        cfg = VadConfig(detector="silero", end_silence_ms=settings.asr_silero_end_silence_ms)
+        logger.info("Dictation VAD: silero, end silence %d ms", cfg.end_silence_ms)
+        return DictationVad(cfg, speech_prob=SileroStream)
+    if settings.asr_vad == "silero":
+        logger.warning("Silero VAD needs faster-whisper (uv sync --extra asr); using energy VAD")
+    gate = (
+        SileroSpeechGate(settings.asr_min_speech_ms)
+        if settings.asr_min_speech_ms > 0 and silero_ok
+        else None
+    )
+    cfg = VadConfig()
+    logger.info(
+        "Dictation VAD: energy, end silence %d ms, speech check %s",
+        cfg.end_silence_ms,
+        f"{settings.asr_min_speech_ms} ms" if gate else "off",
+    )
+    return DictationVad(cfg, has_speech=gate.has_speech if gate else None)
+
+
 def build_engine_manager(settings: Settings) -> AsrEngineManager:
     """Create the two engines from settings, marking missing ones as unavailable."""
     zip_dir, pho_dir = settings.asr_zipformer_dir, settings.asr_phowhisper_dir
@@ -171,7 +208,11 @@ def build_engine_manager(settings: Settings) -> AsrEngineManager:
         device="CPU · FP32",
         factory=None
         if fast_reason
-        else (lambda: ZipformerAsrEngine(zip_dir, settings.asr_zipformer_threads)),
+        else (
+            lambda: ZipformerAsrEngine(
+                zip_dir, settings.asr_zipformer_threads, hotwords=settings.asr_biasing
+            )
+        ),
         message=fast_reason,
     )
     accurate = EngineSlot(
@@ -183,7 +224,10 @@ def build_engine_manager(settings: Settings) -> AsrEngineManager:
         if accurate_reason
         else (
             lambda: PhoWhisperAsrEngine(
-                pho_dir, settings.asr_phowhisper_device, settings.asr_phowhisper_compute_type
+                pho_dir,
+                settings.asr_phowhisper_device,
+                settings.asr_phowhisper_compute_type,
+                prompt=settings.asr_biasing,
             )
         ),
         message=accurate_reason,

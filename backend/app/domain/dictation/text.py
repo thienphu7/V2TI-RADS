@@ -55,6 +55,15 @@ _REWRITES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"(?<=\d)\s*[x\u00d7*]\s*(?=\d)"), " nhân "),
     (re.compile(r"(\d),(\d)"), r"\1.\2"),
     (re.compile(r"(\d)(mm|cm|ml)\b"), r"\1 \2"),
+    # ASR hears "chấm" as "trăm" ("sáu trăm năm" for 6.5): thyroid sizes and volumes never
+    # reach hundreds, and a real 605 would be read "sáu trăm linh năm"
+    (
+        re.compile(
+            r"\b(một|hai|ba|bốn|năm|sáu|bảy|bẩy|tám|chín) trăm "
+            r"(một|hai|ba|bốn|năm|sáu|bảy|bẩy|tám|chín)\b(?! mươi)"
+        ),
+        r"\1 chấm \2",
+    ),
     (re.compile(r"\bhai bên\b"), " hai_bên "),
     (re.compile(r"\bhai thùy\b"), " hai_thùy "),
 ]
@@ -157,6 +166,7 @@ def _read_integer(words: list[str], i: int, allow_pair: bool) -> tuple[int | flo
         and j < n
         and words[j] in _STARTERS
         and not (j + 1 < n and words[j + 1] in _DECIMAL)
+        and not (j + 1 < n and words[j + 1] in ("mươi", "trăm"))  # "năm | bốn mươi lăm"
     ):
         return d * 10 + DIGIT_WORDS[words[j]], j + 1  # colloquial "năm tám" = 58
     return d, j
@@ -197,3 +207,88 @@ def format_number(value: float) -> str:
     """Render a number the way reports write it (11.0 -> "11", 0.030 -> "0.03")."""
     text = f"{value:.2f}".rstrip("0").rstrip(".")
     return text or "0"
+
+
+# -- numbers split by an utterance boundary ---------------------------------------------------
+# The VAD cuts a long run of speech at 12 s, which can fall inside a size: "mười một chấm ba
+# nhân mười | chấm ba nhân chín chấm hai". The two halves are read as one when the boundary is
+# plainly inside a number: an operator ("chấm", "phẩy", "nhân", "x") on either side, or a word
+# that cannot start a number ("bốn | mươi lăm"). Two bare
+# numbers are left apart even when one looks unfinished: the VAD cuts at the quietest frame,
+# which is usually a real pause, and "năm mươi | ba phẩy bảy" is a size of 50 and a volume
+# of 3.7 far more often than 53.7 (both such joins on the benchmark were wrong).
+_OPERATORS = {"chấm", "phẩy", "nhân", "x"}
+_NUMBER_WORDS = set(DIGIT_WORDS) | {"mười", "mươi", "trăm", "linh", "lẻ"}
+
+
+def _is_number_word(word: str) -> bool:
+    return word in _NUMBER_WORDS or _is_digit_token(word)
+
+
+def _words(text: str) -> list[str]:
+    s = clean_text(text)
+    s = re.sub(r"^\s*[.,](?=\d)", " chấm ", s)  # "| .3" from digit-writing models
+    s = re.sub(r"(?<=\d)[.,]\s*$", " chấm ", s)  # "11. |"
+    return s.split()
+
+
+def _bare(word: str) -> str:
+    return word.strip(".,;:!?…")
+
+
+def _leading_number_run(words: list[str], after_operator: bool) -> int:
+    """How many leading words continue the number the previous utterance ended in."""
+    i, n = 0, len(words)
+    while i < n:
+        w = _bare(words[i])
+        if w in _OPERATORS:
+            if not (i + 1 < n and _is_number_word(_bare(words[i + 1]))):
+                break  # "nhân đặc": a new nodule, not a factor
+        elif w == "không":
+            # a digit only right after "chấm" ("sáu chấm | không năm"); otherwise a negation
+            prev = _bare(words[i - 1]) if i else ("chấm" if after_operator else "")
+            if prev not in _DECIMAL and not (i + 1 < n and _bare(words[i + 1]) in _DECIMAL):
+                break
+        elif not _is_number_word(w):
+            break
+        i += 1
+        if words[i - 1] != _bare(words[i - 1]):
+            break  # the run ends at punctuation
+    return i
+
+
+def _continues(prev: list[str], cur: list[str]) -> bool:
+    if not prev or not cur:
+        return False
+    last, first = _bare(prev[-1]), _bare(cur[0])
+    nxt = _bare(cur[1]) if len(cur) > 1 else ""
+    if prev[-1] != last:  # "... mười hai." ends a sentence
+        return False
+    if last in _OPERATORS:
+        return _is_number_word(first)
+    if not _is_number_word(last):
+        return False
+    if first in ("mươi", "trăm", "linh", "lẻ"):
+        return True  # these never start a number: "bốn | mươi lăm" is 45
+    return first in _OPERATORS and _is_number_word(nxt)
+
+
+def rejoin_split_numbers(texts: list[str]) -> list[str]:
+    """Move the start of a number cut off by an utterance boundary back to the line before.
+
+    Returns one text per input (a moved-out line may become empty), so callers keep their
+    line-to-segment mapping. Lines that are not split inside a number are returned as given.
+    """
+    out = list(texts)
+    words = [_words(t) for t in texts]
+    for k in range(1, len(out)):
+        prev, cur = words[k - 1], words[k]
+        if not _continues(prev, cur):
+            continue
+        n = _leading_number_run(cur, after_operator=_bare(prev[-1]) in _DECIMAL)
+        if n == 0:
+            continue
+        prev.extend(cur[:n])
+        words[k] = cur[n:]
+        out[k - 1], out[k] = " ".join(prev), " ".join(words[k])
+    return out
