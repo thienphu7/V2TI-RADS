@@ -18,7 +18,7 @@ from app.api.deps import get_engines
 from app.core.errors import AppError
 from app.schemas.asr import ActiveEngineWrite, AsrStatus, EngineMode
 from app.schemas.reports import SegmentSource
-from app.services.asr_engines import AsrEngineManager
+from app.services.asr_engines import AsrEngineManager, DictationVad
 from app.services.dictation import DictationSession
 from app.services.interfaces import LocalAsrEngine
 from app.services.reports import ReportService
@@ -98,12 +98,16 @@ async def dictation(websocket: WebSocket, report_id: str) -> None:
     async def on_error(code: str, message: str) -> None:
         await send({"type": "error", "code": code, "message": message})
 
+    vad: DictationVad = websocket.app.state.vad
     session = DictationSession(
         engine=active_engine,
         on_partial=on_partial,
         on_final=on_final,
         on_error=on_error,
         partial_interval_s=PARTIAL_INTERVAL_S[mode],
+        vad=vad.config,
+        has_speech=vad.has_speech,
+        speech_prob=vad.speech_prob() if vad.speech_prob else None,
     )
     paused = False
     await send({"type": "state", "state": "listening", "engine": engine_name})

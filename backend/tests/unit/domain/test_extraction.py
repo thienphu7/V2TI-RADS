@@ -1,3 +1,5 @@
+import pytest
+
 from app.domain.dictation.extraction import SegmentInput, extract
 
 
@@ -106,8 +108,36 @@ def test_evidence_points_to_the_segment_and_phrase() -> None:
     assert result.suggestions["nodules.1.lobe"].evidence.phrase == "thùy phải"
 
 
-def test_number_split_across_utterances_is_rejoined() -> None:
-    v = run("có nhân đặc giảm âm kt mười một", "chấm ba nhân mười chấm ba nhân chín chấm hai")
+NODULE = "có nhân đặc giảm âm kích thước mười một chấm ba nhân mười chấm ba nhân chín chấm hai"
+LOBE = "thùy phải kích thước mười lăm nhân mười hai nhân bốn mươi lăm"
+
+
+@pytest.mark.parametrize(
+    ("line", "path", "size"),
+    [
+        (NODULE, "nodules.1.size", {"length_mm": 11.3, "width_mm": 10.3, "ap_mm": 9.2}),
+        (LOBE, "gland.right_lobe", {"length_mm": 15.0, "width_mm": 12.0, "ap_mm": 45.0}),
+    ],
+)
+def test_a_size_cut_anywhere_by_an_utterance_boundary_is_rejoined(line, path, size) -> None:
+    words = line.split()
+    # the VAD caps an utterance at 12 s, wherever that falls in the size
+    for i in range(words.index("kích"), len(words)):
+        first, second = " ".join(words[:i]), " ".join(words[i:])
+        if first.split()[-1] in ("mười", "mươi") and second.split()[0] not in ("nhân", "chấm"):
+            continue  # two bare numbers are left apart on purpose (see the next test)
+        v = run(first, second)
+        assert v[path] == size, first + " | " + second
+
+
+def test_tens_then_a_cut_are_two_numbers() -> None:
+    # "năm mươi" | "ba phẩy bảy": a size of 50 and a volume of 3.7, not 53.7
+    v = run("thùy trái kích thước mười ba nhân mười một nhân năm mươi", "ba phẩy bảy")
+    assert v["gland.left_lobe"] == {"length_mm": 13.0, "width_mm": 11.0, "ap_mm": 50.0}
+
+
+def test_digits_split_by_a_boundary_are_rejoined() -> None:
+    v = run("có nhân đặc kích thước 11.3 x 10", ".3 x 9.2")
     assert v["nodules.1.size"] == {"length_mm": 11.3, "width_mm": 10.3, "ap_mm": 9.2}
 
 
@@ -120,3 +150,35 @@ def test_dictated_lymph_conclusion_sets_that_sides_impression() -> None:
     assert v["lymph.left.status"] == "reactive"
     v = run("kết luận hạch nhóm 3 bên phải cần phân biệt hạch viêm và hạch bệnh lý")
     assert v["lymph.right.status"] == "indeterminate"
+
+
+def test_nhan_heard_as_nam_in_sizes() -> None:
+    v = run(
+        "thùy phải kích thước mười lăm năm mười hai năm bốn mươi lăm",
+        "thùy trái kích thước mười bốn mười một năm bốn mươi hai",
+    )
+    assert v["gland.right_lobe"] == {"length_mm": 15.0, "width_mm": 12.0, "ap_mm": 45.0}
+    assert v["gland.left_lobe"] == {"length_mm": 14.0, "width_mm": 11.0, "ap_mm": 42.0}
+
+
+def test_a_real_five_and_a_volume_are_kept() -> None:
+    v = run("có nhân đặc kích thước mười một năm năm mươi tám ba chấm bảy")
+    assert v["nodules.1.size"] == {"length_mm": 11.0, "width_mm": 5.0, "ap_mm": 58.0}
+
+
+def test_cham_heard_as_tram_in_a_size() -> None:
+    v = run("có nhân đặc kích thước tám nhân sáu trăm năm nhân bảy")
+    assert v["nodules.1.size"] == {"length_mm": 8.0, "width_mm": 6.5, "ap_mm": 7.0}
+
+
+def test_asr_slips_in_lobe_margin_foci_and_lymph() -> None:
+    v = run(
+        "thùy phái một phần ba dưới có nhân đặc rất giảm âm bò không đều bên trong có vi vô hóa",
+        "tuy trái một phần ba giữa có nhân hỗn hợp bò đều không có vi mô hóa",
+        "hạch cổ trái không ấy hạch bệnh lý",
+    )
+    assert v["nodules.1.lobe"] == "right" and v["nodules.2.lobe"] == "left"
+    assert v["nodules.1.margin"] == "irregular" and v["nodules.2.margin"] == "smooth"
+    assert v["nodules.1.echogenic_foci"] == ["punctate_echogenic_foci"]
+    assert v["nodules.2.echogenic_foci"] == ["none"]
+    assert v["lymph.left.status"] == "normal"  # "không (th)ấy hạch bệnh lý" is a negation

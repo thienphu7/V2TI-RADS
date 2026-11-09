@@ -11,8 +11,12 @@ from app.schemas.templates import ReportTemplate
 class AsrEngine(Protocol):
     """Speech-to-text engine."""
 
-    async def transcribe(self, audio: bytes, sample_rate_hz: int) -> str:
-        """Return the transcript of the given audio."""
+    async def transcribe(self, audio: bytes, sample_rate_hz: int, context: str = "") -> str:
+        """Return the transcript of the given audio.
+
+        ``context`` is the final text dictated just before this audio; an engine may use it
+        to keep spelling and vocabulary consistent (PhoWhisper's prompt) or ignore it.
+        """
         ...
 
 

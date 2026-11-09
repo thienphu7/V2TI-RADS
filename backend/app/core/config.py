@@ -44,6 +44,17 @@ class Settings(BaseSettings):
     asr_phowhisper_dir: str = ""
     asr_phowhisper_device: str = "cuda"
     asr_phowhisper_compute_type: str = "int8_float16"
+    # TI-RADS vocabulary biasing (adapters/asr/biasing.py): Zipformer hotwords, PhoWhisper
+    # glossary + previous-line prompt. Off = the engines as benchmarked without it.
+    asr_biasing: bool = True
+    # Dictation VAD (eval/results/2026-11-08-vad-segmentation.md): "silero" (speech model,
+    # falls back to "energy" without faster-whisper) or "energy" (loudness above the noise).
+    asr_vad: str = "silero"
+    # pause that ends an utterance with Silero; shorter values split report lines
+    asr_silero_end_silence_ms: int = 1000
+    # energy VAD only: Silero speech check before decoding; utterances with less speech than
+    # this are dropped (the engines invent text for breaths and noise). 0 turns it off.
+    asr_min_speech_ms: int = 250
 
 
 @lru_cache

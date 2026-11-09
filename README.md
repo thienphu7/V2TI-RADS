@@ -125,7 +125,8 @@ completeness checks`
   on the CPU, which is slow.
 - Nodules are numbered in dictation order; editing the transcript so that nodules reorder can
   attach earlier overrides to a different nodule.
-- VAD is energy-based; in a noisy room or with continuous speech, utterances are cut at 12 s.
+- VAD is Silero (energy-based without faster-whisper); a line ends after a 1.0 s pause, and
+  continuous speech is cut at 12 s, sometimes inside a measurement.
 - The microphone path was tested in the browser with a recording fed into the audio pipeline;
   a real microphone was not available in the test environment.
 - No image analysis: reminders only reflect what was dictated, typed or confirmed.

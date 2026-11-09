@@ -19,6 +19,6 @@ class FakeAsrEngine:
         """Pretend to unload."""
         self.loaded = False
 
-    async def transcribe(self, audio: bytes, sample_rate_hz: int) -> str:
+    async def transcribe(self, audio: bytes, sample_rate_hz: int, context: str = "") -> str:
         """Return the configured transcript."""
         return self._transcript

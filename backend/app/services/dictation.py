@@ -1,9 +1,12 @@
 """Streaming dictation: voice activity detection, partial and final decoding.
 
-Audio arrives as 16 kHz mono PCM16 chunks. An adaptive energy VAD cuts it into utterances
-(the physician pauses between report lines). While an utterance is open, the growing buffer
-is re-decoded every ``partial_interval_s`` for a partial transcript; when it closes, it is
-decoded once more as the final segment. Decoding runs one job at a time, finals first.
+Audio arrives as 16 kHz mono PCM16 chunks. A VAD cuts it into utterances (the physician
+pauses between report lines): Silero, a speech model (adapters/asr/speech_gate.py), or an
+adaptive energy threshold when faster-whisper is not installed. While an utterance is open,
+the growing buffer is re-decoded every ``partial_interval_s`` for a partial transcript; when
+it closes, it is decoded once more as the final segment. Decoding runs one job at a time,
+finals first. With the energy VAD, an optional speech check drops utterances that hold no
+speech before they reach the engine, which would otherwise invent text for them.
 """
 
 import array
@@ -26,6 +29,8 @@ FRAME_BYTES = SAMPLE_RATE * 2 * 20 // 1000  # 20 ms of PCM16
 BYTES_PER_S = SAMPLE_RATE * 2
 
 PartialCallback = Callable[[int, str], Awaitable[None]]
+SpeechCheck = Callable[[bytes], bool]  # blocking; run in a worker thread
+SpeechProb = Callable[[bytes], float]  # streaming, per session: speech probability of a frame
 FinalCallback = Callable[[int, str, datetime, datetime], Awaitable[None]]
 ErrorCallback = Callable[[str, str], Awaitable[None]]
 
@@ -45,7 +50,8 @@ class VadConfig:
     """Utterance segmentation thresholds."""
 
     start_frames: int = 3  # 60 ms above threshold opens an utterance
-    # doctors pause mid-line (e.g. before "nhân" in a size); shorter values split one line
+    # doctors pause mid-line (e.g. before "nhân" in a size); shorter values split one line.
+    # Energy VAD default; the Silero VAD uses settings.asr_silero_end_silence_ms (1.0 s).
     end_silence_ms: int = 800
     preroll_ms: int = 300
     min_voiced_ms: int = 250  # shorter bursts (a cough, a click) are dropped
@@ -53,6 +59,12 @@ class VadConfig:
     cut_window_s: float = 2.0  # a too-long utterance is cut at the quietest frame in this window
     margin_db: float = 10.0
     floor_db: float = -48.0
+    # "energy": a frame is speech when it is margin_db above the noise floor.
+    # "silero": when the speech probability (SileroStream) is above silero_open, or above
+    # silero_close while an utterance is open (hysteresis, as in Silero's own segmenter).
+    detector: str = "energy"
+    silero_open: float = 0.5
+    silero_close: float = 0.35
 
 
 @dataclass
@@ -75,6 +87,8 @@ class DictationSession:
         on_error: ErrorCallback,
         partial_interval_s: float = 0.6,
         vad: VadConfig | None = None,
+        has_speech: SpeechCheck | None = None,
+        speech_prob: SpeechProb | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         """Create a session; decoding starts on the first utterance."""
@@ -84,6 +98,12 @@ class DictationSession:
         self._on_error = on_error
         self._partial_interval = partial_interval_s
         self._cfg = vad or VadConfig()
+        self._has_speech = has_speech
+        self._speech_prob = speech_prob
+        if self._cfg.detector == "silero" and speech_prob is None:
+            raise ValueError("the silero detector needs speech_prob")
+        self._speech_ok = 0  # last utterance that passed the speech check
+        self._context = ""  # the last final text, for engines that use the previous line
         self._t0 = clock()
         self._pending = b""
         self._processed = 0  # bytes since session start
@@ -121,8 +141,12 @@ class DictationSession:
     def _frame(self, frame: bytes) -> None:
         cfg = self._cfg
         db = frame_dbfs(frame)
-        threshold = max(self._noise_db + cfg.margin_db, cfg.floor_db)
-        speech = db > threshold
+        if cfg.detector == "silero":
+            assert self._speech_prob is not None
+            prob = self._speech_prob(frame)
+            speech = prob > (cfg.silero_close if self._utt is not None else cfg.silero_open)
+        else:
+            speech = db > max(self._noise_db + cfg.margin_db, cfg.floor_db)
         self._processed += len(frame)
         if self._utt is None:
             if not speech:
@@ -225,21 +249,41 @@ class DictationSession:
             while self._finals or self._partial is not None:
                 if self._finals:
                     job = self._finals[0]
-                    text = await self._decode(job)
+                    text = await self._decode(job) if await self._speech(job) else ""
                     self._finals.popleft()
                     if text:
+                        self._context = text
                         await self._on_final(job.utterance, text, job.started, job.ended)
                     continue
                 job = self._partial  # type: ignore[assignment]
                 self._partial = None
-                if job is not None and job.utterance == self._utt_id and self._utt is not None:
+                if (
+                    job is not None
+                    and job.utterance == self._utt_id
+                    and self._utt is not None
+                    and await self._speech(job)
+                ):
                     text = await self._decode(job)
                     if text and self._utt is not None and job.utterance == self._utt_id:
                         await self._on_partial(job.utterance, text)
 
+    async def _speech(self, job: _Job) -> bool:
+        """Run the speech check; once an utterance passes, its longer versions pass too."""
+        if self._has_speech is None or job.utterance == self._speech_ok:
+            return True
+        try:
+            ok = await asyncio.to_thread(self._has_speech, job.audio)
+        except Exception:  # a broken check must not silence dictation
+            logger.exception("Speech check failed")
+            return True
+        if ok:
+            self._speech_ok = job.utterance
+        return ok
+
     async def _decode(self, job: _Job) -> str:
         try:
-            return (await self._engine().transcribe(job.audio, SAMPLE_RATE)).strip()
+            engine = self._engine()
+            return (await engine.transcribe(job.audio, SAMPLE_RATE, self._context)).strip()
         except AppError as err:
             await self._on_error(err.code, err.message)
         except Exception as err:  # a decoding failure must not kill the stream

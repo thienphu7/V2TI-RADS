@@ -9,6 +9,15 @@ Metrics (micro-averaged over all recordings, after textnorm.normalize):
   TermER             error rate on reference tokens inside domain terms (TERMS)
   TR-Acc             share of TI-RADS values ("tirads 4") recognised exactly
 95% CI for WER and NumER: bootstrap over recordings.
+
+Hallucination checks, for the biasing variants (biasing.py):
+  Ins        insertions per reference word
+  TermFP     domain terms written beyond what the reading says, per reference term
+             (a term the reader did not say, or said fewer times)
+  NegER      negated findings ("không có vi vôi hóa", "bờ không đều" ...) added or lost,
+             per reference negation
+  Copy       segments holding 5+ consecutive words of the prompt that the reading lacks
+  Noise      words written on noise.jsonl clips (no speech), and the share of clips with any
 """
 
 import argparse
@@ -18,10 +27,60 @@ import random
 from pathlib import Path
 
 import jiwer
+from biasing import GLOSSARY_PROMPT
 from models import MODELS
-from textnorm import mark_positions, normalize
+from textnorm import TERMS, mark_positions, normalize
 
 N_BOOT = 1000
+NEGATIONS = [
+    "không có vi vôi hóa", "không vôi hóa", "không có vôi hóa", "bờ không đều", "bờ không rõ",
+    "không đồng nhất", "giới hạn không rõ", "không thấy hạch", "không tạo khối",
+]  # fmt: skip
+# negated finding -> the same finding without the negation: writing the second where the
+# reader said the first changes the score (e.g. +3 points for microcalcifications)
+POLARITY = {
+    "không có vi vôi hóa": "vi vôi hóa", "không vôi hóa": "vôi hóa", "bờ không đều": "bờ đều",
+    "giới hạn không rõ": "giới hạn rõ", "không đồng nhất": "đồng nhất",
+}  # fmt: skip
+_PROMPT = normalize(GLOSSARY_PROMPT).split()
+_PROMPT_5 = {tuple(_PROMPT[i : i + 5]) for i in range(len(_PROMPT) - 4)}
+
+
+def count_phrases(tokens: list[str], phrases: list[str]) -> dict[str, int]:
+    """Non-overlapping occurrences, longest phrase first ("vi vôi hóa" is not also "vôi hóa")."""
+    taken = [False] * len(tokens)
+    out: dict[str, int] = {}
+    for phrase in sorted(phrases, key=lambda p: -len(p.split())):
+        p = phrase.split()
+        for i in range(len(tokens) - len(p) + 1):
+            if tokens[i : i + len(p)] == p and not any(taken[i : i + len(p)]):
+                out[phrase] = out.get(phrase, 0) + 1
+                for k in range(i, i + len(p)):
+                    taken[k] = True
+    return out
+
+
+def excess(ref: dict[str, int], hyp: dict[str, int]) -> tuple[int, int]:
+    """(occurrences in hyp beyond ref, |hyp - ref| summed)."""
+    keys = set(ref) | set(hyp)
+    extra = sum(max(0, hyp.get(k, 0) - ref.get(k, 0)) for k in keys)
+    diff = sum(abs(hyp.get(k, 0) - ref.get(k, 0)) for k in keys)
+    return extra, diff
+
+
+def copied(segments: list[str], ref: list[str]) -> int:
+    """Segments with a 5-word run of the prompt that the reading does not contain."""
+    ref_5 = {tuple(ref[i : i + 5]) for i in range(len(ref) - 4)}
+    n = 0
+    for seg in segments:
+        t = normalize(seg).split()
+        if any(tuple(t[i : i + 5]) in _PROMPT_5 - ref_5 for i in range(len(t) - 4)):
+            n += 1
+    return n
+
+
+def base_spec(name: str):
+    return next((s for s in MODELS if s.name == name.split("+")[0]), None)
 
 
 def ref_errors(ref: list[str], hyp: list[str]) -> list[bool]:
@@ -42,11 +101,27 @@ def score_one(reference: str, hypothesis: str) -> dict[str, int]:
     c = jiwer.process_characters(" ".join(ref), " ".join(hyp) or "<empty>")
     err = ref_errors(ref, hyp)
     pos = mark_positions(ref)
+    rt, ht = count_phrases(ref, TERMS), count_phrases(hyp, TERMS)
+    rn, hn = count_phrases(ref, NEGATIONS), count_phrases(hyp, NEGATIONS)
+    pol = [*POLARITY, *POLARITY.values()]
+    rp, hp = count_phrases(ref, pol), count_phrases(hyp, pol)
+    flips = sum(
+        min(max(0, rp.get(neg, 0) - hp.get(neg, 0)), max(0, hp.get(pos, 0) - rp.get(pos, 0)))
+        for neg, pos in POLARITY.items()
+    )
     row = {
         "w_err": m.substitutions + m.deletions + m.insertions,
         "w_tot": len(ref),
         "c_err": c.substitutions + c.deletions + c.insertions,
         "c_tot": c.hits + c.substitutions + c.deletions,
+        "ins_err": m.insertions,
+        "ins_tot": len(ref),
+        "tfp_err": excess(rt, ht)[0],
+        "tfp_tot": sum(rt.values()),
+        "neg_err": excess(rn, hn)[1],
+        "neg_tot": sum(rn.values()),
+        "flip_err": flips,
+        "flip_tot": sum(rp.get(neg, 0) for neg in POLARITY),
     }
     for key, idx in pos.items():
         row[f"{key}_err"] = sum(err[i] for i in idx)
@@ -75,15 +150,21 @@ def main() -> None:
     with open(work / "manifest.jsonl", encoding="utf-8") as f:
         refs = {j["id"]: j for j in map(json.loads, f)}
 
+    names = [s.name for s in MODELS]
+    names += sorted(
+        p.stem for p in (work / "hyp").glob("*+*.jsonl") if base_spec(p.stem) is not None
+    )
     summary, per_file = [], []
-    for spec in MODELS:
-        run_path = work / "runs" / f"{spec.name}.json"
+    for name in names:
+        spec = base_spec(name)
+        assert spec is not None
+        run_path = work / "runs" / f"{name}.json"
         run = json.loads(run_path.read_text(encoding="utf-8")) if run_path.exists() else {}
-        hyp_path = work / "hyp" / f"{spec.name}.jsonl"
+        hyp_path = work / "hyp" / f"{name}.jsonl"
         if run.get("status") != "ok" or not hyp_path.exists():
             summary.append(
                 {
-                    "model": spec.name,
+                    "model": name,
                     "params": spec.params,
                     "status": run.get("status", "not run"),
                     "error": run.get("error", ""),
@@ -91,14 +172,18 @@ def main() -> None:
             )
             continue
         with open(hyp_path, encoding="utf-8") as f:
-            hyps = {j["id"]: j["hyp"] for j in map(json.loads, f)}
+            hyp_rows = {j["id"]: j for j in map(json.loads, f)}
+        hyps = {cid: j["hyp"] for cid, j in hyp_rows.items()}
         rows = []
+        n_copy = 0
         for cid, r in refs.items():
             s = score_one(r["reference"], hyps.get(cid, ""))
             rows.append(s)
+            segs = hyp_rows.get(cid, {}).get("segments") or [hyps.get(cid, "")]
+            n_copy += copied(segs, normalize(r["reference"]).split())
             per_file.append(
                 {
-                    "model": spec.name,
+                    "model": name,
                     "id": cid,
                     "type": r["type"],
                     "wer": round(s["w_err"] / s["w_tot"], 4),
@@ -108,9 +193,16 @@ def main() -> None:
             )
         wl, wh = ci(rows, "w")
         nl, nh = ci(rows, "num")
+        noise_path = work / "hyp" / "noise" / f"{name}.jsonl"
+        noise_words = noise_any = noise_n = None
+        if noise_path.exists():
+            with open(noise_path, encoding="utf-8") as f:
+                nz = [len(normalize(j["hyp"]).split()) for j in map(json.loads, f)]
+            if nz:
+                noise_words, noise_any, noise_n = sum(nz), sum(w > 0 for w in nz), len(nz)
         summary.append(
             {
-                "model": spec.name,
+                "model": name,
                 "params": spec.params,
                 "status": "ok",
                 "device": run["device"],
@@ -122,6 +214,14 @@ def main() -> None:
                 "num_er_ci": f"{nl:.3f}-{nh:.3f}",
                 "term_er": round(rate(rows, "term"), 4),
                 "tr_acc": round(1 - rate(rows, "tr"), 4),
+                "ins": round(rate(rows, "ins"), 4),
+                "term_fp": round(rate(rows, "tfp"), 4),
+                "neg_er": round(rate(rows, "neg"), 4),
+                "neg_flips": sum(r["flip_err"] for r in rows),
+                "negations": sum(r["flip_tot"] for r in rows),
+                "copy_segments": n_copy,
+                "noise_words": noise_words,
+                "noise_clips_with_text": f"{noise_any}/{noise_n}" if noise_n else "",
                 "rtf": run["rtf"],
                 "gpu_mb": run["gpu_mb"],
                 "ram_mb": run["ram_mb"],
@@ -147,12 +247,19 @@ def main() -> None:
 
     ok = sorted((s for s in summary if s["status"] == "ok"), key=lambda s: s["wer"])
     print(
-        f"{'model':<28}{'WER':>7}{'CER':>7}{'NumER':>7}{'TermER':>7}{'TR':>6}{'RTF':>7}{'VRAM':>6}"
+        f"{'model':<40}{'WER':>7}{'NumER':>7}{'TermER':>7}{'TR':>6}{'Ins':>6}{'TermFP':>7}"
+        f"{'NegER':>7}{'Flip':>7}{'Copy':>5}{'Noise':>11}{'RTF':>7}"
     )
     for s in ok:
+        noise = (
+            f"{s['noise_words']}w {s['noise_clips_with_text']}"
+            if s["noise_words"] is not None
+            else "-"
+        )
         print(
-            f"{s['model']:<28}{s['wer']:>7.1%}{s['cer']:>7.1%}{s['num_er']:>7.1%}"
-            f"{s['term_er']:>7.1%}{s['tr_acc']:>6.0%}{s['rtf']:>7.3f}{s['gpu_mb']:>6}"
+            f"{s['model']:<40}{s['wer']:>7.1%}{s['num_er']:>7.1%}{s['term_er']:>7.1%}"
+            f"{s['tr_acc']:>6.0%}{s['ins']:>6.1%}{s['term_fp']:>7.1%}{s['neg_er']:>7.1%}"
+            f"{s['neg_flips']:>3}/{s['negations']:<3}{s['copy_segments']:>5}{noise:>11}{s['rtf']:>7.3f}"
         )
     for s in summary:
         if s["status"] != "ok":

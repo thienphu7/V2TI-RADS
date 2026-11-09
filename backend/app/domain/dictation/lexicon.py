@@ -153,6 +153,13 @@ RULES: list[Rule] = [
         None,
         r"hạch(?: cổ)?(?: (hai_bên|phải|trái))? (?:bình thường|không to|không bất thường)",
     ),
+    _r(  # "thấy" lost or misheard ("không ấy hạch bệnh lý"); the negation is what matters
+        K.LYMPH_NORMAL,
+        None,
+        r"không (?:ấy|thầy|thấ|thây|thế)? ?hạch(?: cổ)?(?: (?:bệnh lý|bất thường|to|nghi ngờ))"
+        r"(?: vùng cổ)?(?: (hai_bên|bên phải|bên trái))?",
+        fuzzy=True,
+    ),
     _r(K.LYMPH, None, r"hạch(?: cổ)?(?: (?:bên )?(phải|trái))?"),
     _r(K.IGNORE, None, rf"nhóm (?:{N}|i{{1,3}}|iv|v|vi{{1,2}})"),  # lymph node level, not a size
     # sections

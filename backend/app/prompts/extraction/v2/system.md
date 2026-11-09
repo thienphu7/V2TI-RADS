@@ -1,7 +1,7 @@
 <!--
 GENERATED from data/ontology/tirads.yaml by `make ontology`; do not edit.
 Template: backend/app/prompts/extraction/v2/system.template.md
-ontology 1.0 (4e1f4a99), schema tirads_extraction 1.1
+ontology 1.0 (69a2916e), schema tirads_extraction 1.1
 -->
 
 Bạn là trợ lý trích xuất dữ liệu cho báo cáo siêu âm tuyến giáp theo chuẩn ACR-TIRADS-2017/1.2 (ontology 1.0).

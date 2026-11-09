@@ -8,6 +8,7 @@ import site
 import sys
 from typing import Any
 
+from app.adapters.asr.biasing import whisper_prompt
 from app.core.errors import ModelNotReadyError
 
 
@@ -28,12 +29,21 @@ class PhoWhisperAsrEngine:
     name = "phowhisper-large"
 
     def __init__(
-        self, model_dir: str, device: str = "cuda", compute_type: str = "int8_float16"
+        self,
+        model_dir: str,
+        device: str = "cuda",
+        compute_type: str = "int8_float16",
+        prompt: bool = True,
     ) -> None:
-        """Point the engine at a CTranslate2 model folder (eval/asr/convert.py output)."""
+        """Point the engine at a CTranslate2 model folder (eval/asr/convert.py output).
+
+        ``prompt`` gives Whisper the TI-RADS glossary and the previous line as its prompt
+        (adapters/asr/biasing.py).
+        """
         self._dir = model_dir
         self._device = device
         self._compute_type = compute_type
+        self._prompt = prompt
         self._model: Any = None
 
     def load(self) -> None:
@@ -48,7 +58,7 @@ class PhoWhisperAsrEngine:
         self._model = None
         gc.collect()
 
-    def decode(self, audio: bytes) -> str:
+    def decode(self, audio: bytes, context: str = "") -> str:
         """Transcribe 16 kHz mono PCM16 audio (blocking)."""
         import numpy as np
 
@@ -63,11 +73,12 @@ class PhoWhisperAsrEngine:
             condition_on_previous_text=False,
             vad_filter=False,
             without_timestamps=True,
+            initial_prompt=whisper_prompt(context) if self._prompt else None,
         )
         return " ".join(s.text.strip() for s in segments).strip()
 
-    async def transcribe(self, audio: bytes, sample_rate_hz: int) -> str:
+    async def transcribe(self, audio: bytes, sample_rate_hz: int, context: str = "") -> str:
         """Transcribe in a worker thread."""
         if sample_rate_hz != 16000:
             raise ValueError("PhoWhisper expects 16 kHz audio")
-        return await asyncio.to_thread(self.decode, audio)
+        return await asyncio.to_thread(self.decode, audio, context)
