@@ -1,12 +1,62 @@
 // Earlier ultrasound reports of the same patient (not the audit trail of the current case).
-import { useEffect, useState } from "react";
+// A click on a study opens its full report in a window; Esc or a click outside closes it.
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
 import { fmtOrderTime, printStatus, toast } from "../util.js";
-import { Drawer } from "./common.jsx";
+import { Drawer, Icon } from "./common.jsx";
+
+/** One earlier report, read-only, laid out like the printed sheet. */
+function StudyPopup({ id, onClose }) {
+  const [report, setReport] = useState(null);
+  const box = useRef(null);
+  useEffect(() => {
+    api.report(id).then(setReport).catch((err) => { toast(err.message); onClose(); });
+  }, [id, onClose]);
+  useEffect(() => {
+    const key = (e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
+    document.addEventListener("keydown", key, true);
+    box.current?.focus();
+    return () => document.removeEventListener("keydown", key, true);
+  }, [onClose]);
+  const st = report && printStatus(report);
+  return (
+    <div className="st-pop-backdrop" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="st-pop" role="dialog" aria-modal="true" aria-label="Chi tiết lần siêu âm" tabIndex={-1} ref={box}>
+        <div className="st-pop-head">
+          <div>
+            <b>{report ? fmtOrderTime(report.order.ordered_at) : "Đang mở…"}</b>
+            {report && <span className="muted small">{report.order.order_name}</span>}
+          </div>
+          {st && <span className={`badge ${st.cls}`}>{st.label}</span>}
+          <button className="btn ghost icon-btn" onClick={onClose} aria-label="Đóng"><Icon name="close" /></button>
+        </div>
+        <div className="st-pop-body">
+          {!report && <div className="muted">Đang tải báo cáo…</div>}
+          {report?.report.sections.map((sec) => (
+            <section key={sec.key} className="st-sec">
+              <h4>{sec.title}:</h4>
+              {sec.lines.map((l, i) => (
+                <div key={i} className={`line i${l.indent}`}>{l.spans.map((s) => s.text).join("")}</div>
+              ))}
+            </section>
+          ))}
+          {report && (report.doctor_name || report.typist_name) && (
+            <div className="st-signs muted small">
+              {report.doctor_name && <span>Bác sĩ: {report.doctor_name}</span>}
+              {report.typist_name && <span>Thư ký: {report.typist_name}</span>}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function PatientHistory({ patient, currentId, onClose }) {
   const [studies, setStudies] = useState(null);
+  const [open, setOpen] = useState(null);
+  const closeStudy = useCallback(() => setOpen(null), []);
   useEffect(() => {
     api.patientReports(patient.id)
       .then((all) => setStudies(all.filter((s) => s.id !== currentId)))
@@ -20,7 +70,9 @@ export default function PatientHistory({ patient, currentId, onClose }) {
       {studies?.map((s) => {
         const st = printStatus(s);
         return (
-          <article className="study" key={s.id}>
+          <article className="study study-open" key={s.id} role="button" tabIndex={0} onClick={() => setOpen(s.id)}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(s.id); } }}
+            title="Bấm để xem chi tiết">
             <div className="study-head">
               <b>{fmtOrderTime(s.ordered_at)}</b>
               <span className={`badge ${st.cls}`}>{st.label}</span>
@@ -29,11 +81,12 @@ export default function PatientHistory({ patient, currentId, onClose }) {
             <div className="muted small">{s.order_name} · {s.template_name}</div>
             <ul>{s.conclusion.map((line, i) => <li key={i}>{line}</li>)}</ul>
             <div className="study-actions">
-              <button className="btn" onClick={() => navigate(`#/cases/${s.id}/preview/history`)}>Xem bản in</button>
+              <button className="btn" onClick={(e) => { e.stopPropagation(); navigate(`#/cases/${s.id}/preview/history`); }}>Xem bản in</button>
             </div>
           </article>
         );
       })}
+      {open && <StudyPopup id={open} onClose={closeStudy} />}
     </Drawer>
   );
 }
