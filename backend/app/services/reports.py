@@ -429,6 +429,9 @@ class ReportService:
         if body.typist_name is not None:
             report.state.typist_name = body.typist_name
             changes.append("cập nhật thư ký")
+        if body.history is not None:
+            report.state.history = body.history
+            changes.append("cập nhật tiền sử")
         return self._save(report, "updated", "; ".join(changes).capitalize() or "Cập nhật")
 
     # -- transcript ------------------------------------------------------------
@@ -637,6 +640,9 @@ class ReportService:
             raise PatientNotFoundError(f"Patient {report.patient_id} not found")
         template = self.get_template(report.template_id)
         state = report.state
+        if state.history is not None:
+            # history answered during this examination replaces the record for this report
+            patient = patient.model_copy(update={"history": state.history})
         segments = [
             SegmentInput(id=s.id, text=s.text, at=s.started_at.isoformat())
             for s in state.transcript

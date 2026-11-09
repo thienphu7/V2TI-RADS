@@ -29,7 +29,7 @@ event `slm_extracted`.
 | `GET` | `/reports` | Case list (summary rows) |
 | `POST` | `/reports` | Open a draft case `{patient_id, template_id, order?}` |
 | `GET` | `/reports/{report_id}` | Full case view (`ReportRead`) |
-| `PATCH` | `/reports/{report_id}` | Template, order, doctor / typist names |
+| `PATCH` | `/reports/{report_id}` | Template, order, doctor / typist names, history answered for this case (`history`, replaces the patient record in this report) |
 | `POST` | `/reports/{report_id}/transcript-segments` | Typed line `{text}` |
 | `PATCH` / `DELETE` | `/reports/{report_id}/transcript-segments/{segment_id}` | Correct / remove a line (ASR original kept) |
 | `PUT` / `DELETE` | `/reports/{report_id}/overrides/{field_path}` | Physician value `{value}` or `{unknown: true}` / follow dictation again |

@@ -103,6 +103,8 @@ class ReportState(BaseModel):
     doctor_name: str = ""
     typist_name: str = ""
     slm: SlmRecord | None = None
+    # history answers given for this examination; None = use the patient record as it is
+    history: PatientHistory | None = None
 
 
 class StoredReport(BaseModel):
@@ -135,6 +137,7 @@ class ReportUpdate(BaseModel):
     order: Order | None = None
     doctor_name: str | None = None
     typist_name: str | None = None
+    history: PatientHistory | None = None
 
 
 class SegmentCreate(BaseModel):

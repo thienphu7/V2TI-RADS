@@ -204,18 +204,22 @@ class _Builder:
         lines = []
         for attr, label in _HISTORY_ITEMS:
             v: bool | None = getattr(h, attr)
+            path = f"history.{attr}"  # lets the physician answer it from the report
             answer = (
-                ReportSpan(text="Có" if v else "Không", status=SpanStatus.RECORD)
+                ReportSpan(text="Có" if v else "Không", status=SpanStatus.RECORD, field=path)
                 if v is not None
-                else ReportSpan(text="[chưa ghi nhận]", status=SpanStatus.MISSING)
+                else ReportSpan(text="[chưa ghi nhận]", status=SpanStatus.MISSING, field=path)
             )
             lines.append(ReportLine(spans=[self.text(f"- {label}: "), answer]))
         diseases = h.thyroid_diseases
         label = "- Tiền sử bệnh lý nội khoa tuyến giáp: "
+        path = "history.thyroid_diseases"
         if diseases is None:
-            answer = ReportSpan(text="[chưa ghi nhận]", status=SpanStatus.MISSING)
+            answer = ReportSpan(text="[chưa ghi nhận]", status=SpanStatus.MISSING, field=path)
         else:
-            answer = ReportSpan(text="Có" if diseases else "Không", status=SpanStatus.RECORD)
+            answer = ReportSpan(
+                text="Có" if diseases else "Không", status=SpanStatus.RECORD, field=path
+            )
         lines.append(ReportLine(spans=[self.text(label), answer]))
         for d in diseases or []:
             lines.append(
