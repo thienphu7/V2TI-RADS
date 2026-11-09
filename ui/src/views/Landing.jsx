@@ -56,7 +56,6 @@ export default function Landing() {
 
       <header className="c-hero">
         <div className="c-copy">
-          <span className="c-eyebrow"><span className="c-pulse" />Đọc kết quả bằng giọng nói tiếng Việt</span>
           <h1>Hệ thống báo cáo siêu âm tuyến giáp chuẩn <span className="c-grad">ACR TI-RADS</span></h1>
           <p>Bác sĩ đọc kết quả, hệ thống điền mẫu báo cáo và tính điểm TI-RADS theo khuyến cáo ACR.
             Bác sĩ xem lại, xác nhận rồi in.</p>

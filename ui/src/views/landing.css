@@ -47,10 +47,7 @@
 /* hero */
 .c-hero { max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: 1.05fr .95fr; gap: clamp(24px, 4vw, 64px);
   align-items: center; padding: clamp(32px, 6vh, 72px) 0 clamp(40px, 8vh, 96px); }
-.c-eyebrow { display: inline-flex; align-items: center; gap: 10px; padding: 7px 16px; border-radius: 999px;
-  background: var(--pink-50); color: var(--pink); font-size: 13px; font-weight: 600; border: 1px solid var(--pink-100); }
-.c-pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--pink); animation: c-breathe 3.2s ease-in-out infinite; }
-.c-copy h1 { font: 600 clamp(36px, 4.6vw, 64px)/1.1 var(--font-display); letter-spacing: -.03em; margin: 22px 0 20px; text-wrap: balance; }
+.c-copy h1 { font: 600 clamp(36px, 4.6vw, 64px)/1.1 var(--font-display); letter-spacing: -.03em; margin: 0 0 20px; text-wrap: balance; }
 .c-copy p { font: 17px/1.65 var(--font); color: var(--soft-ink); max-width: 46ch; margin: 0 0 30px; }
 .c-ctas { display: flex; gap: 12px; flex-wrap: wrap; }
 .c-stats { display: flex; gap: 0; margin: 40px 0 0; padding: 0; }
@@ -135,15 +132,13 @@
 @keyframes c-breathe-dim { 0%, 100% { transform: scale(1); opacity: .16; } 50% { transform: scale(1.06); opacity: .26; } }
 :root[data-theme="dark"] .c-btn.outline { color: #5cc3f2; }
 :root[data-theme="dark"] .c-stats dd { color: #5cc3f2; }
-:root[data-theme="dark"] .c-stats dd.pink, :root[data-theme="dark"] .c-eyebrow, :root[data-theme="dark"] .c-num,
+:root[data-theme="dark"] .c-stats dd.pink, :root[data-theme="dark"] .c-num,
 :root[data-theme="dark"] .c-listen small, :root[data-theme="dark"] .c-latest small, :root[data-theme="dark"] .c-foot a { color: #f07dbd; }
 :root[data-theme="dark"] .c-tag { color: #5cc3f2 !important; }
 :root[data-theme="dark"] .c-tag.unprinted { color: #f07dbd !important; }
 :root[data-theme="dark"] .c-links a:hover { color: #f07dbd; }
 
 @keyframes c-breathe { 0%, 100% { transform: scale(1); opacity: .35; } 50% { transform: scale(1.06); opacity: .5; } }
-.c-pulse { animation-name: c-dot; }
-@keyframes c-dot { 0%, 100% { box-shadow: 0 0 0 0 rgba(216, 57, 149, .5); } 50% { box-shadow: 0 0 0 6px rgba(216, 57, 149, 0); } }
 @keyframes c-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
 @keyframes c-wave { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
 @media (prefers-reduced-motion: reduce) {
