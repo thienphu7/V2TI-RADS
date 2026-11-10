@@ -1,0 +1,22 @@
+[
+  { "at": 0.3, "text": "Một tay cầm đầu dò. Mắt nhìn màn hình siêu âm. Vậy ai gõ báo cáo?" },
+  { "at": 5.4, "text": "Voice2TI-RADS: báo cáo siêu âm tuyến giáp bằng giọng nói tiếng Việt, ngay cạnh máy siêu âm.",
+    "say": "Voice to Ti-rát: báo cáo siêu âm tuyến giáp bằng giọng nói tiếng Việt, ngay cạnh máy siêu âm." },
+  { "at": 10.3, "text": "Bác sĩ bấm micro và đọc như thường ngày, không cần gõ phím." },
+  { "at": 12.8, "text": "Nghe thấy nhân đầu tiên, hệ thống tự chuyển sang mẫu có nốt, và cho hoàn tác." },
+  { "at": 18.7, "text": "Có hai chế độ nhận dạng: Nhanh, chạy trên CPU, và Tối ưu, chạy trên GPU." },
+  { "at": 23.3, "text": "Luật bóc tách từng đặc điểm của nốt, và ghi rõ lấy từ câu đọc nào." },
+  { "at": 29.5, "text": "Mục luật bỏ sót do mô hình ngôn ngữ nhỏ điền, gắn nhãn AI, chờ bác sĩ xác nhận." },
+  { "at": 33.2, "text": "Lựa chọn của bác sĩ không bao giờ bị ghi đè." },
+  { "at": 36.3, "text": "Điểm và mức TI-RADS được tính theo khuyến cáo ACR năm 2017.",
+    "say": "Điểm và mức Ti-rát được tính theo khuyến cáo ACR năm 2017." },
+  { "at": 40.5, "text": "Kèm khuyến nghị chọc hút kim nhỏ hoặc theo dõi, tùy kích thước nốt." },
+  { "at": 44.6, "text": "Báo cáo tự điền vào mẫu của bệnh viện. Không gõ, không chép lại." },
+  { "at": 51.3, "text": "Nhắc nhở có ba mức: đỏ chặn hoàn tất, vàng nên bổ sung, xám là lưu ý." },
+  { "at": 57.5, "text": "Mục đã đủ được gạch đi và có dấu tick xanh.",
+    "say": "Mục đã đủ được gạch đi và có dấu tích xanh." },
+  { "at": 62.3, "text": "Cuối cùng, bác sĩ xác nhận, xem trước bản in A4, rồi in.",
+    "say": "Cuối cùng, bác sĩ xác nhận, xem trước bản in A bốn, rồi in." },
+  { "at": 68.3, "text": "Âm thanh, bản ghi và báo cáo đều xử lý ngay trên máy tại phòng siêu âm, không gửi ra ngoài." },
+  { "at": 74.3, "text": "Ba bước: đọc kết quả, xem lại, xác nhận và in. Công cụ chỉ hỗ trợ: không phân tích ảnh siêu âm, không chẩn đoán. Quyết định thuộc về bác sĩ." }
+]

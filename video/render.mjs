@@ -1,20 +1,23 @@
-// Renders video/src/intro.html to ui/public/media: MP4 (H.264), WebM (VP9) and a poster.
-// The page is a timeline of CSS animations; each frame is produced by seeking all of them to
-// frame / FPS and taking a screenshot, so the output does not depend on machine speed.
+// Renders video/src/intro.html to ui/public/media: MP4 (H.264 + AAC), WebM (VP9 + Opus) and a
+// poster. The page is a timeline of CSS animations; each frame is produced by seeking all of
+// them to one instant and taking a screenshot, so the output does not depend on machine speed.
+// timeline.mjs stretches the picture to fit the narration; audio.mjs builds the soundtrack.
 //
 //   node render.mjs              full render
-//   node render.mjs --still 31   one frame (seconds) to video/out/still-31.png, for review
+//   node render.mjs --audio      soundtrack only, to video/out/soundtrack.wav
+//   node render.mjs --still 31   one frame (seconds on the page's own timeline) to video/out/
 //   node render.mjs --serve      preview server only (open the printed URL; add ?t=31 to pause)
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, stat } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildSoundtrack } from "./audio.mjs";
+import { loadTimeline } from "./timeline.mjs";
 
 const FPS = 30;
-const DURATION_S = 82;
-const POSTER_AT_S = 9;
+const POSTER_AT_S = 9;  // on the page's own timeline
 const WIDTH = 1920;
 const HEIGHT = 1080;
 const NAME = "voice2tirads-intro";
@@ -95,6 +98,13 @@ async function openFilm(port) {
   return { browser, frameAt };
 }
 
+/** WebVTT captions of the narration, timed on the final timeline. */
+function captions({ lines }) {
+  const stamp = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${(s % 60).toFixed(3).padStart(6, "0")}`;
+  const cues = lines.map((line) => `00:${stamp(line.startsAt)} --> 00:${stamp(line.startsAt + line.seconds)}\n${line.text}\n`);
+  return ["WEBVTT\n", ...cues].join("\n");
+}
+
 const sizeMb = async (file) => `${((await stat(file)).size / 1048576).toFixed(2)} MB`;
 
 async function main() {
@@ -116,14 +126,19 @@ async function main() {
       return;
     }
     await mkdir(mediaDir, { recursive: true });
+    const timeline = loadTimeline();
+    const soundtrack = path.join(outDir, "soundtrack.wav");
+    buildSoundtrack(timeline, path.join(outDir, "bed.wav"), soundtrack);
+    console.log(`soundtrack ${timeline.duration.toFixed(2)} s`);
+    if (args[0] === "--audio") return;
     const master = path.join(outDir, "master.mkv");
-    const total = DURATION_S * FPS;
+    const total = Math.round(timeline.duration * FPS);
     // near-lossless intermediate, so both deliverables are encoded from the same frames
     await ffmpeg(
       ["-f", "image2pipe", "-framerate", String(FPS), "-c:v", "png", "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "8", "-pix_fmt", "yuv444p", master],
       async (stdin) => {
         for (let frame = 0; frame < total; frame += 1) {
-          const png = await frameAt(frame / FPS, { type: "png", optimizeForSpeed: true });
+          const png = await frameAt(timeline.toOld(frame / FPS), { type: "png", optimizeForSpeed: true });
           if (!stdin.write(png)) await new Promise((resolve) => stdin.once("drain", resolve));
           if (frame % 150 === 0) console.log(`frame ${frame}/${total}`);
         }
@@ -132,9 +147,10 @@ async function main() {
     const mp4 = path.join(mediaDir, `${NAME}.mp4`);
     const webm = path.join(mediaDir, `${NAME}.webm`);
     const poster = path.join(mediaDir, `${NAME}-poster.jpg`);
-    await ffmpeg(["-i", master, "-an", "-c:v", "libx264", "-preset", "slow", "-crf", "24", "-profile:v", "high", "-pix_fmt", "yuv420p", "-movflags", "+faststart", mp4]);
-    await ffmpeg(["-i", master, "-an", "-c:v", "libvpx-vp9", "-crf", "36", "-b:v", "0", "-row-mt", "1", "-pix_fmt", "yuv420p", webm]);
+    await ffmpeg(["-i", master, "-i", soundtrack, "-c:v", "libx264", "-preset", "slow", "-crf", "24", "-profile:v", "high", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", mp4]);
+    await ffmpeg(["-i", master, "-i", soundtrack, "-c:v", "libvpx-vp9", "-crf", "36", "-b:v", "0", "-row-mt", "1", "-pix_fmt", "yuv420p", "-c:a", "libopus", "-b:a", "96k", "-shortest", webm]);
     await frameAt(POSTER_AT_S, { type: "jpeg", quality: 88, path: poster });
+    await writeFile(path.join(mediaDir, `${NAME}.vi.vtt`), captions(timeline), "utf8");
     for (const file of [mp4, webm, poster]) console.log(`${path.relative(repo, file)}  ${await sizeMb(file)}`);
   } finally {
     await browser.close();

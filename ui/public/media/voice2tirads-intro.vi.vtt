@@ -1,0 +1,49 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:06.204
+Một tay cầm đầu dò. Mắt nhìn màn hình siêu âm. Vậy ai gõ báo cáo?
+
+00:00:06.604 --> 00:00:11.716
+Voice2TI-RADS: báo cáo siêu âm tuyến giáp bằng giọng nói tiếng Việt, ngay cạnh máy siêu âm.
+
+00:00:12.116 --> 00:00:15.884
+Bác sĩ bấm micro và đọc như thường ngày, không cần gõ phím.
+
+00:00:16.284 --> 00:00:20.820
+Nghe thấy nhân đầu tiên, hệ thống tự chuyển sang mẫu có nốt, và cho hoàn tác.
+
+00:00:21.220 --> 00:00:26.812
+Có hai chế độ nhận dạng: Nhanh, chạy trên CPU, và Tối ưu, chạy trên GPU.
+
+00:00:27.212 --> 00:00:31.196
+Luật bóc tách từng đặc điểm của nốt, và ghi rõ lấy từ câu đọc nào.
+
+00:00:32.172 --> 00:00:37.164
+Mục luật bỏ sót do mô hình ngôn ngữ nhỏ điền, gắn nhãn AI, chờ bác sĩ xác nhận.
+
+00:00:37.564 --> 00:00:40.612
+Lựa chọn của bác sĩ không bao giờ bị ghi đè.
+
+00:00:41.012 --> 00:00:45.572
+Điểm và mức TI-RADS được tính theo khuyến cáo ACR năm 2017.
+
+00:00:45.972 --> 00:00:49.788
+Kèm khuyến nghị chọc hút kim nhỏ hoặc theo dõi, tùy kích thước nốt.
+
+00:00:50.188 --> 00:00:54.988
+Báo cáo tự điền vào mẫu của bệnh viện. Không gõ, không chép lại.
+
+00:00:55.548 --> 00:01:00.396
+Nhắc nhở có ba mức: đỏ chặn hoàn tất, vàng nên bổ sung, xám là lưu ý.
+
+00:01:00.796 --> 00:01:03.748
+Mục đã đủ được gạch đi và có dấu tick xanh.
+
+00:01:04.636 --> 00:01:08.932
+Cuối cùng, bác sĩ xác nhận, xem trước bản in A4, rồi in.
+
+00:01:09.436 --> 00:01:14.716
+Âm thanh, bản ghi và báo cáo đều xử lý ngay trên máy tại phòng siêu âm, không gửi ra ngoài.
+
+00:01:15.116 --> 00:01:24.908
+Ba bước: đọc kết quả, xem lại, xác nhận và in. Công cụ chỉ hỗ trợ: không phân tích ảnh siêu âm, không chẩn đoán. Quyết định thuộc về bác sĩ.

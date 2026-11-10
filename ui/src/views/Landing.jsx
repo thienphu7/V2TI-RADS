@@ -20,7 +20,7 @@ const STEPS = [
   ["Xác nhận và in", "Xem trước bản in rồi in cho bệnh nhân."],
 ];
 
-// What the intro film shows, for people who cannot watch it (it has no sound; all text is on screen).
+// What the intro film shows, for people who cannot watch or hear it.
 const FILM_TEXT = [
   "Bác sĩ siêu âm một tay cầm đầu dò, mắt nhìn màn hình siêu âm. Voice2TI-RADS là màn hình thứ hai đặt cạnh máy siêu âm, giúp viết báo cáo tuyến giáp bằng giọng nói tiếng Việt.",
   "Bước 1, đọc kết quả: bác sĩ bấm micro và đọc, không gõ phím. Hệ thống lọc khoảng lặng rồi nhận dạng giọng nói, với hai chế độ Nhanh (Zipformer, CPU) và Tối ưu (PhoWhisper-large, GPU). Khi nghe thấy nhân đầu tiên, mẫu “Bình thường” tự đổi sang mẫu “Có nốt tuyến giáp” và cho hoàn tác.",
@@ -32,7 +32,8 @@ const FILM_TEXT = [
 ];
 
 /** Intro film: muted, with controls and a poster. It starts by itself once, when scrolled into
- *  view, unless the visitor asked for reduced motion; it pauses when scrolled away. */
+ *  view, unless the visitor asked for reduced motion; it pauses when scrolled away. Browsers only
+ *  allow muted autoplay, so the narration and music start when the visitor unmutes. */
 function IntroFilm() {
   const ref = useRef(null);
   useEffect(() => {
@@ -57,12 +58,13 @@ function IntroFilm() {
     <figure className="c-film">
       <video ref={ref} controls muted playsInline preload="none" width="1920" height="1080"
         poster="/media/voice2tirads-intro-poster.jpg" aria-describedby="c-film-text"
-        aria-label="Video giới thiệu Voice2TI-RADS, 82 giây, không có âm thanh">
+        aria-label="Video giới thiệu Voice2TI-RADS, 86 giây, có lời đọc tiếng Việt">
         <source src="/media/voice2tirads-intro.mp4" type="video/mp4" />
         <source src="/media/voice2tirads-intro.webm" type="video/webm" />
+        <track kind="captions" src="/media/voice2tirads-intro.vi.vtt" srcLang="vi" label="Tiếng Việt" />
         Trình duyệt không phát được video. Nội dung video được viết lại ở ngay bên dưới.
       </video>
-      <figcaption>Video không có âm thanh, mọi nội dung đều hiện bằng chữ. Minh họa bằng ca mẫu giả lập.</figcaption>
+      <figcaption>Video tự phát ở chế độ tắt tiếng. Bấm biểu tượng loa để nghe lời đọc và nhạc nền. Minh họa bằng ca mẫu giả lập.</figcaption>
       <details id="c-film-text">
         <summary>Đọc nội dung video dạng chữ</summary>
         <ol>{FILM_TEXT.map((text) => <li key={text}>{text}</li>)}</ol>
@@ -149,7 +151,7 @@ export default function Landing() {
       </header>
 
       <section className="c-section" id="c-film">
-        <h2>Xem cách hoạt động trong <span className="c-grad">80 giây</span></h2>
+        <h2>Xem cách hoạt động trong <span className="c-grad">chưa đầy 90 giây</span></h2>
         <IntroFilm />
       </section>
 

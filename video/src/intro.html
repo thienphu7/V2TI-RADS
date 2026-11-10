@@ -301,7 +301,8 @@
 </div>
 
 <script>
-  // Seek every animation to one instant of the film (seconds). render.mjs calls this per frame.
+  // Seek every animation to one instant of the film (seconds). render.mjs calls this per frame,
+  // after mapping the film's final time back to this page's own timeline (see timeline.mjs).
   window.seek = (t) => {
     for (const animation of document.getAnimations()) { animation.pause(); animation.currentTime = t * 1000; }
   };
