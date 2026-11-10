@@ -380,11 +380,3 @@
 .ev-pop .why { margin: 0; }
 .wsx .attr .chips, .wsx .attr .dims { padding-right: 30px; }
 
-/* AI (SLM) status under the sections rail */
-.fx-slm { padding: 0 14px 6px; font-size: 12.5px; line-height: 1.4; }
-.fx-slm:empty { display: none; }
-.fx-slm .slm { margin: 0; color: var(--muted); }
-.fx-slm .slm-queued, .fx-slm .slm-running { color: var(--brand); }
-.fx-slm .slm-ready { color: var(--tr-ok); }
-.fx-slm .slm-error { color: var(--warn); }
-.rail-closed .fx-slm { display: none; }

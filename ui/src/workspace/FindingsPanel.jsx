@@ -46,29 +46,6 @@ function shortQuote(quote, phrase) {
   return `${start ? "…" : ""}${quote.slice(start, start + 90)}…`;
 }
 
-const SLM_TEXT = {
-  idle: "AI chờ lời đọc",
-  queued: "AI chờ bác sĩ ngừng đọc…",
-  running: "AI đang đọc lời bác sĩ…",
-};
-const SLM_ERRORS = {
-  SLM_MODEL_MISSING: "AI chưa có model, cần ollama pull",
-  SLM_TIMEOUT: "AI trả lời quá thời gian",
-  SLM_INVALID_OUTPUT: "AI trả lời không đúng mẫu",
-};
-
-/** SLM state next to the panel title; the SLM only fills findings the rules left empty.
- *  A finished run shows nothing: each value the AI filled says so in its own row.
- *  Nor does an Ollama that is not running: the app works without it. */
-function SlmBadge({ slm }) {
-  if (!slm || slm.state === "off" || slm.state === "ready") return null;
-  if (slm.state === "error" && slm.error_code === "SLM_UNAVAILABLE") return null;
-  let text = SLM_TEXT[slm.state];
-  if (slm.state === "error") text = SLM_ERRORS[slm.error_code] || "AI gặp lỗi";
-  const title = [slm.model, slm.request_version, slm.duration_s && `${slm.duration_s} s`].filter(Boolean).join(" · ");
-  return <span className={`aside slm slm-${slm.state}`} title={title}>{text}</span>;
-}
-
 function Why({ fs, def, readonly, onRevert }) {
   if (!fs || fs.status === "missing") return null;
   const ev = fs.evidence;
@@ -478,7 +455,6 @@ export default function FindingsPanel({ report, defs, templates, tab, onTab, rea
           ))}
           {!readonly && <button className="fx-add" onClick={h.addNodule} title="Thêm nốt">+<span> Thêm nốt</span></button>}
         </div>
-        <div className="fx-slm"><SlmBadge slm={report.slm} /></div>
         {reminders}
       </nav>
       <div className="fx-body" ref={body}>{content}</div>

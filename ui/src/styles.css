@@ -417,9 +417,6 @@ dialog::backdrop { background: rgba(15, 20, 30, .4); }
 .why .fz { color: var(--warn); }
 .why .ovr { color: var(--ink); font-weight: 700; }
 .why .ai { color: var(--accent); }
-.panel-head .slm-queued, .panel-head .slm-running { color: var(--accent); }
-.panel-head .slm-ready { color: var(--ok); }
-.panel-head .slm-error { color: var(--warn); }
 .dims { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .dims input, .txt { width: 84px; min-height: 36px; font-size: 15px; border: 1px solid var(--line); border-radius: var(--radius); padding: 5px 8px; background: var(--panel);
   color: var(--ink); }
