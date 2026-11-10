@@ -205,3 +205,30 @@ def test_isthmus_size_after_be_day_eo_is_not_a_lobe_size(line: str) -> None:
     v = run("thùy trái 13 nhân 11 nhân 50", line)
     assert v["gland.isthmus_thickness_mm"] == 3.0
     assert v["gland.left_lobe"] == {"length_mm": 13, "width_mm": 11, "ap_mm": 50}
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "không thấy nhân",
+        "hiện không thấy nốt khu trú",
+        "chưa phát hiện khối bất thường",
+        "không có nang",
+    ],
+)
+def test_a_negated_nodule_opens_no_nodule(line: str) -> None:
+    result = extract(
+        [SegmentInput("a", "thùy phải kích thước 15 nhân 14 nhân 44"), SegmentInput("b", line)]
+    )
+    assert result.nodule_ids == []
+
+
+def test_postop_bed_keeps_its_negated_finding() -> None:
+    v = run("đã cắt toàn bộ tuyến giáp", "giường tuyến giáp hai bên không thấy khối bất thường")
+    assert "nodules.1.lobe" not in v
+    assert v["postop.bed"] == "hai bên không thấy khối bất thường"
+
+
+def test_a_nodule_after_a_negation_is_still_read() -> None:
+    v = run("không thấy hạch bệnh lý", "thùy trái có nhân đặc giảm âm")
+    assert v["nodules.1.lobe"] == "left"

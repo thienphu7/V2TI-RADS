@@ -87,6 +87,14 @@ RULES: list[Rule] = [
     *_vocab(K.ISTHMUS_THICKNESS, "gland.isthmus_thickness"),
     # non-mass lesion: described like a nodule but never given a TI-RADS level
     *_vocab(K.NON_MASS, "nodule.kind"),
+    # "không thấy nhân", "không có khối bất thường": a negated nodule opens none; matched from
+    # "không", so it wins over the nodule start inside it
+    _r(
+        K.IGNORE,
+        None,
+        r"(?:không|chưa) (?:thấy|có|phát hiện|ghi nhận)(?: các| bất kỳ)? (?:nhân|nốt|khối|nang)"
+        r"(?: (?:khu trú|bất thường|nào|giáp))?",
+    ),
     # nodule start; "nốt tăng âm" inside a nodule is an echogenic focus, not a new nodule
     _r(K.NODULE, None, rf"(?:có|thấy|xuất hiện) (?:{N} )?(nhân|nốt|khối|nang)(?! tăng âm)"),
     _r(K.NODULE, None, rf"(nhân|nốt) (?:thứ|số) {N}"),
