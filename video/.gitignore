@@ -1,2 +1,4 @@
 node_modules/
 out/
+# narration clips are small and needed to render offline (the root .gitignore excludes *.mp3)
+!voice/*.mp3
