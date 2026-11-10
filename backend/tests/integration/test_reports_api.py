@@ -275,3 +275,35 @@ def test_history_answered_for_the_case_replaces_the_record(client) -> None:
         "history.radiation_exposure",
         "history.thyroid_diseases",
     }
+
+
+def test_first_nodule_moves_a_normal_case_to_the_nodule_template(client) -> None:
+    rid = create(client, "normal")["id"]
+    view = dictate(client, rid, "thùy phải kích thước 15 nhân 12 nhân 45")
+    assert view["template_id"] == "normal" and view["template_switch"] is None
+    view = dictate(client, rid, "thùy phải 1/3 dưới có nhân đặc giảm âm")
+    assert view["template_id"] == "nodule"
+    assert view["template_switch"]["from_template_id"] == "normal"
+    # findings dictated before the switch are kept
+    assert view["fields"]["gland.right_lobe"]["value"]["ap_mm"] == 45
+    events = [e["kind"] for e in client.get(f"{API}/reports/{rid}/events").json()]
+    assert "template_switched" in events
+
+
+def test_undo_keeps_the_normal_template_for_later_nodules(client) -> None:
+    rid = create(client, "normal")["id"]
+    dictate(client, rid, "thùy phải có nhân đặc giảm âm")
+    view = client.patch(f"{API}/reports/{rid}", json={"template_id": "normal"}).json()
+    assert view["template_id"] == "normal" and view["template_switch"] is None
+    view = dictate(client, rid, "thùy trái có nhân hỗn hợp")
+    assert view["template_id"] == "normal"
+
+
+def test_no_switch_for_a_patient_with_an_earlier_study(client) -> None:
+    earlier = create(client)["id"]
+    dictate(client, earlier, *FULL)
+    assert client.post(f"{API}/reports/{earlier}/finalization").json()["status"] == "finalized"
+    rid = create(client, "normal")["id"]
+    view = dictate(client, rid, "thùy phải có nhân đặc giảm âm")
+    assert view["template_id"] == "normal"
+    assert view["template_switch"] is None

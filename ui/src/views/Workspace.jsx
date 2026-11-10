@@ -29,6 +29,7 @@ export default function Workspace({ id }) {
   const [loadingFor, setLoadingFor] = useState(0);
   const [tab, setTab] = useState("gland");
   const [dialog, setDialog] = useState(null);
+  const [switchNote, setSwitchNote] = useState(null); // automatic move to the nodule template
   const [pane, setPane] = useState("assist"); // which pane shows on tablets / phones
   const [txOpen, setTxOpen] = useState(false); // full transcript window
   const [leftPct, setLeftPct] = useState(() => {
@@ -84,7 +85,9 @@ export default function Workspace({ id }) {
         if (target) setTab(target);
       }
       setFlash((f) => ({ paths: changed, rows: fromVoice, n: f.n + 1 }));
+      if (!prev.template_switch && next.template_switch) setSwitchNote(next.template_switch);
     }
+    if (!next.template_switch) setSwitchNote(null);
     setReport(next);
   }, []);
 
@@ -396,6 +399,13 @@ export default function Workspace({ id }) {
         <TemplateEditor template={template} defaultPhrases={ref.defs.default_phrases} onClose={closeTemplateEditor} />
       )}
       {dialog?.kind === "history" && <PatientHistory patient={report.patient} currentId={report.id} onClose={() => setDialog(null)} />}
+      {switchNote && (
+        <div className="toast toast-action" role="status">
+          <span>Đã tự đổi sang mẫu “{ref.templates.find((t) => t.id === switchNote.to_template_id)?.name}” vì phát hiện nhân.</span>
+          <button className="toast-btn" onClick={() => act(() => api.updateReport(id, { template_id: switchNote.from_template_id }))}>Hoàn tác</button>
+          <button className="toast-x" aria-label="Đóng" onClick={() => setSwitchNote(null)}><Icon name="close" size={14} /></button>
+        </div>
+      )}
     </div>
   );
 }

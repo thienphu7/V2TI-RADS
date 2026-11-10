@@ -89,6 +89,14 @@ class SlmRecord(BaseModel):
     duration_s: float
 
 
+class TemplateSwitch(BaseModel):
+    """The app moved the case from a normal template to the nodule one when a nodule was heard."""
+
+    from_template_id: str
+    to_template_id: str
+    at: datetime
+
+
 class ReportState(BaseModel):
     """Everything the physician produced for one case; derived data is recomputed."""
 
@@ -105,6 +113,10 @@ class ReportState(BaseModel):
     slm: SlmRecord | None = None
     # history answers given for this examination; None = use the patient record as it is
     history: PatientHistory | None = None
+    # the automatic switch to the nodule template; cleared when the physician picks a template
+    template_switch: TemplateSwitch | None = None
+    # the physician undid the switch, so the case keeps its template from then on
+    template_switch_declined: bool = False
 
 
 class StoredReport(BaseModel):
@@ -275,3 +287,4 @@ class ReportRead(BaseModel):
     extraction: TiradsExtraction
     rules_version: str
     slm: SlmStatus = SlmStatus()
+    template_switch: TemplateSwitch | None = None
