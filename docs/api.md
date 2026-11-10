@@ -22,6 +22,13 @@ findings it added) or `error` (`error_code`: `LLM_UNAVAILABLE`, `LLM_MODEL_MISSI
 `GET /reports/{id}` while it is `queued` or `running`. Each finished run is logged as the
 event `slm_extracted`.
 
+A case on a normal template moves to the `nodule` template when the rules hear its first
+nodule, if the patient has no earlier completed study and the physician has not picked a
+template since. `template_switch` (`from_template_id`, `to_template_id`, `at`) is then set
+and the event `template_switched` is logged; `PATCH /reports/{id}` with the old
+`template_id` undoes it. Any template the physician picks clears `template_switch` and ends
+automatic switching for that case.
+
 ## Endpoints
 
 | Method | Path | Purpose |

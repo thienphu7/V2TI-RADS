@@ -71,6 +71,7 @@ from app.schemas.reports import (
     SlmState,
     SlmStatus,
     StoredReport,
+    TemplateSwitch,
     TranscriptSegment,
 )
 from app.schemas.templates import ReportTemplate, TemplateKind, TemplateWrite
@@ -86,6 +87,8 @@ _DATA_EVENTS = {
     "override_cleared",
 }
 _TRANSCRIPT_EVENTS = {"segment_added", "segment_edited", "segment_deleted"}
+# a normal-template case moves here when the rules hear its first nodule
+NODULE_TEMPLATE_ID = "nodule"
 
 
 def now() -> datetime:
@@ -354,11 +357,44 @@ class ReportService:
         report.updated_at = self._now()
         if kind in _DATA_EVENTS:
             report.state.data_revision += 1
+        switched = kind in _TRANSCRIPT_EVENTS and self._switch_to_nodule_template(report)
         self._store.save_report(report)
         self._store.add_event(report.id, kind, summary, payload)
+        if switched:
+            name = self.get_template(report.template_id).name
+            self._store.add_event(
+                report.id, "template_switched", f"Tự đổi mẫu báo cáo: {name} (phát hiện nhân)"
+            )
         if kind in _TRANSCRIPT_EVENTS:
             self._request_slm(report)
         return self.view(report)
+
+    def _switch_to_nodule_template(self, report: StoredReport) -> bool:
+        """Move a normal-template case to the nodule template once the rules hear a nodule.
+
+        Only for a first examination (no earlier completed study of the patient), and never
+        again after the physician undid it or picked a template themselves.
+        """
+        state = report.state
+        if state.template_switch_declined or state.template_switch is not None:
+            return False
+        if self.get_template(report.template_id).kind is not TemplateKind.NORMAL:
+            return False
+        if NODULE_TEMPLATE_ID not in self._builtin:
+            return False
+        segments = [SegmentInput(id=s.id, text=s.text) for s in state.transcript]
+        if not self._extract(segments).nodule_ids:
+            return False
+        if any(
+            r.id != report.id and r.patient_id == report.patient_id and r.finalized_at is not None
+            for r in self._store.list_reports()
+        ):
+            return False
+        state.template_switch = TemplateSwitch(
+            from_template_id=report.template_id, to_template_id=NODULE_TEMPLATE_ID, at=self._now()
+        )
+        report.template_id = NODULE_TEMPLATE_ID
+        return True
 
     def create(self, body: ReportCreate) -> ReportRead:
         """Open a new draft case."""
@@ -418,6 +454,12 @@ class ReportService:
         changes = []
         if body.template_id is not None and body.template_id != report.template_id:
             tpl = self.get_template(body.template_id)
+            # a template the physician picks is final: no automatic switch after it
+            switch = report.state.template_switch
+            report.state.template_switch = None
+            report.state.template_switch_declined = True
+            if switch is not None and tpl.id == switch.from_template_id:
+                changes.append("hoàn tác tự đổi mẫu")
             report.template_id = tpl.id
             changes.append(f"đổi mẫu báo cáo: {tpl.name}")
         if body.order is not None:
@@ -726,6 +768,7 @@ class ReportService:
             extraction=to_contract(fields, ids),
             rules_version=self._rules.rules_version,
             slm=slm_status,
+            template_switch=state.template_switch,
         )
 
     # -- SLM ---------------------------------------------------------------------
