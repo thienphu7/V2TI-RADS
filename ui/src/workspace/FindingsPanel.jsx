@@ -52,10 +52,10 @@ const SLM_TEXT = {
   running: "AI đang đọc lời bác sĩ…",
 };
 const SLM_ERRORS = {
-  LLM_UNAVAILABLE: "AI chưa chạy (Ollama chưa bật)",
-  LLM_MODEL_MISSING: "AI chưa có model, cần ollama pull",
-  LLM_TIMEOUT: "AI trả lời quá thời gian",
-  LLM_INVALID_OUTPUT: "AI trả lời không đúng mẫu",
+  SLM_UNAVAILABLE: "AI chưa chạy (Ollama chưa bật)",
+  SLM_MODEL_MISSING: "AI chưa có model, cần ollama pull",
+  SLM_TIMEOUT: "AI trả lời quá thời gian",
+  SLM_INVALID_OUTPUT: "AI trả lời không đúng mẫu",
 };
 
 /** SLM state next to the panel title; the SLM only fills findings the rules left empty. */

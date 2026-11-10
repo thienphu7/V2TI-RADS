@@ -34,7 +34,7 @@ class LocalAsrEngine(AsrEngine, Protocol):
         ...
 
 
-class LlmClient(Protocol):
+class SlmClient(Protocol):
     """Structured-output SLM client (Ollama in production, a fake in tests)."""
 
     model: str
@@ -48,9 +48,9 @@ class LlmClient(Protocol):
         """Return the raw JSON text the model produced under the given schema.
 
         Raises:
-            LlmUnavailableError: The server cannot be reached.
-            LlmModelMissingError: The model is not pulled on the server.
-            LlmTimeoutError: The model did not answer in time.
+            SlmUnavailableError: The server cannot be reached.
+            SlmModelMissingError: The model is not pulled on the server.
+            SlmTimeoutError: The model did not answer in time.
         """
         ...
 
@@ -60,7 +60,7 @@ class LlmClient(Protocol):
 
 
 class Extractor(Protocol):
-    """Transcript-to-findings extractor (rule-based today, LLM later)."""
+    """Transcript-to-findings extractor (rule-based today, SLM later)."""
 
     def __call__(self, segments: Sequence[SegmentInput]) -> ExtractionResult:
         """Return suggestions with evidence for the final transcript."""

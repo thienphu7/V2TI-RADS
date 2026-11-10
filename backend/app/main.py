@@ -1,6 +1,7 @@
 """FastAPI application factory."""
 
 import logging
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -9,10 +10,10 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.adapters.llm.ollama import OllamaClient
+from app.adapters.slm.ollama import OllamaClient
 from app.adapters.storage.sqlite import SqliteStore
 from app.api.v1 import asr, catalog, health, reports, transcriptions
-from app.core.config import Settings, get_settings
+from app.core.config import Settings, get_settings, legacy_slm_keys
 from app.core.errors import AppError
 from app.core.logging import configure_logging
 from app.ontology import get_ontology
@@ -24,7 +25,7 @@ from app.services.asr_engines import (
     build_engine_manager,
 )
 from app.services.dictation import VadConfig
-from app.services.interfaces import LlmClient
+from app.services.interfaces import SlmClient
 from app.services.reports import ReportService, load_builtin_templates, load_rules
 from app.services.seed import seed_demo
 from app.services.slm import SlmRunner
@@ -33,23 +34,26 @@ logger = logging.getLogger(__name__)
 
 
 def build_slm(
-    settings: Settings, service: ReportService, client: LlmClient | None = None
+    settings: Settings, service: ReportService, client: SlmClient | None = None
 ) -> SlmRunner | None:
     """SLM runner for the configured backend; None when the SLM is off."""
+    legacy = legacy_slm_keys(os.environ)
+    if legacy:
+        logger.warning("Ignored %s: rename them to V2T_SLM_* in .env", ", ".join(legacy))
     if client is None:
-        if settings.llm_backend != "ollama":
+        if settings.slm_backend != "ollama":
             return None
-        client = OllamaClient(settings.llm_base_url, settings.llm_model, settings.llm_timeout_s)
+        client = OllamaClient(settings.slm_base_url, settings.slm_model, settings.slm_timeout_s)
     request = extraction_request(get_ontology(), settings.prompt_extraction_version)
     logger.info("SLM %s, request %s", client.model, request.version)
-    return SlmRunner(client, request, service.store_slm_result, settings.llm_debounce_s)
+    return SlmRunner(client, request, service.store_slm_result, settings.slm_debounce_s)
 
 
 def create_app(
     settings: Settings | None = None,
     store: SqliteStore | None = None,
     engines: AsrEngineManager | None = None,
-    llm: LlmClient | None = None,
+    slm_client: SlmClient | None = None,
 ) -> FastAPI:
     """Build the FastAPI application with routers, error handling and the static UI."""
     settings = settings or get_settings()
@@ -63,7 +67,7 @@ def create_app(
         if settings.seed_demo:
             seed_demo(db, service)
         manager = engines or build_engine_manager(settings)
-        slm = build_slm(settings, service, llm)
+        slm = build_slm(settings, service, slm_client)
         service.use_slm(slm)
         app.state.store, app.state.rules, app.state.reports = db, rules, service
         app.state.engines = manager

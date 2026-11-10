@@ -37,10 +37,10 @@ class AudioTooLongError(AppError):
     http_status = 413
 
 
-class LlmInvalidOutputError(AppError):
-    """LLM output failed schema validation after retry."""
+class SlmInvalidOutputError(AppError):
+    """SLM output failed schema validation after retry."""
 
-    code = "LLM_INVALID_OUTPUT"
+    code = "SLM_INVALID_OUTPUT"
     http_status = 502
 
 
@@ -107,22 +107,22 @@ class ReportNotFinalizedError(AppError):
     http_status = 409
 
 
-class LlmUnavailableError(AppError):
+class SlmUnavailableError(AppError):
     """The SLM server (Ollama) cannot be reached."""
 
-    code = "LLM_UNAVAILABLE"
+    code = "SLM_UNAVAILABLE"
     http_status = 503
 
 
-class LlmModelMissingError(AppError):
+class SlmModelMissingError(AppError):
     """The configured SLM is not pulled on the server."""
 
-    code = "LLM_MODEL_MISSING"
+    code = "SLM_MODEL_MISSING"
     http_status = 503
 
 
-class LlmTimeoutError(AppError):
+class SlmTimeoutError(AppError):
     """The SLM did not answer in time."""
 
-    code = "LLM_TIMEOUT"
+    code = "SLM_TIMEOUT"
     http_status = 504

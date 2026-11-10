@@ -49,8 +49,8 @@ that differ from ACR TI-RADS 2017, partly because of errors when the feedback wa
 `data/ontology/tirads.yaml`.)
 
 Changing a value means editing one file above. The extraction contract
-(`data/schemas/tirads_extraction.schema.json`, now 1.1) is shared with the LLM benchmark in
-`eval/llm/`; `backend/tests/unit/test_extraction_contract.py` fails when one of its enums no
+(`data/schemas/tirads_extraction.schema.json`, now 1.1) is shared with the SLM benchmark in
+`eval/slm/`; `backend/tests/unit/test_extraction_contract.py` fails when one of its enums no
 longer equals the app's choice list, and the benchmark gold is rebuilt with
-`eval/llm/build_dataset.py`. Per-lobe parenchyma and Doppler, dictated
+`eval/slm/build_dataset.py`. Per-lobe parenchyma and Doppler, dictated
 volumes (ml) and a structured per-nodule comparison are not implemented yet.

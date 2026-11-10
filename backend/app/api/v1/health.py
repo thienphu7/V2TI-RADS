@@ -23,6 +23,6 @@ async def get_version(request: Request) -> dict[str, str]:
         "asr_model": settings.asr_model,
         # "silero" or "energy" (the fallback when faster-whisper is missing)
         "asr_vad": vad.config.detector if vad else "unknown",
-        "llm_model": settings.llm_model,
+        "slm_model": settings.slm_model,
         "prompt_extraction": settings.prompt_extraction_version,
     }

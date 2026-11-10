@@ -13,7 +13,7 @@ so gold, prompt, schema and normalizer share one vocabulary; a phrase the ontolo
 list stops the build.
 
 Usage:
-  uv run --with openpyxl python eval/llm/build_dataset.py \\
+  uv run --with openpyxl python eval/slm/build_dataset.py \\
       --src ../dataset/synthetic_tuyen_giap_benchmark
 """
 
@@ -33,7 +33,7 @@ from app.ontology.artifacts import extraction_schema  # noqa: E402
 
 ONTOLOGY = get_ontology()
 SCHEMA = extraction_schema(ONTOLOGY)
-OUT = ROOT / "eval/llm/data"
+OUT = ROOT / "eval/slm/data"
 ASR_CSV = ROOT / "eval/results/asr/per_file.csv"
 ASR_MODELS = ("phowhisper-large", "zipformer-30m-rnnt")  # two best WER engines
 

@@ -22,7 +22,7 @@ from app.core.errors import AppError
 from app.ontology.prompt import ExtractionRequest
 from app.schemas.extraction import TiradsExtraction
 from app.schemas.reports import SlmRecord, SlmState
-from app.services.interfaces import LlmClient
+from app.services.interfaces import SlmClient
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +50,7 @@ class SlmRunner:
 
     def __init__(
         self,
-        client: LlmClient,
+        client: SlmClient,
         request: ExtractionRequest,
         on_result: Callable[[str, SlmRecord], None],
         debounce_s: float = 1.5,
@@ -133,14 +133,14 @@ class SlmRunner:
                 code = message = None
                 break
             except ValidationError as err:
-                code, message = "LLM_INVALID_OUTPUT", str(err)[:500]
+                code, message = "SLM_INVALID_OUTPUT", str(err)[:500]
                 logger.warning("SLM answer invalid (attempt %d): %s", attempt, message)
             except AppError as err:
                 code, message = err.code, err.message
                 break
             except Exception as err:  # never let the worker die on an unexpected failure
                 logger.exception("SLM run failed")
-                code, message = "LLM_ERROR", f"{type(err).__name__}: {err}"[:500]
+                code, message = "SLM_ERROR", f"{type(err).__name__}: {err}"[:500]
                 break
         duration = round(time.monotonic() - started, 2)
         logger.info("SLM %s %s in %.1fs", self.model, code or "ok", duration)

@@ -8,10 +8,10 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app.adapters.llm.fake import FakeLlmClient
-from app.adapters.llm.ollama import OllamaClient
+from app.adapters.slm.fake import FakeSlmClient
+from app.adapters.slm.ollama import OllamaClient
 from app.core.config import Settings
-from app.core.errors import LlmModelMissingError, LlmUnavailableError
+from app.core.errors import SlmModelMissingError, SlmUnavailableError
 from app.main import create_app
 from app.ontology import get_ontology
 from app.ontology.prompt import extraction_request
@@ -41,17 +41,17 @@ SLM_ANSWER = TiradsExtraction(
 ).model_dump_json()
 
 
-def make_client(store, llm) -> Iterator[TestClient]:
+def make_client(store, slm_client) -> Iterator[TestClient]:
     settings = Settings(
-        seed_demo=False, asr_preload=False, ui_dir="__none__", llm_backend="off", llm_debounce_s=0
+        seed_demo=False, asr_preload=False, ui_dir="__none__", slm_backend="off", slm_debounce_s=0
     )
-    with TestClient(create_app(settings=settings, store=store, llm=llm)) as c:
+    with TestClient(create_app(settings=settings, store=store, slm_client=slm_client)) as c:
         yield c
 
 
 @pytest.fixture
-def fake() -> FakeLlmClient:
-    return FakeLlmClient(SLM_ANSWER)
+def fake() -> FakeSlmClient:
+    return FakeSlmClient(SLM_ANSWER)
 
 
 @pytest.fixture
@@ -117,22 +117,22 @@ def test_answer_for_an_old_transcript_is_not_used(api) -> None:
 
 
 def test_slm_failure_leaves_the_rules_working(store) -> None:
-    for c in make_client(store, FakeLlmClient(error=LlmUnavailableError("down"))):
+    for c in make_client(store, FakeSlmClient(error=SlmUnavailableError("down"))):
         rid = new_case(c)
         c.post(f"/api/v1/reports/{rid}/transcript-segments", json={"text": ASR_LINE})
         view = wait_slm(c, rid)
         assert view["slm"]["state"] == "error"
-        assert view["slm"]["error_code"] == "LLM_UNAVAILABLE"
+        assert view["slm"]["error_code"] == "SLM_UNAVAILABLE"
         assert view["fields"]["nodules.1.composition"]["value"] == "solid"
 
 
 def test_invalid_answer_is_retried_once_then_reported(store) -> None:
-    llm = FakeLlmClient("{not json")
-    for c in make_client(store, llm):
+    slm_client = FakeSlmClient("{not json")
+    for c in make_client(store, slm_client):
         rid = new_case(c)
         c.post(f"/api/v1/reports/{rid}/transcript-segments", json={"text": ASR_LINE})
-        assert wait_slm(c, rid)["slm"]["error_code"] == "LLM_INVALID_OUTPUT"
-    assert len(llm.calls) == 2
+        assert wait_slm(c, rid)["slm"]["error_code"] == "SLM_INVALID_OUTPUT"
+    assert len(slm_client.calls) == 2
 
 
 def test_slm_is_off_by_default(client) -> None:
@@ -168,18 +168,18 @@ async def test_ollama_request_matches_the_benchmark() -> None:
 @pytest.mark.anyio
 async def test_ollama_errors_are_typed() -> None:
     missing = ollama(lambda r: httpx.Response(404, json={"error": "model not found"}))
-    with pytest.raises(LlmModelMissingError):
+    with pytest.raises(SlmModelMissingError):
         await missing.complete_json([], {}, {})
 
     def refuse(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("refused", request=request)
 
-    with pytest.raises(LlmUnavailableError):
+    with pytest.raises(SlmUnavailableError):
         await ollama(refuse).complete_json([], {}, {})
 
 
 # -- the app sends exactly what the benchmark measured ---------------------------------------
-BENCH = Path("eval/llm")
+BENCH = Path("eval/slm")
 
 
 @pytest.mark.skipif(not (BENCH / "prompt.py").exists(), reason="SLM benchmark not present")

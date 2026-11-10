@@ -3,7 +3,7 @@
 # Everything below is read by app/ontology (backend) and drives:
 #   - scoring and recommendations (points, TR levels, size thresholds, defaults)
 #   - the dictation normalizer (patterns -> values, ASR confusions)
-#   - the LLM extraction prompt (say phrases, prompt notes, inference rules)
+#   - the SLM extraction prompt (say phrases, prompt notes, inference rules)
 #   - the extraction JSON Schema (enums and descriptions) used by the app and the SLM benchmark
 #   - consistency checks shown to the physician (constraints)
 #   - field choices, labels and report phrases in the UI and the printed report
@@ -28,8 +28,8 @@ standard:
 
 # --------------------------------------------------------------------------------------------
 # Fields. kind: choice | multi | dims | number | text | flag.
-# acr_category marks the five scored ACR categories. prompt.target is the JSON path the LLM
-# fills; fields without a prompt block are not described to the LLM.
+# acr_category marks the five scored ACR categories. prompt.target is the JSON path the SLM
+# fills; fields without a prompt block are not described to the SLM.
 # eval: field = scored per field in the benchmark; critical = an error fails the case.
 # --------------------------------------------------------------------------------------------
 fields:
@@ -699,7 +699,7 @@ scoring:
 
 # --------------------------------------------------------------------------------------------
 # Inference rules: what may be read from dictation that does not say a value outright.
-# The rule-based extractor applies them (and flags the result); the LLM prompt states them.
+# The rule-based extractor applies them (and flags the result); the SLM prompt states them.
 # --------------------------------------------------------------------------------------------
 inferences:
   - id: N01

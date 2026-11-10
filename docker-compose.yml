@@ -8,7 +8,7 @@ services:
       V2T_ASR_ZIPFORMER_DIR: /models/zipformer
       V2T_ASR_PHOWHISPER_DIR: /models/phowhisper
       # the SLM server is the ollama service below, reached over the compose network
-      V2T_LLM_BASE_URL: http://ollama:11434
+      V2T_SLM_BASE_URL: http://ollama:11434
     volumes:
       - ${ZIPFORMER_HOST_DIR:-./models/zipformer}:/models/zipformer:ro
       - ${PHOWHISPER_HOST_DIR:-./models/phowhisper}:/models/phowhisper:ro

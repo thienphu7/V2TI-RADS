@@ -2,7 +2,7 @@
 
 Chọn một SLM chạy local (Ollama) cho bước **transcript → JSON trích xuất** (`TiradsExtraction`,
 `data/schemas/tirads_extraction.schema.json`, bản 1.1). Tính điểm TI-RADS, khuyến nghị và báo cáo do
-rule engine của project làm, nên benchmark chấm đúng việc của LLM: trích xuất.
+rule engine của project làm, nên benchmark chấm đúng việc của SLM: trích xuất.
 
 **Mọi tri thức TI-RADS của benchmark sinh từ ontology** `data/ontology/tirads.yaml` (xem
 `docs/ontology.md`):
@@ -41,15 +41,15 @@ mọi chỗ lệch.
 ## Chạy
 
 ```bash
-uv run --all-extras python eval/llm/run_benchmark.py --check --all          # preflight, không chạy gì
-uv run --all-extras python eval/llm/run_benchmark.py --all --layer clean
-uv run --all-extras python eval/llm/run_benchmark.py --all --layer asr:phowhisper-large
-uv run --all-extras python eval/llm/score.py
+uv run --all-extras python eval/slm/run_benchmark.py --check --all          # preflight, không chạy gì
+uv run --all-extras python eval/slm/run_benchmark.py --all --layer clean
+uv run --all-extras python eval/slm/run_benchmark.py --all --layer asr:phowhisper-large
+uv run --all-extras python eval/slm/score.py
 ```
 
 Có `make` thì dùng `make bench-check`, `make bench MODELS="qwen3:4b" LAYER=clean` và
 `make bench-score`. Chỉ dựng lại gold khi bộ synthetic thay đổi:
-`uv run --all-extras --with openpyxl python eval/llm/build_dataset.py --src ../dataset/synthetic_tuyen_giap_benchmark`.
+`uv run --all-extras --with openpyxl python eval/slm/build_dataset.py --src ../dataset/synthetic_tuyen_giap_benchmark`.
 
 (`--all-extras` để `uv run` không gỡ thư viện ASR khỏi venv, xem README gốc.)
 
@@ -104,9 +104,9 @@ nguyên, và lần chấm sau tự áp dụng constraint mới cho mọi run.
 `prompt`, `digest`, `n`/`expected`/`complete`. Script sẽ cảnh báo khi bảng trộn nhiều phiên bản
 prompt hoặc có run chưa chạy đủ ca. Chỉ so sánh các dòng cùng `prompt` và có `complete = True`.
 Các kết quả trước khi có cơ chế này (prompt `bench-v2`) nằm ở
-`eval/results/llm/archive/2026-11-05-before-ontology-sync/`.
+`eval/results/slm/archive/2026-11-05-before-ontology-sync/`.
 
-Kết quả: `eval/results/llm/summary.csv`, `per_case.csv`, `predictions/`.
+Kết quả: `eval/results/slm/summary.csv`, `per_case.csv`, `predictions/`.
 
 ## Hạn chế
 

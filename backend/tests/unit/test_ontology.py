@@ -51,7 +51,7 @@ def test_generated_files_are_up_to_date() -> None:
 
 @pytest.mark.parametrize(("key", "value", "phrase"), SAID, ids=[f"{k}={v}:{p}" for k, v, p in SAID])
 def test_every_prompt_phrase_is_read_back_as_its_value(key: str, value: str, phrase: str) -> None:
-    """The prompt teaches the LLM `phrase -> value`; the rule-based normalizer must agree."""
+    """The prompt teaches the SLM `phrase -> value`; the rule-based normalizer must agree."""
     assert key in CONTEXTS, f"add a dictation context for {key}"
     template, path = CONTEXTS[key]
     if key == "lymph.status" and value == "normal":
@@ -143,7 +143,7 @@ def test_ontology_rejects_a_scored_value_without_points() -> None:
         Ontology.model_validate(raw)
 
 
-BENCH_CASES = Path("eval/llm/data/cases.jsonl")
+BENCH_CASES = Path("eval/slm/data/cases.jsonl")
 
 
 @pytest.mark.skipif(not BENCH_CASES.exists(), reason="benchmark data not present")

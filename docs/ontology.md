@@ -28,9 +28,9 @@ flowchart LR
   O --> V[Consistency checks<br/>domain/tirads/validation.py]
   O --> M[Labels, ACR terms<br/>messages/vi.py, /field-definitions]
   O --> T[Report phrases<br/>domain/report/render.py]
-  O --> P[LLM prompt<br/>prompts/extraction/v2]
+  O --> P[SLM prompt<br/>prompts/extraction/v2]
   O --> S[Extraction JSON Schema]
-  O --> B[SLM benchmark<br/>eval/llm: prompt, gold, scorer]
+  O --> B[SLM benchmark<br/>eval/slm: prompt, gold, scorer]
   O --> G[Neo4j graph<br/>generated/tirads.cypher]
 ```
 
@@ -42,12 +42,12 @@ and committed; `make ontology` rewrites them and `make check` fails when one is 
 | `data/schemas/tirads_extraction.schema.json` | Ollama `format`, contract tests, reviewers |
 | `data/schemas/tirads_rules.json` | People and tools that want the rules without Python |
 | `backend/app/prompts/extraction/v2/system.md` | The app's extraction prompt (with evidence quotes) |
-| `eval/llm/system_prompt.md` | The benchmark prompt (evidence null), for review |
+| `eval/slm/system_prompt.md` | The benchmark prompt (evidence null), for review |
 | `data/ontology/generated/tirads.cypher` | Neo4j knowledge-graph demo |
 
 ## How the pieces stay in agreement
 
-- **Prompt ↔ normalizer.** Every `say` phrase the prompt teaches the LLM is dictated through the
+- **Prompt ↔ normalizer.** Every `say` phrase the prompt teaches the SLM is dictated through the
   rule-based extractor in `tests/unit/test_ontology.py` and must come back as the same value.
 - **Schema ↔ app.** Schema enums are generated; the Pydantic `Literal` types are checked against
   the ontology.

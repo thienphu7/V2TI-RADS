@@ -9,7 +9,7 @@ This document defines the engineering standards for the Voice2TI-RADS repository
 1. **One way to do one thing.** Once a tool or pattern is chosen here, it MUST be used consistently. To change it, open a PR against this document first.
 2. **Automate enforcement.** Formatting, linting, type checks and tests run in pre-commit and CI. Code review focuses on logic and design.
 3. **Small, frequent changes.** A PR SHOULD stay under ~400 changed lines.
-4. **The LLM extracts, the rules decide.** The LLM only extracts features; TI-RADS points and levels are always computed by the rule engine.
+4. **The SLM extracts, the rules decide.** The SLM only extracts features; TI-RADS points and levels are always computed by the rule engine.
 
 **Language policy**
 
@@ -20,7 +20,7 @@ This document defines the engineering standards for the Voice2TI-RADS repository
 | JSON fields, enums, API paths | English, following the ACR TI-RADS lexicon |
 | README and `docs/` | English |
 | Physician-facing UI text and validation messages | Vietnamese |
-| LLM prompts and synthetic transcripts | Vietnamese, matching the clinical input |
+| SLM prompts and synthetic transcripts | Vietnamese, matching the clinical input |
 
 **Governance.** The authoritative copy lives at `docs/CONVENTIONS.md`. Changes go through a normal PR with the standard 1-approval rule.
 
@@ -43,7 +43,7 @@ voice2tirads/
 │  │  ├─ domain/tirads/         # scoring, rules, validation (pure Python, no I/O)
 │  │  ├─ adapters/
 │  │  │  ├─ asr/                # phowhisper.py, whisper.py, fake.py
-│  │  │  └─ llm/                # ollama.py, fake.py
+│  │  │  └─ slm/                # ollama.py, fake.py
 │  │  ├─ ontology/              # loads data/ontology/tirads.yaml, generates schemas and prompts
 │  │  ├─ prompts/               # extraction/v2/system.template.md (+ generated system.md)
 │  │  └─ messages/vi.py         # all physician-facing text
@@ -66,7 +66,7 @@ voice2tirads/
 
 - `api` → `services` → `domain`. `services` reach `adapters` only through interfaces.
 - `domain/tirads` is pure Python: no FastAPI, file or network I/O.
-- `adapters` implement `AsrEngine` and `LlmClient`; switching PhoWhisper/Whisper or Ollama/vLLM is a configuration change, not a code change.
+- `adapters` implement `AsrEngine` and `SlmClient`; switching PhoWhisper/Whisper or Ollama/vLLM is a configuration change, not a code change.
 - `ui/` talks to the backend over HTTP only (REST under `/api/v1` plus the dictation WebSocket); it never imports backend code. In production the built `ui/dist` is served by FastAPI, so one process serves API and UI.
 
 **Never committed:** `.env`, model weights, audio files, notebook outputs, `__pycache__`, `.venv`. These are covered by `.gitignore`; large files are shared via the team drive.
@@ -113,16 +113,16 @@ Python 3.11 (pinned in `.python-version`) with `uv` for dependencies, `ruff` for
 | Constants | `UPPER_SNAKE_CASE` | `MAX_AUDIO_SECONDS = 300` |
 | Booleans | `is_`, `has_`, `should_` prefix | `has_conflict` |
 | Private members | leading `_` | `_normalize_size()` |
-| Interfaces (`Protocol`) | plain noun, no `I` prefix | `AsrEngine`, `LlmClient` |
+| Interfaces (`Protocol`) | plain noun, no `I` prefix | `AsrEngine`, `SlmClient` |
 
 - Quantities carry their unit: `size_mm`, `duration_ms`, `timeout_s`.
-- No abbreviations except `asr`, `llm`, `tirads`, `id`, `url`, `api`, `json`, `ui`.
+- No abbreviations except `asr`, `slm`, `tirads`, `id`, `url`, `api`, `json`, `ui`.
 - No generic names such as `data`, `temp`, `result2`, `utils.py` or `helpers.py`.
 
 **Code rules**
 
 - All public functions MUST have full type hints; `Any` is not allowed in `domain/`.
-- Data crossing a boundary (API, LLM, files, layers) MUST be a Pydantic model or frozen dataclass, never a bare `dict`.
+- Data crossing a boundary (API, SLM, files, layers) MUST be a Pydantic model or frozen dataclass, never a bare `dict`.
 - Discrete values use `StrEnum`, not string literals.
 - Use absolute imports from `app.`; keep functions short (~40 lines) and nesting shallow.
 - No commented-out code, no `print()`, no experiments inside `app/`.
@@ -152,7 +152,7 @@ def compute_tirads_score(features: NoduleFeatures) -> TiradsAssessment:
     """Compute ACR TI-RADS points and level for one nodule.
 
     Points are always derived from extracted features, never from the
-    LLM output or the level the physician dictated.
+    SLM output or the level the physician dictated.
 
     Args:
         features: Features of a single nodule. Unmentioned features are None.
@@ -180,12 +180,12 @@ The API is REST/JSON on FastAPI under `/api/v1`. The contract is agreed in `docs
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `POST` | `/api/v1/transcriptions` | Audio (multipart) → transcript |
-| `POST` | `/api/v1/extractions` | Text → raw LLM extraction (`tirads_extraction` schema) |
+| `POST` | `/api/v1/extractions` | Text → raw SLM extraction (`tirads_extraction` schema) |
 | `POST` | `/api/v1/reports` | Full pipeline: audio or text → extraction + assessment |
 | `GET` | `/api/v1/reports/{report_id}` | Retrieve a report |
 | `POST` | `/api/v1/reports/{report_id}/validation` | Re-run the rule engine after physician edits |
 | `GET` | `/api/v1/health` | Liveness and loaded models |
-| `GET` | `/api/v1/version` | App, ASR model, LLM model, prompt, schema and rules versions |
+| `GET` | `/api/v1/version` | App, ASR model, SLM model, prompt, schema and rules versions |
 
 **Payload conventions**
 
@@ -210,8 +210,8 @@ The API is REST/JSON on FastAPI under `/api/v1`. The contract is agreed in `docs
 | 404 | Resource not found | `REPORT_NOT_FOUND` |
 | 413 / 415 | Audio too large / unsupported format | `AUDIO_TOO_LONG`, `UNSUPPORTED_AUDIO_FORMAT` |
 | 422 | Schema validation failed | `VALIDATION_ERROR` |
-| 502 | Model output violates the contract after retry | `LLM_INVALID_OUTPUT` |
-| 503 / 504 | Model not ready / timed out | `MODEL_NOT_READY`, `LLM_TIMEOUT` |
+| 502 | Model output violates the contract after retry | `SLM_INVALID_OUTPUT` |
+| 503 / 504 | Model not ready / timed out | `MODEL_NOT_READY`, `SLM_TIMEOUT` |
 
 TI-RADS inconsistencies are **not** HTTP errors: the report returns 201 and lists them in `issues`.
 
@@ -219,14 +219,14 @@ TI-RADS inconsistencies are **not** HTTP errors: the report returns 201 and list
 
 ## 7. AI Components, Schemas and Rule Engine
 
-Prompts, schemas and rules are treated as code: versioned, tested and measured. Every generated report MUST record the ASR model, LLM model, prompt version, `schema_version` and `rules_version` it used.
+Prompts, schemas and rules are treated as code: versioned, tested and measured. Every generated report MUST record the ASR model, SLM model, prompt version, `schema_version` and `rules_version` it used.
 
 **Pipeline responsibilities**
 
 1. ASR converts audio to text without altering content.
-2. The LLM extracts features into `tirads_extraction.schema.json`; unmentioned features stay `null`, and each value carries its verbatim `evidence`.
+2. The SLM extracts features into `tirads_extraction.schema.json`; unmentioned features stay `null`, and each value carries its verbatim `evidence`.
 3. The rule engine (`domain/tirads`, driven by the ontology `data/ontology/tirads.yaml`) produces `tirads_assessment.schema.json`: points, TR level, recommendation, missing features and issues.
-4. The final report is rendered from a template; the LLM never writes the conclusion.
+4. The final report is rendered from a template; the SLM never writes the conclusion.
 
 **Schemas**
 
@@ -234,12 +234,12 @@ Prompts, schemas and rules are treated as code: versioned, tested and measured. 
 - Enum values follow the ACR TI-RADS lexicon in English `snake_case` (e.g. `composition`: `cystic`, `spongiform`, `mixed_cystic_solid`, `solid`). Values, their Vietnamese phrases and the mapping from dictation to enums live in the ontology (`data/ontology/tirads.yaml`, owned by SV1); prompts, schemas, the normalizer and the benchmark are generated from it (see `docs/ontology.md`, ADR 0004).
 - Additive changes bump the minor version; renaming or removing fields bumps the major version.
 
-**Prompts and LLM calls**
+**Prompts and SLM calls**
 
 - Prompts are templates under `app/prompts/<task>/v<N>/` (`system.template.md`), rendered with the ontology vocabulary into `system.md`; never inline strings. A changed prompt becomes a new version, selected via `V2T_PROMPT_EXTRACTION_VERSION`.
 - Few-shot examples come from the train split only.
-- `temperature = 0` with structured JSON output. Output is validated against the schema; on failure, retry once with the error, then return `LLM_INVALID_OUTPUT`.
-- Scores or TR levels stated by the LLM are never used.
+- `temperature = 0` with structured JSON output. Output is validated against the schema; on failure, retry once with the error, then return `SLM_INVALID_OUTPUT`.
+- Scores or TR levels stated by the SLM are never used.
 
 **Rule engine**
 
@@ -252,13 +252,13 @@ Prompts, schemas and rules are treated as code: versioned, tested and measured. 
 
 - Records are JSONL with `id` (`syn-0001`), `transcript`, `expected`, and `meta` (`generator`, `model`, `created_at`, `reviewed_by`, `split`).
 - The train/dev/test split (60/20/20) is fixed once; only reviewed records enter `test`.
-- Benchmarks live in `eval/asr/` and `eval/llm/` (`make bench-check`, `make bench`, `make bench-score`). Raw outputs stay off the repo; a reviewed summary is committed as `eval/results/<date>-<topic>.md` (e.g. `2026-11-03-asr-benchmark.md`), covering per-field accuracy, TR accuracy, WER and p50/p95 latency as relevant.
+- Benchmarks live in `eval/asr/` and `eval/slm/` (`make bench-check`, `make bench`, `make bench-score`). Raw outputs stay off the repo; a reviewed summary is committed as `eval/results/<date>-<topic>.md` (e.g. `2026-11-03-asr-benchmark.md`), covering per-field accuracy, TR accuracy, WER and p50/p95 latency as relevant.
 - Any PR changing a prompt, model or rule MUST include a before/after eval table.
 - Notebooks live in `notebooks/`, are stripped of outputs (`nbstripout`), and reusable code moves into `app/`.
 
 ## 8. Testing, CI and Environment
 
-CI MUST be green to merge, and it runs without a GPU: ASR and LLM are replaced by deterministic fake adapters (`fake.py`).
+CI MUST be green to merge, and it runs without a GPU: ASR and SLM are replaced by deterministic fake adapters (`fake.py`).
 
 **Testing**
 

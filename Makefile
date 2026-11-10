@@ -49,16 +49,16 @@ check:
 test:
 	$(UV_RUN) pytest -m "not model"
 
-# SLM extraction benchmark (eval/llm). MODELS="qwen3:4b gemma3:4b" or empty for all; LAYER=clean | asr:<engine>
+# SLM extraction benchmark (eval/slm). MODELS="qwen3:4b gemma3:4b" or empty for all; LAYER=clean | asr:<engine>
 MODELS ?=
 LAYER ?= clean
 BENCH_MODELS = $(if $(MODELS),--models $(MODELS),--all)
 
 bench-check:  # preflight: generated files, gold vs ontology, few-shot, Ollama, pulled models
-	$(UV_RUN) python eval/llm/run_benchmark.py --check $(BENCH_MODELS) --layer $(LAYER)
+	$(UV_RUN) python eval/slm/run_benchmark.py --check $(BENCH_MODELS) --layer $(LAYER)
 
 bench:
-	$(UV_RUN) python eval/llm/run_benchmark.py $(BENCH_MODELS) --layer $(LAYER)
+	$(UV_RUN) python eval/slm/run_benchmark.py $(BENCH_MODELS) --layer $(LAYER)
 
 bench-score:
-	$(UV_RUN) python eval/llm/score.py
+	$(UV_RUN) python eval/slm/score.py

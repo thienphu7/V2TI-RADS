@@ -1,4 +1,4 @@
-"""LLM extraction prompt built from the ontology.
+"""SLM extraction prompt built from the ontology.
 
 The template (prompts/extraction/<version>/system.template.md) holds the instructions that are
 not vocabulary; every "phrase -> value" line and every allowed inference comes from the
@@ -64,9 +64,9 @@ def system_prompt(onto: Ontology, version: str = "v2", evidence: bool = True) ->
     return out.strip() + "\n"
 
 
-# Decoding options of the SLM benchmark (eval/llm/prompt.py). The app sends the same ones so that
+# Decoding options of the SLM benchmark (eval/slm/prompt.py). The app sends the same ones so that
 # a model's benchmark score holds in the app; changing them changes the request version.
-LLM_OPTIONS: dict[str, int | float] = {
+SLM_OPTIONS: dict[str, int | float] = {
     "temperature": 0,
     "seed": 0,
     "num_ctx": 8192,
@@ -130,7 +130,7 @@ def extraction_request(onto: Ontology, version: str = "v2") -> ExtractionRequest
     system = system_prompt(onto, version, evidence=False)
     schema = extraction_schema(onto)
     few = few_shot_turns(examples)
-    options = dict(LLM_OPTIONS)
+    options = dict(SLM_OPTIONS)
     return ExtractionRequest(
         system=system,
         few_shot=few,

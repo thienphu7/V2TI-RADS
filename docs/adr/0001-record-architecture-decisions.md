@@ -4,7 +4,7 @@
 Accepted
 
 ## Context
-Major technical choices (ASR model, LLM, rule engine design) need a traceable rationale.
+Major technical choices (ASR model, SLM, rule engine design) need a traceable rationale.
 
 ## Decision
 Each major decision is recorded as `docs/adr/NNNN-<title>.md` with Context, Decision and Consequences.
