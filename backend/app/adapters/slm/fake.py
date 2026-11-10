@@ -4,7 +4,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 
-class FakeLlmClient:
+class FakeSlmClient:
     """Return fixed JSON text (or raise a fixed error) and record what was asked."""
 
     def __init__(

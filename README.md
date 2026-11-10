@@ -56,7 +56,7 @@ host (and remove it from start-up). To reuse the host's models instead of downlo
 again, set `OLLAMA_MODELS_DIR` in `.env` to the host's model folder (its `OLLAMA_MODELS`); the
 `ollama` CLI and the SLM benchmark then talk to the container on localhost:11434.
 
-Set `V2T_LLM_BACKEND=ollama` and `V2T_LLM_MODEL` in `.env` (`off` disables it). The app sends
+Set `V2T_SLM_BACKEND=ollama` and `V2T_SLM_MODEL` in `.env` (`off` disables it). The app sends
 exactly the request the SLM benchmark measures (same prompt, few-shot cases, schema and
 options; the version is logged at start-up), so switching to the model the benchmark picks is
 a one-line change. The SLM shares the GPU with PhoWhisper: on a 4 GB card prefer a model of
@@ -107,7 +107,7 @@ completeness checks`
   (`domain/dictation/slm_merge.py`), labelled "AI" for the physician to confirm.
 - ACR TI-RADS knowledge lives in one ontology, `data/ontology/tirads.yaml`: points, levels,
   FNA / follow-up thresholds, field values and labels, dictation phrases, constraints and
-  inference rules. Scoring, the dictation normalizer, the checks, the LLM prompt, the extraction
+  inference rules. Scoring, the dictation normalizer, the checks, the SLM prompt, the extraction
   schema and the SLM benchmark are all derived from it (`make ontology`, see
   [docs/ontology.md](docs/ontology.md)). A TI-RADS level the physician states is compared, never used.
 - Department FNA rules stricter than ACR (TR5 always, TR4 at the isthmus or against the capsule;

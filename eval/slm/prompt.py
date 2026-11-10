@@ -18,7 +18,7 @@ from app.ontology import get_ontology  # noqa: E402
 from app.ontology.artifacts import extraction_schema  # noqa: E402
 from app.ontology.prompt import system_prompt  # noqa: E402
 
-CASES_PATH = ROOT / "eval/llm/data/cases.jsonl"
+CASES_PATH = ROOT / "eval/slm/data/cases.jsonl"
 OPTIONS = {"temperature": 0, "seed": 0, "num_ctx": 8192, "num_predict": 3072}
 # Errors that are the model's own result (it ran too long or answered garbage). Any other error
 # (Ollama stopped, out of memory, ...) says nothing about the model and is retried on resume.

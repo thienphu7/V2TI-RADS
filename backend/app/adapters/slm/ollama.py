@@ -5,14 +5,14 @@ from typing import Any
 
 import httpx
 
-from app.core.errors import LlmModelMissingError, LlmTimeoutError, LlmUnavailableError
+from app.core.errors import SlmModelMissingError, SlmTimeoutError, SlmUnavailableError
 
 # keep the model in memory between dictations; the first request after start loads it
 KEEP_ALIVE = "30m"
 
 
 class OllamaClient:
-    """Calls /api/chat the same way the SLM benchmark does (eval/llm/run_benchmark.py)."""
+    """Calls /api/chat the same way the SLM benchmark does (eval/slm/run_benchmark.py)."""
 
     def __init__(
         self,
@@ -49,15 +49,15 @@ class OllamaClient:
                 body.pop("think")
                 r = await self._http.post("/api/chat", json=body)
         except httpx.TimeoutException as err:
-            raise LlmTimeoutError(f"{self.model} did not answer in time") from err
+            raise SlmTimeoutError(f"{self.model} did not answer in time") from err
         except httpx.TransportError as err:
-            raise LlmUnavailableError(f"Ollama unreachable: {err}") from err
+            raise SlmUnavailableError(f"Ollama unreachable: {err}") from err
         if r.status_code == 404:
-            raise LlmModelMissingError(
+            raise SlmModelMissingError(
                 f"Model {self.model} is not pulled", {"pull": f"ollama pull {self.model}"}
             )
         if r.status_code >= 400:
-            raise LlmUnavailableError(f"Ollama HTTP {r.status_code}: {r.text[:300]}")
+            raise SlmUnavailableError(f"Ollama HTTP {r.status_code}: {r.text[:300]}")
         content: str = r.json()["message"]["content"]
         return content
 

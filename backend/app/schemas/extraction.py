@@ -1,9 +1,9 @@
 """Pydantic mirror of data/schemas/tirads_extraction.schema.json (version 1.1).
 
-The rule-based extractor and a future LLM extractor both produce this contract. The schema file
+The rule-based extractor and a future SLM extractor both produce this contract. The schema file
 and every enum come from the ontology (data/ontology/tirads.yaml); the Literal types are kept
 for static typing and ``tests/unit/test_ontology.py`` fails when one of them no longer equals
-the ontology, so the LLM benchmark and the app cannot drift apart.
+the ontology, so the SLM benchmark and the app cannot drift apart.
 """
 
 from typing import Literal

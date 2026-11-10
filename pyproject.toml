@@ -61,4 +61,4 @@ strict = true
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]
 pythonpath = ["backend"]
-markers = ["model: requires real ASR/LLM models (excluded from CI)"]
+markers = ["model: requires real ASR/SLM models (excluded from CI)"]

@@ -10,9 +10,9 @@ an interrupted run resumes where it stopped, and a case that failed because Olla
 or unreachable is run again (only timeouts and malformed answers count as the model's result).
 
 Usage:
-  uv run --all-extras python eval/llm/run_benchmark.py --check --all     # preflight only
-  uv run --all-extras python eval/llm/run_benchmark.py --models qwen3:4b --layer clean
-  uv run --all-extras python eval/llm/run_benchmark.py --all --layer asr:phowhisper-large
+  uv run --all-extras python eval/slm/run_benchmark.py --check --all     # preflight only
+  uv run --all-extras python eval/slm/run_benchmark.py --models qwen3:4b --layer clean
+  uv run --all-extras python eval/slm/run_benchmark.py --all --layer asr:phowhisper-large
 """
 
 import argparse
@@ -41,8 +41,8 @@ from prompt import (
 from app.ontology import get_ontology
 from app.ontology.export import stale_files
 
-MODELS = ROOT / "eval/llm/models.json"
-PRED_DIR = ROOT / "eval/results/llm/predictions"
+MODELS = ROOT / "eval/slm/models.json"
+PRED_DIR = ROOT / "eval/results/slm/predictions"
 
 
 class OllamaDownError(RuntimeError):

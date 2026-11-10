@@ -15,7 +15,7 @@ the constraints. `constraint_ok` is the share of predicted nodules that break no
 the gold nodule does not also break (a model that invents a contradiction loses here).
 
 Usage:
-  uv run python eval/llm/score.py            # all files in eval/results/llm/predictions
+  uv run python eval/slm/score.py            # all files in eval/results/slm/predictions
 """
 
 import csv
@@ -30,7 +30,7 @@ import jsonschema
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
-sys.path.insert(0, str(ROOT / "eval" / "llm"))
+sys.path.insert(0, str(ROOT / "eval" / "slm"))
 from prompt import expected_cases, is_final  # noqa: E402
 
 from app.domain.tirads.rules import rules_from_ontology  # noqa: E402
@@ -38,10 +38,10 @@ from app.domain.tirads.scoring import NoduleFeatures, assess  # noqa: E402
 from app.ontology import get_ontology  # noqa: E402
 from app.ontology.artifacts import extraction_schema  # noqa: E402
 
-CASES = ROOT / "eval/llm/data/cases.jsonl"
-PRED_DIR = ROOT / "eval/results/llm/predictions"
-RES_DIR = ROOT / "eval/results/llm"
-MODELS = ROOT / "eval/llm/models.json"
+CASES = ROOT / "eval/slm/data/cases.jsonl"
+PRED_DIR = ROOT / "eval/results/slm/predictions"
+RES_DIR = ROOT / "eval/results/slm"
+MODELS = ROOT / "eval/slm/models.json"
 ONTOLOGY = get_ontology()
 SCHEMA = extraction_schema(ONTOLOGY)
 RULES = rules_from_ontology(ONTOLOGY)

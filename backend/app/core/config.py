@@ -1,6 +1,8 @@
 """Application settings loaded from environment variables (prefix V2T_)."""
 
+from collections.abc import Mapping
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -17,13 +19,13 @@ class Settings(BaseSettings):
     asr_model: str = "vinai/PhoWhisper-medium"
     max_audio_seconds: int = 300
     # SLM that fills findings from the transcript: "ollama" or "off" ("fake" also means off).
-    # The model is the only thing to change once the benchmark picks one (eval/llm).
-    llm_backend: str = "off"
-    llm_base_url: str = "http://localhost:11434"
-    llm_model: str = "qwen3.5:4b"
-    llm_timeout_s: float = 180.0
+    # The model is the only thing to change once the benchmark picks one (eval/slm).
+    slm_backend: str = "off"
+    slm_base_url: str = "http://localhost:11434"
+    slm_model: str = "qwen3.5:4b"
+    slm_timeout_s: float = 180.0
     # wait this long after the last transcript change before asking the SLM
-    llm_debounce_s: float = 1.5
+    slm_debounce_s: float = 1.5
     prompt_extraction_version: str = "v2"
     # ACR TI-RADS knowledge (points, vocabulary, constraints); see docs/ontology.md
     ontology_path: str = "data/ontology/tirads.yaml"
@@ -55,6 +57,15 @@ class Settings(BaseSettings):
     # energy VAD only: Silero speech check before decoding; utterances with less speech than
     # this are dropped (the engines invent text for breaths and noise). 0 turns it off.
     asr_min_speech_ms: int = 250
+
+
+def legacy_slm_keys(env: Mapping[str, str], env_file: Path = Path(".env")) -> list[str]:
+    """V2T_LLM_* keys left from before the rename to V2T_SLM_*; settings ignore them."""
+    keys = set(env)
+    if env_file.is_file():
+        lines = env_file.read_text(encoding="utf-8").splitlines()
+        keys |= {ln.split("=", 1)[0].strip() for ln in lines if "=" in ln}
+    return sorted(k for k in keys if k.upper().startswith("V2T_LLM_"))
 
 
 @lru_cache

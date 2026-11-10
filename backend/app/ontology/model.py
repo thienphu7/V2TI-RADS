@@ -52,7 +52,7 @@ class Value(_Frozen):
 
 
 class PromptSpec(_Frozen):
-    """How a field is explained to the LLM."""
+    """How a field is explained to the SLM."""
 
     title: str
     target: str

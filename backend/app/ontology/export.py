@@ -43,14 +43,14 @@ GENERATED: dict[str, Callable[[Ontology], str]] = {
     "data/schemas/tirads_assessment.schema.json": lambda o: _json(assessment_schema(o)),
     "data/ontology/generated/tirads.cypher": cypher_graph,
     f"backend/app/prompts/extraction/{PROMPT_VERSION}/system.md": lambda o: _prompt_file(o, True),
-    "eval/llm/system_prompt.md": lambda o: _prompt_file(o, False),
+    "eval/slm/system_prompt.md": lambda o: _prompt_file(o, False),
 }
 
 
 def _targets(root: Path) -> list[str]:
     """Generated files that belong in this checkout.
 
-    The benchmark copy of the prompt only exists where the SLM benchmark (eval/llm) does, so a
+    The benchmark copy of the prompt only exists where the SLM benchmark (eval/slm) does, so a
     checkout without the benchmark is not reported stale for it.
     """
     return [rel for rel in GENERATED if (root / rel).parent.is_dir() or not rel.startswith("eval/")]

@@ -101,14 +101,14 @@ The synthetic dataset derives from three cases and one physician. Only four mode
 Use the pinned revision, environment and model digests recorded in the result archive. Ollama exposed `phi4-mini` as `phi4-mini:latest` in round 1.
 
 ```bash
-mapfile -t models < <(uv run python -c 'import json; print(*[m["tag"] for m in json.load(open("eval/llm/models.json"))], sep=chr(10))' | sed 's/^phi4-mini$/phi4-mini:latest/')
-uv run python eval/llm/run_benchmark.py --check --models "${models[@]}"
-uv run python eval/llm/run_benchmark.py --models "${models[@]}" --layer clean --limit 30
-uv run python eval/llm/score.py
+mapfile -t models < <(uv run python -c 'import json; print(*[m["tag"] for m in json.load(open("eval/slm/models.json"))], sep=chr(10))' | sed 's/^phi4-mini$/phi4-mini:latest/')
+uv run python eval/slm/run_benchmark.py --check --models "${models[@]}"
+uv run python eval/slm/run_benchmark.py --models "${models[@]}" --layer clean --limit 30
+uv run python eval/slm/score.py
 # Save the screening summary before extending the predictions.
 shortlist=(qwen3.5:4b qwen3:8b ministral-3:3b qwen3:1.7b)
 for layer in clean asr:phowhisper-large asr:zipformer-30m-rnnt; do
-  uv run python eval/llm/run_benchmark.py --models "${shortlist[@]}" --layer "$layer"
+  uv run python eval/slm/run_benchmark.py --models "${shortlist[@]}" --layer "$layer"
 done
-uv run python eval/llm/score.py
+uv run python eval/slm/score.py
 ```

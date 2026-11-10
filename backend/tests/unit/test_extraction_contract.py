@@ -15,7 +15,7 @@ NON_MASS = ("properties", "non_mass_lesions", "items", "properties")
 GLAND = ("properties", "gland", "properties")
 LYMPH = ("properties", "lymph_nodes", "properties", "right", "properties")
 
-# schema enum (path) -> app choice list it must equal; the LLM benchmark uses the same schema
+# schema enum (path) -> app choice list it must equal; the SLM benchmark uses the same schema
 ENUMS = [
     ((*GLAND, "isthmus_thickness"), "gland.isthmus_thickness", ()),
     ((*GLAND, "echotexture"), "gland.echotexture", ()),

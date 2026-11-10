@@ -14,7 +14,7 @@ files in four formats: points in `tirads_rules.json`, labels and ACR terms in `m
 phrase patterns in `lexicon.py`, report phrases in `render.py`, conflict rules in
 `validation.py`, enums in the extraction JSON Schema and again in Pydantic `Literal`s, and the
 vocabulary a third time in the SLM benchmark prompt, dataset builder and scorer. Tests caught
-some drift (schema enums vs labels) but not the rest: the prompt could teach the LLM a phrase
+some drift (schema enums vs labels) but not the rest: the prompt could teach the SLM a phrase
 the normalizer did not read, and the rules file already disagreed with the version the code
 reported.
 

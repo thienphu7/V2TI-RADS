@@ -163,7 +163,7 @@ def _lymph(onto: Ontology) -> JsonDict:
 
 
 def extraction_schema(onto: Ontology) -> JsonDict:
-    """JSON Schema of the LLM extraction output (no $ref, so Ollama can use it as `format`)."""
+    """JSON Schema of the SLM extraction output (no $ref, so Ollama can use it as `format`)."""
     version = onto.extraction_schema_version
     gland = _object(
         {

@@ -2,7 +2,7 @@
 
 The whole transcript is re-read after every change, so corrections ("bờ đều à không bờ không
 đều") and edited segments are handled by "last mention wins". Each suggestion carries the
-transcript span and lexicon rule that produced it. An LLM extractor can replace this module
+transcript span and lexicon rule that produced it. An SLM extractor can replace this module
 as long as it returns the same ``ExtractionResult``.
 """
 

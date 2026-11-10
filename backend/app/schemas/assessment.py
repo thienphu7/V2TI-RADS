@@ -93,7 +93,7 @@ class NoduleAssessment(BaseModel):
 
 
 class TiradsAssessment(BaseModel):
-    """Everything the rule engine derives for one report; never produced by the LLM."""
+    """Everything the rule engine derives for one report; never produced by the SLM."""
 
     schema_version: Literal["1.1"] = "1.1"
     rules_version: str
