@@ -76,3 +76,18 @@ def test_lines_not_split_inside_a_number_are_left_alone(lines) -> None:
 def test_a_digit_before_a_tens_number_is_not_paired() -> None:
     assert values("năm bốn mươi lăm") == [5, 45]  # not 54 and a stray "mươi lăm"
     assert values("năm tám") == [58]
+
+
+@pytest.mark.parametrize(
+    ("lines", "expected"),
+    [
+        (
+            ["không thấy nhân", "hai bên không thấy hạch"],
+            ["không thấy nhân", "hai bên không thấy hạch"],
+        ),
+        (["có nhân", "ba nhân hai"], ["có nhân", "ba nhân hai"]),
+        (["kích thước 12 nhân", "10 nhân 9"], ["kích thước 12 nhân 10 nhân 9", ""]),
+    ],
+)
+def test_the_word_nhan_ends_a_line_without_a_number_before_it(lines, expected) -> None:
+    assert rejoin_split_numbers(lines) == expected

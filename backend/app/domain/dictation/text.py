@@ -257,6 +257,10 @@ def _leading_number_run(words: list[str], after_operator: bool) -> int:
     return i
 
 
+# "hai bên", "hai thùy": the side or the lobes, not the number 2
+_NOT_A_NUMBER = {"bên", "thùy"}
+
+
 def _continues(prev: list[str], cur: list[str]) -> bool:
     if not prev or not cur:
         return False
@@ -265,7 +269,9 @@ def _continues(prev: list[str], cur: list[str]) -> bool:
     if prev[-1] != last:  # "... mười hai." ends a sentence
         return False
     if last in _OPERATORS:
-        return _is_number_word(first)
+        # "12 nhân | 10" continues; "không thấy nhân | hai bên ..." is the word nhân (nodule)
+        before = _bare(prev[-2]) if len(prev) > 1 else ""
+        return _is_number_word(before) and _is_number_word(first) and nxt not in _NOT_A_NUMBER
     if not _is_number_word(last):
         return False
     if first in ("mươi", "trăm", "linh", "lẻ"):
