@@ -182,3 +182,26 @@ def test_asr_slips_in_lobe_margin_foci_and_lymph() -> None:
     assert v["nodules.1.echogenic_foci"] == ["punctate_echogenic_foci"]
     assert v["nodules.2.echogenic_foci"] == ["none"]
     assert v["lymph.left.status"] == "normal"  # "không (th)ấy hạch bệnh lý" is a negation
+
+
+@pytest.mark.parametrize(
+    ("line", "value"),
+    [
+        ("bề dày eo bình thường", "normal"),
+        ("bề dày eo dày", "thickened"),
+        ("bề dày eo mỏng", "thin"),
+        ("eo tuyến bình thường", "normal"),
+        ("bề dày eo tuyến giáp bình thường", "normal"),
+    ],
+)
+def test_isthmus_thickness_with_or_without_tuyen(line: str, value: str) -> None:
+    assert run("thùy trái 13 nhân 11 nhân 50", line)["gland.isthmus_thickness"] == value
+
+
+@pytest.mark.parametrize(
+    "line", ["bề dày eo 3 mm", "bề dày eo ba mi li mét", "bề dày eo bình thường 3 mm"]
+)
+def test_isthmus_size_after_be_day_eo_is_not_a_lobe_size(line: str) -> None:
+    v = run("thùy trái 13 nhân 11 nhân 50", line)
+    assert v["gland.isthmus_thickness_mm"] == 3.0
+    assert v["gland.left_lobe"] == {"length_mm": 13, "width_mm": 11, "ap_mm": 50}

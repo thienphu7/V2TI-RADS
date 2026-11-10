@@ -55,19 +55,19 @@ fields:
         gloss: bình thường
         report: bình thường
         say: [eo tuyến bình thường]
-        patterns: ['(?:bề dày )?(?:eo tuyến(?: giáp)?|eo giáp)(?: bề dày)? bình thường']
+        patterns: ['(?:bề dày eo(?: tuyến(?: giáp)?| giáp)?|eo tuyến(?: giáp)?|eo giáp)(?: bề dày)? bình thường']
       thickened:
         label: Dày
         gloss: dày
         report: dày
         say: [eo tuyến dày]
-        patterns: ['(?:bề dày )?(?:eo tuyến(?: giáp)?|eo giáp)(?: bề dày)? dày']
+        patterns: ['(?:bề dày eo(?: tuyến(?: giáp)?| giáp)?|eo tuyến(?: giáp)?|eo giáp)(?: bề dày)? dày']
       thin:
         label: Mỏng
         gloss: mỏng
         report: mỏng
         say: [eo tuyến mỏng]
-        patterns: ['(?:bề dày )?(?:eo tuyến(?: giáp)?|eo giáp)(?: bề dày)? mỏng']
+        patterns: ['(?:bề dày eo(?: tuyến(?: giáp)?| giáp)?|eo tuyến(?: giáp)?|eo giáp)(?: bề dày)? mỏng']
 
   gland.isthmus_thickness_mm:
     label: Bề dày eo (số đo)
@@ -180,7 +180,8 @@ fields:
         label: Eo
         report: eo
         say: [eo tuyến]
-        patterns: ['eo tuyến(?: giáp)?|eo giáp|vùng eo']
+        # "bề dày eo" is always the isthmus; a bare "eo" is not matched
+        patterns: ['bề dày eo(?: tuyến(?: giáp)?| giáp)?|eo tuyến(?: giáp)?|eo giáp|vùng eo']
 
   nodule.segment:
     label: Vị trí trong thùy
