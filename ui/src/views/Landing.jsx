@@ -1,5 +1,5 @@
-// Landing page (#/): calm product intro, thyroid visual, latest case, how it works, entry to the case list.
-import { useEffect, useState } from "react";
+// Landing page (#/): calm product intro, thyroid visual, latest case, intro film, how it works, entry to the case list.
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
 import { Icon, Logo, ThemeToggle } from "../components/common.jsx";
@@ -19,6 +19,57 @@ const STEPS = [
   ["Xem lại", "Kiểm tra các ô đã điền và mục được đánh dấu."],
   ["Xác nhận và in", "Xem trước bản in rồi in cho bệnh nhân."],
 ];
+
+// What the intro film shows, for people who cannot watch it (it has no sound; all text is on screen).
+const FILM_TEXT = [
+  "Bác sĩ siêu âm một tay cầm đầu dò, mắt nhìn màn hình siêu âm. Voice2TI-RADS là màn hình thứ hai đặt cạnh máy siêu âm, giúp viết báo cáo tuyến giáp bằng giọng nói tiếng Việt.",
+  "Bước 1, đọc kết quả: bác sĩ bấm micro và đọc, không gõ phím. Hệ thống lọc khoảng lặng rồi nhận dạng giọng nói, với hai chế độ Nhanh (Zipformer, CPU) và Tối ưu (PhoWhisper-large, GPU). Khi nghe thấy nhân đầu tiên, mẫu “Bình thường” tự đổi sang mẫu “Có nốt tuyến giáp” và cho hoàn tác.",
+  "Bước 2, xem lại: luật bóc tách từng đặc điểm của nốt và ghi rõ lấy từ câu đọc nào. Mục luật bỏ sót do một mô hình ngôn ngữ nhỏ điền, có nhãn “AI” và chờ bác sĩ xác nhận. Lựa chọn của bác sĩ không bao giờ bị ghi đè.",
+  "Điểm và mức TR được tính theo ACR TI-RADS 2017. Ví dụ trong ca mẫu giả lập: đặc 2, tăng âm 1, rộng hơn cao 0, bờ đều 0, vôi hóa thô 1, tổng 4 điểm, TR4; nốt 11.3 mm nên khuyến nghị theo dõi định kỳ.",
+  "Báo cáo được điền vào mẫu của bệnh viện. Nhắc nhở có ba mức: đỏ chặn hoàn tất (ví dụ mức TR bác sĩ đọc khác mức tính được), vàng nên bổ sung, xám lưu ý. Mục đã đủ được gạch và có dấu tick xanh.",
+  "Bước 3, xác nhận và in: bác sĩ hoàn tất, xem trước bản in A4 rồi in.",
+  "Âm thanh, bản ghi và báo cáo đều xử lý trên máy tại phòng siêu âm, không gửi ra ngoài. Hệ thống không phân tích ảnh siêu âm và không chẩn đoán; quyết định thuộc về bác sĩ.",
+];
+
+/** Intro film: muted, with controls and a poster. It starts by itself once, when scrolled into
+ *  view, unless the visitor asked for reduced motion; it pauses when scrolled away. */
+function IntroFilm() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const video = ref.current;
+    if (!video || !("IntersectionObserver" in window)) return undefined;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
+    let started = false;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && !started) {
+        started = true;
+        // a browser may refuse to autoplay; the poster and the controls stay usable
+        video.play().catch(() => {});
+      } else if (!entry.isIntersecting && !video.paused) {
+        video.pause();
+      }
+    }, { threshold: 0.6 });
+    observer.observe(video);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <figure className="c-film">
+      <video ref={ref} controls muted playsInline preload="none" width="1920" height="1080"
+        poster="/media/voice2tirads-intro-poster.jpg" aria-describedby="c-film-text"
+        aria-label="Video giới thiệu Voice2TI-RADS, 82 giây, không có âm thanh">
+        <source src="/media/voice2tirads-intro.mp4" type="video/mp4" />
+        <source src="/media/voice2tirads-intro.webm" type="video/webm" />
+        Trình duyệt không phát được video. Nội dung video được viết lại ở ngay bên dưới.
+      </video>
+      <figcaption>Video không có âm thanh, mọi nội dung đều hiện bằng chữ. Minh họa bằng ca mẫu giả lập.</figcaption>
+      <details id="c-film-text">
+        <summary>Đọc nội dung video dạng chữ</summary>
+        <ol>{FILM_TEXT.map((text) => <li key={text}>{text}</li>)}</ol>
+      </details>
+    </figure>
+  );
+}
 
 export default function Landing() {
   const [data, setData] = useState(null);
@@ -46,6 +97,7 @@ export default function Landing() {
           Voice2TI-RADS
         </a>
         <div className="c-links">
+          <a href="#c-film">Video</a>
           <a href="#c-features">Tính năng</a>
           <a href="#c-steps">Quy trình</a>
           <a href="#/cases">Hồ sơ ca</a>
@@ -95,6 +147,11 @@ export default function Landing() {
           )}
         </div>
       </header>
+
+      <section className="c-section" id="c-film">
+        <h2>Xem cách hoạt động trong <span className="c-grad">80 giây</span></h2>
+        <IntroFilm />
+      </section>
 
       <section className="c-section" id="c-features">
         <h2>Được làm cho <span className="c-grad">phòng siêu âm</span></h2>

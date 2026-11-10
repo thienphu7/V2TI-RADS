@@ -143,6 +143,7 @@ See [docs/CONVENTIONS.md](docs/CONVENTIONS.md) §2 for the structure and team co
 | --- | --- |
 | `backend/app/` | FastAPI app: API, services, domain (extraction, TI-RADS, report), adapters |
 | `ui/` | React + Vite UI, built to `ui/dist` and served by the API — see `docs/adr/0002` |
+| `video/` | Source and render script of the landing-page intro film — see `video/README.md` |
 | `data/schemas/` | Extraction/assessment JSON schemas and TI-RADS rules |
 | `data/templates/` | Built-in report templates and the printed header |
 | `eval/` | Evaluation scripts and results |

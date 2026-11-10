@@ -100,6 +100,16 @@
 .c-card h3 { font-size: 18px; margin: 0 0 8px; font-weight: 600; }
 .c-card p { margin: 0; font: 15px/1.6 var(--font); color: var(--soft-ink); }
 
+/* intro film: the film has its own dark background, so the frame gives it an edge on both themes */
+.c-film { max-width: 1040px; margin: 0 auto; }
+.c-film video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #070f1c; border-radius: 24px;
+  border: 1px solid var(--blue-100); box-shadow: 0 30px 60px -34px rgba(2, 151, 222, .6), 0 0 0 6px var(--surface), 0 0 0 7px var(--pink-100); }
+.c-film figcaption { margin-top: 18px; text-align: center; font: 14px/1.5 var(--font); color: var(--soft-ink); }
+.c-film details { margin: 10px auto 0; max-width: 76ch; font: 15px/1.65 var(--font); color: var(--soft-ink); }
+.c-film summary { width: fit-content; margin: 0 auto; padding: 6px 14px; border-radius: 999px; cursor: pointer; color: var(--pink); font-weight: 600; }
+.c-film summary:hover { background: var(--pink-50); }
+.c-film ol { margin: 12px 0 0; padding-left: 22px; display: grid; gap: 8px; }
+
 .c-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; position: relative; }
 .c-steps::before { content: ""; position: absolute; top: 28px; left: 16%; right: 16%; height: 2px; background: var(--grad); opacity: .45; }
 .c-steps li { position: relative; text-align: center; padding: 0 12px; }
@@ -133,7 +143,8 @@
 :root[data-theme="dark"] .c-btn.outline { color: #5cc3f2; }
 :root[data-theme="dark"] .c-stats dd { color: #5cc3f2; }
 :root[data-theme="dark"] .c-stats dd.pink, :root[data-theme="dark"] .c-num,
-:root[data-theme="dark"] .c-listen small, :root[data-theme="dark"] .c-latest small, :root[data-theme="dark"] .c-foot a { color: #f07dbd; }
+:root[data-theme="dark"] .c-listen small, :root[data-theme="dark"] .c-latest small, :root[data-theme="dark"] .c-foot a,
+:root[data-theme="dark"] .c-film summary { color: #f07dbd; }
 :root[data-theme="dark"] .c-tag { color: #5cc3f2 !important; }
 :root[data-theme="dark"] .c-tag.unprinted { color: #f07dbd !important; }
 :root[data-theme="dark"] .c-links a:hover { color: #f07dbd; }
@@ -164,6 +175,7 @@
   .c-stats div { padding: 0 16px; }
   .c-stats dd { font-size: 22px; }
   .c-cards, .c-steps { grid-template-columns: 1fr; }
+  .c-film video { border-radius: 14px; }
   .c-steps::before { display: none; }
   .c-listen { max-width: calc(100% - 20px); }
   .c-wave { display: none; }

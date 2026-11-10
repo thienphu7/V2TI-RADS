@@ -49,6 +49,7 @@ voice2tirads/
 │  │  └─ messages/vi.py         # all physician-facing text
 │  └─ tests/                    # unit/, integration/, fixtures/
 ├─ ui/                          # React + Vite app, built to ui/dist and served by FastAPI
+├─ video/                       # source and render script of the landing-page intro film (output in ui/public/media)
 ├─ data/
 │  ├─ ontology/                 # tirads.yaml: the ACR TI-RADS knowledge everything derives from
 │  ├─ schemas/                  # tirads_extraction.schema.json, tirads_rules.json, tirads_assessment.schema.json (all generated)
@@ -271,7 +272,7 @@ CI MUST be green to merge, and it runs without a GPU: ASR and SLM are replaced b
 
 **Environment**
 
-- `make setup`, `make run` (API + built UI), `make ui-dev` (Vite dev server with hot reload, proxied to the API), `make ui-build`, `make up` (Docker Compose: api with the UI and local ASR, plus ollama for the SLM), `make check`, `make ontology`, `make bench-check` / `make bench` / `make bench-score`. Every routine command lives in the `Makefile`.
+- `make setup`, `make run` (API + built UI), `make ui-dev` (Vite dev server with hot reload, proxied to the API), `make ui-build`, `make video` (re-render the landing-page film), `make up` (Docker Compose: api with the UI and local ASR, plus ollama for the SLM), `make check`, `make ontology`, `make bench-check` / `make bench` / `make bench-score`. Every routine command lives in the `Makefile`.
 - `uv sync` is only needed after dependencies change; daily runs use `make run` or `make up`.
 - Default ports: API and UI `8000`, Vite dev server `5173`, Ollama `11434`.
 - A new clone MUST run the demo with fake adapters in under 10 minutes by following the README.
