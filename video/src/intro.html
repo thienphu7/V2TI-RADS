@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Voice2TI-RADS: video giới thiệu (mã nguồn)</title>
+<!-- /fonts.css and /fonts/* are served from ui/src and ui/public by render.mjs (same files as the app). -->
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="intro.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V4h10v5M7 17H4v-7h16v7h-3M7 14h10v6H7z"/></symbol>
+  <symbol id="i-cursor" viewBox="0 0 24 24"><path d="M5 3l14 8-6.2 1.6L10 19z" fill="#fff" stroke="#070f1c" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+</svg>
+
+<div id="stage">
+
+  <!-- A 0–5: the problem -->
+  <section class="scene hook" style="--at:0;--out:5">
+    <svg viewBox="0 0 640 640" aria-hidden="true">
+      <defs>
+        <linearGradient id="fan" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fc0f2" stop-opacity=".5"/><stop offset="1" stop-color="#4fc0f2" stop-opacity="0"/></linearGradient>
+        <clipPath id="fan-clip"><path d="M320 96 L52 520 A500 500 0 0 0 588 520 Z"/></clipPath>
+      </defs>
+      <path d="M320 96 L52 520 A500 500 0 0 0 588 520 Z" fill="url(#fan)" stroke="#24385a" stroke-width="2"/>
+      <g clip-path="url(#fan-clip)" fill="none" stroke="#4fc0f2" stroke-width="2.5">
+        <circle cx="320" cy="96" r="130" opacity=".55"/><circle cx="320" cy="96" r="220" opacity=".4"/>
+        <circle cx="320" cy="96" r="310" opacity=".28"/><circle cx="320" cy="96" r="400" opacity=".18"/>
+        <path class="sweep" d="M320 96 L320 640" stroke="#f07dbd" stroke-width="5" opacity=".85"/>
+      </g>
+      <rect x="262" y="26" width="116" height="76" rx="22" fill="#16263f" stroke="#9db0cd" stroke-width="3"/>
+      <rect x="284" y="92" width="72" height="16" rx="8" fill="#9db0cd"/>
+    </svg>
+    <div>
+      <p class="a" style="--at:.4">Một tay cầm đầu dò.</p>
+      <p class="a" style="--at:1.5">Mắt nhìn màn hình siêu âm.</p>
+      <p class="a q" style="--at:2.8">Vậy ai gõ báo cáo?</p>
+    </div>
+  </section>
+
+  <!-- B 5–10: title -->
+  <section class="scene title" style="--at:5;--out:10">
+    <div class="bars a" style="--at:5.3">
+      <i style="--i:0;--d:1.0s"></i><i style="--i:1;--d:1.3s"></i><i style="--i:2;--d:.9s"></i><i style="--i:3;--d:1.2s"></i><i style="--i:4;--d:1.0s"></i>
+      <i style="--i:5;--d:1.4s"></i><i style="--i:6;--d:.95s"></i><i style="--i:7;--d:1.15s"></i><i style="--i:8;--d:1.05s"></i><i style="--i:9;--d:1.3s"></i>
+      <i style="--i:10;--d:.9s"></i><i style="--i:11;--d:1.2s"></i><i style="--i:12;--d:1.0s"></i>
+    </div>
+    <h1 class="a" style="--at:5.5"><span>Voice</span>2TI-RADS</h1>
+    <h2 class="a" style="--at:6.3">Báo cáo siêu âm tuyến giáp bằng giọng nói tiếng Việt</h2>
+    <p class="a" style="--at:7.3">Màn hình thứ hai, đặt cạnh máy siêu âm</p>
+  </section>
+
+  <!-- chrome 10–68: pipeline rail, the physician's three steps, mock-case tag -->
+  <div class="chrome" style="--at:10;--out:68">
+    <ol class="rail">
+      <li style="--at:10.2;--out:23">Giọng đọc</li><i></i>
+      <li style="--at:10.9;--out:23">Lọc khoảng lặng</li><i></i>
+      <li style="--at:11.6;--out:23">Nhận dạng</li><i></i>
+      <li style="--at:23.2;--out:36">Bóc tách</li><i></i>
+      <li style="--at:36.2;--out:44">Điểm TI-RADS</li><i></i>
+      <li style="--at:44.2;--out:51">Báo cáo</li><i></i>
+      <li style="--at:51.2;--out:62">Nhắc nhở</li><i></i>
+      <li style="--at:62.2;--out:99">Xác nhận, in</li>
+    </ol>
+    <div class="stack">
+      <p class="step a x" style="--at:10.2;--out:22.7"><span>1</span>Đọc kết quả</p>
+      <p class="step a x" style="--at:23.2;--out:61.7"><span>2</span>Xem lại</p>
+      <p class="step a" style="--at:62.2"><span>3</span>Xác nhận và in</p>
+    </div>
+    <p class="mock">Ca mẫu giả lập</p>
+  </div>
+
+  <!-- C 10–23: dictate -->
+  <section class="scene dictate" style="--at:10;--out:23">
+    <div class="card mic-card">
+      <div class="mic"><svg class="ico"><use href="#i-mic"/></svg></div>
+      <p class="listening">Đang lắng nghe…</p>
+      <div class="bars">
+        <i style="--i:0;--d:1.0s"></i><i style="--i:1;--d:1.3s"></i><i style="--i:2;--d:.9s"></i><i style="--i:3;--d:1.2s"></i><i style="--i:4;--d:1.0s"></i>
+        <i style="--i:5;--d:1.4s"></i><i style="--i:6;--d:.95s"></i><i style="--i:7;--d:1.15s"></i><i style="--i:8;--d:1.05s"></i>
+      </div>
+      <div class="modes">
+        <div class="on" style="--at:0;--out:19.6"><b>Nhanh</b><small>Zipformer · CPU</small></div>
+        <div class="on" style="--at:19.6;--out:99"><b>Tối ưu</b><small>PhoWhisper-large · GPU</small></div>
+      </div>
+    </div>
+    <div class="card heard">
+      <header>
+        <span class="label">Nội dung nhận dạng</span>
+        <span class="stack">
+          <span class="chip a x" style="--at:10.4;--out:12.6">Mẫu: Bình thường</span>
+          <span class="chip blue pop" style="--at:12.8">Mẫu: Có nốt tuyến giáp</span>
+        </span>
+      </header>
+      <ol>
+        <li class="wipe" style="--at:11.2"><time>09:26:04</time>thùy trái 1 phần 3 giữa có nhân đặc tăng âm</li>
+        <li class="wipe" style="--at:13.8"><time>09:26:09</time>bờ đều, giới hạn rõ, trục song song với mặt da</li>
+        <li class="wipe" style="--at:16.2"><time>09:26:14</time>bên trong có vôi hóa thô</li>
+        <li class="wipe" style="--at:18.2"><time>09:26:18</time>kích thước 11.3 × 10.3 × 9.2 mm</li>
+      </ol>
+      <div class="toast a x" style="--at:13;--out:18.2">
+        <span>Đã tự đổi sang mẫu “Có nốt tuyến giáp” vì phát hiện nhân.</span><u>Hoàn tác</u>
+      </div>
+    </div>
+  </section>
+
+  <!-- D 23–36: extract, evidence, AI label -->
+  <section class="scene extract" style="--at:23;--out:36">
+    <div class="card said">
+      <span class="label">Lời bác sĩ đọc</span>
+      <ol style="margin-top:10px">
+        <li><span class="hl" style="--at:24">thùy trái 1 phần 3 giữa</span> có <span class="hl" style="--at:25">nhân đặc</span> <span class="hl" style="--at:26">tăng âm</span></li>
+        <li><span class="hl" style="--at:27">bờ đều</span>, giới hạn rõ, <span class="hl" style="--at:29.6;--c:var(--pink)">trục song song với mặt da</span></li>
+        <li>bên trong có <span class="hl" style="--at:28">vôi hóa thô</span></li>
+        <li>kích thước 11.3 × 10.3 × 9.2 mm</li>
+      </ol>
+    </div>
+    <div class="card found">
+      <header><b>Nốt 1</b><span class="label">Đặc điểm · lấy từ câu đọc · điểm</span></header>
+      <dl>
+        <div class="row"><dt>Vị trí</dt>
+          <dd class="a" style="--at:24"><span class="val">Thùy trái · 1/3 giữa</span><span class="why">từ câu <q>thùy trái 1 phần 3 giữa…</q></span></dd><span></span></div>
+        <div class="row"><dt>Thành phần</dt>
+          <dd class="a" style="--at:25"><span class="val">Đặc</span><span class="why">từ câu <q>…có nhân đặc tăng âm</q></span></dd><span class="pts a" style="--at:25.2">+2</span></div>
+        <div class="row"><dt>Hồi âm</dt>
+          <dd class="a" style="--at:26"><span class="val">Tăng âm</span><span class="why">từ câu <q>…có nhân đặc tăng âm</q></span></dd><span class="pts a" style="--at:26.2">+1</span></div>
+        <div class="row"><dt>Hình dạng</dt>
+          <dd class="stack">
+            <span class="none a x" style="--at:24.4;--out:29.4">chưa có · luật chưa nhận ra</span>
+            <span class="a" style="--at:29.7;display:grid;gap:3px">
+              <span class="val">Rộng hơn cao
+                <span class="stack" style="justify-items:start;align-items:center">
+                  <span class="a x" style="--at:29.9;--out:32.9;display:flex;align-items:center;gap:14px">
+                    <span class="ai">AI</span>
+                    <span class="confirm">Xác nhận
+                      <svg class="cursor" style="--at:31.5;--out:33.4;left:60px;top:22px"><use href="#i-cursor"/></svg>
+                      <i class="ping" style="--at:32.75;left:62px;top:24px"></i>
+                    </span>
+                  </span>
+                  <span class="ok pop" style="--at:33.05">✓ Đã xác nhận</span>
+                </span>
+              </span>
+              <span class="why stack"><span class="a x" style="--at:29.9;--out:32.9">SLM đọc từ toàn bộ lời đọc · chờ bác sĩ xác nhận</span><span class="a" style="--at:33.1">SLM đọc từ toàn bộ lời đọc · bác sĩ đã xác nhận</span></span>
+            </span>
+          </dd><span class="pts a" style="--at:29.9">+0</span></div>
+        <div class="row"><dt>Bờ</dt>
+          <dd class="a" style="--at:27"><span class="val">Đều</span><span class="why">từ câu <q>bờ đều, giới hạn rõ…</q></span></dd><span class="pts a" style="--at:27.2">+0</span></div>
+        <div class="row"><dt>Nốt tăng âm / vôi hóa</dt>
+          <dd class="a" style="--at:28"><span class="val">Vôi hóa thô</span><span class="why">từ câu <q>bên trong có vôi hóa thô</q></span></dd><span class="pts a" style="--at:28.2">+1</span></div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- E 36–44: ACR TI-RADS 2017 points, level, recommendation -->
+  <section class="scene score" style="--at:36;--out:44">
+    <div class="sum">
+      <span class="chip a" style="--at:36.6">Đặc <b>2</b></span>+
+      <span class="chip a" style="--at:37">Tăng âm <b>1</b></span>+
+      <span class="chip a" style="--at:37.4">Rộng hơn cao <b>0</b></span>+
+      <span class="chip a" style="--at:37.8">Bờ đều <b>0</b></span>+
+      <span class="chip a" style="--at:38.2">Vôi hóa thô <b>1</b></span>=
+      <span class="total pop" style="--at:38.8">4 điểm</span>
+    </div>
+    <ol class="levels a" style="--at:39">
+      <li><b>TR1</b><small>0 điểm</small></li>
+      <li><b>TR2</b><small>2 điểm</small></li>
+      <li><b>TR3</b><small>3 điểm</small></li>
+      <li class="hit" style="--at:39.7"><b>TR4</b><small>4–6 điểm</small></li>
+      <li><b>TR5</b><small>từ 7 điểm</small></li>
+    </ol>
+    <div class="size a" style="--at:40.6">
+      <div class="track">
+        <span class="zone"></span>
+        <span class="zone" style="left:75%;border-radius:0 12px 12px 0;background:var(--pink)"></span>
+        <span class="mark" style="left:50%">TR4: theo dõi từ 10 mm</span>
+        <span class="mark" style="left:75%">FNA từ 15 mm</span>
+        <span class="dot pop" style="--at:41.4"></span>
+      </div>
+      <p><span class="a" style="--at:41.6">Nốt 11.3 mm · TR4</span>
+        <span class="chip blue pop" style="--at:42.3;font-size:34px">Khuyến nghị: theo dõi định kỳ</span></p>
+    </div>
+  </section>
+
+  <!-- R 44–68: report from the hospital template, reminders, confirm and print -->
+  <section class="scene report" style="--at:44;--out:68">
+    <div class="paper a" style="--at:44.3">
+      <h3>KẾT QUẢ SIÊU ÂM TUYẾN GIÁP</h3>
+      <p class="sub">Ca mẫu giả lập · không phải dữ liệu bệnh nhân</p>
+      <div class="a" style="--at:45.2"><h4>KỸ THUẬT</h4><p>Siêu âm tuyến giáp với đầu dò linear tần số 6-15 MHz</p></div>
+      <div class="a" style="--at:46.1"><h4>MÔ TẢ</h4>
+        <p>- Thùy trái: nhu mô 1/3 giữa có <mark>nhân đặc tăng âm, bờ đều</mark>, giới hạn rõ, trục lớn song song với bề mặt da, bên trong có <mark>vôi hóa thô</mark>, kích thước ~ 11.3 x 10.3 x 9.2 mm (ACR-TIRADS 4).</p>
+        <p>- Eo tuyến: bề dày bình thường, nhu mô đồng nhất.</p></div>
+      <div class="a" style="--at:47.6"><h4>KẾT LUẬN</h4>
+        <p>Hình ảnh nhân tăng âm thùy trái tuyến giáp <mark>(ACR-TIRADS 4)</mark>.</p></div>
+      <div class="a" style="--at:48.6"><h4>KHUYẾN NGHỊ</h4>
+        <p>Kiểm tra định kỳ nốt thùy trái (TR4, 11.3 mm).</p></div>
+      <p class="sign"><i></i>Bác sĩ siêu âm</p>
+    </div>
+    <div class="side">
+      <div class="tpl a x" style="--at:44.6;--out:50.6">
+        <h3>Báo cáo điền vào<br>mẫu của bệnh viện</h3>
+        <span class="chip blue" style="justify-self:start;font-size:30px">Mẫu: Có nốt tuyến giáp (ACR TI-RADS)</span>
+        <ul>
+          <li class="a" style="--at:46.3"><svg class="ico"><use href="#i-check"/></svg>Mô tả từng thùy, từng nốt</li>
+          <li class="a" style="--at:47.8"><svg class="ico"><use href="#i-check"/></svg>Kết luận kèm mức TR</li>
+          <li class="a" style="--at:48.8"><svg class="ico"><use href="#i-check"/></svg>Khuyến nghị FNA hoặc theo dõi</li>
+        </ul>
+      </div>
+      <div class="card remind a x" style="--at:51.1;--out:61.6">
+        <header><b>Đề xuất bổ sung</b>
+          <span class="legend"><i class="dot red"></i>Bắt buộc</span>
+          <span class="legend"><i class="dot yellow"></i>Nên bổ sung</span>
+          <span class="legend"><i class="dot gray"></i>Lưu ý</span></header>
+        <div class="stack">
+          <p class="item red a x" style="--at:51.7;--out:57.4">Nốt 1: TI-RADS bác sĩ đọc (TR3) khác mức tính theo đặc điểm (TR4, 4 điểm).</p>
+          <p class="item done a" style="--at:57.6"><svg class="ico"><use href="#i-check"/></svg><s>Nốt 1: TI-RADS bác sĩ đọc khác mức tính theo đặc điểm.</s></p>
+        </div>
+        <p class="item yellow a" style="--at:52.3">Chưa có kích thước thùy phải.</p>
+        <p class="item gray a" style="--at:52.9">Chưa đọc kết luận; báo cáo đang dùng kết luận tạo từ dữ liệu.</p>
+        <p class="item done a" style="--at:53.5"><svg class="ico"><use href="#i-check"/></svg><s>Nốt 1: chưa có kích thước.</s></p>
+        <div class="finish" style="display:grid;justify-items:end">
+          <span class="a x" style="--at:54.1;--out:57.9;display:flex;align-items:center;gap:22px">Còn 1 mục bắt buộc
+            <span class="btn locked"><svg class="ico"><use href="#i-lock"/></svg>Hoàn tất</span></span>
+          <span class="btn go pop" style="--at:58.2">Hoàn tất</span>
+        </div>
+      </div>
+      <div class="print a" style="--at:62.2">
+        <h3>Bác sĩ là người<br>xác nhận cuối cùng</h3>
+        <div class="acts">
+          <span class="stack">
+            <span class="btn go a x" style="--at:62.4;--out:63.3">Hoàn tất
+              <svg class="cursor" style="--at:62.3;--out:63.6;left:120px;top:36px"><use href="#i-cursor"/></svg>
+              <i class="ping" style="--at:63.2;left:122px;top:38px"></i></span>
+            <span class="btn done pop" style="--at:63.4"><svg class="ico"><use href="#i-check"/></svg>Hoàn tất</span>
+          </span><i></i>
+          <span class="stack">
+            <span class="btn idle a x" style="--at:62.6;--out:64.6">Xem trước A4</span>
+            <span class="btn done pop" style="--at:64.7"><svg class="ico"><use href="#i-check"/></svg>Xem trước A4</span>
+          </span><i></i>
+          <span class="stack">
+            <span class="btn idle a x" style="--at:62.8;--out:65.9">In báo cáo</span>
+            <span class="btn done pop" style="--at:66"><svg class="ico"><use href="#i-print"/></svg>In báo cáo</span>
+          </span>
+        </div>
+        <p class="status">Trạng thái:
+          <span class="stack" style="justify-items:start">
+            <span class="chip a x" style="--at:62.4;--out:63.3">Đang soạn</span>
+            <span class="chip pink a x" style="--at:63.5;--out:65.9">Chờ in</span>
+            <span class="chip green pop" style="--at:66.1">Đã in</span>
+          </span></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- P 68–74: everything stays on the machine -->
+  <section class="scene private" style="--at:68;--out:74">
+    <svg viewBox="0 0 560 560" aria-hidden="true">
+      <circle class="ring" cx="280" cy="280" r="258" fill="none" stroke="#4fc0f2" stroke-width="4" stroke-dasharray="4 20" stroke-linecap="round" opacity=".8"/>
+      <circle cx="280" cy="280" r="205" fill="#0f1c32" stroke="#24385a" stroke-width="2"/>
+      <rect x="160" y="176" width="240" height="160" rx="16" fill="#16263f" stroke="#9db0cd" stroke-width="5"/>
+      <path d="M240 376h80M280 336v40" stroke="#9db0cd" stroke-width="5" stroke-linecap="round"/>
+      <g fill="none" stroke="#3fd08f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="252" y="250" width="56" height="46" rx="8" fill="#3fd08f" fill-opacity=".18"/><path d="M262 250v-12a18 18 0 0 1 36 0v12"/>
+      </g>
+    </svg>
+    <div>
+      <h2 class="a" style="--at:68.4">Mọi thứ ở lại trong phòng siêu âm</h2>
+      <p class="a" style="--at:69.4"><b>Âm thanh, bản ghi và báo cáo</b> đều xử lý ngay trên máy tại phòng siêu âm.</p>
+      <p class="a" style="--at:70.6;margin-top:14px">Không gửi ra ngoài.</p>
+    </div>
+  </section>
+
+  <!-- Z 74–82: three steps and the honest limits -->
+  <section class="scene last end" style="--at:74">
+    <h1 class="a" style="--at:74.3"><span>Voice</span>2TI-RADS</h1>
+    <ol class="three">
+      <li class="a" style="--at:75"><span>1</span>Đọc kết quả</li><i></i>
+      <li class="a" style="--at:75.6"><span>2</span>Xem lại</li><i></i>
+      <li class="a" style="--at:76.2"><span>3</span>Xác nhận và in</li>
+    </ol>
+    <p class="note a" style="--at:77.2">Công cụ hỗ trợ: không phân tích ảnh siêu âm, không chẩn đoán.<br>Quyết định thuộc về bác sĩ.</p>
+    <p class="fine a" style="--at:78">Minh họa bằng ca mẫu giả lập · Tính điểm theo ACR TI-RADS 2017</p>
+  </section>
+
+  <!-- captions: the film is watched muted, so these carry the story -->
+  <p class="cap a x" style="--at:10.3;--out:12.4">Bác sĩ đọc kết quả bằng tiếng Việt, <em>không cần gõ phím</em>.</p>
+  <p class="cap a x" style="--at:12.8;--out:18.3">Nghe thấy nhân đầu tiên: tự chuyển sang mẫu có nốt, và <em>cho hoàn tác</em>.</p>
+  <p class="cap a x" style="--at:18.7;--out:22.6">Hai chế độ nhận dạng: <em>Nhanh</em> trên CPU, <em>Tối ưu</em> trên GPU.</p>
+  <p class="cap a x" style="--at:23.3;--out:29.1">Luật bóc tách từng đặc điểm và <em>ghi rõ lấy từ câu đọc nào</em>.</p>
+  <p class="cap a x" style="--at:29.5;--out:32.8">Mục luật bỏ sót do SLM nhỏ điền, gắn nhãn <span class="pk">AI</span>, chờ bác sĩ xác nhận.</p>
+  <p class="cap a x" style="--at:33.2;--out:35.6">Lựa chọn của bác sĩ <em>không bao giờ bị ghi đè</em>.</p>
+  <p class="cap a x" style="--at:36.3;--out:40.1">Điểm và mức TR được tính theo <em>ACR TI-RADS 2017</em>.</p>
+  <p class="cap a x" style="--at:40.5;--out:43.6">Kèm khuyến nghị FNA hoặc theo dõi theo kích thước nốt.</p>
+  <p class="cap a x" style="--at:44.6;--out:50.7">Không gõ, không chép lại: báo cáo <em>tự điền theo mẫu</em>.</p>
+  <p class="cap a x" style="--at:51.3;--out:57.1">Nhắc ba mức: <span style="color:var(--red)">đỏ</span> chặn hoàn tất, <span style="color:var(--yellow)">vàng</span> nên bổ sung, <span style="color:var(--gray)">xám</span> lưu ý.</p>
+  <p class="cap a x" style="--at:57.5;--out:61.6">Mục đã đủ được gạch và có dấu tick <span style="color:var(--green)">xanh</span>.</p>
+  <p class="cap a x" style="--at:62.3;--out:67.5">Xác nhận, xem trước bản in A4, rồi in.</p>
+</div>
+
+<script>
+  // Seek every animation to one instant of the film (seconds). render.mjs calls this per frame.
+  window.seek = (t) => {
+    for (const animation of document.getAnimations()) { animation.pause(); animation.currentTime = t * 1000; }
+  };
+  const params = new URLSearchParams(location.search);
+  if (params.has("t")) window.seek(Number(params.get("t")));
+  if (!params.has("render")) {  // preview: fit the 1920x1080 stage into the window
+    const fit = () => { document.getElementById("stage").style.transform = `scale(${Math.min(innerWidth / 1920, innerHeight / 1080)})`; };
+    addEventListener("resize", fit); fit();
+  }
+</script>
+</body>
+</html>

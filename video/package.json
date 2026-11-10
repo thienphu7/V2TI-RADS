@@ -1,0 +1,15 @@
+{
+  "name": "voice2tirads-video",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Source and render script of the landing-page intro film (not part of the UI bundle)",
+  "scripts": {
+    "preview": "node render.mjs --serve",
+    "still": "node render.mjs --still",
+    "render": "node render.mjs"
+  },
+  "dependencies": {
+    "puppeteer-core": "24.10.0"
+  }
+}
