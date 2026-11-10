@@ -17,6 +17,7 @@
   --warn-soft: #fdf0d9;
   --err: #b42318;
   --err-soft: #fde7e5;
+  --dot-warn: #e3a008;     /* reminder dot: warning */
   --flash: #ffe98a;
   --heading: #0f5f66;      /* report section titles */
   --label: #64748b;        /* field labels, metadata */
@@ -32,6 +33,7 @@
   --line: #2a2a2a; --hover: #1c1c1c; --accent: #82acf5; --accent-soft: #1d2b44;
   --ok: #62cf90; --ok-soft: #173326; --warn: #eaab52; --warn-soft: #35290f;
   --err: #f48a80; --err-soft: #3b1d1b; --flash: #5a4a10; color-scheme: dark;
+  --dot-warn: #f2c14e;
   --heading: #5ec8c4; --label: #9e9e9e;
   --c-find: #82acf5; --c-find-soft: #1b2840;
   --c-rem: #eaab52; --c-rem-soft: #33280f;
@@ -428,9 +430,15 @@ dialog::backdrop { background: rgba(15, 20, 30, .4); }
 .rem { display: flex; gap: 9px; align-items: baseline; padding: 4px 0; font-size: 14px; color: var(--ink); }
 .rem i { width: 9px; height: 9px; border-radius: 50%; flex: none; transform: translateY(-1px); }
 .rem.error i { background: var(--err); }
-.rem.warning i { background: var(--warn); }
+.rem.warning i { background: var(--dot-warn); }
 .rem.info i { background: var(--faint); }
-.rem.error { color: var(--err); }
+/* legend: what the three dots mean; a ticked, struck-through item explains itself */
+.rem-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 0 16px 6px; font-size: 12px; color: var(--muted); }
+.rem-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.rem-legend i { width: 8px; height: 8px; border-radius: 50%; }
+.rem-legend .error i { background: var(--err); }
+.rem-legend .warning i { background: var(--dot-warn); }
+.rem-legend .info i { background: var(--faint); }
 .rem.done { color: var(--faint); cursor: pointer; }
 .rem.done .icon { color: var(--ok); transform: translateY(2px); }
 .rem.done s { text-decoration-thickness: 1px; }
