@@ -58,11 +58,11 @@ const SLM_ERRORS = {
   LLM_INVALID_OUTPUT: "AI trả lời không đúng mẫu",
 };
 
-/** SLM state next to the panel title; the SLM only fills findings the rules left empty. */
+/** SLM state next to the panel title; the SLM only fills findings the rules left empty.
+ *  A finished run shows nothing: each value the AI filled says so in its own row. */
 function SlmBadge({ slm }) {
-  if (!slm || slm.state === "off") return null;
+  if (!slm || slm.state === "off" || slm.state === "ready") return null;
   let text = SLM_TEXT[slm.state];
-  if (slm.state === "ready") text = slm.filled ? `AI điền thêm ${slm.filled} mục` : "AI không thấy mục nào cần điền thêm";
   if (slm.state === "error") text = SLM_ERRORS[slm.error_code] || "AI gặp lỗi";
   const title = [slm.model, slm.request_version, slm.duration_s && `${slm.duration_s} s`].filter(Boolean).join(" · ");
   return <span className={`aside slm slm-${slm.state}`} title={title}>{text}</span>;

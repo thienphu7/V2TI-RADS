@@ -15,6 +15,13 @@ export function RemindersPanel({ checklist, readonly, onConfirm, onFocus }) {
       <div className="panel-head"><Icon name="check" size={17} />Đề xuất bổ sung
         <span className="aside">{pending.length ? `${pending.length} mục` : "Đủ thông tin"}</span>
       </div>
+      {pending.length > 0 && (
+        <div className="rem-legend">
+          <span className="error"><i />Bắt buộc</span>
+          <span className="warning"><i />Nên bổ sung</span>
+          <span className="info"><i />Lưu ý</span>
+        </div>
+      )}
       <div className="reminders">
         {pending.map((i, k) => (
           <div key={`p${k}`} className={`rem ${i.severity}`}><i />

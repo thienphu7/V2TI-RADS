@@ -117,8 +117,7 @@
 .fx-rail .panel-head .icon { flex: none; }
 .fx-rail .reminders { padding: 4px 14px 16px; overflow: visible; }
 .fx-rail .rem { font-size: 13px; line-height: 1.4; padding: 5px 0; }
-.fx-rail .rem.warning i { background: var(--brand-pink); }
-.fx-rail .rem.done { display: none; }
+.fx-rail .rem-legend { padding: 0 14px 4px; }
 .fx-rail .rem.info .go { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
 .fx-body { min-height: 0; overflow: auto; padding: 16px 22px 40px; scroll-padding: 80px; }
