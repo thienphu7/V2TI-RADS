@@ -117,9 +117,12 @@ export function TranscriptDock({ transcript, partial, onOpen }) {
 export function TranscriptPopup({ onClose, children }) {
   const box = useRef(null);
   useEffect(() => {
+    box.current?.focus();
+  }, []);
+
+  useEffect(() => {
     const key = (e) => { if (e.key === "Escape") onClose(); };
     document.addEventListener("keydown", key);
-    box.current?.focus();
     return () => document.removeEventListener("keydown", key);
   }, [onClose]);
   return (
