@@ -1,0 +1,19 @@
+[
+ { "at": 0.5, "text": "Phòng siêu âm tuyến giáp. Tay phải bác sĩ cầm đầu dò, mắt nhìn màn hình." },
+ { "at": 3.3, "text": "Miệng đọc kết quả, để thư ký đánh máy." },
+ { "at": 7.8, "text": "Nghe chưa rõ, thư ký phải hỏi lại. Mỗi ca 3–5 lần. Mỗi ngày khoảng 60 ca.", "say": "Nghe chưa rõ, thư ký phải hỏi lại. Mỗi ca, ba đến năm lần. Mỗi ngày, khoảng sáu mươi ca." },
+ { "at": 14, "text": "Vậy nếu lời bác sĩ đọc, đi thẳng vào mẫu báo cáo thì sao?" },
+ { "at": 17.6, "text": "Voice2TI-RADS. Bác sĩ vẫn đọc như mọi ngày. Báo cáo tự vào mẫu.", "say": "Voice tu Ti-rát. Bác sĩ vẫn đọc như mọi ngày. Báo cáo tự vào mẫu." },
+ { "at": 22.3, "text": "Bước một: đọc kết quả. Bác sĩ đọc tự nhiên, máy nhận dạng tiếng Việt ngay tại chỗ." },
+ { "at": 28.2, "text": "Nghe thấy nhân đầu tiên, báo cáo tự chuyển sang mẫu có nốt, và cho hoàn tác." },
+ { "at": 33.2, "text": "Bước hai: xem lại. Từng đặc điểm được bóc tách theo luật, ghi rõ lấy từ câu đọc nào." },
+ { "at": 39.6, "text": "Mục nào luật bỏ sót, một mô hình nhỏ điền vào, gắn nhãn AI, chờ bác sĩ xác nhận." },
+ { "at": 44.5, "text": "Lựa chọn của bác sĩ, không bao giờ bị ghi đè." },
+ { "at": 47.2, "text": "Điểm và mức TI-RADS tính theo ACR 2017, kèm khuyến nghị chọc hút kim nhỏ hoặc theo dõi.", "say": "Điểm và mức Ti-rát tính theo ACR 2017, kèm khuyến nghị chọc hút kim nhỏ hoặc theo dõi." },
+ { "at": 55.3, "text": "Thiếu hay mâu thuẫn, hệ thống nhắc ba mức: đỏ chặn hoàn tất, vàng nên bổ sung, xám là lưu ý." },
+ { "at": 61.6, "text": "Đủ rồi thì gạch đi, kèm dấu tích xanh." },
+ { "at": 66.2, "text": "Bước ba: bác sĩ xác nhận, xem trước bản in A4, rồi in.", "say": "Bước ba: bác sĩ xác nhận, xem trước bản in A bốn, rồi in." },
+ { "at": 75.2, "text": "Thư ký bớt gõ, bớt hỏi lại. Bác sĩ chưa có thư ký riêng, vẫn có báo cáo đúng mẫu." },
+ { "at": 81.2, "text": "Mọi dữ liệu xử lý ngay trên máy, không gửi ra ngoài." },
+ { "at": 86.2, "text": "Voice2TI-RADS: công cụ hỗ trợ, không phân tích ảnh, không chẩn đoán. Quyết định thuộc về bác sĩ.", "say": "Voice tu Ti-rát: công cụ hỗ trợ, không phân tích ảnh, không chẩn đoán. Quyết định thuộc về bác sĩ." }
+]

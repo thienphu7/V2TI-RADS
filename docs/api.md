@@ -51,7 +51,7 @@ automatic switching for that case.
 | `GET` | `/patients`, `/patients/{patient_id}` | Mock patients |
 | `GET` | `/patients/{patient_id}/reports` | The patient's ultrasound history (newest first, with conclusion lines) |
 | `GET` / `POST` | `/templates` | Built-in + custom templates / save custom |
-| `PUT` / `DELETE` | `/templates/{template_id}` | Update / delete custom (built-ins: 409 `TEMPLATE_READ_ONLY`) |
+| `PUT` / `DELETE` | `/templates/{template_id}` | Update / delete custom (built-ins: 409 `TEMPLATE_READ_ONLY`). A finalized report keeps the template version it was finalized with; drafts follow the current version and keep their last copy if the template is deleted. Reports finalized before copies were kept get the current template once, at startup (event `template_frozen`); one whose template is already gone stays in `GET /reports` and the patient history, but `GET /reports/{id}` returns 409 `REPORT_TEMPLATE_MISSING` |
 | `GET` | `/field-definitions` | Labels, options, ACR terms and points, thresholds, constraints, `ontology_version` and the department FNA rules in force, `department_rules` (empty when `V2T_DEPARTMENT_RULES=off`; all generated from `data/ontology/tirads.yaml`) |
 | `GET` | `/report-header` | Hospital header for the printout |
 | `GET` | `/asr/engines` | Engine states (`unavailable`, `idle`, `loading`, `ready`, `error`) |

@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.schemas.assessment import Issue, NoduleAssessment, ReportDocument
 from app.schemas.extraction import TiradsExtraction
 from app.schemas.findings import FieldState, FieldValue, Override
+from app.schemas.templates import ReportTemplate
 
 
 class Gender(StrEnum):
@@ -120,6 +121,11 @@ class ReportState(BaseModel):
     # ids for nodules the physician adds by hand: a separate range from dictated nodules
     # (numbered 1, 2, ... in dictation order) and never reused, even after a removal
     next_manual_nodule_id: int = 1000
+    # the template as it was when the report was last saved as a draft or finalized: a
+    # finalized report is rendered from it, so later edits or deletion of the template never
+    # change what was signed; a draft follows the current template and falls back to this
+    # copy only if the template was deleted. None = saved before this field existed.
+    template_snapshot: ReportTemplate | None = None
 
 
 class StoredReport(BaseModel):

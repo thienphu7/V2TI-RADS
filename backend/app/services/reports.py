@@ -10,6 +10,7 @@ import json
 import logging
 import uuid
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -21,6 +22,7 @@ from app.core.errors import (
     ReportFinalizedError,
     ReportNotFinalizedError,
     ReportNotFoundError,
+    ReportTemplateMissingError,
     SegmentNotFoundError,
     TemplateNotFoundError,
     TemplateReadOnlyError,
@@ -69,6 +71,7 @@ from app.schemas.reports import (
     NoduleView,
     Order,
     OverrideWrite,
+    Patient,
     PatientStudy,
     ReportCreate,
     ReportEvent,
@@ -331,6 +334,18 @@ def to_contract(fields: dict[str, FieldState], ids: list[int]) -> TiradsExtracti
     )
 
 
+@dataclass(frozen=True)
+class _Findings:
+    """What the transcript and the physician's values give, before any template."""
+
+    extraction: ExtractionResult
+    slm_status: SlmStatus
+    resolved: ResolvedOverrides
+    fields: dict[str, FieldState]
+    ids: list[int]
+    assessments: dict[int, NoduleAssessment]
+
+
 class ReportService:
     """Case management and the derivation pipeline."""
 
@@ -379,11 +394,67 @@ class ReportService:
         return tpl
 
     def delete_template(self, template_id: str) -> None:
-        """Remove a custom template."""
+        """Remove a custom template; reports that use it keep their copy of it."""
         if template_id in self._builtin:
             raise TemplateReadOnlyError("Built-in templates are read-only")
-        self.get_template(template_id)
+        template = self.get_template(template_id)
+        for report in self._store.list_reports():
+            if report.template_id == template_id and report.status is ReportStatus.DRAFT:
+                report.state.template_snapshot = template  # its latest version
+                self._store.save_report(report)
         self._store.delete_template(template_id)
+
+    def _find_template(self, template_id: str) -> ReportTemplate | None:
+        return next((t for t in self.list_templates() if t.id == template_id), None)
+
+    def _template_of(self, report: StoredReport) -> ReportTemplate:
+        """Template a report is rendered with.
+
+        A finalized report uses the copy taken when it was finalized. A draft uses the current
+        template, or its last copy when the template has been deleted.
+        """
+        snapshot = report.state.template_snapshot
+        if report.status is ReportStatus.FINALIZED and snapshot is not None:
+            return snapshot
+        current = self._find_template(report.template_id)
+        if current is not None:
+            return current
+        if snapshot is not None:
+            return snapshot
+        raise ReportTemplateMissingError(
+            f"Template {report.template_id} of report {report.id} no longer exists",
+            {"report_id": report.id, "template_id": report.template_id},
+        )
+
+    def freeze_legacy_finalized_templates(self) -> int:
+        """Keep reports finalized before template copies existed from changing any further.
+
+        Their template may already have been edited since they were signed, so the copy is the
+        template as it is now, not necessarily the signed version; the event says so. Reports
+        whose template is gone are left as they are (see ReportTemplateMissingError). Safe to
+        run on every start: reports that already have a copy are skipped.
+
+        Returns:
+            How many reports received a copy.
+        """
+        frozen = 0
+        for report in self._store.list_reports():
+            if report.status is not ReportStatus.FINALIZED or report.state.template_snapshot:
+                continue
+            current = self._find_template(report.template_id)
+            if current is None:
+                continue
+            report.state.template_snapshot = current
+            self._store.save_report(report)
+            self._store.add_event(
+                report.id,
+                "template_frozen",
+                f"Cố định mẫu báo cáo “{current.name}” theo phiên bản hiện có "
+                "(báo cáo hoàn tất trước khi lưu bản sao mẫu)",
+                {"template_id": current.id},
+            )
+            frozen += 1
+        return frozen
 
     # -- cases -----------------------------------------------------------------
     def _load(self, report_id: str) -> StoredReport:
@@ -408,11 +479,15 @@ class ReportService:
         report.updated_at = self._now()
         if kind in _DATA_EVENTS:
             report.state.data_revision += 1
+        if report.status is ReportStatus.DRAFT or kind == "finalized":
+            current = self._find_template(report.template_id)
+            if current is not None:
+                report.state.template_snapshot = current
         switched = kind in _TRANSCRIPT_EVENTS and self._switch_to_nodule_template(report)
         self._store.save_report(report)
         self._store.add_event(report.id, kind, summary, payload)
         if switched:
-            name = self.get_template(report.template_id).name
+            name = self._template_of(report).name
             self._store.add_event(
                 report.id, "template_switched", f"Tự đổi mẫu báo cáo: {name} (phát hiện nhân)"
             )
@@ -429,7 +504,7 @@ class ReportService:
         state = report.state
         if state.template_switch_declined or state.template_switch is not None:
             return False
-        if self.get_template(report.template_id).kind is not TemplateKind.NORMAL:
+        if self._template_of(report).kind is not TemplateKind.NORMAL:
             return False
         if NODULE_TEMPLATE_ID not in self._builtin:
             return False
@@ -474,26 +549,28 @@ class ReportService:
         """Case list rows."""
         rows = []
         for report in self._store.list_reports():
-            v = self.view(report)
+            # findings and levels do not need the template, so a report whose template is gone
+            # still has its row; only its text cannot be rebuilt
+            found = self._findings(report)
+            ids, assessments = found.ids, found.assessments
             # a provisional level is a lower bound, shown as "≥TR4"
             levels = [
-                ("≥" if n.assessment.tr_status is not TrStatus.COMPLETE else "")
-                + n.assessment.tr_level
-                for n in v.nodules
-                if n.assessment.tr_level
+                ("≥" if a.tr_status is not TrStatus.COMPLETE else "") + a.tr_level
+                for a in assessments.values()
+                if a.tr_level
             ]
             rows.append(
                 ReportSummary(
-                    id=v.id,
-                    status=v.status,
-                    patient=v.patient,
-                    template_id=v.template_id,
-                    created_at=v.created_at,
-                    updated_at=v.updated_at,
-                    finalized_at=v.finalized_at,
-                    printed_at=v.printed_at,
-                    order=v.order,
-                    nodule_count=len(v.nodules),
+                    id=report.id,
+                    status=report.status,
+                    patient=self._patient_of(report),
+                    template_id=report.template_id,
+                    created_at=report.created_at,
+                    updated_at=report.updated_at,
+                    finalized_at=report.finalized_at,
+                    printed_at=report.printed_at,
+                    order=report.order,
+                    nodule_count=len(ids),
                     highest_tr=max(levels, key=lambda t: t[-1], default=None),
                 )
             )
@@ -804,21 +881,27 @@ class ReportService:
         for report in self._store.list_reports():
             if report.patient_id != patient_id:
                 continue
-            v = self.view(report)
-            levels = [n.assessment.tr_level for n in v.nodules if n.assessment.tr_level]
-            conclusion = next(s for s in v.report.sections if s.key == "conclusion")
+            found = self._findings(report)
+            ids, assessments = found.ids, found.assessments
+            levels = [a.tr_level for a in assessments.values() if a.tr_level]
+            try:
+                sections = self.view(report).report.sections
+                conclusion = next(s for s in sections if s.key == "conclusion")
+                lines = [line.text for line in conclusion.lines]
+            except ReportTemplateMissingError:
+                lines = []  # its signed conclusion cannot be rebuilt
             studies.append(
                 PatientStudy(
-                    id=v.id,
-                    status=v.status,
-                    ordered_at=v.order.ordered_at,
-                    finalized_at=v.finalized_at,
-                    printed_at=v.printed_at,
-                    order_name=v.order.order_name,
-                    template_name=names.get(v.template_id, v.template_id),
-                    nodule_count=len(v.nodules),
+                    id=report.id,
+                    status=report.status,
+                    ordered_at=report.order.ordered_at,
+                    finalized_at=report.finalized_at,
+                    printed_at=report.printed_at,
+                    order_name=report.order.order_name,
+                    template_name=names.get(report.template_id, report.template_id),
+                    nodule_count=len(ids),
                     highest_tr=max(levels, key=lambda t: t[-1], default=None),
-                    conclusion=[line.text for line in conclusion.lines],
+                    conclusion=lines,
                 )
             )
         return sorted(studies, key=lambda s: s.ordered_at, reverse=True)
@@ -829,21 +912,30 @@ class ReportService:
         return self._store.list_events(report_id)
 
     # -- derivation ------------------------------------------------------------
-    def view(self, report: StoredReport) -> ReportRead:
-        """Rebuild everything derived from the stored physician input."""
+    def _patient_of(self, report: StoredReport) -> Patient:
         patient = self._store.get_patient(report.patient_id)
         if patient is None:
             raise PatientNotFoundError(f"Patient {report.patient_id} not found")
-        template = self.get_template(report.template_id)
-        state = report.state
-        if state.history is not None:
+        if report.state.history is not None:
             # history answered during this examination replaces the record for this report
-            patient = patient.model_copy(update={"history": state.history})
+            patient = patient.model_copy(update={"history": report.state.history})
+        return patient
+
+    def _findings(self, report: StoredReport) -> "_Findings":
+        """Findings and their assessment; the template plays no part in them."""
         extraction, slm_status, resolved = self._derive(report)
         fields, ids = merge(extraction, resolved.effective)
-        assessments: dict[int, NoduleAssessment] = {
-            nid: _assess(fields, nid, self._rules) for nid in ids
-        }
+        assessments = {nid: _assess(fields, nid, self._rules) for nid in ids}
+        return _Findings(extraction, slm_status, resolved, fields, ids, assessments)
+
+    def view(self, report: StoredReport) -> ReportRead:
+        """Rebuild everything derived from the stored physician input."""
+        patient = self._patient_of(report)
+        template = self._template_of(report)
+        state = report.state
+        found = self._findings(report)
+        extraction, slm_status, resolved = found.extraction, found.slm_status, found.resolved
+        fields, ids, assessments = found.fields, found.ids, found.assessments
         doc = render_report(
             ReportContext(
                 template=template,
