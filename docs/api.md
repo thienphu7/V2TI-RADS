@@ -39,7 +39,8 @@ automatic switching for that case.
 | `PATCH` | `/reports/{report_id}` | Template, order, doctor / typist names, history answered for this case (`history`, replaces the patient record in this report) |
 | `POST` | `/reports/{report_id}/transcript-segments` | Typed line `{text}` |
 | `PATCH` / `DELETE` | `/reports/{report_id}/transcript-segments/{segment_id}` | Correct / remove a line (ASR original kept) |
-| `PUT` / `DELETE` | `/reports/{report_id}/overrides/{field_path}` | Physician value `{value}` or `{unknown: true}` / follow dictation again |
+| `PUT` / `DELETE` | `/reports/{report_id}/overrides/{field_path}` | Physician value `{value}` or `{unknown: true}` / follow dictation again (422 `INVALID_FIELD` for a nodule id that does not exist) |
+| `POST` | `/reports/{report_id}/nodules` | Add a nodule by hand (201); the server allocates its id |
 | `POST` | `/reports/{report_id}/confirmations` | `{kind: "suggestions" \| "defaults"}` accept all |
 | `PUT` / `DELETE` | `/reports/{report_id}/section-edits/{section_key}` | Free-text section (`diagnosis`, `technique`, `description`, `conclusion`) / restore |
 | `POST` | `/reports/{report_id}/validation` | Re-run checks, returns issues |
@@ -59,8 +60,22 @@ automatic switching for that case.
 
 Field paths: `gland.right_lobe`, `gland.echotexture`, `nodules.{id}.echogenicity`,
 `nodules.{id}.size`, `lymph.right.status`, `comparison`, `postop.procedure`, …
-(`backend/app/domain/findings/fields.py`). `nodules.{id}._added` / `._removed` add or remove a
-nodule.
+(`backend/app/domain/findings/fields.py`). `nodules.{id}._removed` removes a nodule;
+`POST /reports/{id}/nodules` adds one (`PUT nodules.{id}._added` with `true` is still accepted
+from older clients and does the same, ignoring the id it was sent).
+
+### Nodule ids and physician values
+
+Dictated nodules are numbered 1, 2, … in dictation order and renumbered on every read, so
+`nodules.{id}` is a display position, not an identity. Nodules added by hand get ids from 1000,
+allocated by the server and never reused. A physician value on a nodule is stored with the
+nodule's anchor (the transcript segment that introduced it; for a segment that introduces
+several nodules, also its exact text) and follows that nodule when its number changes. When no
+current nodule has the anchor (its sentence was edited or deleted), the value is kept but used
+for no nodule, and the warning `OVERRIDE_ORPHANED` (with the stored path in `field`) is listed
+in `issues`; it does not block finalization. Values saved before anchors existed are bound to
+their current nodule only when no segment was edited or deleted after they were set;
+otherwise they are treated as orphaned. Finalized reports are not re-bound.
 
 ## Dictation WebSocket
 

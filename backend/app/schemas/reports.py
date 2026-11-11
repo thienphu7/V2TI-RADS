@@ -117,6 +117,9 @@ class ReportState(BaseModel):
     template_switch: TemplateSwitch | None = None
     # the physician undid the switch, so the case keeps its template from then on
     template_switch_declined: bool = False
+    # ids for nodules the physician adds by hand: a separate range from dictated nodules
+    # (numbered 1, 2, ... in dictation order) and never reused, even after a removal
+    next_manual_nodule_id: int = 1000
 
 
 class StoredReport(BaseModel):

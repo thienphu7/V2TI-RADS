@@ -69,6 +69,12 @@ async def delete_segment(report_id: str, segment_id: str, service: Service) -> R
     return service.delete_segment(report_id, segment_id)
 
 
+@router.post("/{report_id}/nodules", status_code=status.HTTP_201_CREATED)
+async def create_nodule(report_id: str, service: Service) -> ReportRead:
+    """Add a nodule by hand; the server allocates its id (never reused)."""
+    return service.add_nodule(report_id)
+
+
 @router.put("/{report_id}/overrides/{field_path}")
 async def put_override(
     report_id: str, field_path: str, body: OverrideWrite, service: Service

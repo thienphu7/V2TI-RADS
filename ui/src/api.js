@@ -35,6 +35,7 @@ export const api = {
   setOverride: (id, path, value, unknown = false) =>
     request("PUT", `/reports/${id}/overrides/${enc(path)}`, { value, unknown }),
   clearOverride: (id, path) => request("DELETE", `/reports/${id}/overrides/${enc(path)}`),
+  addNodule: (id) => request("POST", `/reports/${id}/nodules`),
   confirm: (id, kind) => request("POST", `/reports/${id}/confirmations`, { kind }),
   editSection: (id, key, text) => request("PUT", `/reports/${id}/section-edits/${key}`, { text }),
   restoreSection: (id, key) => request("DELETE", `/reports/${id}/section-edits/${key}`),

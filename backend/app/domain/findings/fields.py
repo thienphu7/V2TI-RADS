@@ -1,8 +1,10 @@
 """Field registry and the merge of suggestions with physician overrides.
 
 Paths: ``gland.<key>``, ``nodules.<id>.<key>``, ``lymph.<side>.<key>``, ``comparison``,
-``postop.<key>``, ``impression``. Nodules are numbered in dictation order; a physician can
-add (``nodules.<id>._added``) or remove (``nodules.<id>._removed``) one.
+``postop.<key>``, ``impression``. Dictated nodules are numbered 1, 2, ... in dictation order,
+re-issued on every read; a physician can add (``nodules.<id>._added``, ids from 1000) or
+remove (``nodules.<id>._removed``) one. Physician values on a nodule carry the nodule's anchor
+and are re-keyed to wherever that nodule is numbered now (``resolve_overrides``).
 """
 
 import re
@@ -83,6 +85,7 @@ OTHER_FIELDS = {
     )
 }
 _NODULE_PATH = re.compile(r"^nodules\.(\d+)\.(\w+)$")
+MANUAL_ANCHOR_PREFIX = "manual:"
 _DIM_KEYS = ("length_mm", "width_mm", "ap_mm")
 
 
@@ -121,6 +124,73 @@ def is_valid_value(path: str, value: FieldValue) -> bool:
     if spec.kind is FieldKind.FLAG:
         return isinstance(value, bool | str)
     return isinstance(value, str)
+
+
+def nodule_path_parts(path: str) -> tuple[int, str] | None:
+    """(nodule id, field key) of a ``nodules.<id>.<key>`` path, else None."""
+    m = _NODULE_PATH.match(path)
+    return (int(m.group(1)), m.group(2)) if m else None
+
+
+def manual_anchor(nid: int) -> str:
+    """Anchor of a nodule the physician added by hand (its id is its identity)."""
+    return f"{MANUAL_ANCHOR_PREFIX}{nid}"
+
+
+@dataclass(frozen=True)
+class ResolvedOverrides:
+    """Physician values keyed by where their nodule is numbered now.
+
+    Attributes:
+        effective: Current path -> override, as the scoring and the report must see them.
+        stored_to_current: Stored path -> current path, for every override that applies.
+        orphaned: Stored paths whose nodule is no longer in the transcript; their values are
+            kept in storage but never used.
+    """
+
+    effective: dict[str, Override]
+    stored_to_current: dict[str, str]
+    orphaned: list[str]
+
+
+def resolve_overrides(
+    overrides: Mapping[str, Override], anchors: Mapping[int, str]
+) -> ResolvedOverrides:
+    """Re-key physician values on nodules by anchor instead of by the number in their path.
+
+    A value is never moved to another nodule by position: if no current nodule has its anchor,
+    it is orphaned. Values without an anchor (saved before anchors existed, or on a finalized
+    report) keep their stored path.
+
+    Args:
+        overrides: Stored physician values.
+        anchors: Current nodule id -> anchor, from the extraction.
+
+    Returns:
+        The values that apply, by current path, and the orphaned ones.
+    """
+    by_anchor = {anchor: nid for nid, anchor in anchors.items()}
+    effective: dict[str, Override] = {}
+    stored_to_current: dict[str, str] = {}
+    orphaned: list[str] = []
+    for path, ov in overrides.items():
+        parts = nodule_path_parts(path)
+        if parts is None or ov.anchor is None:
+            target: str | None = path
+        elif ov.anchor.startswith(MANUAL_ANCHOR_PREFIX):
+            target = f"nodules.{ov.anchor.removeprefix(MANUAL_ANCHOR_PREFIX)}.{parts[1]}"
+        else:
+            nid = by_anchor.get(ov.anchor)
+            target = None if nid is None else f"nodules.{nid}.{parts[1]}"
+        if target is None:
+            orphaned.append(path)
+            continue
+        stored_to_current[path] = target
+        current = effective.get(target)
+        # the same nodule edited under two numbers over time: the later decision wins
+        if current is None or ov.at >= current.at:
+            effective[target] = ov
+    return ResolvedOverrides(effective, stored_to_current, orphaned)
 
 
 def nodule_ids(extraction: ExtractionResult, overrides: Mapping[str, Override]) -> list[int]:

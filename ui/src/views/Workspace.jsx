@@ -273,11 +273,16 @@ export default function Workspace({ id }) {
     setValue: (path, v) => act(() => (v === null ? api.clearOverride(id, path) : api.setOverride(id, path, v))),
     revert: (path) => act(() => api.clearOverride(id, path)),
     setHistory: (key, value) => act(() => api.updateReport(id, { history: { ...report.patient.history, [key]: value } })),
-    addNodule: () => {
-      const next = Math.max(0, ...report.nodules.map((n) => n.id)) + 1;
-      setTab(`n${next}`);
-      lastTabClick.current = Date.now();
-      return act(() => api.setOverride(id, `nodules.${next}._added`, true));
+    addNodule: async () => {
+      // the server picks the id (never reused); open the tab of the nodule it created
+      const before = new Set(report.nodules.map((n) => n.id));
+      const next = await act(() => api.addNodule(id));
+      const added = next?.nodules.find((n) => !before.has(n.id));
+      if (added) {
+        setTab(`n${added.id}`);
+        lastTabClick.current = Date.now();
+      }
+      return next;
     },
     removeNodule: (nid) => {
       if (!window.confirm("Xóa nốt này khỏi báo cáo? (Lời đọc không thay đổi)")) return null;
