@@ -12,13 +12,33 @@ Everything runs on the local machine: audio, transcripts and reports never leave
 ### Docker (recommended)
 
 ```bash
-cp .env.example .env       # set ZIPFORMER_HOST_DIR / PHOWHISPER_HOST_DIR (and V2T_PORT if 8000 is taken)
-make up                    # docker compose up -d --build: API + UI + local ASR, GPU passed through
+cp .env.example .env       # set POSTGRES_PASSWORD, ZIPFORMER_HOST_DIR / PHOWHISPER_HOST_DIR (and V2T_PORT if 8000 is taken)
+make up                    # docker compose up -d --build: API + UI + local ASR + PostgreSQL + Ollama
 ```
 
 Open http://localhost:8000 (or your `V2T_PORT`) in Chrome or Edge. The first build downloads
 the CUDA libraries (~2 GB); later starts take seconds. Requires Docker Desktop with WSL2 and an
-NVIDIA driver on Windows. `make down` stops it; cases persist in the `appdata` volume.
+NVIDIA driver on Windows. `make down` stops it; cases persist in the `pgdata` volume.
+
+### Database
+
+Patients, cases, the audit trail and custom templates live in PostgreSQL ([ADR 0006](docs/adr/0006-postgresql-database.md)).
+`make up` runs it as the `postgres` service (pinned image, named volume `pgdata`, health check,
+published on `127.0.0.1:${POSTGRES_PORT:-5432}` only); the API waits until it is healthy and
+applies the Alembic migrations before it starts. In production, point `V2T_DATABASE_URL` at a
+managed or dedicated PostgreSQL and run `make migrate` (or the image's start command) against it.
+
+```bash
+make pgadmin               # pgAdmin 4 on http://localhost:5050 (development only)
+make migrate               # apply pending migrations (Docker does this on start)
+make reset-demo            # empty the database and reseed the demo cases
+uv run alembic revision --autogenerate -m "add x"   # new migration after editing tables.py
+```
+
+pgAdmin logs in with `PGADMIN_EMAIL` / `PGADMIN_PASSWORD` from `.env`; the database is already
+registered under *Voice2TI-RADS* and asks for `POSTGRES_PASSWORD` the first time (tick *Save
+password*). It is never started by `make up`. Passwords in `.env` must be URL-safe (letters,
+digits, `-`, `_`, `.`) because the API builds its database URL from them.
 
 While editing code, use `make dev` instead of `make up`. It runs the same image with `backend/`,
 `data/` and `ui/dist` mounted from the checkout: Python and data edits restart the server
@@ -29,8 +49,9 @@ refresh. Rebuild only when dependencies change. `make up` switches back to the b
 
 ```bash
 make setup                 # once: uv sync --all-extras, pre-commit hooks, build the UI
-cp .env.example .env       # then set V2T_ASR_ZIPFORMER_DIR / V2T_ASR_PHOWHISPER_DIR
-make run                   # API + UI on http://localhost:8000 (API docs at /docs)
+cp .env.example .env       # then set V2T_ASR_ZIPFORMER_DIR / V2T_ASR_PHOWHISPER_DIR and the passwords
+make db                    # PostgreSQL in Docker (or point V2T_DATABASE_URL at your own server)
+make run                   # migrations, then API + UI on http://localhost:8000 (API docs at /docs)
 make ui-dev                # optional: hot-reload UI on http://localhost:5173
 ```
 
@@ -38,8 +59,8 @@ make ui-dev                # optional: hot-reload UI on http://localhost:5173
 pass `--all-extras`): a plain `uv run` or `uv sync` removes the ASR extras from the venv, and the
 next `uv sync --extra asr` reinstalls them.
 
-The first start creates `data/local/voice2tirads.sqlite3` with mock patients and demo cases;
-`make reset-demo` restores them.
+The first start on an empty database seeds mock patients and demo cases (`V2T_SEED_DEMO`);
+`make reset-demo` restores them without restarting the app.
 
 ### SLM for findings extraction (optional)
 
@@ -145,6 +166,7 @@ See [docs/CONVENTIONS.md](docs/CONVENTIONS.md) §2 for the structure and team co
 | `ui/` | React + Vite UI, built to `ui/dist` and served by the API — see `docs/adr/0002` |
 | `video/` | Source and render script of the landing-page intro film — see `video/README.md` |
 | `data/schemas/` | Extraction/assessment JSON schemas and TI-RADS rules |
+| `backend/migrations/` | Alembic migrations of the PostgreSQL schema — see `docs/adr/0006` |
 | `data/templates/` | Built-in report templates and the printed header |
 | `eval/` | Evaluation scripts and results |
 | `docs/` | Conventions, API contract, ADRs |
@@ -153,3 +175,6 @@ See [docs/CONVENTIONS.md](docs/CONVENTIONS.md) §2 for the structure and team co
 
 Read [docs/CONVENTIONS.md](docs/CONVENTIONS.md) before opening a PR. `make check` runs ruff,
 mypy and the tests; `uv run pytest -m model` runs the real-model test (set `V2T_TEST_AUDIO`).
+Unit tests use in-memory SQLite built by the same migrations; set `V2T_TEST_DATABASE_URL` (for
+example to the `make db` database) to also run the storage tests on PostgreSQL, as CI does. They
+work in a throwaway schema and leave the data alone.

@@ -1,0 +1,14 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Voice2TI-RADS (docker compose)",
+      "Group": "Voice2TI-RADS",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "voice2tirads",
+      "Username": "voice2tirads",
+      "SSLMode": "prefer",
+      "ConnectionTimeout": 10
+    }
+  }
+}

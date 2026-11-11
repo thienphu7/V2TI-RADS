@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 
 from app.api.deps import get_reports
 from app.schemas.assessment import Issue
@@ -69,6 +69,12 @@ async def delete_segment(report_id: str, segment_id: str, service: Service) -> R
     return service.delete_segment(report_id, segment_id)
 
 
+@router.post("/{report_id}/nodules", status_code=status.HTTP_201_CREATED)
+async def create_nodule(report_id: str, service: Service) -> ReportRead:
+    """Add a nodule by hand; the server allocates its id (never reused)."""
+    return service.add_nodule(report_id)
+
+
 @router.put("/{report_id}/overrides/{field_path}")
 async def put_override(
     report_id: str, field_path: str, body: OverrideWrite, service: Service
@@ -78,9 +84,14 @@ async def put_override(
 
 
 @router.delete("/{report_id}/overrides/{field_path}")
-async def delete_override(report_id: str, field_path: str, service: Service) -> ReportRead:
-    """Let the field follow dictation again."""
-    return service.clear_override(report_id, field_path)
+async def delete_override(
+    report_id: str,
+    field_path: str,
+    service: Service,
+    nodule_anchor: Annotated[str | None, Query()] = None,
+) -> ReportRead:
+    """Let the field follow dictation again (409 NODULE_MOVED if the anchor no longer matches)."""
+    return service.clear_override(report_id, field_path, nodule_anchor)
 
 
 @router.post("/{report_id}/confirmations")

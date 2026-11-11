@@ -7,7 +7,8 @@ already finalized, and deleting it made those reports (and the whole case list) 
 
 import pytest
 
-from app.adapters.storage.sqlite import SqliteStore
+from app.adapters.storage import migrations
+from app.adapters.storage.sql import SqlStore
 from app.core.errors import ReportTemplateMissingError
 from app.schemas.reports import ReportCreate, ReportRead, SegmentSource
 from app.schemas.templates import TemplateBlock, TemplateWrite
@@ -106,10 +107,11 @@ def test_draft_report_follows_its_template_update(service):
 
 
 def test_finalized_report_is_unchanged_after_restart_with_the_same_database(tmp_path, rules):
-    db_path = str(tmp_path / "cases.sqlite3")
+    db_url = f"sqlite:///{(tmp_path / 'cases.sqlite3').as_posix()}"
 
-    def start() -> tuple[SqliteStore, ReportService]:
-        store = SqliteStore(db_path)
+    def start() -> tuple[SqlStore, ReportService]:
+        store = SqlStore.from_url(db_url)
+        migrations.upgrade(store.engine)
         for p in PATIENTS:
             store.save_patient(p)
         return store, ReportService(store, rules, load_builtin_templates("data/templates"))
@@ -148,7 +150,7 @@ def test_reopened_report_is_finalized_again_with_its_new_content(service):
 # -- reports finalized before template copies were kept -----------------------------------
 
 
-def make_legacy(store: SqliteStore, rid: str) -> None:
+def make_legacy(store: SqlStore, rid: str) -> None:
     """Remove the template copy, as in a report finalized by the code before this fix."""
     report = store.get_report(rid)
     report.state.template_snapshot = None

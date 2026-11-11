@@ -32,9 +32,13 @@ export const api = {
   addSegment: (id, text) => request("POST", `/reports/${id}/transcript-segments`, { text }),
   editSegment: (id, segId, text) => request("PATCH", `/reports/${id}/transcript-segments/${segId}`, { text }),
   deleteSegment: (id, segId) => request("DELETE", `/reports/${id}/transcript-segments/${segId}`),
-  setOverride: (id, path, value, unknown = false) =>
-    request("PUT", `/reports/${id}/overrides/${enc(path)}`, { value, unknown }),
-  clearOverride: (id, path) => request("DELETE", `/reports/${id}/overrides/${enc(path)}`),
+  // noduleAnchor: the anchor of the nodule shown under this path, so a stale screen cannot
+  // edit another nodule after renumbering (409 NODULE_MOVED)
+  setOverride: (id, path, value, unknown = false, noduleAnchor = null) =>
+    request("PUT", `/reports/${id}/overrides/${enc(path)}`, { value, unknown, nodule_anchor: noduleAnchor }),
+  clearOverride: (id, path, noduleAnchor = null) =>
+    request("DELETE", `/reports/${id}/overrides/${enc(path)}${noduleAnchor ? `?nodule_anchor=${enc(noduleAnchor)}` : ""}`),
+  addNodule: (id) => request("POST", `/reports/${id}/nodules`),
   confirm: (id, kind) => request("POST", `/reports/${id}/confirmations`, { kind }),
   editSection: (id, key, text) => request("PUT", `/reports/${id}/section-edits/${key}`, { text }),
   restoreSection: (id, key) => request("DELETE", `/reports/${id}/section-edits/${key}`),

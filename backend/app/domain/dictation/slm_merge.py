@@ -223,16 +223,20 @@ def merge_slm(
     pairs, new = match_nodules(_rule_items(rules), slm)
     ids = list(rules.nodule_ids)
     nodule_evidence = dict(rules.nodule_evidence)
+    anchors = dict(rules.nodule_anchors)
     for i in new:
         nid = max(ids, default=0) + 1
         ids.append(nid)
         nodule_evidence[nid] = evidence(FIELD_LABELS["nodule.kind"])
+        # an SLM answer belongs to one exact transcript (it is dropped once the transcript
+        # changes), so its own position in that answer is a sufficient identity
+        anchors[nid] = f"slm:{source.segment_id}:{i}"
         pairs[i] = nid
     for i, nid in sorted(pairs.items(), key=lambda p: p[1]):
         for key, value in slm[i].values.items():
             put(f"nodules.{nid}.{key}", f"nodule.{key}", value)
     return ExtractionResult(
-        suggestions=out, nodule_ids=ids, nodule_evidence=nodule_evidence
+        suggestions=out, nodule_ids=ids, nodule_evidence=nodule_evidence, nodule_anchors=anchors
     ), filled
 
 

@@ -46,6 +46,16 @@ def _issue(code: str, severity: Severity, field: str | None, **kw: str) -> Issue
     return Issue(code=code, severity=severity, field=field, message=MSG[code].format(**kw))
 
 
+def orphaned_override_issue(path: str, feature: str, value: str) -> Issue:
+    """Reminder that a physician value no longer applies because its nodule was not found.
+
+    The sentence that introduced the nodule was edited or deleted, so the value is kept but
+    used for no nodule (it is never moved to another one). A warning, not an error: the
+    report stays signable and the physician can re-enter the value on the right nodule.
+    """
+    return _issue("OVERRIDE_ORPHANED", Severity.WARNING, path, feature=feature, value=value)
+
+
 _NON_MASS_REQUIRED = ("segment", "size", "definition", "margin")
 _ONTOLOGY = get_ontology()
 _EXEMPT = _ONTOLOGY.scoring.exempt_compositions.values

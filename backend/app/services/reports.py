@@ -10,12 +10,14 @@ import json
 import logging
 import uuid
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
 from app.core.errors import (
     FinalizationBlockedError,
     InvalidFieldError,
+    NoduleMovedError,
     PatientNotFoundError,
     ReportFinalizedError,
     ReportNotFinalizedError,
@@ -27,7 +29,15 @@ from app.core.errors import (
 )
 from app.domain.dictation.extraction import ExtractionResult, SegmentInput, extract
 from app.domain.dictation.slm_merge import SlmSource, merge_slm
-from app.domain.findings.fields import is_valid_value, merge, spec_for
+from app.domain.findings.fields import (
+    ResolvedOverrides,
+    is_valid_value,
+    manual_anchor,
+    merge,
+    nodule_path_parts,
+    resolve_overrides,
+    spec_for,
+)
 from app.domain.report.render import (
     DEFAULT_LABELS,
     SECTION_TITLES,
@@ -49,6 +59,7 @@ from app.domain.tirads.validation import (
     check_report,
     completed_checks,
     nodule_label,
+    orphaned_override_issue,
 )
 from app.messages.vi import AUDIT, FIELD_LABELS, OPTION_LABELS
 from app.ontology import get_ontology
@@ -89,6 +100,13 @@ _DATA_EVENTS = {
     "override_cleared",
 }
 _TRANSCRIPT_EVENTS = {"segment_added", "segment_edited", "segment_deleted"}
+# transcript changes that can renumber nodules (appending a segment never does)
+_RENUMBERING_EVENTS = {"segment_edited", "segment_deleted"}
+# a value saved before anchors existed whose nodule can no longer be proven
+_UNVERIFIED_ANCHOR = "legacy:unverified"
+# storage keys for values moved aside by _store_override: far above dictated (1, 2, ...) and
+# hand-added (1000, ...) nodule ids, so they are never read as a current nodule's path
+_SPARE_NODULE_KEY = 100_000
 # a normal-template case moves here when the rules hear its first nodule
 NODULE_TEMPLATE_ID = "nodule"
 
@@ -161,6 +179,40 @@ def _assess(fields: dict[str, FieldState], nid: int, rules: TiradsRules) -> Nodu
     ):
         return with_physician_level(a, stated.value, rules, features.locations)
     return a
+
+
+def _store_override(
+    overrides: dict[str, Override], path: str, value: Override, resolved: ResolvedOverrides
+) -> None:
+    """Store a physician value under ``path`` without losing a value kept for another nodule.
+
+    Stored nodule paths are only storage keys: each value carries its nodule's anchor and is
+    re-keyed on read. The number in ``path`` may therefore already hold a value that now
+    applies to another nodule (renumbered) or to none (orphaned, still shown as a reminder);
+    that value moves to a free key instead of being overwritten. Values that apply to this
+    same field under an older number are replaced.
+
+    Args:
+        overrides: The report's stored values, changed in place.
+        path: Current path of the field.
+        value: The new value.
+        resolved: Physician values as they applied before this write.
+    """
+    for stored in [k for k, cur in resolved.stored_to_current.items() if cur == path]:
+        if stored != path:
+            overrides.pop(stored, None)  # the same nodule edited earlier under another number
+    held = overrides.get(path)
+    parts = nodule_path_parts(path)
+    if held is not None and parts is not None and resolved.stored_to_current.get(path) != path:
+        taken = [p[0] for k in overrides if (p := nodule_path_parts(k)) is not None]
+        spare = max([_SPARE_NODULE_KEY - 1, *taken]) + 1
+        overrides[f"nodules.{spare}.{parts[1]}"] = held
+    overrides[path] = value
+
+
+def _parse_at(at: str) -> datetime:
+    parsed = datetime.fromisoformat(at)
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
 def _str(value: FieldValue) -> str | None:
@@ -280,6 +332,18 @@ def to_contract(fields: dict[str, FieldState], ids: list[int]) -> TiradsExtracti
             "physician_impression": v("impression"),
         }
     )
+
+
+@dataclass(frozen=True)
+class _Findings:
+    """What the transcript and the physician's values give, before any template."""
+
+    extraction: ExtractionResult
+    slm_status: SlmStatus
+    resolved: ResolvedOverrides
+    fields: dict[str, FieldState]
+    ids: list[int]
+    assessments: dict[int, NoduleAssessment]
 
 
 class ReportService:
@@ -486,7 +550,8 @@ class ReportService:
         for report in self._store.list_reports():
             # findings and levels do not need the template, so a report whose template is gone
             # still has its row; only its text cannot be rebuilt
-            _, ids, assessments, _ = self._findings(report)
+            found = self._findings(report)
+            ids, assessments = found.ids, found.assessments
             # a provisional level is a lower bound, shown as "≥TR4"
             levels = [
                 ("≥" if a.tr_status is not TrStatus.COMPLETE else "") + a.tr_level
@@ -589,17 +654,32 @@ class ReportService:
 
     # -- physician decisions ---------------------------------------------------
     def set_override(self, report_id: str, path: str, body: OverrideWrite) -> ReportRead:
-        """Store the physician's value for a field; later dictation never replaces it."""
+        """Store the physician's value for a field; later dictation never replaces it.
+
+        A value on a nodule is tied to that nodule's anchor, so it stays with the nodule when
+        sentences are edited or deleted and never lands on another one.
+        """
         report = self._load_draft(report_id)
         value = None if body.unknown else body.value
         if not is_valid_value(path, value) or (value is None and not body.unknown):
             raise InvalidFieldError(f"Invalid value for {path}", {"path": path})
+        if path.endswith("._added") and value is True:
+            # the id in the path is the client's guess; the server allocates manual ids
+            return self.add_nodule(report_id)
+        extraction, _, resolved = self._derive(report)
+        anchor = self._anchor_for(path, extraction, resolved, body.nodule_anchor)
         view = self.view(report)
         current = view.fields.get(path)
-        report.state.overrides[path] = Override(
-            value=value,
-            at=self._now().isoformat(),
-            suggestion=current.suggestion if current else None,
+        _store_override(
+            report.state.overrides,
+            path,
+            Override(
+                value=value,
+                at=self._now().isoformat(),
+                suggestion=current.suggestion if current else None,
+                anchor=anchor,
+            ),
+            resolved,
         )
         label_of = {n.id: nodule_label(n.index, n.non_mass) for n in view.nodules}
         if path.endswith("._added"):
@@ -620,11 +700,81 @@ class ReportService:
                 summary += AUDIT["override_suggested"].format(value=suggested)
         return self._save(report, "override", summary, {"path": path, "value": value})
 
-    def clear_override(self, report_id: str, path: str) -> ReportRead:
-        """Drop the physician value so the field follows dictation again."""
+    def clear_override(
+        self, report_id: str, path: str, nodule_anchor: str | None = None
+    ) -> ReportRead:
+        """Drop the physician value so the field follows dictation again.
+
+        Only the value that applies to ``path`` now is dropped: a value kept under the same
+        number for a nodule that has left the transcript stays (and keeps its reminder).
+        """
         report = self._load_draft(report_id)
-        report.state.overrides.pop(path, None)
+        extraction, _, resolved = self._derive(report)
+        if nodule_anchor is not None:
+            self._anchor_for(path, extraction, resolved, nodule_anchor)
+        overrides = report.state.overrides
+        for stored in [k for k, cur in resolved.stored_to_current.items() if cur == path]:
+            overrides.pop(stored, None)
         return self._save(report, "override_cleared", AUDIT["override_cleared"].format(path=path))
+
+    def add_nodule(self, report_id: str) -> ReportRead:
+        """Add a nodule by hand, with an id from its own never-reused range."""
+        report = self._load_draft(report_id)
+        state = report.state
+        manual = [
+            parts[0]
+            for path in state.overrides
+            if (parts := nodule_path_parts(path)) is not None
+            and parts[1] == "_added"
+            and parts[0] < _SPARE_NODULE_KEY
+        ]
+        nid = max(state.next_manual_nodule_id, max(manual, default=0) + 1)
+        state.next_manual_nodule_id = nid + 1
+        path = f"nodules.{nid}._added"
+        state.overrides[path] = Override(
+            value=True, at=self._now().isoformat(), anchor=manual_anchor(nid)
+        )
+        return self._save(report, "override", AUDIT["nodule_added"], {"path": path, "value": True})
+
+    def _anchor_for(
+        self,
+        path: str,
+        extraction: ExtractionResult,
+        resolved: ResolvedOverrides,
+        expected: str | None = None,
+    ) -> str | None:
+        """Anchor of the nodule a path points at now; None for fields outside nodules.
+
+        Args:
+            path: Field path as the client sent it.
+            extraction: Extraction of the current transcript.
+            resolved: Physician values as they apply now.
+            expected: Anchor of the nodule the client showed under this path, if it sent one.
+
+        Raises:
+            NoduleMovedError: ``expected`` is given and the path now names another nodule, or
+                no nodule at all (the client's numbers are out of date).
+            InvalidFieldError: No nodule has this number and the client sent no anchor.
+        """
+        parts = nodule_path_parts(path)
+        if parts is None:
+            return None
+        nid = parts[0]
+        anchor: str | None = None
+        if nid in extraction.nodule_anchors:
+            anchor = extraction.nodule_anchors[nid]
+        else:
+            added = resolved.effective.get(f"nodules.{nid}._added")
+            if added is not None and added.value is True:
+                anchor = manual_anchor(nid)
+        if expected is not None and anchor != expected:
+            raise NoduleMovedError(
+                f"{path} no longer names the nodule shown to the client",
+                {"path": path, "expected": expected, "current": anchor},
+            )
+        if anchor is None:
+            raise InvalidFieldError(f"Nodule {nid} not found", {"path": path})
+        return anchor
 
     def confirm(self, report_id: str, kind: ConfirmationKind) -> ReportRead:
         """Accept every pending suggestion, or every default phrase in use."""
@@ -632,10 +782,19 @@ class ReportService:
         view = self.view(report)
         ts = self._now().isoformat()
         if kind is ConfirmationKind.SUGGESTIONS:
+            extraction, _, resolved = self._derive(report)
             pending = [s for s in view.fields.values() if s.status is FieldStatus.SUGGESTED]
             for st in pending:
-                report.state.overrides[st.path] = Override(
-                    value=st.value, at=ts, suggestion=st.suggestion
+                _store_override(
+                    report.state.overrides,
+                    st.path,
+                    Override(
+                        value=st.value,
+                        at=ts,
+                        suggestion=st.suggestion,
+                        anchor=self._anchor_for(st.path, extraction, resolved),
+                    ),
+                    resolved,
                 )
             summary = AUDIT["confirmed_suggestions"].format(count=len(pending))
         else:
@@ -678,10 +837,19 @@ class ReportService:
                 "Report has errors", {"issues": [i.model_dump() for i in errors]}
             )
         ts = self._now()
+        extraction, _, resolved = self._derive(report)
         for st in view.fields.values():
             if st.status is FieldStatus.SUGGESTED:
-                report.state.overrides[st.path] = Override(
-                    value=st.value, at=ts.isoformat(), suggestion=st.suggestion
+                _store_override(
+                    report.state.overrides,
+                    st.path,
+                    Override(
+                        value=st.value,
+                        at=ts.isoformat(),
+                        suggestion=st.suggestion,
+                        anchor=self._anchor_for(st.path, extraction, resolved),
+                    ),
+                    resolved,
                 )
         report.state.confirmed_defaults = sorted(
             {*report.state.confirmed_defaults, *view.report.defaults_in_use}
@@ -716,7 +884,8 @@ class ReportService:
         for report in self._store.list_reports():
             if report.patient_id != patient_id:
                 continue
-            _, ids, assessments, _ = self._findings(report)
+            found = self._findings(report)
+            ids, assessments = found.ids, found.assessments
             levels = [a.tr_level for a in assessments.values() if a.tr_level]
             try:
                 sections = self.view(report).report.sections
@@ -755,25 +924,21 @@ class ReportService:
             patient = patient.model_copy(update={"history": report.state.history})
         return patient
 
-    def _findings(
-        self, report: StoredReport
-    ) -> tuple[dict[str, FieldState], list[int], dict[int, NoduleAssessment], SlmStatus]:
+    def _findings(self, report: StoredReport) -> "_Findings":
         """Findings and their assessment; the template plays no part in them."""
-        segments = [
-            SegmentInput(id=s.id, text=s.text, at=s.started_at.isoformat())
-            for s in report.state.transcript
-        ]
-        extraction, slm_status = self._with_slm(report, self._extract(segments))
-        fields, ids = merge(extraction, report.state.overrides)
+        extraction, slm_status, resolved = self._derive(report)
+        fields, ids = merge(extraction, resolved.effective)
         assessments = {nid: _assess(fields, nid, self._rules) for nid in ids}
-        return fields, ids, assessments, slm_status
+        return _Findings(extraction, slm_status, resolved, fields, ids, assessments)
 
     def view(self, report: StoredReport) -> ReportRead:
         """Rebuild everything derived from the stored physician input."""
         patient = self._patient_of(report)
         template = self._template_of(report)
         state = report.state
-        fields, ids, assessments, slm_status = self._findings(report)
+        found = self._findings(report)
+        extraction, slm_status, resolved = found.extraction, found.slm_status, found.resolved
+        fields, ids, assessments = found.fields, found.ids, found.assessments
         doc = render_report(
             ReportContext(
                 template=template,
@@ -792,7 +957,13 @@ class ReportService:
             kind = is_non_mass(fields, nid)
             counters[kind] += 1
             nodules.append(
-                NoduleView(id=nid, index=counters[kind], assessment=assessments[nid], non_mass=kind)
+                NoduleView(
+                    id=nid,
+                    index=counters[kind],
+                    assessment=assessments[nid],
+                    non_mass=kind,
+                    anchor=extraction.nodule_anchors.get(nid, manual_anchor(nid)),
+                )
             )
         issues: list[Issue] = []
         for n in nodules:
@@ -824,6 +995,7 @@ class ReportService:
             removed_lobes=removed,
         )
         issues.extend(check_report(facts))
+        issues.extend(self._orphan_issues(state.overrides, resolved.orphaned))
         satisfied = completed_checks(
             [(n.id, nodule_label(n.index, n.non_mass), n.assessment) for n in nodules], facts
         )
@@ -850,6 +1022,67 @@ class ReportService:
             slm=slm_status,
             template_switch=state.template_switch,
         )
+
+    def _derive(
+        self, report: StoredReport
+    ) -> tuple[ExtractionResult, SlmStatus, ResolvedOverrides]:
+        """Extraction of the current transcript and the physician values that apply to it."""
+        segments = [
+            SegmentInput(id=s.id, text=s.text, at=s.started_at.isoformat())
+            for s in report.state.transcript
+        ]
+        extraction, slm_status = self._with_slm(report, self._extract(segments))
+        if report.status is ReportStatus.DRAFT:
+            self._bind_legacy_overrides(report, extraction)
+        resolved = resolve_overrides(report.state.overrides, extraction.nodule_anchors)
+        return extraction, slm_status, resolved
+
+    def _bind_legacy_overrides(self, report: StoredReport, extraction: ExtractionResult) -> None:
+        """Give anchors to nodule values saved before anchors existed, only where provable.
+
+        Appending a segment never renumbers nodules, so a value saved after the last edit or
+        deletion of a segment still points at the nodule its number names now. Otherwise the
+        nodule it was meant for is unknown: the value is kept but no longer used. Nodules added
+        by hand keep their id. Finalized reports are left exactly as they were signed.
+        """
+        overrides = report.state.overrides
+        legacy = [
+            (path, parts, ov)
+            for path, ov in overrides.items()
+            if ov.anchor is None and (parts := nodule_path_parts(path)) is not None
+        ]
+        if not legacy:
+            return
+        changes = [
+            e.at for e in self._store.list_events(report.id) if e.kind in _RENUMBERING_EVENTS
+        ]
+        anchors = extraction.nodule_anchors
+        for path, (nid, _key), ov in legacy:
+            manual = overrides.get(f"nodules.{nid}._added")
+            if nid not in anchors and manual is not None and manual.value is True:
+                anchor = manual_anchor(nid)
+            # equal times count as "after": the clock is coarse (about 15 ms on Windows), so a
+            # deletion logged right after the value can carry the same timestamp
+            elif nid in anchors and not any(at >= _parse_at(ov.at) for at in changes):
+                anchor = anchors[nid]
+            else:
+                anchor = _UNVERIFIED_ANCHOR
+            overrides[path] = ov.model_copy(update={"anchor": anchor})
+
+    @staticmethod
+    def _orphan_issues(overrides: dict[str, Override], orphaned: list[str]) -> list[Issue]:
+        """One non-blocking reminder per physician value whose nodule left the transcript."""
+        out = []
+        for path in orphaned:
+            parts = nodule_path_parts(path)
+            if parts is None or parts[1].startswith("_"):
+                continue  # an added / removed flag means nothing without its nodule
+            spec = spec_for(path)
+            feature = FIELD_LABELS.get(spec.key, parts[1]) if spec else parts[1]
+            out.append(
+                orphaned_override_issue(path, feature, _describe_value(path, overrides[path].value))
+            )
+        return out
 
     # -- SLM ---------------------------------------------------------------------
     def _request_slm(self, report: StoredReport) -> None:

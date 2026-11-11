@@ -35,6 +35,10 @@ MSG: dict[str, str] = {
     "NON_MASS_INCOMPLETE": "{nodule}: chưa đọc {features}.",
     "NODULE_LARGER_THAN_LOBE": "{nodule}: kích thước lớn hơn {lobe}; kiểm tra lại số đo.",
     "TEMPLATE_HAS_NODULES": "Mẫu '{template}' không dành cho ca có nốt; nên đổi mẫu báo cáo.",
+    "OVERRIDE_ORPHANED": (
+        "Lựa chọn của bác sĩ ({feature}: {value}) không còn được áp dụng vì câu mô tả nốt đó "
+        "đã bị sửa hoặc xóa; chọn lại trên nốt tương ứng nếu cần."
+    ),
 }
 
 # shown in TR_PHYSICIAN_LEVEL when the points do not give a level yet
