@@ -139,7 +139,7 @@ Python 3.11 (pinned in `.python-version`) with `uv` for dependencies, `ruff` for
 - Configuration comes from one `Settings` class (pydantic-settings) with the `V2T_` prefix. No hard-coded URLs, paths, model names or thresholds; every new variable goes into `.env.example`.
 - Endpoints are `async`; blocking model inference runs in a thread pool, and outbound HTTP uses a shared `httpx.AsyncClient` with timeouts.
 
-**Physician-facing text** is imported only from `app/messages/vi.py` (domain labels and constraint messages originate in the ontology and are exposed there) and is referenced by code (e.g. `MSG["TR_MISMATCH"]`), never inlined in logic.
+**Physician-facing text** is imported only from `app/messages/vi.py` (domain labels and constraint messages originate in the ontology and are exposed there) and is referenced by code (e.g. `MSG["TR_MISMATCH"]`), never inlined in logic. This covers validation messages, audit-trail summaries (`AUDIT`), evidence labels (`EVIDENCE`) and UI status text (`ASR_ENGINE`). Vietnamese that is not a message may stay in code: dictation vocabulary the parser matches, the report wording composed by `domain/report/render.py`, SLM prompts, and demo seed data. `tests/unit/test_messages_location.py` lists these files and fails on any other inline Vietnamese.
 
 ## 5. Comments and Docstrings
 

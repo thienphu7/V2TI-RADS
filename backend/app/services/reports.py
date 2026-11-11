@@ -61,7 +61,7 @@ from app.domain.tirads.validation import (
     nodule_label,
     orphaned_override_issue,
 )
-from app.messages.vi import FIELD_LABELS, OPTION_LABELS
+from app.messages.vi import AUDIT, FIELD_LABELS, OPTION_LABELS
 from app.ontology import get_ontology
 from app.schemas.assessment import Issue, NoduleAssessment, Severity, TrStatus
 from app.schemas.extraction import TiradsExtraction
@@ -222,7 +222,7 @@ def _str(value: FieldValue) -> str | None:
 def _describe_value(path: str, value: FieldValue) -> str:
     spec = spec_for(path)
     if value is None:
-        return "chưa xác định"
+        return AUDIT["value_unknown"]
     if spec is None:
         return str(value)
     options = OPTION_LABELS.get(spec.key, {})
@@ -449,8 +449,7 @@ class ReportService:
             self._store.add_event(
                 report.id,
                 "template_frozen",
-                f"Cố định mẫu báo cáo “{current.name}” theo phiên bản hiện có "
-                "(báo cáo hoàn tất trước khi lưu bản sao mẫu)",
+                AUDIT["template_frozen"].format(template=current.name),
                 {"template_id": current.id},
             )
             frozen += 1
@@ -489,7 +488,7 @@ class ReportService:
         if switched:
             name = self._template_of(report).name
             self._store.add_event(
-                report.id, "template_switched", f"Tự đổi mẫu báo cáo: {name} (phát hiện nhân)"
+                report.id, "template_switched", AUDIT["template_switched"].format(template=name)
             )
         if kind in _TRANSCRIPT_EVENTS:
             self._request_slm(report)
@@ -537,7 +536,7 @@ class ReportService:
             updated_at=ts,
             order=order,
         )
-        return self._save(report, "created", "Tạo ca mới")
+        return self._save(report, "created", AUDIT["created"])
 
     def get(self, report_id: str) -> ReportRead:
         """Full case view (asks the SLM to read the transcript if it has not yet)."""
@@ -587,22 +586,22 @@ class ReportService:
             report.state.template_switch = None
             report.state.template_switch_declined = True
             if switch is not None and tpl.id == switch.from_template_id:
-                changes.append("hoàn tác tự đổi mẫu")
+                changes.append(AUDIT["update_undo_switch"])
             report.template_id = tpl.id
-            changes.append(f"đổi mẫu báo cáo: {tpl.name}")
+            changes.append(AUDIT["update_template"].format(template=tpl.name))
         if body.order is not None:
             report.order = body.order
-            changes.append("cập nhật thông tin chỉ định")
+            changes.append(AUDIT["update_order"])
         if body.doctor_name is not None:
             report.state.doctor_name = body.doctor_name
-            changes.append("cập nhật bác sĩ")
+            changes.append(AUDIT["update_doctor"])
         if body.typist_name is not None:
             report.state.typist_name = body.typist_name
-            changes.append("cập nhật thư ký")
+            changes.append(AUDIT["update_typist"])
         if body.history is not None:
             report.state.history = body.history
-            changes.append("cập nhật tiền sử")
-        return self._save(report, "updated", "; ".join(changes).capitalize() or "Cập nhật")
+            changes.append(AUDIT["update_history"])
+        return self._save(report, "updated", "; ".join(changes).capitalize() or AUDIT["updated"])
 
     # -- transcript ------------------------------------------------------------
     def add_segment(
@@ -628,8 +627,9 @@ class ReportService:
             ended_at=ended_at,
         )
         report.state.transcript.append(seg)
-        who = "giọng nói" if source is SegmentSource.ASR else "nhập tay"
-        return self._save(report, "segment_added", f"Thêm câu từ {who}: “{text[:80]}”")
+        who = AUDIT["source_asr"] if source is SegmentSource.ASR else AUDIT["source_typed"]
+        summary = AUDIT["segment_added"].format(source=who, text=text[:80])
+        return self._save(report, "segment_added", summary)
 
     def edit_segment(self, report_id: str, segment_id: str, text: str) -> ReportRead:
         """Correct a transcript line; the ASR original is kept."""
@@ -640,9 +640,8 @@ class ReportService:
         old = seg.text
         seg.text = text.strip()
         seg.edited = seg.text != seg.original_text
-        return self._save(
-            report, "segment_edited", f"Sửa transcript: “{old[:60]}” → “{seg.text[:60]}”"
-        )
+        summary = AUDIT["segment_edited"].format(old=old[:60], new=seg.text[:60])
+        return self._save(report, "segment_edited", summary)
 
     def delete_segment(self, report_id: str, segment_id: str) -> ReportRead:
         """Remove a transcript line."""
@@ -651,7 +650,7 @@ class ReportService:
         report.state.transcript = [s for s in report.state.transcript if s.id != segment_id]
         if len(report.state.transcript) == before:
             raise SegmentNotFoundError(f"Segment {segment_id} not found")
-        return self._save(report, "segment_deleted", "Xóa một câu transcript")
+        return self._save(report, "segment_deleted", AUDIT["segment_deleted"])
 
     # -- physician decisions ---------------------------------------------------
     def set_override(self, report_id: str, path: str, body: OverrideWrite) -> ReportRead:
@@ -684,17 +683,21 @@ class ReportService:
         )
         label_of = {n.id: nodule_label(n.index, n.non_mass) for n in view.nodules}
         if path.endswith("._added"):
-            summary = "Thêm nốt thủ công"
+            summary = AUDIT["nodule_added"]
         elif path.endswith("._removed"):
-            summary = f"Xóa {label_of.get(int(path.split('.')[1]), nodule_label(0))}"
+            nodule = label_of.get(int(path.split(".")[1]), nodule_label(0))
+            summary = AUDIT["nodule_removed"].format(nodule=nodule)
         else:
-            summary = f"Bác sĩ chọn {_field_title(path, label_of)}: {_describe_value(path, value)}"
+            summary = AUDIT["override"].format(
+                field=_field_title(path, label_of), value=_describe_value(path, value)
+            )
             if (
                 current is not None
                 and current.suggestion is not None
                 and current.suggestion != value
             ):
-                summary += f" (hệ thống đề xuất: {_describe_value(path, current.suggestion)})"
+                suggested = _describe_value(path, current.suggestion)
+                summary += AUDIT["override_suggested"].format(value=suggested)
         return self._save(report, "override", summary, {"path": path, "value": value})
 
     def clear_override(
@@ -712,7 +715,7 @@ class ReportService:
         overrides = report.state.overrides
         for stored in [k for k, cur in resolved.stored_to_current.items() if cur == path]:
             overrides.pop(stored, None)
-        return self._save(report, "override_cleared", f"Bỏ lựa chọn của bác sĩ: {path}")
+        return self._save(report, "override_cleared", AUDIT["override_cleared"].format(path=path))
 
     def add_nodule(self, report_id: str) -> ReportRead:
         """Add a nodule by hand, with an id from its own never-reused range."""
@@ -731,7 +734,7 @@ class ReportService:
         state.overrides[path] = Override(
             value=True, at=self._now().isoformat(), anchor=manual_anchor(nid)
         )
-        return self._save(report, "override", "Thêm nốt thủ công", {"path": path, "value": True})
+        return self._save(report, "override", AUDIT["nodule_added"], {"path": path, "value": True})
 
     def _anchor_for(
         self,
@@ -793,12 +796,12 @@ class ReportService:
                     ),
                     resolved,
                 )
-            summary = f"Xác nhận {len(pending)} thông tin từ giọng nói"
+            summary = AUDIT["confirmed_suggestions"].format(count=len(pending))
         else:
             keys = view.report.defaults_in_use
             report.state.confirmed_defaults = sorted({*report.state.confirmed_defaults, *keys})
-            summary = "Xác nhận mô tả mặc định: " + ", ".join(
-                DEFAULT_LABELS.get(k, k) for k in keys
+            summary = AUDIT["confirmed_defaults"].format(
+                items=", ".join(DEFAULT_LABELS.get(k, k) for k in keys)
             )
         return self._save(report, "confirmed", summary)
 
@@ -807,21 +810,21 @@ class ReportService:
         report = self._load_draft(report_id)
         if key == "diagnosis":
             report.order.clinical_diagnosis = text.strip()
-            return self._save(report, "section_edited", "Sửa CHẨN ĐOÁN")
+            return self._save(report, "section_edited", AUDIT["diagnosis_edited"])
         if key not in EDITABLE_SECTIONS:
             raise InvalidFieldError(f"Unknown section {key}", {"section": key})
         report.state.section_edits[key] = text
         report.state.section_edited_rev[key] = report.state.data_revision
-        return self._save(report, "section_edited", f"Sửa tay mục {SECTION_TITLES[key]}")
+        summary = AUDIT["section_edited"].format(section=SECTION_TITLES[key])
+        return self._save(report, "section_edited", summary)
 
     def clear_section_edit(self, report_id: str, key: str) -> ReportRead:
         """Return a section to the generated text."""
         report = self._load_draft(report_id)
         report.state.section_edits.pop(key, None)
         report.state.section_edited_rev.pop(key, None)
-        return self._save(
-            report, "section_restored", f"Khôi phục mục {SECTION_TITLES.get(key, key)} tự động"
-        )
+        summary = AUDIT["section_restored"].format(section=SECTION_TITLES.get(key, key))
+        return self._save(report, "section_restored", summary)
 
     # -- lifecycle -------------------------------------------------------------
     def finalize(self, report_id: str) -> ReportRead:
@@ -854,7 +857,7 @@ class ReportService:
         report.status = ReportStatus.FINALIZED
         report.finalized_at = ts
         warnings = sum(1 for i in view.issues if i.severity is Severity.WARNING)
-        return self._save(report, "finalized", f"Hoàn tất báo cáo (còn {warnings} cảnh báo)")
+        return self._save(report, "finalized", AUDIT["finalized"].format(warnings=warnings))
 
     def reopen(self, report_id: str) -> ReportRead:
         """Return a finalized report to draft for editing."""
@@ -862,7 +865,7 @@ class ReportService:
         report.status = ReportStatus.DRAFT
         report.finalized_at = None
         report.printed_at = None  # the printed copy no longer matches once edited
-        return self._save(report, "reopened", "Mở lại báo cáo để chỉnh sửa")
+        return self._save(report, "reopened", AUDIT["reopened"])
 
     def mark_printed(self, report_id: str) -> ReportRead:
         """Record that the completed report was sent to the printer."""
@@ -870,7 +873,7 @@ class ReportService:
         if report.status is not ReportStatus.FINALIZED:
             raise ReportNotFinalizedError("Complete the report before printing")
         report.printed_at = self._now()
-        return self._save(report, "printed", "In báo cáo")
+        return self._save(report, "printed", AUDIT["printed"])
 
     def patient_studies(self, patient_id: str) -> list[PatientStudy]:
         """All ultrasound reports of a patient, newest order first."""
@@ -1104,12 +1107,14 @@ class ReportService:
         report.state.slm = record
         self._store.save_report(report)
         result = (
-            f"lỗi {record.error_code}" if record.error_code else f"xong sau {record.duration_s:g} s"
+            AUDIT["slm_error"].format(code=record.error_code)
+            if record.error_code
+            else AUDIT["slm_done"].format(seconds=record.duration_s)
         )
         self._store.add_event(
             report.id,
             "slm_extracted",
-            f"AI {record.model} đọc lời bác sĩ: {result}",
+            AUDIT["slm_extracted"].format(model=record.model, result=result),
             {"request_version": record.request_version, "error": record.error_message},
         )
 

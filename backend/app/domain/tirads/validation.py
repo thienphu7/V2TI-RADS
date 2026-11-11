@@ -12,6 +12,8 @@ from app.domain.tirads.scoring import CATEGORIES, missing_labels
 from app.messages.vi import (
     COMPUTED_LEVEL_UNKNOWN,
     FIELD_LABELS,
+    LEVEL_WITH_POINTS,
+    LOBE_LABEL,
     MSG,
     NODULE_LABEL,
     NON_MASS_LABEL,
@@ -133,7 +135,7 @@ def check_nodule(
                     nodule=name,
                     stated=str(assessment.tr_level),
                     computed=(
-                        f"{assessment.computed_level}, {total} điểm"
+                        LEVEL_WITH_POINTS.format(level=assessment.computed_level, points=total)
                         if assessment.computed_level and total is not None
                         else COMPUTED_LEVEL_UNKNOWN
                     ),
@@ -180,7 +182,7 @@ def check_nodule(
                     Severity.WARNING,
                     p + "size",
                     nodule=name,
-                    lobe=f"thùy {SIDE_LABELS[str(lobe)]}",
+                    lobe=LOBE_LABEL.format(side=SIDE_LABELS[str(lobe)]),
                 )
             )
     return issues
@@ -258,7 +260,7 @@ def check_report(facts: ReportFacts) -> list[Issue]:
                     "GLAND_SIZE_MISSING",
                     Severity.INFO,
                     f"gland.{side}_lobe",
-                    lobe=f"thùy {SIDE_LABELS[side]}",
+                    lobe=LOBE_LABEL.format(side=SIDE_LABELS[side]),
                 )
             )
     for side in ("right", "left"):
@@ -346,7 +348,11 @@ def completed_checks(
     for side in ("right", "left"):
         if side not in facts.removed_lobes and value(f"gland.{side}_lobe") is not None:
             out.append(
-                done("GLAND_SIZE_MISSING", f"gland.{side}_lobe", lobe=f"thùy {SIDE_LABELS[side]}")
+                done(
+                    "GLAND_SIZE_MISSING",
+                    f"gland.{side}_lobe",
+                    lobe=LOBE_LABEL.format(side=SIDE_LABELS[side]),
+                )
             )
     for side in ("right", "left"):
         if (
