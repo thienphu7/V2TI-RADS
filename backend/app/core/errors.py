@@ -72,6 +72,16 @@ class TemplateReadOnlyError(AppError):
     http_status = 409
 
 
+class ReportTemplateMissingError(AppError):
+    """A report finalized before template copies were kept lost its template.
+
+    Its signed text cannot be rebuilt: the template was deleted and no copy of it is stored.
+    """
+
+    code = "REPORT_TEMPLATE_MISSING"
+    http_status = 409
+
+
 class ReportFinalizedError(AppError):
     """A finalized report must be reopened before it is edited."""
 

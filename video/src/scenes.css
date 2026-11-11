@@ -1,0 +1,105 @@
+/* Scenes of the film. Loaded after intro.css, which provides the palette, the timeline
+   primitives (.scene, .a, .x, .pop, .wipe, .cap) and the product panels. */
+
+/* ---- H: the ultrasound room, as it works today ---- */
+.room { overflow: hidden; }
+.room svg { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: visible;
+  font-family: "Be Vietnam Pro", sans-serif; font-weight: 600; }
+/* camera: one continuous move over the whole scene (14.2 s) */
+.cam { transform-origin: 0 0; animation: cam-room 17.7s linear both; }
+@keyframes cam-room {
+  0%, 9% { transform: translate(0, 0) scale(1); animation-timing-function: cubic-bezier(.5, 0, .2, 1); }
+  16.9%, 23.7% { transform: translate(-990px, -135px) scale(1.5); animation-timing-function: cubic-bezier(.5, 0, .2, 1); }
+  30.5%, 72.9% { transform: translate(-55px, -156px) scale(1.45); animation-timing-function: cubic-bezier(.5, 0, .2, 1); }
+  78.5%, 85.3% { transform: translate(-362px, 0) scale(1.15); animation-timing-function: cubic-bezier(.6, 0, .2, 1); }
+  92.1%, 100% { transform: translate(-4290px, -300px) scale(3); }
+}
+.scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 300px; background: linear-gradient(180deg, transparent, rgba(7, 15, 28, .92) 62%); }
+.tag { font-size: 20px; fill: var(--muted); letter-spacing: .04em; }
+.probe { animation: probe-slide 2.6s ease-in-out infinite alternate; }
+@keyframes probe-slide { from { transform: translateX(-10px); } to { transform: translateX(16px); } }
+.scan { transform-origin: 1480px 196px; animation: scan-sweep 2.2s ease-in-out infinite alternate; }
+@keyframes scan-sweep { from { transform: rotate(-30deg); } to { transform: rotate(30deg); } }
+.speckle { animation: speckle 1.3s ease-in-out infinite alternate; }
+@keyframes speckle { from { opacity: .35; } to { opacity: .9; } }
+.arc { fill: none; stroke: var(--pink); stroke-width: 5; stroke-linecap: round; opacity: 0;
+  animation: arc-pulse 1.2s ease-out calc(var(--i) * .22s) infinite; }
+@keyframes arc-pulse { 0% { opacity: 0; } 30% { opacity: .95; } 100% { opacity: 0; } }
+.keys { animation: keys .28s steps(2) infinite; }
+@keyframes keys { from { transform: translateY(0); } to { transform: translateY(3px); } }
+.fly { opacity: 0; animation: fly .95s cubic-bezier(.4, 0, .2, 1) calc(var(--at) * 1s) both; }
+@keyframes fly { 0% { opacity: 0; transform: translate(0, 0); } 15%, 80% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)); } }
+/* same flight, but over the top of the ultrasound monitor: the words come from the voice, never from the image */
+.fly.over { animation-name: fly-over; animation-duration: 1.15s; }
+@keyframes fly-over { 0% { opacity: 0; transform: translate(0, 0); } 15%, 85% { opacity: 1; } 50% { transform: translate(330px, -300px); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)); } }
+.bubble rect { fill: #f4f7fc; }
+.bubble path { fill: #f4f7fc; }
+.bubble text { fill: #101a2e; font-size: 27px; }
+.screen-off { animation: screen-on .5s ease calc(var(--at) * 1s) forwards; }
+@keyframes screen-on { to { fill: #f4f7fc; stroke: var(--blue); } }
+.glow { opacity: 0; animation: fade-in .6s ease calc(var(--at) * 1s) forwards; }
+
+/* ---- T: title ---- */
+.title2 { display: grid; place-content: center; justify-items: center; text-align: center; gap: 28px; }
+.title2 h1 { font-size: 168px; font-weight: 700; letter-spacing: -.04em; line-height: 1; }
+.title2 h1 span { color: transparent; background: linear-gradient(100deg, var(--pink), var(--blue)); -webkit-background-clip: text; background-clip: text; }
+.title2 h2 { font-size: 62px; font-weight: 600; letter-spacing: -.015em; }
+.title2 p { font-size: 38px; color: var(--muted); }
+
+/* survey figures over the room */
+.stats { position: absolute; left: 110px; top: 70px; display: grid; grid-template-columns: auto auto; gap: 18px 22px; justify-content: start; }
+.stat { display: flex; align-items: center; gap: 18px; padding: 16px 28px 16px 24px; border-radius: 26px; background: rgba(15, 28, 50, .92); border: 2px solid var(--pink); }
+.stat b { font-size: 78px; line-height: 1; color: var(--pink); letter-spacing: -.03em; white-space: nowrap; }
+.stat span { font-size: 27px; font-weight: 600; line-height: 1.25; }
+.stats .src { grid-column: 1 / -1; font-size: 23px; color: var(--muted); }
+.scrim.low { height: 270px; z-index: 1; background: linear-gradient(180deg, transparent, rgba(7, 15, 28, .96) 55%); }
+.scrim.top { top: 0; bottom: auto; height: 200px; z-index: 1; background: linear-gradient(0deg, transparent, rgba(7, 15, 28, .96) 45%); }
+.cap { z-index: 4; }
+.chrome { z-index: 2; }
+
+/* ---- camera on the product scenes ---- */
+.shot { position: absolute; inset: 0; transform-origin: 50% 50%; animation: var(--cam) calc(var(--len) * 1s) linear calc(var(--from) * 1s) both; }
+.cam-c { --cam: cam-c; --from: 24; --len: 9; }
+.cam-d { --cam: cam-d; --from: 35; --len: 12; }
+.cam-e { --cam: cam-e; --from: 47; --len: 8; }
+.private.cam-e { --from: 81; --len: 5; }
+.end.cam-e { --from: 86; --len: 8; }
+.cam-r { --cam: cam-r; --from: 55; --len: 20; }
+@keyframes cam-c {
+  0% { transform: perspective(2600px) rotateY(-10deg) rotateX(3deg) scale(.9) translate(0, 0); animation-timing-function: cubic-bezier(.2, .7, .2, 1); }
+  13%, 44% { transform: perspective(2600px) rotateY(0deg) rotateX(0deg) scale(1) translate(0, 0); animation-timing-function: cubic-bezier(.5, 0, .2, 1); }
+  53%, 86% { transform: perspective(2600px) rotateY(0deg) rotateX(0deg) scale(1.26) translate(-300px, 10px); animation-timing-function: cubic-bezier(.5, 0, .2, 1); }
+  96%, 100% { transform: perspective(2600px) rotateY(0deg) rotateX(0deg) scale(1) translate(0, 0); }
+}
+@keyframes cam-d {
+  0% { transform: perspective(2600px) rotateY(9deg) rotateX(3deg) scale(.9) translate(0, 0); animation-timing-function: cubic-bezier(.2, .7, .2, 1); }
+  8%, 25% { transform: perspective(2600px) rotateY(0deg) rotateX(0deg) scale(1) translate(0, 0); animation-timing-function: cubic-bezier(.5, 0, .2, 1); }
+  33%, 37% { transform: perspective(2600px) rotateY(0deg) rotateX(0deg) scale(1.42) translate(-400px, 50px); animation-timing-function: cubic-bezier(.5, 0, .2, 1); }
+  44%, 77% { transform: perspective(2600px) rotateY(0deg) rotateX(0deg) scale(1.75) translate(-420px, -100px); animation-timing-function: cubic-bezier(.5, 0, .2, 1); }
+  85%, 100% { transform: perspective(2600px) rotateY(0deg) rotateX(0deg) scale(1) translate(0, 0); }
+}
+@keyframes cam-e { from { transform: scale(.97); } to { transform: scale(1.03); } }
+@keyframes cam-r {
+  0% { transform: perspective(2600px) rotateY(-8deg) rotateX(2deg) scale(.92) translate(0, 0); animation-timing-function: cubic-bezier(.2, .7, .2, 1); }
+  5%, 14% { transform: perspective(2600px) rotateY(0deg) rotateX(0deg) scale(1) translate(0, 0); animation-timing-function: cubic-bezier(.5, 0, .2, 1); }
+  20%, 40% { transform: perspective(2600px) rotateY(0deg) rotateX(0deg) scale(1.2) translate(-330px, 40px); animation-timing-function: cubic-bezier(.5, 0, .2, 1); }
+  47%, 66% { transform: perspective(2600px) rotateY(0deg) rotateX(0deg) scale(1) translate(0, 0); }
+  100% { transform: perspective(2600px) rotateY(0deg) rotateX(0deg) scale(1.04) translate(0, 0); }
+}
+.dictate .wipe { animation-duration: 1s; }
+
+/* ---- chapter cards ---- */
+.chapter { z-index: 3; display: grid; place-content: center; justify-items: center; gap: 6px; text-align: center;
+  background: radial-gradient(900px 620px at 88% 8%, rgba(240, 125, 189, .16), transparent 70%), radial-gradient(900px 700px at 6% 96%, rgba(79, 192, 242, .16), transparent 70%), var(--bg); }
+.chapter .num { font-size: 300px; font-weight: 700; line-height: .9; letter-spacing: -.05em; color: transparent;
+  background: linear-gradient(120deg, var(--blue), var(--pink)); -webkit-background-clip: text; background-clip: text; }
+.chapter .kick { font-size: 34px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+.chapter h2 { font-size: 120px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
+
+/* ---- S: who it helps ---- */
+.helps { display: grid; grid-template-columns: 720px 720px; gap: 60px; place-content: center; }
+.helps .card { padding: 54px 56px; display: grid; gap: 14px; }
+.helps .ico { font-size: 92px; color: var(--blue); stroke-width: 1.6; }
+.helps .card + .card .ico { color: var(--pink); }
+.helps small { font-size: 32px; font-weight: 600; color: var(--muted); }
+.helps h3 { font-size: 72px; font-weight: 700; letter-spacing: -.025em; line-height: 1.12; }

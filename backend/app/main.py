@@ -70,6 +70,9 @@ def create_app(
         service = ReportService(db, rules, load_builtin_templates(settings.templates_dir))
         if settings.seed_demo:
             seed_demo(db, service)
+        frozen = service.freeze_legacy_finalized_templates()
+        if frozen:
+            logger.info("kept the current template for %d earlier finalized reports", frozen)
         manager = engines or build_engine_manager(settings)
         slm = build_slm(settings, service, slm_client)
         service.use_slm(slm)
