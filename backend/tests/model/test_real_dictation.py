@@ -10,7 +10,8 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from app.adapters.storage.sqlite import SqliteStore
+from app.adapters.storage import migrations
+from app.adapters.storage.sql import SqlStore
 from app.core.config import Settings
 from app.main import create_app
 from app.services.seed import PATIENTS
@@ -32,7 +33,8 @@ def load_pcm16(path: str) -> bytes:
 
 @pytest.mark.parametrize("mode", ["fast", "accurate"])
 def test_recording_streams_into_a_report(mode: str) -> None:
-    store = SqliteStore(":memory:")
+    store = SqlStore.from_url("sqlite://")
+    migrations.upgrade(store.engine)
     for p in PATIENTS:
         store.save_patient(p)
     app = create_app(settings=Settings(seed_demo=False, asr_preload=False), store=store)

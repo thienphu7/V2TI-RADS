@@ -43,10 +43,13 @@ voice2tirads/
 │  │  ├─ domain/tirads/         # scoring, rules, validation (pure Python, no I/O)
 │  │  ├─ adapters/
 │  │  │  ├─ asr/                # phowhisper.py, whisper.py, fake.py
-│  │  │  └─ slm/                # ollama.py, fake.py
+│  │  │  ├─ slm/                # ollama.py, fake.py
+│  │  │  └─ storage/            # tables.py, sql.py (SQLAlchemy Core), migrations.py
 │  │  ├─ ontology/              # loads data/ontology/tirads.yaml, generates schemas and prompts
 │  │  ├─ prompts/               # extraction/v2/system.template.md (+ generated system.md)
-│  │  └─ messages/vi.py         # all physician-facing text
+│  │  ├─ messages/vi.py         # all physician-facing text
+│  │  └─ manage.py              # python -m app.manage migrate | reset-demo
+│  ├─ migrations/               # Alembic revisions; the only place the schema changes
 │  └─ tests/                    # unit/, integration/, fixtures/
 ├─ ui/                          # React + Vite app, built to ui/dist and served by FastAPI
 ├─ video/                       # source and render script of the landing-page intro film (output in ui/public/media)
@@ -59,7 +62,7 @@ voice2tirads/
 ├─ notebooks/                   # experiments; never imported by app/
 ├─ docs/                        # CONVENTIONS.md, api.md, workflow.md, adr/
 ├─ docker/  docker-compose.yml
-├─ pyproject.toml  uv.lock  .pre-commit-config.yaml
+├─ pyproject.toml  uv.lock  alembic.ini  .pre-commit-config.yaml
 └─ .env.example  Makefile  README.md
 ```
 
@@ -67,7 +70,7 @@ voice2tirads/
 
 - `api` → `services` → `domain`. `services` reach `adapters` only through interfaces.
 - `domain/tirads` is pure Python: no FastAPI, file or network I/O.
-- `adapters` implement `AsrEngine` and `SlmClient`; switching PhoWhisper/Whisper or Ollama/vLLM is a configuration change, not a code change.
+- `adapters` implement `AsrEngine`, `SlmClient` and `ReportStore`; switching PhoWhisper/Whisper, Ollama/vLLM or one PostgreSQL server for another is a configuration change, not a code change.
 - `ui/` talks to the backend over HTTP only (REST under `/api/v1` plus the dictation WebSocket); it never imports backend code. In production the built `ui/dist` is served by FastAPI, so one process serves API and UI.
 
 **Never committed:** `.env`, model weights, audio files, notebook outputs, `__pycache__`, `.venv`. These are covered by `.gitignore`; large files are shared via the team drive.
@@ -268,12 +271,18 @@ CI MUST be green to merge, and it runs without a GPU: ASR and SLM are replaced b
 - Three tiers: `unit` (no I/O, < 5 s), `integration` (API with fake adapters), `model` (real models, marked `@pytest.mark.model`, excluded from CI).
 - Every bug fix starts with a test that reproduces it.
 
+**Database** (ADR 0006)
+
+- PostgreSQL is the only database of every deployment. Queries use SQLAlchemy Core and stay portable, so unit tests run on in-memory SQLite built by the same migrations.
+- The schema changes only through an Alembic revision in `backend/migrations/` (`uv run alembic revision --autogenerate`, then review it by hand). The app never creates or alters tables; it refuses to start on an outdated schema. A merged migration is never edited: fix it with a new one.
+- `backend/tests/integration/test_storage.py` runs on PostgreSQL when `V2T_TEST_DATABASE_URL` is set; CI sets it with a `postgres` service.
+
 **CI pipeline** (`.github/workflows/ci.yml`, on every PR and push to `main`): `ruff format --check` → `ruff check` → `mypy` → `pytest -m "not model"` with coverage → schema/Pydantic consistency check.
 
 **Environment**
 
-- `make setup`, `make run` (API + built UI), `make ui-dev` (Vite dev server with hot reload, proxied to the API), `make ui-build`, `make video` (re-render the landing-page film), `make up` (Docker Compose: api with the UI and local ASR, plus ollama for the SLM), `make check`, `make ontology`, `make bench-check` / `make bench` / `make bench-score`. Every routine command lives in the `Makefile`.
+- `make setup`, `make run` (API + built UI), `make ui-dev` (Vite dev server with hot reload, proxied to the API), `make ui-build`, `make video` (re-render the landing-page film), `make up` (Docker Compose: api with the UI and local ASR, postgres, and ollama for the SLM), `make db`, `make migrate`, `make reset-demo`, `make pgadmin` (development only), `make check`, `make ontology`, `make bench-check` / `make bench` / `make bench-score`. Every routine command lives in the `Makefile`.
 - `uv sync` is only needed after dependencies change; daily runs use `make run` or `make up`.
-- Default ports: API and UI `8000`, Vite dev server `5173`, Ollama `11434`.
+- Default ports: API and UI `8000`, Vite dev server `5173`, Ollama `11434`, PostgreSQL `5432`, pgAdmin `5050`. Docker publishes every port on `127.0.0.1` only.
 - A new clone MUST run the demo with fake adapters in under 10 minutes by following the README.
 - Secrets and API keys stay in local `.env` and GitHub Secrets; `.env.example` holds placeholders only. A leaked key is revoked immediately.

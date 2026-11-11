@@ -4,7 +4,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.adapters.asr.fake import FakeAsrEngine
-from app.adapters.storage.sqlite import SqliteStore
+from app.adapters.storage import migrations
+from app.adapters.storage.sql import SqlStore
 from app.core.config import Settings
 from app.main import create_app
 from app.schemas.asr import EngineMode
@@ -19,8 +20,11 @@ def rules():
 
 
 @pytest.fixture
-def store() -> Iterator[SqliteStore]:
-    db = SqliteStore(":memory:")
+def store() -> Iterator[SqlStore]:
+    # in-memory SQLite built by the real migrations; tests/integration/test_postgres.py runs the
+    # same store on PostgreSQL when V2T_TEST_DATABASE_URL is set (CI does)
+    db = SqlStore.from_url("sqlite://")
+    migrations.upgrade(db.engine)
     for p in PATIENTS:
         db.save_patient(p)
     yield db

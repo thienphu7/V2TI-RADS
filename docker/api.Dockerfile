@@ -18,12 +18,14 @@ COPY pyproject.toml uv.lock .python-version ./
 # image, so a rebuild of this layer (new lock, new base image) reuses the downloaded CUDA wheels
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --extra asr --no-install-project
+COPY alembic.ini ./
 COPY backend ./backend
 COPY data ./data
 COPY --from=ui /ui/dist ./ui/dist
 # CTranslate2 (PhoWhisper on GPU) loads cuBLAS / cuDNN from the nvidia-* wheels
 ENV LD_LIBRARY_PATH=/srv/.venv/lib/python3.11/site-packages/nvidia/cublas/lib:/srv/.venv/lib/python3.11/site-packages/nvidia/cudnn/lib \
-    V2T_DB_PATH=/srv/data/local/voice2tirads.sqlite3 \
-    V2T_UI_DIR=/srv/ui/dist
+    V2T_UI_DIR=/srv/ui/dist \
+    PYTHONPATH=/srv/backend
 EXPOSE 8000
-CMD ["/srv/.venv/bin/uvicorn", "app.main:app", "--app-dir", "backend", "--host", "0.0.0.0", "--port", "8000"]
+# apply pending migrations (V2T_DATABASE_URL), then serve; the API refuses an outdated schema
+CMD ["sh", "-c", "/srv/.venv/bin/python -m app.manage migrate && exec /srv/.venv/bin/uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000"]
