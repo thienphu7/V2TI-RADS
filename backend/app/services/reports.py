@@ -881,7 +881,9 @@ class ReportService:
             manual = overrides.get(f"nodules.{nid}._added")
             if nid not in anchors and manual is not None and manual.value is True:
                 anchor = manual_anchor(nid)
-            elif nid in anchors and not any(at > _parse_at(ov.at) for at in changes):
+            # equal times count as "after": the clock is coarse (about 15 ms on Windows), so a
+            # deletion logged right after the value can carry the same timestamp
+            elif nid in anchors and not any(at >= _parse_at(ov.at) for at in changes):
                 anchor = anchors[nid]
             else:
                 anchor = _UNVERIFIED_ANCHOR

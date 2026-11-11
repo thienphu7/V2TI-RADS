@@ -338,3 +338,19 @@ def test_manual_nodule_id_is_not_reused_after_removal(service):
 
     assert len(view.nodules) == 2
     assert first_manual not in {n.id for n in view.nodules}
+
+
+def test_legacy_override_and_deletion_with_the_same_timestamp_is_not_applied(service, store):
+    rid = new_case(service)
+    say(service, rid, LEFT)
+    report = store.get_report(rid)
+    store.add_event(rid, "segment_deleted", "segment_deleted", None)
+    deleted_at = store.list_events(rid)[0].at  # coarse clocks give both the same time
+    report.state.overrides["nodules.1.echogenicity"] = Override(
+        value="hypoechoic", at=deleted_at.isoformat()
+    )
+    store.save_report(report)
+
+    view = service.get(rid)
+
+    assert_untouched(view, nodule_at(view, "left"), "hyperechoic")
