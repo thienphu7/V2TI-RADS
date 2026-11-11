@@ -8,7 +8,7 @@ import { NewCaseDialog } from "./CaseList.jsx";
 import "./landing.css";
 
 const FEATURES = [
-  ["mic", "Nói tự nhiên bằng tiếng Việt", "Đọc kết quả như khi đọc cho điều dưỡng ghi, không cần nhớ mẫu câu."],
+  ["mic", "Nói tự nhiên bằng tiếng Việt", "Bác sĩ đọc kết quả như vẫn đọc cho thư ký đánh máy, không cần nhớ mẫu câu."],
   ["target", "Đúng cấu trúc ACR TI-RADS", "Thành phần, độ hồi âm, hình dạng, bờ, ổ hồi âm được điền vào đúng ô."],
   ["check", "Nhắc mục còn thiếu", "Những mục chưa đọc hoặc mâu thuẫn được đánh dấu để bác sĩ xem lại."],
   ["lock", "Dữ liệu ở lại trên máy", "Âm thanh, bản ghi và báo cáo không rời khỏi máy tính tại phòng siêu âm."],

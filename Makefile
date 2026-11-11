@@ -20,8 +20,9 @@ ui-build:  # the API serves ui/dist at http://localhost:8000
 ui-dev:  # hot-reload UI on http://localhost:5173, proxied to the API on :8000
 	npm --prefix ui run dev
 
-video:  # re-render the landing-page intro film into ui/public/media (see video/README.md)
+video:  # regenerate the narration and re-render the landing-page intro film (see video/README.md)
 	npm --prefix video ci
+	npm --prefix video run voice
 	npm --prefix video run render
 
 reset-demo:
