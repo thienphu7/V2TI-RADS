@@ -71,3 +71,63 @@ RECOMMENDATION_TEXT: dict[str, str] = {
 }
 
 SIDE_LABELS: dict[str, str] = {"right": "phải", "left": "trái"}
+LOBE_LABEL = "thùy {side}"
+LEVEL_WITH_POINTS = "{level}, {points} điểm"
+
+# Audit trail of a case (GET /reports/{id}/events), keyed by event. Values shorter than the
+# physician typed are cut by the caller, never here.
+AUDIT: dict[str, str] = {
+    "created": "Tạo ca mới",
+    "updated": "Cập nhật",
+    "update_undo_switch": "hoàn tác tự đổi mẫu",
+    "update_template": "đổi mẫu báo cáo: {template}",
+    "update_order": "cập nhật thông tin chỉ định",
+    "update_doctor": "cập nhật bác sĩ",
+    "update_typist": "cập nhật thư ký",
+    "update_history": "cập nhật tiền sử",
+    "template_switched": "Tự đổi mẫu báo cáo: {template} (phát hiện nhân)",
+    "template_frozen": (
+        "Cố định mẫu báo cáo “{template}” theo phiên bản hiện có "
+        "(báo cáo hoàn tất trước khi lưu bản sao mẫu)"
+    ),
+    "segment_added": "Thêm câu từ {source}: “{text}”",
+    "source_asr": "giọng nói",
+    "source_typed": "nhập tay",
+    "segment_edited": "Sửa transcript: “{old}” → “{new}”",
+    "segment_deleted": "Xóa một câu transcript",
+    "nodule_added": "Thêm nốt thủ công",
+    "nodule_removed": "Xóa {nodule}",
+    "override": "Bác sĩ chọn {field}: {value}",
+    "override_suggested": " (hệ thống đề xuất: {value})",
+    "override_cleared": "Bỏ lựa chọn của bác sĩ: {path}",
+    "value_unknown": "chưa xác định",
+    "confirmed_suggestions": "Xác nhận {count} thông tin từ giọng nói",
+    "confirmed_defaults": "Xác nhận mô tả mặc định: {items}",
+    "diagnosis_edited": "Sửa CHẨN ĐOÁN",
+    "section_edited": "Sửa tay mục {section}",
+    "section_restored": "Khôi phục mục {section} tự động",
+    "finalized": "Hoàn tất báo cáo (còn {warnings} cảnh báo)",
+    "reopened": "Mở lại báo cáo để chỉnh sửa",
+    "printed": "In báo cáo",
+    "slm_extracted": "AI {model} đọc lời bác sĩ: {result}",
+    "slm_error": "lỗi {code}",
+    "slm_done": "xong sau {seconds:g} s",
+}
+
+# ASR engines in the dictation panel (GET /asr/engines)
+ASR_ENGINE: dict[str, str] = {
+    "fast_label": "Nhanh (Zipformer)",
+    "accurate_label": "Tối ưu (PhoWhisper)",
+    "missing_package": "Chưa cài {package} (uv sync --extra asr)",
+    "not_configured": "Chưa cấu hình {setting}",
+    "model_not_found": "Không thấy {file} tại {path}",
+}
+
+# "Where this value came from" labels next to a suggested field (evidence.rule_label)
+EVIDENCE: dict[str, str] = {
+    "lymph_description": "mô tả hạch",
+    "foci_unspecified": "vôi hóa chưa rõ loại",
+    "other_description": "mô tả khác",
+    "conclusion": "lời kết luận của bác sĩ",
+    "inferred": "không nói {feature}, “{phrase}” → suy ra {value}",
+}

@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 
 from app.domain.dictation.lexicon import COMPILED, EventKind, Rule
 from app.domain.dictation.text import format_number, rejoin_split_numbers, tokenize
-from app.messages.vi import FIELD_LABELS, OPTION_LABELS
+from app.messages.vi import EVIDENCE, FIELD_LABELS, NODULE_LABEL, OPTION_LABELS
 from app.ontology import get_ontology
 from app.schemas.findings import Evidence, FieldValue, Suggestion
 
@@ -200,7 +200,7 @@ class _Machine:
     def new_nodule(self, ev: _Event) -> _Nodule:
         self.close_nodule()
         nid = len(self.nodules) + 1
-        nodule = _Nodule(id=nid, evidence=self.evidence(ev, f"Nốt {nid}"))
+        nodule = _Nodule(id=nid, evidence=self.evidence(ev, NODULE_LABEL.format(index=nid)))
         if self.lobe_suggestion is not None:
             nodule.values["lobe"] = self.lobe_suggestion  # evidence is the "thùy ..." phrase
         nodule.values.update(self.pending)
@@ -219,7 +219,9 @@ class _Machine:
             text = re.sub(r"^hạch(?: cổ)?(?: (?:bên )?(?:phải|trái))?\s*", "", text).strip(" ,")
             side = self.lymph_side or "unsided"
             if text:
-                self.out[f"lymph.{side}.description"] = self.suggest(ev, text, "mô tả hạch")
+                self.out[f"lymph.{side}.description"] = self.suggest(
+                    ev, text, EVIDENCE["lymph_description"]
+                )
                 status = _lymph_impression(text)
                 if side != "unsided" and status is not None:
                     self.out[f"lymph.{side}.status"] = self.suggest(
@@ -416,7 +418,7 @@ class _Machine:
     def on_foci_unspecified(self, ev: _Event) -> None:
         nodule = self.target(ev)
         if nodule is not None and "echogenic_foci" not in nodule.values:
-            nodule.values["foci_unspecified"] = self.suggest(ev, True, "vôi hóa chưa rõ loại")
+            nodule.values["foci_unspecified"] = self.suggest(ev, True, EVIDENCE["foci_unspecified"])
 
     def on_tirads(self, ev: _Event) -> None:
         refs = [g for g in ev.match.groups() if g]
@@ -484,7 +486,7 @@ class _Machine:
             return
         if self.cur is not None and self.mode == "body":
             self.cur.values["other_description"] = self.suggest(
-                ev, self.s.render(ev.start, ev.end), "mô tả khác"
+                ev, self.s.render(ev.start, ev.end), EVIDENCE["other_description"]
             )
             return
         self.out["gland.vascularity"] = self.suggest(
@@ -557,7 +559,7 @@ class _Machine:
                     quote=ev_seg.text,
                     phrase=text,
                     rule="conclusion",
-                    rule_label="lời kết luận của bác sĩ",
+                    rule_label=EVIDENCE["conclusion"],
                     at=ev_seg.at,
                 ),
             )
@@ -602,7 +604,9 @@ def _apply_inferences(nodule: _Nodule) -> None:
                     update={
                         "rule": rule.id,
                         "rule_label": (
-                            f"không nói {feature}, “{source.evidence.phrase}” → suy ra {label}"
+                            EVIDENCE["inferred"].format(
+                                feature=feature, phrase=source.evidence.phrase, value=label
+                            )
                         ),
                     }
                 ),

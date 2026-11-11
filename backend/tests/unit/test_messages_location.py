@@ -1,0 +1,68 @@
+"""Physician-facing text lives in app/messages/vi.py (CONVENTIONS §4), never inline in logic.
+
+Vietnamese string literals are allowed only in the files below, whose Vietnamese is not a
+message: dictation vocabulary the parser matches, report wording the renderer composes,
+fictional demo data, SLM prompts and schema descriptions, and fake adapter output.
+"""
+
+import ast
+import re
+from pathlib import Path
+
+APP = Path(__file__).resolve().parents[2] / "app"
+ALLOWED = {
+    "messages/vi.py",
+    # what the physician says: patterns and vocabulary matched in the transcript
+    "adapters/asr/biasing.py",
+    "domain/dictation/lexicon.py",
+    "domain/dictation/text.py",
+    "domain/dictation/extraction.py",
+    # the report body itself (sections, sentence fragments), reviewed as clinical wording
+    "domain/report/render.py",
+    # SLM request and generated schema text (CONVENTIONS §1: prompts are Vietnamese)
+    "ontology/artifacts.py",
+    "ontology/prompt.py",
+    # fictional demo patients, cases and order defaults
+    "services/seed.py",
+    "schemas/reports.py",
+    "adapters/asr/fake.py",
+}
+VIETNAMESE = re.compile(
+    "[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]", re.IGNORECASE
+)
+
+
+def _docstrings(tree: ast.AST) -> set[int]:
+    nodes = (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+    return {
+        id(n.body[0].value)  # type: ignore[attr-defined]
+        for n in ast.walk(tree)
+        if isinstance(n, nodes) and ast.get_docstring(n, clean=False) is not None
+    }
+
+
+def _inline_vietnamese(path: Path) -> list[str]:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    docs = _docstrings(tree)
+    return [
+        f"{path.relative_to(APP).as_posix()}:{n.lineno}: {n.value[:60]!r}"
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Constant)
+        and isinstance(n.value, str)
+        and id(n) not in docs
+        and VIETNAMESE.search(n.value)
+    ]
+
+
+def test_physician_text_is_only_in_messages() -> None:
+    found = [
+        hit
+        for path in sorted(APP.rglob("*.py"))
+        if path.relative_to(APP).as_posix() not in ALLOWED
+        for hit in _inline_vietnamese(path)
+    ]
+    assert found == [], "move these to app/messages/vi.py:\n" + "\n".join(found)
+
+
+def test_allowed_files_exist() -> None:
+    assert sorted(p for p in ALLOWED if not (APP / p).is_file()) == []

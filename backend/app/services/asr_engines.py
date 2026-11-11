@@ -12,6 +12,7 @@ from app.adapters.asr.speech_gate import SileroSpeechGate, SileroStream
 from app.adapters.asr.zipformer import ZipformerAsrEngine
 from app.core.config import Settings
 from app.core.errors import ModelNotReadyError
+from app.messages.vi import ASR_ENGINE
 from app.schemas.asr import AsrStatus, EngineMode, EngineState, EngineStatus
 from app.services.dictation import SpeechCheck, SpeechProb, VadConfig
 from app.services.interfaces import LocalAsrEngine
@@ -184,26 +185,26 @@ def build_engine_manager(settings: Settings) -> AsrEngineManager:
     """Create the two engines from settings, marking missing ones as unavailable."""
     zip_dir, pho_dir = settings.asr_zipformer_dir, settings.asr_phowhisper_dir
     fast_reason = (
-        "Chưa cài sherpa-onnx (uv sync --extra asr)"
+        ASR_ENGINE["missing_package"].format(package="sherpa-onnx")
         if _missing("sherpa_onnx")
-        else "Chưa cấu hình V2T_ASR_ZIPFORMER_DIR"
+        else ASR_ENGINE["not_configured"].format(setting="V2T_ASR_ZIPFORMER_DIR")
         if not zip_dir
-        else f"Không thấy model tại {zip_dir}"
+        else ASR_ENGINE["model_not_found"].format(file="model", path=zip_dir)
         if not Path(zip_dir).is_dir()
         else None
     )
     accurate_reason = (
-        "Chưa cài faster-whisper (uv sync --extra asr)"
+        ASR_ENGINE["missing_package"].format(package="faster-whisper")
         if _missing("faster_whisper")
-        else "Chưa cấu hình V2T_ASR_PHOWHISPER_DIR"
+        else ASR_ENGINE["not_configured"].format(setting="V2T_ASR_PHOWHISPER_DIR")
         if not pho_dir
-        else f"Không thấy model.bin tại {pho_dir}"
+        else ASR_ENGINE["model_not_found"].format(file="model.bin", path=pho_dir)
         if not (Path(pho_dir) / "model.bin").is_file()
         else None
     )
     fast = EngineSlot(
         mode=EngineMode.FAST,
-        label="Nhanh (Zipformer)",
+        label=ASR_ENGINE["fast_label"],
         model=ZipformerAsrEngine.name,
         device="CPU · FP32",
         factory=None
@@ -217,7 +218,7 @@ def build_engine_manager(settings: Settings) -> AsrEngineManager:
     )
     accurate = EngineSlot(
         mode=EngineMode.ACCURATE,
-        label="Tối ưu (PhoWhisper)",
+        label=ASR_ENGINE["accurate_label"],
         model=PhoWhisperAsrEngine.name,
         device=f"{settings.asr_phowhisper_device.upper()} · {settings.asr_phowhisper_compute_type}",
         factory=None
