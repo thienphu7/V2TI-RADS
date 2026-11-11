@@ -172,6 +172,9 @@ class OverrideWrite(BaseModel):
 
     value: FieldValue = None
     unknown: bool = False
+    # anchor of the nodule the client showed under this path (``NoduleView.anchor``); when it
+    # no longer matches, the write is refused (409 NODULE_MOVED) instead of landing elsewhere
+    nodule_anchor: str | None = None
 
 
 class SectionEditWrite(BaseModel):
@@ -263,6 +266,8 @@ class NoduleView(BaseModel):
     index: int  # counted separately for nodules and non-mass lesions
     assessment: NoduleAssessment
     non_mass: bool = False
+    # identity that survives renumbering; send it back as ``OverrideWrite.nodule_anchor``
+    anchor: str | None = None
 
 
 class ReportRead(BaseModel):

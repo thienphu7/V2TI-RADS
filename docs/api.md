@@ -39,7 +39,7 @@ automatic switching for that case.
 | `PATCH` | `/reports/{report_id}` | Template, order, doctor / typist names, history answered for this case (`history`, replaces the patient record in this report) |
 | `POST` | `/reports/{report_id}/transcript-segments` | Typed line `{text}` |
 | `PATCH` / `DELETE` | `/reports/{report_id}/transcript-segments/{segment_id}` | Correct / remove a line (ASR original kept) |
-| `PUT` / `DELETE` | `/reports/{report_id}/overrides/{field_path}` | Physician value `{value}` or `{unknown: true}` / follow dictation again (422 `INVALID_FIELD` for a nodule id that does not exist) |
+| `PUT` / `DELETE` | `/reports/{report_id}/overrides/{field_path}` | Physician value `{value}` or `{unknown: true}` / follow dictation again (422 `INVALID_FIELD` for a nodule id that does not exist, 409 `NODULE_MOVED` when `nodule_anchor` no longer matches) |
 | `POST` | `/reports/{report_id}/nodules` | Add a nodule by hand (201); the server allocates its id |
 | `POST` | `/reports/{report_id}/confirmations` | `{kind: "suggestions" \| "defaults"}` accept all |
 | `PUT` / `DELETE` | `/reports/{report_id}/section-edits/{section_key}` | Free-text section (`diagnosis`, `technique`, `description`, `conclusion`) / restore |
@@ -76,6 +76,13 @@ for no nodule, and the warning `OVERRIDE_ORPHANED` (with the stored path in `fie
 in `issues`; it does not block finalization. Values saved before anchors existed are bound to
 their current nodule only when no segment was edited or deleted after they were set;
 otherwise they are treated as orphaned. Finalized reports are not re-bound.
+
+Each nodule in `nodules` carries its `anchor`. A client sends it back with an edit on that
+nodule (`nodule_anchor` in the `PUT` body, `?nodule_anchor=` on `DELETE`); if the path now
+names another nodule, or none, the request fails with 409 `NODULE_MOVED` and nothing changes,
+so a screen drawn before a sentence was edited or deleted cannot edit the wrong nodule. Without
+`nodule_anchor` the path is taken as it is now. An orphaned value is never overwritten or
+cleared by an edit on the nodule that now has its number.
 
 ## Dictation WebSocket
 

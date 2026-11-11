@@ -68,3 +68,20 @@ def test_added_nodule_gets_a_server_id_that_is_not_reused(client) -> None:
     ids = [n["id"] for n in second["nodules"]]
     assert first_id not in ids
     assert len(ids) == 2
+
+
+def test_edit_from_a_stale_screen_returns_409_nodule_moved(client) -> None:
+    rid = create(client)
+    stale = dictate(client, rid, RIGHT, LEFT)
+    right = nodule_at(stale, "right")
+    segment_id = next(s["id"] for s in stale["transcript"] if "thùy phải" in s["text"])
+    client.delete(f"{API}/reports/{rid}/transcript-segments/{segment_id}")
+    path = f"{API}/reports/{rid}/overrides/nodules.{right['id']}.echogenicity"
+
+    put = client.put(path, json={"value": "hypoechoic", "nodule_anchor": right["anchor"]})
+    delete = client.delete(path, params={"nodule_anchor": right["anchor"]})
+
+    assert (put.status_code, put.json()["error"]["code"]) == (409, "NODULE_MOVED")
+    assert (delete.status_code, delete.json()["error"]["code"]) == (409, "NODULE_MOVED")
+    left = nodule_at(client.get(f"{API}/reports/{rid}").json(), "left")
+    assert left["assessment"]["tr_level"] == "TR3"

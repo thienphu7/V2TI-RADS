@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 
 from app.api.deps import get_reports
 from app.schemas.assessment import Issue
@@ -84,9 +84,14 @@ async def put_override(
 
 
 @router.delete("/{report_id}/overrides/{field_path}")
-async def delete_override(report_id: str, field_path: str, service: Service) -> ReportRead:
-    """Let the field follow dictation again."""
-    return service.clear_override(report_id, field_path)
+async def delete_override(
+    report_id: str,
+    field_path: str,
+    service: Service,
+    nodule_anchor: Annotated[str | None, Query()] = None,
+) -> ReportRead:
+    """Let the field follow dictation again (409 NODULE_MOVED if the anchor no longer matches)."""
+    return service.clear_override(report_id, field_path, nodule_anchor)
 
 
 @router.post("/{report_id}/confirmations")

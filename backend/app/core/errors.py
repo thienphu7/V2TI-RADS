@@ -93,6 +93,17 @@ class InvalidFieldError(AppError):
     http_status = 422
 
 
+class NoduleMovedError(AppError):
+    """The nodule a write names by number is no longer the one the client showed.
+
+    Nodule numbers follow dictation order and change when sentences are edited or deleted; a
+    client that sends the anchor it displayed gets this instead of editing another nodule.
+    """
+
+    code = "NODULE_MOVED"
+    http_status = 409
+
+
 class ModelNotReadyError(AppError):
     """The requested ASR engine is not installed or not loaded."""
 

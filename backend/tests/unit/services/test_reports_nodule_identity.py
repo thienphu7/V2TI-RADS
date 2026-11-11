@@ -8,8 +8,18 @@ on another one, and never changes another nodule's points, TR level or report te
 
 from datetime import UTC, datetime
 
+import pytest
+
+from app.core.errors import NoduleMovedError
 from app.schemas.findings import Override
-from app.schemas.reports import OverrideWrite, ReportCreate, ReportRead, SegmentSource, SlmRecord
+from app.schemas.reports import (
+    ConfirmationKind,
+    OverrideWrite,
+    ReportCreate,
+    ReportRead,
+    SegmentSource,
+    SlmRecord,
+)
 from app.services.slm import transcript_hash
 
 RIGHT = "thùy phải có nhân đặc đồng âm"
@@ -354,3 +364,134 @@ def test_legacy_override_and_deletion_with_the_same_timestamp_is_not_applied(ser
     view = service.get(rid)
 
     assert_untouched(view, nodule_at(view, "left"), "hyperechoic")
+
+
+# -- a screen drawn before the nodules were renumbered --------------------------------------
+
+MID = "eo giáp có nhân đặc giảm âm"
+
+
+def test_view_gives_each_nodule_an_anchor(service):
+    rid = new_case(service)
+    say(service, rid, RIGHT)
+    view = say(service, rid, LEFT)
+    added = service.add_nodule(rid)
+
+    anchors = [n.anchor for n in added.nodules]
+    assert all(anchors) and len(set(anchors)) == 3
+    assert nodule_at(view, "right").anchor == nodule_at(added, "right").anchor
+
+
+def test_write_from_a_stale_screen_is_refused_instead_of_landing_on_another_nodule(service):
+    rid = new_case(service)
+    say(service, rid, RIGHT)
+    say(service, rid, MID)
+    stale = say(service, rid, LEFT)
+    service.delete_segment(rid, segment_of(stale, "thùy phải"))
+    isthmus = nodule_at(stale, "isthmus")  # its number on the stale screen now names another
+
+    with pytest.raises(NoduleMovedError):
+        service.set_override(
+            rid,
+            f"nodules.{isthmus.id}.echogenicity",
+            OverrideWrite(value="isoechoic", nodule_anchor=isthmus.anchor),
+        )
+    with pytest.raises(NoduleMovedError):
+        service.clear_override(rid, f"nodules.{isthmus.id}.echogenicity", isthmus.anchor)
+
+    view = service.get(rid)
+    assert_untouched(view, nodule_at(view, "isthmus"), "hypoechoic")
+    assert_untouched(view, nodule_at(view, "left"), "hyperechoic")
+
+
+def test_write_with_the_current_anchor_is_accepted(service):
+    rid = new_case(service)
+    view = say(service, rid, RIGHT)
+    right = nodule_at(view, "right")
+
+    view = service.set_override(
+        rid,
+        f"nodules.{right.id}.echogenicity",
+        OverrideWrite(value="hypoechoic", nodule_anchor=right.anchor),
+    )
+
+    assert field(view, nodule_at(view, "right"), "echogenicity").value == "hypoechoic"
+
+
+def test_write_on_a_nodule_that_left_the_transcript_is_refused_with_its_anchor(service):
+    rid = new_case(service)
+    stale = say(service, rid, RIGHT)
+    right = nodule_at(stale, "right")
+    service.delete_segment(rid, segment_of(stale, "thùy phải"))
+
+    with pytest.raises(NoduleMovedError):
+        service.set_override(
+            rid,
+            f"nodules.{right.id}.echogenicity",
+            OverrideWrite(value="hypoechoic", nodule_anchor=right.anchor),
+        )
+
+
+# -- an orphaned value and a nodule that now has its number ---------------------------------
+
+
+def orphan_right_then_number_left_as_one(service) -> tuple[str, ReportRead]:
+    """Right nodule edited, its sentence deleted: the left nodule now has number 1."""
+    rid = new_case(service)
+    say(service, rid, RIGHT)
+    view = say(service, rid, LEFT)
+    edit_at(service, rid, view, "right", "echogenicity", "hypoechoic")
+    view = service.delete_segment(rid, segment_of(view, "thùy phải"))
+    assert nodule_at(view, "left").id == 1
+    return rid, view
+
+
+def orphan_codes(view: ReportRead) -> list[str]:
+    return [i.code for i in view.issues if i.code == "OVERRIDE_ORPHANED"]
+
+
+def test_editing_the_nodule_that_took_the_number_keeps_the_orphaned_value(service):
+    rid, view = orphan_right_then_number_left_as_one(service)
+
+    view = edit_at(service, rid, view, "left", "echogenicity", "isoechoic")
+
+    assert field(view, nodule_at(view, "left"), "echogenicity").value == "isoechoic"
+    assert orphan_codes(view) == ["OVERRIDE_ORPHANED"]
+    stored = service._store.get_report(rid).state.overrides
+    assert sorted(ov.value for ov in stored.values()) == ["hypoechoic", "isoechoic"]
+
+
+def test_clearing_the_nodule_that_took_the_number_keeps_the_orphaned_value(service):
+    rid, view = orphan_right_then_number_left_as_one(service)
+    view = edit_at(service, rid, view, "left", "echogenicity", "isoechoic")
+
+    view = service.clear_override(rid, "nodules.1.echogenicity")
+
+    assert_untouched(view, nodule_at(view, "left"), "hyperechoic")
+    assert orphan_codes(view) == ["OVERRIDE_ORPHANED"]
+
+
+def test_confirming_suggestions_keeps_the_orphaned_value(service):
+    rid, _ = orphan_right_then_number_left_as_one(service)
+
+    view = service.confirm(rid, ConfirmationKind.SUGGESTIONS)
+
+    left = field(view, nodule_at(view, "left"), "echogenicity")
+    assert (left.value, left.status.value) == ("hyperechoic", "confirmed")
+    assert orphan_codes(view) == ["OVERRIDE_ORPHANED"]
+
+
+def test_restored_sentence_gets_its_orphaned_value_back_after_the_number_was_reused(service):
+    rid = new_case(service)
+    say(service, rid, RIGHT)
+    view = say(service, rid, LEFT)
+    edit_at(service, rid, view, "right", "echogenicity", "hypoechoic")
+    right_segment = segment_of(view, "thùy phải")
+    view = service.edit_segment(rid, right_segment, "thùy phải bình thường")
+    edit_at(service, rid, view, "left", "echogenicity", "isoechoic")
+
+    view = service.edit_segment(rid, right_segment, RIGHT)
+
+    assert field(view, nodule_at(view, "right"), "echogenicity").value == "hypoechoic"
+    assert field(view, nodule_at(view, "left"), "echogenicity").value == "isoechoic"
+    assert orphan_codes(view) == []

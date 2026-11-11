@@ -98,10 +98,22 @@ export default function Workspace({ id }) {
       return next;
     } catch (err) {
       if (err.code === "FINALIZATION_BLOCKED") setDialog({ kind: "blocked", errors: err.details.issues || [] });
-      else toast(err.message);
+      else if (err.code === "NODULE_MOVED") {
+        // the nodules were renumbered since this screen was drawn: show the current ones
+        toast("Danh sách nốt vừa thay đổi theo lời đọc. Hãy kiểm tra lại và chọn lại trên đúng nốt.");
+        api.report(id).then(applyReport).catch(() => {});
+      } else toast(err.message);
       return null;
     }
-  }, [applyReport]);
+  }, [applyReport, id]);
+
+  // anchor of the nodule shown under a nodules.<id>.* path, sent with each edit on it
+  const anchorOf = (path) => {
+    const m = /^nodules\.(\d+)\./.exec(path);
+    return m ? report?.nodules.find((n) => n.id === Number(m[1]))?.anchor ?? null : null;
+  };
+  const setOv = (path, value, unknown = false) => api.setOverride(id, path, value, unknown, anchorOf(path));
+  const clearOv = (path) => api.clearOverride(id, path, anchorOf(path));
 
   // initial load
   useEffect(() => {
@@ -254,24 +266,24 @@ export default function Workspace({ id }) {
       lastTabClick.current = Date.now();
       if (kind === "multi") {
         let cur = Array.isArray(fs.value) ? [...fs.value] : [];
-        if (fs.status === "suggested" && cur.includes(value) && cur.length === 1) return act(() => api.setOverride(id, path, cur));
+        if (fs.status === "suggested" && cur.includes(value) && cur.length === 1) return act(() => setOv(path, cur));
         if (value === "none") cur = cur.includes("none") ? [] : ["none"];
         else cur = cur.includes(value) ? cur.filter((v) => v !== value) : [...cur.filter((v) => v !== "none"), value];
-        return act(() => (cur.length ? api.setOverride(id, path, cur) : api.clearOverride(id, path)));
+        return act(() => (cur.length ? setOv(path, cur) : clearOv(path)));
       }
       if (fs.value === value && fs.status === "confirmed") return null;
-      return act(() => api.setOverride(id, path, value));
+      return act(() => setOv(path, value));
     },
-    unknown: (path) => act(() => api.setOverride(id, path, null, true)),
+    unknown: (path) => act(() => setOv(path, null, true)),
     flag: (path, fs) => {
       const on = fs.value === true || fs.value === "normal";
-      if (on && fs.status === "suggested") return act(() => api.setOverride(id, path, fs.value));
-      return act(() => api.setOverride(id, path, !on));
+      if (on && fs.status === "suggested") return act(() => setOv(path, fs.value));
+      return act(() => setOv(path, !on));
     },
     setDims: (path, dims) => act(() => (Object.values(dims).every((v) => v === null)
-      ? api.clearOverride(id, path) : api.setOverride(id, path, dims))),
-    setValue: (path, v) => act(() => (v === null ? api.clearOverride(id, path) : api.setOverride(id, path, v))),
-    revert: (path) => act(() => api.clearOverride(id, path)),
+      ? clearOv(path) : setOv(path, dims))),
+    setValue: (path, v) => act(() => (v === null ? clearOv(path) : setOv(path, v))),
+    revert: (path) => act(() => clearOv(path)),
     setHistory: (key, value) => act(() => api.updateReport(id, { history: { ...report.patient.history, [key]: value } })),
     addNodule: async () => {
       // the server picks the id (never reused); open the tab of the nodule it created
@@ -286,7 +298,7 @@ export default function Workspace({ id }) {
     },
     removeNodule: (nid) => {
       if (!window.confirm("Xóa nốt này khỏi báo cáo? (Lời đọc không thay đổi)")) return null;
-      return act(() => api.setOverride(id, `nodules.${nid}._removed`, true));
+      return act(() => setOv(`nodules.${nid}._removed`, true));
     },
   };
 
