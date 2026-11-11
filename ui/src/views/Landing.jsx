@@ -22,13 +22,14 @@ const STEPS = [
 
 // What the intro film shows, for people who cannot watch or hear it.
 const FILM_TEXT = [
-  "Bác sĩ siêu âm một tay cầm đầu dò, mắt nhìn màn hình siêu âm. Voice2TI-RADS là màn hình thứ hai đặt cạnh máy siêu âm, giúp viết báo cáo tuyến giáp bằng giọng nói tiếng Việt.",
-  "Bước 1, đọc kết quả: bác sĩ bấm micro và đọc, không gõ phím. Hệ thống lọc khoảng lặng rồi nhận dạng giọng nói, với hai chế độ Nhanh (Zipformer, CPU) và Tối ưu (PhoWhisper-large, GPU). Khi nghe thấy nhân đầu tiên, mẫu “Bình thường” tự đổi sang mẫu “Có nốt tuyến giáp” và cho hoàn tác.",
+  "Trong phòng siêu âm tuyến giáp, bác sĩ tay phải cầm đầu dò, mắt nhìn màn hình máy siêu âm, miệng đọc kết quả cho thư ký ngồi bên trái đánh máy. Nghe chưa rõ thì thư ký phải hỏi lại: theo khảo sát nội bộ, mỗi ca có 3–5 lần hỏi lại và mỗi ngày có khoảng 60 ca siêu âm tuyến giáp.",
+  "Voice2TI-RADS là màn hình thứ hai đặt cạnh máy siêu âm: bác sĩ vẫn đọc như mọi ngày, lời đọc đi thẳng vào mẫu báo cáo.",
+  "Bước 1, đọc kết quả: bác sĩ đọc tự nhiên bằng tiếng Việt, hệ thống nhận dạng ngay trên máy, với hai chế độ Nhanh (Zipformer, CPU) và Tối ưu (PhoWhisper-large, GPU). Khi nghe thấy nhân đầu tiên, mẫu “Bình thường” tự đổi sang mẫu “Có nốt tuyến giáp” và cho hoàn tác.",
   "Bước 2, xem lại: luật bóc tách từng đặc điểm của nốt và ghi rõ lấy từ câu đọc nào. Mục luật bỏ sót do một mô hình ngôn ngữ nhỏ điền, có nhãn “AI” và chờ bác sĩ xác nhận. Lựa chọn của bác sĩ không bao giờ bị ghi đè.",
   "Điểm và mức TR được tính theo ACR TI-RADS 2017. Ví dụ trong ca mẫu giả lập: đặc 2, tăng âm 1, rộng hơn cao 0, bờ đều 0, vôi hóa thô 1, tổng 4 điểm, TR4; nốt 11.3 mm nên khuyến nghị theo dõi định kỳ.",
-  "Báo cáo được điền vào mẫu của bệnh viện. Nhắc nhở có ba mức: đỏ chặn hoàn tất (ví dụ mức TR bác sĩ đọc khác mức tính được), vàng nên bổ sung, xám lưu ý. Mục đã đủ được gạch và có dấu tick xanh.",
+  "Nhắc nhở có ba mức: đỏ chặn hoàn tất (ví dụ mức TR bác sĩ đọc khác mức tính được), vàng nên bổ sung, xám lưu ý. Mục đã đủ được gạch và có dấu tick xanh.",
   "Bước 3, xác nhận và in: bác sĩ hoàn tất, xem trước bản in A4 rồi in.",
-  "Âm thanh, bản ghi và báo cáo đều xử lý trên máy tại phòng siêu âm, không gửi ra ngoài. Hệ thống không phân tích ảnh siêu âm và không chẩn đoán; quyết định thuộc về bác sĩ.",
+  "Thư ký bớt phải gõ và hỏi lại; bác sĩ chưa có thư ký riêng vẫn có báo cáo đúng mẫu. Âm thanh, bản ghi và báo cáo đều xử lý trên máy tại phòng siêu âm, không gửi ra ngoài. Hệ thống không phân tích ảnh siêu âm và không chẩn đoán; quyết định thuộc về bác sĩ.",
 ];
 
 /** Intro film: muted, with controls and a poster. It starts by itself once, when scrolled into

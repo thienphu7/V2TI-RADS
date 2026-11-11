@@ -6,6 +6,7 @@
 //   node render.mjs              full render
 //   node render.mjs --audio      soundtrack only, to video/out/soundtrack.wav
 //   node render.mjs --still 31   one frame (seconds on the page's own timeline) to video/out/
+//   node render.mjs --draft 18.5   silent draft of the first seconds of a page, to video/out/draft.mp4
 //   node render.mjs --serve      preview server only (open the printed URL; add ?t=31 to pause)
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -17,7 +18,7 @@ import { buildSoundtrack } from "./audio.mjs";
 import { loadTimeline } from "./timeline.mjs";
 
 const FPS = 30;
-const POSTER_AT_S = 9;  // on the page's own timeline
+const POSTER_AT_S = 20.5;  // on the page's own timeline
 const WIDTH = 1920;
 const HEIGHT = 1080;
 const NAME = "voice2tirads-intro";
@@ -77,23 +78,23 @@ function ffmpeg(args, feed) {
   });
 }
 
-async function openFilm(port) {
+async function openFilm(port, page) {
   const { default: puppeteer } = await import("puppeteer-core");
   const browser = await puppeteer.launch({
     executablePath: findBrowser(),
     headless: true,
     args: ["--hide-scrollbars", "--force-color-profile=srgb", "--font-render-hinting=none"],
   });
-  const page = await browser.newPage();
-  await page.setViewport({ width: WIDTH, height: HEIGHT, deviceScaleFactor: 1 });
-  await page.goto(`http://127.0.0.1:${port}/?render`, { waitUntil: "networkidle0" });
-  await page.evaluate(async () => {
+  const tab = await browser.newPage();
+  await tab.setViewport({ width: WIDTH, height: HEIGHT, deviceScaleFactor: 1 });
+  await tab.goto(`http://127.0.0.1:${port}/${page}?render`, { waitUntil: "networkidle0" });
+  await tab.evaluate(async () => {
     await Promise.all([...document.fonts].map((face) => face.load()));
     await document.fonts.ready;
   });
   const frameAt = async (seconds, options) => {
-    await page.evaluate((t) => window.seek(t), seconds);
-    return page.screenshot(options);
+    await tab.evaluate((t) => window.seek(t), seconds);
+    return tab.screenshot(options);
   };
   return { browser, frameAt };
 }
@@ -108,14 +109,16 @@ function captions({ lines }) {
 const sizeMb = async (file) => `${((await stat(file)).size / 1048576).toFixed(2)} MB`;
 
 async function main() {
-  const args = process.argv.slice(2);
+  const pageArg = process.argv.find((arg) => arg.startsWith("--page="));
+  const page = pageArg ? pageArg.slice(7) : "intro.html";
+  const args = process.argv.slice(2).filter((arg) => arg !== pageArg);
   if (args[0] === "--serve") {
     const server = await startServer(5180);
     console.log(`Preview: http://127.0.0.1:${server.address().port}/  (add ?t=<seconds> to pause on one instant)`);
     return;
   }
   const server = await startServer();
-  const { browser, frameAt } = await openFilm(server.address().port);
+  const { browser, frameAt } = await openFilm(server.address().port, page);
   try {
     await mkdir(outDir, { recursive: true });
     if (args[0] === "--still") {
@@ -125,10 +128,21 @@ async function main() {
       }
       return;
     }
+    if (args[0] === "--draft") {
+      const frames = Math.round(Number(args[1]) * FPS);
+      await ffmpeg(["-f", "image2pipe", "-framerate", String(FPS), "-c:v", "png", "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", path.join(outDir, "draft.mp4")], async (stdin) => {
+        for (let frame = 0; frame < frames; frame += 1) {
+          const png = await frameAt(frame / FPS, { type: "png", optimizeForSpeed: true });
+          if (!stdin.write(png)) await new Promise((resolve) => stdin.once("drain", resolve));
+        }
+      });
+      console.log("video/out/draft.mp4");
+      return;
+    }
     await mkdir(mediaDir, { recursive: true });
     const timeline = loadTimeline();
     const soundtrack = path.join(outDir, "soundtrack.wav");
-    buildSoundtrack(timeline, path.join(outDir, "bed.wav"), soundtrack);
+    buildSoundtrack(timeline, outDir, soundtrack);
     console.log(`soundtrack ${timeline.duration.toFixed(2)} s`);
     if (args[0] === "--audio") return;
     const master = path.join(outDir, "master.mkv");
@@ -147,8 +161,8 @@ async function main() {
     const mp4 = path.join(mediaDir, `${NAME}.mp4`);
     const webm = path.join(mediaDir, `${NAME}.webm`);
     const poster = path.join(mediaDir, `${NAME}-poster.jpg`);
-    await ffmpeg(["-i", master, "-i", soundtrack, "-c:v", "libx264", "-preset", "slow", "-crf", "24", "-profile:v", "high", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", mp4]);
-    await ffmpeg(["-i", master, "-i", soundtrack, "-c:v", "libvpx-vp9", "-crf", "36", "-b:v", "0", "-row-mt", "1", "-pix_fmt", "yuv420p", "-c:a", "libopus", "-b:a", "96k", "-shortest", webm]);
+    await ffmpeg(["-i", master, "-i", soundtrack, "-c:v", "libx264", "-preset", "slow", "-crf", "27", "-profile:v", "high", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", mp4]);
+    await ffmpeg(["-i", master, "-i", soundtrack, "-c:v", "libvpx-vp9", "-crf", "41", "-b:v", "0", "-row-mt", "1", "-pix_fmt", "yuv420p", "-c:a", "libopus", "-b:a", "96k", "-shortest", webm]);
     await frameAt(POSTER_AT_S, { type: "jpeg", quality: 88, path: poster });
     await writeFile(path.join(mediaDir, `${NAME}.vi.vtt`), captions(timeline), "utf8");
     for (const file of [mp4, webm, poster]) console.log(`${path.relative(repo, file)}  ${await sizeMb(file)}`);

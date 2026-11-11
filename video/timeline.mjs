@@ -8,10 +8,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const PICTURE_END_S = 82;  // length of the picture before fitting
+export const PICTURE_END_S = 93.5;  // length of the picture before fitting
 const GAP_S = 0.4;                // breath between two narration lines
 const TAIL_S = 1.3;               // the end card holds this long after the last word
-const TIGHTEN = 0.8;              // a stretch is never played faster than 1 / TIGHTEN
+const TIGHTEN = 0.88;              // a stretch is never played faster than 1 / TIGHTEN
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
