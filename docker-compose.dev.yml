@@ -6,18 +6,16 @@ services:
       - ./backend:/srv/backend:ro
       - ./data:/srv/data:ro
       - ./ui/dist:/srv/ui/dist:ro  # refresh with `make ui-build`
-      - appdata:/srv/data/local  # cases stay in the volume, over the read-only data mount
+      - ./alembic.ini:/srv/alembic.ini:ro
     environment:
       # file events from a Windows drive do not reach the container, so poll for changes
       WATCHFILES_FORCE_POLLING: "true"
+    # migrations first, as in the image; restart the container to apply a new one
     command:
-      - /srv/.venv/bin/uvicorn
-      - app.main:app
-      - --app-dir=backend
-      - --host=0.0.0.0
-      - --port=8000
-      - --reload
-      - --reload-dir=backend/app
-      - --reload-dir=data
-      - --reload-include=*.yaml
-      - --reload-include=*.json
+      - sh
+      - -c
+      - >-
+        /srv/.venv/bin/python -m app.manage migrate &&
+        exec /srv/.venv/bin/uvicorn app.main:app --app-dir=backend --host=0.0.0.0 --port=8000
+        --reload --reload-dir=backend/app --reload-dir=data
+        --reload-include=*.yaml --reload-include=*.json

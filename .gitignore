@@ -47,7 +47,7 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Local app data (SQLite with demo cases)
+# Local app data (former SQLite database; the app now uses PostgreSQL)
 data/local/
 
 # UI build

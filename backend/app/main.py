@@ -11,7 +11,8 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.adapters.slm.ollama import OllamaClient
-from app.adapters.storage.sqlite import SqliteStore
+from app.adapters.storage import migrations
+from app.adapters.storage.sql import SqlStore
 from app.api.v1 import asr, catalog, health, reports, transcriptions
 from app.core.config import Settings, get_settings, legacy_slm_keys
 from app.core.errors import AppError
@@ -51,7 +52,7 @@ def build_slm(
 
 def create_app(
     settings: Settings | None = None,
-    store: SqliteStore | None = None,
+    store: SqlStore | None = None,
     engines: AsrEngineManager | None = None,
     slm_client: SlmClient | None = None,
 ) -> FastAPI:
@@ -61,7 +62,10 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        db = store or SqliteStore(settings.db_path)
+        db = store or SqlStore.from_url(settings.database_url)
+        if store is None:
+            # the schema belongs to the migrations (`make migrate`), never created here
+            migrations.check_up_to_date(db.engine)
         rules = load_rules(settings.department_rules)
         service = ReportService(db, rules, load_builtin_templates(settings.templates_dir))
         if settings.seed_demo:

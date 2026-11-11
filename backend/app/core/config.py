@@ -33,7 +33,10 @@ class Settings(BaseSettings):
     # off = pure ACR TI-RADS 2017, e.g. for another department or while they are reviewed.
     department_rules: bool = True
     templates_dir: str = "data/templates"
-    db_path: str = "data/local/voice2tirads.sqlite3"
+    # SQLAlchemy URL of the PostgreSQL database (ADR 0006), e.g.
+    # postgresql+psycopg://user:password@127.0.0.1:5432/voice2tirads. Docker Compose sets it to
+    # the postgres service; production points it at a managed or dedicated server.
+    database_url: str = ""
     seed_demo: bool = True
     ui_dir: str = "ui/dist"
     # Local ASR engines; empty paths mean the engine is reported as not installed.

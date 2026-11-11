@@ -1,8 +1,10 @@
-.PHONY: setup run ui-build ui-dev up dev down check fmt test reset-demo ontology bench-check bench bench-score
+.PHONY: setup run ui-build ui-dev up dev down db pgadmin migrate check fmt test reset-demo ontology bench-check bench bench-score
 
 # `uv run` syncs the venv to exactly what it is asked for; without --all-extras it would
 # uninstall the ASR libraries and the next run would reinstall ~2 GB of CUDA wheels.
 UV_RUN = uv run --all-extras
+# database commands import the app from backend/ but read .env from the repository root
+MANAGE = PYTHONPATH=backend $(UV_RUN) python -m app.manage
 
 setup:
 	uv sync --all-extras
@@ -10,7 +12,7 @@ setup:
 	npm --prefix ui ci
 	npm --prefix ui run build
 
-run:
+run: migrate  # needs PostgreSQL: `make db`, or V2T_DATABASE_URL in .env
 	$(UV_RUN) uvicorn app.main:app --app-dir backend --reload --port 8000
 
 ui-build:  # the API serves ui/dist at http://localhost:8000
@@ -20,8 +22,17 @@ ui-build:  # the API serves ui/dist at http://localhost:8000
 ui-dev:  # hot-reload UI on http://localhost:5173, proxied to the API on :8000
 	npm --prefix ui run dev
 
-reset-demo:
-	rm -f data/local/voice2tirads.sqlite3*
+migrate:  # apply pending Alembic migrations to V2T_DATABASE_URL
+	$(MANAGE) migrate
+
+reset-demo:  # empty the database and reseed the demo cases (Docker or local; no restart needed)
+	$(MANAGE) reset-demo
+
+db:  # only PostgreSQL in Docker, for `make run`
+	docker compose up -d --wait postgres
+
+pgadmin:  # pgAdmin 4 on http://localhost:5050 (development only)
+	docker compose --profile tools up -d pgadmin
 
 up:
 	docker compose up -d --build
@@ -29,8 +40,8 @@ up:
 dev:  # Docker with backend/ and ui/dist mounted: Python edits reload, UI edits need `make ui-build`
 	docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 
-down:  # stops either `make up` or `make dev`
-	docker compose down
+down:  # stops either `make up` or `make dev`, and pgAdmin; data stays in the volumes
+	docker compose --profile tools down
 
 fmt:
 	$(UV_RUN) ruff format .

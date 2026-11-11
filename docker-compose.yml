@@ -9,11 +9,15 @@ services:
       V2T_ASR_PHOWHISPER_DIR: /models/phowhisper
       # the SLM server is the ollama service below, reached over the compose network
       V2T_SLM_BASE_URL: http://ollama:11434
+      # the postgres service below; the password must be URL-safe (letters, digits, - _ .)
+      V2T_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-voice2tirads}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-voice2tirads}
     volumes:
       - ${ZIPFORMER_HOST_DIR:-./models/zipformer}:/models/zipformer:ro
       - ${PHOWHISPER_HOST_DIR:-./models/phowhisper}:/models/phowhisper:ro
-      - appdata:/srv/data/local
     ports: ["127.0.0.1:${V2T_PORT:-8000}:8000"]
+    # the container runs the migrations before the API starts (docker/api.Dockerfile)
+    depends_on:
+      postgres: { condition: service_healthy }
     deploy:
       resources:
         reservations:
@@ -34,7 +38,46 @@ services:
       resources:
         reservations:
           devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
+  postgres:
+    # Patients, cases, audit trail and custom templates (ADR 0006). Pinned like ollama; a major
+    # upgrade (18 -> 19) needs a dump and restore, not just a new tag.
+    image: postgres:18.6
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-voice2tirads}
+      POSTGRES_USER: ${POSTGRES_USER:-voice2tirads}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      # postgres 18 keeps its data in /var/lib/postgresql/18/docker, under this mount
+      - pgdata:/var/lib/postgresql
+    # published on loopback only, for `make run`, `make reset-demo` and local tools
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5432}:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+  pgadmin:
+    # Development only: started by `make pgadmin` (profile "tools"), never by `make up`.
+    # Log in with PGADMIN_EMAIL / PGADMIN_PASSWORD; the database is already registered
+    # (docker/pgadmin/servers.json) and asks for POSTGRES_PASSWORD the first time.
+    image: dpage/pgadmin4:9.19.0
+    profiles: [tools]
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@example.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:?set PGADMIN_PASSWORD in .env}
+      PGADMIN_DISABLE_POSTFIX: "true"
+      PGADMIN_CONFIG_ENHANCED_COOKIE_PROTECTION: "True"
+    volumes:
+      - ./docker/pgadmin/servers.json:/pgadmin4/servers.json:ro
+      - pgadmin:/var/lib/pgadmin
+    ports: ["127.0.0.1:${PGADMIN_PORT:-5050}:80"]
+    depends_on:
+      postgres: { condition: service_healthy }
 volumes:
-  appdata:
+  pgdata:
+  pgadmin:
   ollama:
   ollama_models:
