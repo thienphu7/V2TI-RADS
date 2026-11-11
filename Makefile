@@ -1,4 +1,4 @@
-.PHONY: setup run ui-build ui-dev up dev down check fmt test reset-demo ontology bench-check bench bench-score
+.PHONY: setup run ui-build ui-dev video up dev down check fmt test reset-demo ontology bench-check bench bench-score
 
 # `uv run` syncs the venv to exactly what it is asked for; without --all-extras it would
 # uninstall the ASR libraries and the next run would reinstall ~2 GB of CUDA wheels.
@@ -19,6 +19,11 @@ ui-build:  # the API serves ui/dist at http://localhost:8000
 
 ui-dev:  # hot-reload UI on http://localhost:5173, proxied to the API on :8000
 	npm --prefix ui run dev
+
+video:  # regenerate the narration and re-render the landing-page intro film (see video/README.md)
+	npm --prefix video ci
+	npm --prefix video run voice
+	npm --prefix video run render
 
 reset-demo:
 	rm -f data/local/voice2tirads.sqlite3*
