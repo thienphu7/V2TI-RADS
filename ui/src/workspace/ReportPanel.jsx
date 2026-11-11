@@ -3,7 +3,7 @@
 // its choices right there; on other text it offers to edit that section.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Dropdown from "../components/Dropdown.jsx";
-import { age, fmtDate, fmtOrderTime, genderLabel } from "../util.js";
+import { age, fmtDate, fmtOrderTime, genderLabel, isCommitEnter } from "../util.js";
 
 const QUICK_SECTIONS = ["diagnosis", "technique"];
 
@@ -106,7 +106,7 @@ function QuickSectionEdit({ title, initial, onSave, onClose }) {
       <div className="attr-label">{title}</div>
       <textarea ref={ref} value={text} rows={1} spellCheck={false} onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); onClose(); }
+          if (isCommitEnter(e)) { e.preventDefault(); onClose(); }
           if (e.key === "Escape") { cancelled.current = true; }
         }} />
     </div>
@@ -265,7 +265,7 @@ function SignField({ label, value, readonly, onSave }) {
     <div><span className="k">{label}</span>
       {readonly ? <span className="v">{value || "—"}</span> : (
         <input className="sign" value={v} placeholder={`Tên ${label.toLowerCase()}`} onChange={(e) => setV(e.target.value)}
-          onBlur={() => v !== value && onSave(v)} onKeyDown={(e) => e.key === "Enter" && e.target.blur()} />
+          onBlur={() => v !== value && onSave(v)} onKeyDown={(e) => isCommitEnter(e) && e.target.blur()} />
       )}
     </div>
   );

@@ -3,7 +3,7 @@
 // The line under each choice explains where the suggestion came from.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../components/common.jsx";
-import { capitalize, fmtClock, fmtNum } from "../util.js";
+import { capitalize, fmtClock, fmtNum, isCommitEnter } from "../util.js";
 
 const NODULE_ROWS = ["lobe", "segment", "detail", "size", "composition", "predominant", "echogenicity",
   "shape", "margin", "definition", "echogenic_foci", "other_description", "kind"];
@@ -133,7 +133,7 @@ function DraftInput({ value, onCommit, className = "", ...rest }) {
   const [v, setV] = useState(value);
   useEffect(() => setV(value), [value]);
   return <input className={className} value={v} onChange={(e) => setV(e.target.value)}
-    onBlur={() => v !== value && onCommit(v)} onKeyDown={(e) => e.key === "Enter" && e.target.blur()} {...rest} />;
+    onBlur={() => v !== value && onCommit(v)} onKeyDown={(e) => isCommitEnter(e) && e.target.blur()} {...rest} />;
 }
 
 function AttrRow({ path, def, fs, points, need, readonly, h }) {

@@ -1,7 +1,7 @@
 // Workspace side pieces: completeness reminders, the transcript and typed lines.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../components/common.jsx";
-import { fmtClock } from "../util.js";
+import { fmtClock, isCommitEnter } from "../util.js";
 
 const SEVERITY_ORDER = { error: 0, warning: 1, info: 2 };
 
@@ -60,7 +60,7 @@ function SegmentLine({ seg, readonly, onEdit, onDelete }) {
         <textarea className="seg-edit" value={text} autoFocus rows={2} onChange={(e) => setText(e.target.value)}
           onBlur={() => finish(true)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); finish(true); }
+            if (isCommitEnter(e)) { e.preventDefault(); finish(true); }
             if (e.key === "Escape") finish(false);
           }} />
       ) : (
@@ -92,7 +92,7 @@ export function TypeLine({ onSend }) {
       <textarea rows={2} value={text} aria-label="Gõ thêm câu thay cho đọc"
         placeholder="Gõ thêm câu thay cho đọc, ví dụ: thùy phải có nhân đặc giảm âm, bờ đều"
         onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} />
+        onKeyDown={(e) => { if (isCommitEnter(e)) { e.preventDefault(); send(); } }} />
       <button className="btn primary" disabled={!text.trim() || sending}><Icon name="send" size={16} />Thêm</button>
     </form>
   );
@@ -117,9 +117,12 @@ export function TranscriptDock({ transcript, partial, onOpen }) {
 export function TranscriptPopup({ onClose, children }) {
   const box = useRef(null);
   useEffect(() => {
+    box.current?.focus();
+  }, []);
+
+  useEffect(() => {
     const key = (e) => { if (e.key === "Escape") onClose(); };
     document.addEventListener("keydown", key);
-    box.current?.focus();
     return () => document.removeEventListener("keydown", key);
   }, [onClose]);
   return (

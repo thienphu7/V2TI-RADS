@@ -118,6 +118,9 @@ class ReportState(BaseModel):
     template_switch: TemplateSwitch | None = None
     # the physician undid the switch, so the case keeps its template from then on
     template_switch_declined: bool = False
+    # ids for nodules the physician adds by hand: a separate range from dictated nodules
+    # (numbered 1, 2, ... in dictation order) and never reused, even after a removal
+    next_manual_nodule_id: int = 1000
     # the template as it was when the report was last saved as a draft or finalized: a
     # finalized report is rendered from it, so later edits or deletion of the template never
     # change what was signed; a draft follows the current template and falls back to this
@@ -175,6 +178,9 @@ class OverrideWrite(BaseModel):
 
     value: FieldValue = None
     unknown: bool = False
+    # anchor of the nodule the client showed under this path (``NoduleView.anchor``); when it
+    # no longer matches, the write is refused (409 NODULE_MOVED) instead of landing elsewhere
+    nodule_anchor: str | None = None
 
 
 class SectionEditWrite(BaseModel):
@@ -266,6 +272,8 @@ class NoduleView(BaseModel):
     index: int  # counted separately for nodules and non-mass lesions
     assessment: NoduleAssessment
     non_mass: bool = False
+    # identity that survives renumbering; send it back as ``OverrideWrite.nodule_anchor``
+    anchor: str | None = None
 
 
 class ReportRead(BaseModel):

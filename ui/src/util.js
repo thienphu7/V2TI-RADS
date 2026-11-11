@@ -78,3 +78,9 @@ export function workflowStatus(report) {
 export function printStatus(report) {
   return report.printed_at ? { cls: "printed", label: "Đã in" } : { cls: "unprinted", label: "Chưa in" };
 }
+
+/** Enter that commits text: not Shift+Enter, and not the Enter a Vietnamese IME (Unikey, Telex)
+ *  uses to finish a word while it is still composing. */
+export function isCommitEnter(e) {
+  return e.key === "Enter" && !e.shiftKey && !e.nativeEvent?.isComposing && e.keyCode !== 229;
+}

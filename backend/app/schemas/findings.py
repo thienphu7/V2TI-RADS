@@ -55,6 +55,11 @@ class Override(BaseModel):
     value: FieldValue
     at: str
     suggestion: FieldValue = None
+    # Identity of the nodule the value was set on (``nodules.*`` paths only). Nodule numbers
+    # are re-issued from the transcript on every read, so the number in the path alone cannot
+    # tell which nodule was meant once a sentence is edited or deleted. None = saved before
+    # anchors existed (see ReportService._bind_legacy_overrides).
+    anchor: str | None = None
 
 
 class FieldState(BaseModel):
