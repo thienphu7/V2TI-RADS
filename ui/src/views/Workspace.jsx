@@ -5,7 +5,7 @@ import { api } from "../api.js";
 import { navigate } from "../App.jsx";
 import { Dictation } from "../audio/dictation.js";
 import { getMic } from "../audio/micPrefs.js";
-import { useAudioSettings } from "../components/AudioSettings.jsx";
+import { AudioSettingsButton, useAudioSettings } from "../components/AudioSettings.jsx";
 import { Icon, ThemeToggle } from "../components/common.jsx";
 import PatientHistory from "../components/PatientHistory.jsx";
 import PidChip from "../components/PidChip.jsx";
@@ -349,7 +349,7 @@ export default function Workspace({ id }) {
 
   return (
     <div className="ws wsx" ref={root}>
-      {audioSettings}
+      {audioSettings.dialog}
       <header className="wx-bar">
         <div className="wx-id">
           <button className="wx-back" onClick={() => navigate("#/cases")} aria-label="Về danh sách hồ sơ" title="Danh sách hồ sơ">
@@ -363,6 +363,7 @@ export default function Workspace({ id }) {
           error={micError} switching={resumeAfterLoad.current} loadingFor={loadingFor} onToggle={toggleMic} onMode={switchMode}
           caption={caption} live={Boolean(partial)} />
         <div className="wx-actions">
+          <AudioSettingsButton onOpen={audioSettings.open} />
           <ThemeToggle />
           <button className="btn ghost" onClick={() => setDialog({ kind: "history" })} title="Các lần siêu âm trước của bệnh nhân">
             <Icon name="history" />Lịch sử</button>

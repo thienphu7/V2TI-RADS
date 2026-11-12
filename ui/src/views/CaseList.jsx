@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
 import { Icon, Logo, Modal, ThemeToggle } from "../components/common.jsx";
-import { useAudioSettings } from "../components/AudioSettings.jsx";
+import { AudioSettingsButton, useAudioSettings } from "../components/AudioSettings.jsx";
 import PatientHistory from "../components/PatientHistory.jsx";
 import PidChip from "../components/PidChip.jsx";
 import { fmtDate, toast, workflowStatus } from "../util.js";
@@ -72,13 +72,14 @@ export default function CaseList() {
 
   return (
     <div className="page cl">
-      {audioSettings}
+      {audioSettings.dialog}
       <nav className="topnav">
         <a className="brand" href="#/">
           <Logo />
           <span>Voice2TI-RADS</span>
         </a>
         <span className="spacer" />
+        <AudioSettingsButton onOpen={audioSettings.open} />
         <ThemeToggle />
         <button className="cl-new" onClick={() => setCreating(true)} disabled={!data}>+ Tạo ca mới</button>
       </nav>

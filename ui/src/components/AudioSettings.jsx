@@ -2,7 +2,7 @@
 // The test stays in the browser: no recording, no transcript, no WebSocket, nothing sent anywhere.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DEFAULT_MIC, SETTINGS_SHORTCUT, getMic, listMics, micConstraints, micStored, setMic } from "../audio/micPrefs.js";
-import { Modal } from "./common.jsx";
+import { Icon, Modal } from "./common.jsx";
 
 const TEST_ERRORS = {
   NotAllowedError: "Trình duyệt chưa cho phép dùng micro. Bấm biểu tượng ổ khóa cạnh địa chỉ trang để cho phép.",
@@ -133,26 +133,42 @@ function AudioSettingsDialog({ busy, onClose }) {
   );
 }
 
-/** Ctrl+Shift+M opens the dialog; Esc or "Đóng" closes it and returns focus where it was. */
+/** Toolbar button that opens the audio settings; the shortcut is the second way in. */
+export function AudioSettingsButton({ onOpen }) {
+  const label = `Cài đặt âm thanh (${SETTINGS_SHORTCUT.label})`;
+  return (
+    <button type="button" className="btn ghost icon-btn" onClick={onOpen} title={label} aria-label={label}>
+      <Icon name="mic" />
+    </button>
+  );
+}
+
+/**
+ * The audio settings dialog and the function that opens it (toolbar button or Ctrl+Shift+M).
+ * Esc or "Đóng" closes it and returns focus where it was.
+ */
 export function useAudioSettings(busy = false) {
   const [open, setOpen] = useState(false);
   const back = useRef(null);
+  const show = useCallback(() => {
+    if (document.querySelector("dialog[open]")) return; // another dialog is in charge
+    back.current = document.activeElement;
+    setOpen(true);
+  }, []);
   useEffect(() => {
     const onKey = (e) => {
       if (!SETTINGS_SHORTCUT.match(e)) return;
       e.preventDefault();
-      if (document.querySelector("dialog[open]")) return; // another dialog is in charge
-      back.current = document.activeElement;
-      setOpen(true);
+      show();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [show]);
   const close = useCallback(() => {
     setOpen(false);
     const el = back.current;
     back.current = null;
     requestAnimationFrame(() => { if (el?.isConnected) el.focus?.(); });
   }, []);
-  return open ? <AudioSettingsDialog busy={busy} onClose={close} /> : null;
+  return { dialog: open ? <AudioSettingsDialog busy={busy} onClose={close} /> : null, open: show };
 }
