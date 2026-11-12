@@ -58,6 +58,9 @@ class Rule:
     fuzzy: bool = False
 
 
+_UNIT = r"(?:nhân(?! khác)|x|và|mm|cm|ml|mi li mét|mi li|xen ti mét|phân)"
+
+
 def _r(kind: EventKind, value: str | None, pattern: str, fuzzy: bool = False) -> Rule:
     return Rule(
         id=f"{kind}:{value}:{len(pattern)}", kind=kind, pattern=pattern, value=value, fuzzy=fuzzy
@@ -95,6 +98,7 @@ RULES: list[Rule] = [
     # nodule start; "nốt tăng âm" inside a nodule is an echogenic focus, not a new nodule
     _r(K.NODULE, None, rf"(?:có|thấy|xuất hiện) (?:{N} )?(nhân|nốt|khối|nang)(?! tăng âm)"),
     _r(K.NODULE, None, rf"(nhân|nốt) (?:thứ|số) {N}"),
+    _r(K.NODULE, None, r"(nhân|nốt|khối) khác"),  # "một nhân khác": always another nodule
     _r(
         K.NODULE,
         None,
@@ -137,8 +141,8 @@ RULES: list[Rule] = [
     _r(
         K.NUMBERS,
         None,
-        rf"(?:(kích thước|đường kính) )?({N}(?: (?:nhân|x|và|mm|cm|ml|mi li mét|mi li|xen ti mét"
-        rf"|phân))*(?: {N}(?: (?:nhân|x|và|mm|cm|ml|mi li mét|mi li|xen ti mét|phân))*){{0,4}})",
+        # "nhân" between numbers is "x"; "1 nhân khác" is another nodule, not a size
+        rf"(?:(kích thước|đường kính) )?({N}(?: {_UNIT})*(?: {N}(?: {_UNIT})*){{0,4}})",
     ),
     # gland
     _r(

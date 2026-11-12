@@ -301,3 +301,51 @@ def test_slm_answer_stored_under_schema_1_1_still_loads() -> None:
     assert record.extraction is not None
     assert record.extraction.schema_version == "1.2"
     assert record.extraction.gland.isthmus_thickness_mm == 3.0
+
+
+# A nodule word opens a new nodule only when it says so (ordinal, "khác", "thêm", "có nhân"
+# after a named nodule, a second size) or after a new location; otherwise it names the nodule
+# being described.
+@pytest.mark.parametrize(
+    "lines",
+    [
+        ("thùy phải 1/3 giữa giảm âm", "nốt kích thước 10 x 8 mm"),
+        ("thùy phải 1/3 giữa giảm âm bờ đều", "có nhân kích thước 10 x 8 mm"),
+        ("thùy phải 1/3 giữa giảm âm, nhân đặc kích thước 10 x 8 mm",),
+        ("thùy trái có nhân đặc kích thước 8 x 6 mm", "nốt giảm âm bờ đều"),
+        ("thùy trái có nhân đặc kích thước 8 x 6 mm", "nhân này giảm âm bờ đều"),
+    ],
+)  # fmt: skip
+def test_nodule_word_names_the_nodule_being_described(lines: tuple[str, ...]) -> None:
+    result = extract([SegmentInput(id=f"s{i}", text=t) for i, t in enumerate(lines)])
+    assert result.nodule_ids == [1]
+    v = {k: s.value for k, s in result.suggestions.items()}
+    assert "nodules.1.size" in v
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        ("thùy phải có nhân giảm âm kích thước 5 x 4 mm", "có nhân đặc kích thước 12 x 10 mm"),
+        ("thùy phải có nhân giảm âm kích thước 5 x 4 mm", "nhân đặc kích thước 12 x 10 mm"),
+        ("thùy phải 1/3 giữa giảm âm kích thước 5 x 4 mm", "một nhân khác đặc kích thước 12 mm"),
+        ("thùy phải 1/3 giữa giảm âm kích thước 5 x 4 mm", "thêm 1 nốt đặc kích thước 12 mm"),
+        ("thùy trái có 2 nhân", "nhân thứ nhất đặc kích thước 8 x 6 mm",
+         "nhân thứ hai nang kích thước 5 x 4 mm"),
+        ("thùy phải có nhân giảm âm kích thước 5 x 4 mm", "thùy trái nốt đặc kích thước 12 mm"),
+    ],
+)  # fmt: skip
+def test_nodule_word_that_says_another_starts_one(lines: tuple[str, ...]) -> None:
+    result = extract([SegmentInput(id=f"s{i}", text=t) for i, t in enumerate(lines)])
+    assert result.nodule_ids == [1, 2]
+
+
+def test_naming_a_nodule_keeps_its_identity() -> None:
+    """The nodule opened by "giảm âm" keeps its first evidence, so overrides stay attached."""
+    result = extract(
+        [
+            SegmentInput("a", "thùy phải 1/3 giữa giảm âm"),
+            SegmentInput("b", "nốt kích thước 10 x 8 mm"),
+        ]
+    )
+    assert result.nodule_evidence[1].segment_id == "a"
