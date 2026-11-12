@@ -621,3 +621,16 @@ dialog::backdrop { background: rgba(15, 20, 30, .35); }
 .btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--brand-strong) 88%, #000); filter: none; }
 .pv-bar .btn { min-height: 38px; }
 @media (prefers-reduced-motion: reduce) { .drawer, .drawer-backdrop { animation: none; } }
+
+/* New-case dialog: patient found by PID (components/NewCaseDialog.jsx) */
+.nc-patient { min-height: 22px; font-size: 13px; }
+.nc-warn { color: var(--err); display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.nc-reg { padding: 2px 8px; }
+.nc-card { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; margin: 0;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); }
+.nc-card dt { font-size: 12px; color: var(--muted); }
+.nc-card dd { margin: 0; }
+.nc-new { display: grid; gap: 10px; border: 1px dashed var(--line); border-radius: var(--radius); padding: 10px 12px; }
+.nc-new legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
+.nc-new-actions { display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 560px) { .nc-card { grid-template-columns: 1fr; } }

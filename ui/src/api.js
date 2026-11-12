@@ -48,6 +48,10 @@ export const api = {
   markPrinted: (id) => request("POST", `/reports/${id}/prints`),
   patientReports: (patientId) => request("GET", `/patients/${patientId}/reports`),
   patients: () => request("GET", "/patients"),
+  patientDirectory: () => request("GET", "/patient-directory"),
+  // the PID goes in the body, not the URL, so it stays out of access logs (ADR 0008)
+  lookupPatient: (pid) => request("POST", "/patients/lookup", { pid }),
+  registerPatient: (body) => request("POST", "/patients", body),
   templates: () => request("GET", "/templates"),
   createTemplate: (body) => request("POST", "/templates", body),
   updateTemplate: (id, body) => request("PUT", `/templates/${id}`, body),

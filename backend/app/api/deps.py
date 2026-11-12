@@ -3,6 +3,7 @@
 from fastapi import Request
 
 from app.services.asr_engines import AsrEngineManager
+from app.services.interfaces import PatientDirectory
 from app.services.reports import ReportService
 
 
@@ -10,6 +11,12 @@ def get_reports(request: Request) -> ReportService:
     """Report case service."""
     service: ReportService = request.app.state.reports
     return service
+
+
+def get_patients(request: Request) -> PatientDirectory:
+    """Patient directory (ADR 0008)."""
+    directory: PatientDirectory = request.app.state.patients
+    return directory
 
 
 def get_engines(request: Request) -> AsrEngineManager:

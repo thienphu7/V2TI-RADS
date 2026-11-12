@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
 import { Icon, Logo, ThemeToggle } from "../components/common.jsx";
+import NewCaseDialog from "../components/NewCaseDialog.jsx";
 import { fmtOrderTime, printStatus, toast } from "../util.js";
-import { NewCaseDialog } from "./CaseList.jsx";
 import "./landing.css";
 
 const FEATURES = [
@@ -58,8 +58,8 @@ export default function Landing() {
   const [creating, setCreating] = useState(false);
 
   useEffect(() => {
-    Promise.all([api.reports(), api.templates(), api.patients()])
-      .then(([reports, templates, patients]) => setData({ reports, templates, patients }))
+    Promise.all([api.reports(), api.templates()])
+      .then(([reports, templates]) => setData({ reports, templates }))
       .catch((err) => toast(err.message));
   }, []);
 
@@ -155,7 +155,7 @@ export default function Landing() {
         <a href="#/cases">Danh sách hồ sơ →</a>
       </footer>
 
-      {creating && <NewCaseDialog patients={data.patients} templates={data.templates} onDone={() => setCreating(false)} />}
+      {creating && <NewCaseDialog templates={data.templates} onDone={() => setCreating(false)} />}
     </div>
   );
 }

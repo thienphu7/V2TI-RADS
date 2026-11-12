@@ -13,17 +13,22 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import JSON, Column, MetaData, String, Table, create_engine, inspect, text
 
 from app.adapters.storage import migrations
 from app.adapters.storage.sql import SqlStore
 from app.adapters.storage.tables import metadata
 from app.core.config import Settings
+from app.core.errors import PatientExistsError
 from app.manage import reset_demo
 from app.schemas.reports import StoredReport
 from app.services.reports import ReportService, load_builtin_templates
-from app.services.seed import PATIENTS
+from app.services.seed import PATIENTS, REGISTRY
 
+# the patients table as migration 0001 created it (before the pid column)
+patients_0001 = Table(
+    "patients", MetaData(), Column("id", String, primary_key=True), Column("body", JSON)
+)
 PG_URL = os.environ.get("V2T_TEST_DATABASE_URL", "")
 
 
@@ -130,12 +135,33 @@ def test_templates_keep_key_order_and_can_be_deleted(db: SqlStore) -> None:
     assert db.list_templates() == []
 
 
-def test_reset_demo_restores_the_demo_cases(bare_store: SqlStore) -> None:
+def test_reset_demo_restores_the_registry_and_earlier_studies(bare_store: SqlStore) -> None:
     settings = Settings(templates_dir="data/templates")
     reset_demo(bare_store, settings)
-    seeded = bare_store.count_reports()
-    assert seeded > 0
-    bare_store.add_event(bare_store.list_reports()[0].id, "x", "extra")
+    studies = bare_store.list_reports()
+    # only the two earlier, printed studies; new cases are created through the PID dialog
+    assert sorted(r.patient_id for r in studies) == ["p-demo-01", "p-demo-03"]
+    assert all(r.printed_at is not None for r in studies)
+    bare_store.add_event(studies[0].id, "x", "extra")
+    bare_store.log_patient_access("lookup", "p-demo-01")
     reset_demo(bare_store, settings)
-    assert bare_store.count_reports() == seeded
-    assert len(bare_store.list_patients()) == len(PATIENTS)
+    assert bare_store.count_reports() == 2
+    assert len(bare_store.list_patients()) == len(REGISTRY)
+    assert bare_store.list_patient_access() == []
+
+
+def test_migration_0002_fills_pid_from_existing_patients(bare_store: SqlStore) -> None:
+    old = PATIENTS[0].model_copy(update={"id": "p-old"})
+    migrations.upgrade(bare_store.engine, "0001")
+    with bare_store.engine.begin() as conn:
+        conn.execute(patients_0001.insert().values(id="p-old", body=old.model_dump(mode="json")))
+    migrations.upgrade(bare_store.engine)
+    assert bare_store.get_patient_by_pid(PATIENTS[0].pid).id == "p-old"
+
+
+def test_pid_belongs_to_one_patient(db: SqlStore) -> None:
+    clash = PATIENTS[1].model_copy(update={"pid": PATIENTS[0].pid})
+    with pytest.raises(PatientExistsError):
+        db.save_patient(clash)
+    assert db.get_patient_by_pid(PATIENTS[0].pid) == PATIENTS[0]
+    assert db.get_patient_by_pid(1) is None

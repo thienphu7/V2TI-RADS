@@ -6,26 +6,65 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, status
 
-from app.api.deps import get_reports
+from app.api.deps import get_patients, get_reports
 from app.core.config import get_settings
-from app.core.errors import PatientNotFoundError
+from app.core.errors import (
+    PatientNotFoundError,
+    PatientRegistrationDisabledError,
+)
 from app.domain.findings.fields import GLAND_FIELDS, NODULE_FIELDS, OTHER_FIELDS
 from app.domain.report.render import DEFAULT_LABELS, DEFAULT_PHRASES
 from app.messages.vi import ACR_REFERENCE, ACR_TERMS, FIELD_LABELS, OPTION_LABELS
 from app.ontology import get_ontology
-from app.schemas.reports import Patient, PatientStudy
+from app.schemas.reports import (
+    Patient,
+    PatientCreate,
+    PatientDirectoryInfo,
+    PatientLookup,
+    PatientStudy,
+)
 from app.schemas.templates import ReportTemplate, TemplateWrite
+from app.services.interfaces import PatientDirectory
 from app.services.reports import ReportService
 
 router = APIRouter(tags=["catalog"])
 Service = Annotated[ReportService, Depends(get_reports)]
+Directory = Annotated[PatientDirectory, Depends(get_patients)]
+
+
+@router.get("/patient-directory")
+async def get_patient_directory(directory: Directory) -> PatientDirectoryInfo:
+    """Where patients come from and whether the UI may list or register them."""
+    return PatientDirectoryInfo(
+        source=directory.source,
+        can_list=directory.can_list,
+        can_register=directory.can_register,
+    )
 
 
 @router.get("/patients")
-async def list_patients(request: Request) -> list[Patient]:
-    """Mock patient list."""
-    patients: list[Patient] = request.app.state.store.list_patients()
-    return patients
+async def list_patients(directory: Directory) -> list[Patient]:
+    """Every patient (local directory only), for PID suggestions in the new-case dialog."""
+    if not directory.can_list:
+        raise PatientNotFoundError("This patient directory cannot be listed")
+    return directory.list_patients()
+
+
+@router.post("/patients/lookup")
+async def lookup_patient(body: PatientLookup, directory: Directory) -> Patient:
+    """The patient with this PID; the PID is in the body, never in the URL."""
+    patient = directory.find_by_pid(body.pid)
+    if patient is None:
+        raise PatientNotFoundError("No patient with this PID")
+    return patient
+
+
+@router.post("/patients", status_code=status.HTTP_201_CREATED)
+async def register_patient(body: PatientCreate, directory: Directory) -> Patient:
+    """Add a patient to the local directory (V2T_PATIENT_REGISTRATION)."""
+    if not directory.can_register:
+        raise PatientRegistrationDisabledError("Patients come from the hospital system")
+    return directory.register(body)
 
 
 @router.get("/patients/{patient_id}")

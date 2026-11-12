@@ -51,6 +51,20 @@ class PatientNotFoundError(AppError):
     http_status = 404
 
 
+class PatientExistsError(AppError):
+    """A patient with this PID is already in the directory."""
+
+    code = "PATIENT_EXISTS"
+    http_status = 409
+
+
+class PatientRegistrationDisabledError(AppError):
+    """Patients come from the hospital system here; they cannot be registered in this app."""
+
+    code = "PATIENT_REGISTRATION_DISABLED"
+    http_status = 403
+
+
 class SegmentNotFoundError(AppError):
     """Requested transcript segment does not exist."""
 

@@ -17,7 +17,14 @@ from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.engine import Connection
 from sqlalchemy.pool import StaticPool
 
-from app.adapters.storage.tables import patients, report_events, reports, templates
+from app.adapters.storage.tables import (
+    patient_access_log,
+    patients,
+    report_events,
+    reports,
+    templates,
+)
+from app.core.errors import PatientExistsError
 from app.schemas.reports import Patient, ReportEvent, StoredReport
 from app.schemas.templates import ReportTemplate
 
@@ -113,10 +120,44 @@ class SqlStore:
 
     # -- patients --------------------------------------------------------------
     def save_patient(self, patient: Patient) -> None:
-        """Insert or replace a patient."""
+        """Insert or replace a patient; raise PatientExistsError when another one has its PID."""
+        row = {"id": patient.id, "pid": patient.pid, "body": patient.model_dump(mode="json")}
         with self._write() as conn:
-            body = patient.model_dump(mode="json")
-            self._upsert(conn, patients, {"id": patient.id, "body": body})
+            other = conn.execute(
+                select(patients.c.id).where(patients.c.pid == patient.pid)
+            ).scalar_one_or_none()
+            if other is not None and other != patient.id:
+                raise PatientExistsError(f"PID {patient.pid} belongs to another patient")
+            created = conn.execute(
+                select(patients.c.created_at).where(patients.c.id == patient.id)
+            ).scalar_one_or_none()
+            self._upsert(conn, patients, {**row, "created_at": created or datetime.now(UTC)})
+
+    def get_patient_by_pid(self, pid: int) -> Patient | None:
+        """The patient with this hospital PID, or None."""
+        with self._read() as conn:
+            body = conn.execute(
+                select(patients.c.body).where(patients.c.pid == pid)
+            ).scalar_one_or_none()
+        return Patient.model_validate(body) if body is not None else None
+
+    def log_patient_access(self, action: str, patient_id: str | None) -> None:
+        """Record a lookup or registration (patient_id None = lookup found nothing)."""
+        with self._write() as conn:
+            conn.execute(
+                insert(patient_access_log).values(
+                    at=datetime.now(UTC), action=action, patient_id=patient_id
+                )
+            )
+
+    def list_patient_access(self, patient_id: str | None = None) -> list[tuple[str, str | None]]:
+        """(action, patient_id) of the access log, oldest first; for tests and audits."""
+        log = patient_access_log.c
+        query = select(log.action, log.patient_id).order_by(log.id)
+        if patient_id is not None:
+            query = query.where(log.patient_id == patient_id)
+        with self._read() as conn:
+            return [(r.action, r.patient_id) for r in conn.execute(query)]
 
     def list_patients(self) -> list[Patient]:
         """All patients by name."""
