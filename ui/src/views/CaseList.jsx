@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
 import { Icon, Logo, Modal, ThemeToggle } from "../components/common.jsx";
+import { useAudioSettings } from "../components/AudioSettings.jsx";
 import PatientHistory from "../components/PatientHistory.jsx";
 import PidChip from "../components/PidChip.jsx";
 import { fmtDate, toast, workflowStatus } from "../util.js";
@@ -61,6 +62,7 @@ export default function CaseList() {
       .filter(([, list]) => list.length);
   }, [data, query, filter]);
 
+  const audioSettings = useAudioSettings();
   const shown = groups.reduce((n, [, list]) => n + list.length, 0);
   const open = (r) => navigate(`#/cases/${r.id}`);
   const onSearchKey = (e) => {
@@ -70,6 +72,7 @@ export default function CaseList() {
 
   return (
     <div className="page cl">
+      {audioSettings}
       <nav className="topnav">
         <a className="brand" href="#/">
           <Logo />
