@@ -152,7 +152,7 @@ def _features(fields: dict[str, FieldState], nid: int) -> NoduleFeatures:
         echogenic_foci=tuple(foci) if isinstance(foci, list) and foci else None,
         dimensions_mm=tuple(dims_list(v("size"))),
         predominant=_str(v("predominant")),
-        locations=location_tags(_str(v("lobe")), _str(v("detail"))),
+        locations=location_tags(_str(v("lobe")), _str(v("detail")), _str(v("margin"))),
     )
 
 
@@ -311,7 +311,6 @@ def to_contract(fields: dict[str, FieldState], ids: list[int]) -> TiradsExtracti
             "gland": {
                 "right_lobe": dims("gland.right_lobe"),
                 "left_lobe": dims("gland.left_lobe"),
-                "isthmus_thickness": v("gland.isthmus_thickness"),
                 "isthmus_thickness_mm": v("gland.isthmus_thickness_mm"),
                 "echotexture": v("gland.echotexture"),
                 "vascularity": v("gland.vascularity"),

@@ -102,7 +102,6 @@ def _slm_flat(ex: TiradsExtraction) -> dict[str, FieldValue]:
     out: dict[str, FieldValue] = {
         "gland.right_lobe": _dims(g.right_lobe),
         "gland.left_lobe": _dims(g.left_lobe),
-        "gland.isthmus_thickness": g.isthmus_thickness,
         "gland.isthmus_thickness_mm": g.isthmus_thickness_mm,
         "gland.echotexture": g.echotexture,
         "gland.vascularity": g.vascularity,

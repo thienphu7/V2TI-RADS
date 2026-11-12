@@ -102,12 +102,21 @@ def test_gland_choices_from_the_reviewed_form(rules) -> None:
     )
     assert fields["gland.echotexture"].value == "hypo_heterogeneous"
     assert fields["gland.vascularity"].value == "markedly_increased"
-    assert fields["gland.isthmus_thickness"].value == "thickened"
+    assert "gland.isthmus_thickness" not in fields  # department: measurement only
     assert fields["gland.isthmus_thickness_mm"].value == 6
     desc = section_text(doc, "description")
-    assert "Bề dày eo tuyến dày (~ 6 mm)" in desc
+    assert "Bề dày eo tuyến ~ 6 mm" in desc
     assert "tăng tưới máu mô tuyến mạnh" in desc
     assert "Hình ảnh nhu mô tuyến giáp giảm âm không đồng nhất." in section_text(doc, "conclusion")
+
+
+def test_undictated_isthmus_has_no_default_sentence(rules) -> None:
+    """Department convention: no "Bề dày eo tuyến bình thường" when the isthmus was not read."""
+    *_, doc = build(["nhu mô đồng nhất"], rules)
+    desc = section_text(doc, "description")
+    assert "Bề dày eo" not in desc
+    assert "o Nhu mô đồng nhất." in desc
+    assert "isthmus" not in doc.defaults_in_use
 
 
 def test_indeterminate_lymph_node_suggests_node_fna(rules) -> None:

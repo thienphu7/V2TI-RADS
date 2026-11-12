@@ -326,13 +326,6 @@ class _Machine:
         else:
             self.pending["detail"] = sug
 
-    def on_isthmus_thickness(self, ev: _Event) -> None:
-        self.enter_lobe(ev, "isthmus")
-        value = ev.rule.value or ""
-        self.out["gland.isthmus_thickness"] = self.suggest(
-            ev, value, _option_label("gland.isthmus_thickness", value)
-        )
-
     def on_non_mass(self, ev: _Event) -> None:
         if self.mode != "body":
             self.end_mode(ev.start)

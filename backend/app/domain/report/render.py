@@ -31,7 +31,6 @@ DEFAULT_PHRASES: dict[str, str] = {
     "mobility": "Di động theo nhịp nuốt.",
     "parenchyma": "Nhu mô đồng nhất",
     "vascularity": "trên siêu âm Doppler màu thấy tưới máu mô tuyến bình thường",
-    "isthmus": "Bề dày eo tuyến bình thường",
     "lymph": "Hiện không thấy hạch bệnh lý.",
     "conclusion_normal": "Hiện chưa phát hiện bất thường trên siêu âm tuyến giáp.",
     "conclusion_lymph": "Không thấy hạch bất thường vùng cổ hai bên.",
@@ -41,7 +40,6 @@ DEFAULT_LABELS: dict[str, str] = {
     "mobility": "di động theo nhịp nuốt",
     "parenchyma": "nhu mô đồng nhất",
     "vascularity": "tưới máu bình thường",
-    "isthmus": "eo tuyến bình thường",
     "lymph.right": "hạch cổ phải",
     "lymph.left": "hạch cổ trái",
     "conclusion_normal": "kết luận bình thường",
@@ -65,7 +63,6 @@ _SHAPE_TEXT = _ONTOLOGY.report_phrases("nodule.shape")
 _FOCI_TEXT = _ONTOLOGY.report_phrases("nodule.echogenic_foci")
 _PARENCHYMA_TEXT = _ONTOLOGY.report_phrases("gland.echotexture")
 _VASCULARITY_TEXT = _ONTOLOGY.report_phrases("gland.vascularity")
-_ISTHMUS_TEXT = _ONTOLOGY.report_phrases("gland.isthmus_thickness")
 _DEFINITION_TEXT = _ONTOLOGY.report_phrases("nodule.definition")
 _NON_MASS_TEXT = _ONTOLOGY.report_phrases("nodule.kind")
 _EXEMPT = _ONTOLOGY.scoring.exempt_compositions.values
@@ -298,33 +295,28 @@ class _Builder:
         return lines
 
     def isthmus(self, title: str) -> list[ReportLine]:
-        grade = self.value("gland.isthmus_thickness")
+        # department convention: only the measurement, no normal / thick / thin grade, and no
+        # default sentence when the isthmus was not dictated
         thick = self.value("gland.isthmus_thickness_mm")
         first: list[ReportSpan] = []
-        if isinstance(grade, str):
-            first.append(
-                self.span("gland.isthmus_thickness", f"Bề dày eo tuyến {_ISTHMUS_TEXT[grade]}")
-            )
         if isinstance(thick, int | float):
-            mm = f"~ {format_number(float(thick))} mm"
-            text = f" ({mm})" if first else f"Bề dày eo tuyến {mm}"
-            first.append(self.span("gland.isthmus_thickness_mm", text))
-        if not first:
-            first = [self.default("isthmus", "isthmus")]
+            text = f"Bề dày eo tuyến ~ {format_number(float(thick))} mm"
+            first = [self.span("gland.isthmus_thickness_mm", text), self.text(", ")]
+        lead = "nhu mô" if first else "Nhu mô"
         par = self.parenchyma()
         if par and par[0].default_key == "parenchyma":
             par = (
-                [self.text("nhu mô đồng nhất")]
+                [self.text(f"{lead} đồng nhất")]
                 if par[0].status is SpanStatus.DEFAULT_CONFIRMED
                 else [
                     ReportSpan(
-                        text="nhu mô đồng nhất", status=par[0].status, default_key="parenchyma"
+                        text=f"{lead} đồng nhất", status=par[0].status, default_key="parenchyma"
                     )
                 ]
             )
         else:
-            par = [self.text("nhu mô "), *par[1:]]
-        spans = [self.text("o "), *first, self.text(", "), *par, self.text(".")]
+            par = [self.text(f"{lead} "), *par[1:]]
+        spans = [self.text("o "), *first, *par, self.text(".")]
         for group in self.groups(self.nodules_in("isthmus")):
             spans += [self.text(" "), *self.item_sentence(group)]
         return [ReportLine(spans=[self.text(f"- {title}:")]), ReportLine(spans=spans, indent=1)]

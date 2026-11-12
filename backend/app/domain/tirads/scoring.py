@@ -37,12 +37,18 @@ class NoduleFeatures:
     locations: frozenset[str] = frozenset()  # "isthmus", "subcapsular"
 
 
-def location_tags(lobe: str | None, detail: str | None) -> frozenset[str]:
-    """Locations the FNA rules look at: at the isthmus, against the capsule ("sát bao")."""
+def location_tags(
+    lobe: str | None, detail: str | None, margin: str | None = None
+) -> frozenset[str]:
+    """Locations the FNA rules look at: at the isthmus, against the capsule ("sát bao").
+
+    Department convention: extra-thyroidal extension breaks the capsule, so such a nodule is
+    also against the capsule.
+    """
     tags = set()
     if lobe == "isthmus":
         tags.add("isthmus")
-    if detail and "bao" in detail.lower():
+    if (detail and "bao" in detail.lower()) or margin == "extrathyroidal_extension":
         tags.add("subcapsular")
     return frozenset(tags)
 
