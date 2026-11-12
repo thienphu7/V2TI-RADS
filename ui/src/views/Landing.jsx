@@ -103,7 +103,6 @@ export default function Landing() {
           <a href="#c-film">Video</a>
           <a href="#c-features">Tính năng</a>
           <a href="#c-steps">Quy trình</a>
-          <a href="#/cases">Hồ sơ ca</a>
         </div>
         <ThemeToggle />
         <button className="c-btn pink sm" onClick={() => navigate("#/cases")}>Vào danh sách ca</button>
