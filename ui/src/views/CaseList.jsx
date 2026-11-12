@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
 import { Icon, Logo, ThemeToggle } from "../components/common.jsx";
+import { AudioSettingsButton, useAudioSettings } from "../components/AudioSettings.jsx";
 import NewCaseDialog from "../components/NewCaseDialog.jsx";
 import PatientHistory from "../components/PatientHistory.jsx";
 import PidChip from "../components/PidChip.jsx";
@@ -62,6 +63,7 @@ export default function CaseList() {
       .filter(([, list]) => list.length);
   }, [data, query, filter]);
 
+  const audioSettings = useAudioSettings();
   const shown = groups.reduce((n, [, list]) => n + list.length, 0);
   const open = (r) => navigate(`#/cases/${r.id}`);
   const onSearchKey = (e) => {
@@ -71,12 +73,14 @@ export default function CaseList() {
 
   return (
     <div className="page cl">
+      {audioSettings.dialog}
       <nav className="topnav">
         <a className="brand" href="#/">
           <Logo />
           <span>Voice2TI-RADS</span>
         </a>
         <span className="spacer" />
+        <AudioSettingsButton onOpen={audioSettings.open} />
         <ThemeToggle />
         <button className="cl-new" onClick={() => setCreating(true)} disabled={!data}>+ Tạo ca mới</button>
       </nav>

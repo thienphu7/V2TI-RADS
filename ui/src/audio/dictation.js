@@ -1,10 +1,12 @@
 // Microphone capture and the dictation WebSocket (audio goes to the local backend only).
 import { dictationUrl } from "../api.js";
+import { MIC_HINT, getMic, micConstraints } from "./micPrefs.js";
 
 const MIC_ERRORS = {
   NotAllowedError: "Trình duyệt chưa cho phép dùng micro.",
   SecurityError: "Trình duyệt chặn micro (cần mở qua localhost).",
   NotFoundError: "Không tìm thấy micro.",
+  AbortError: "Không mở được micro.",
   NotReadableError: "Micro đang bị ứng dụng khác sử dụng.",
   OverconstrainedError: "Micro không hỗ trợ cấu hình yêu cầu.",
 };
@@ -19,43 +21,64 @@ export class Dictation {
   async start() {
     if (this.state !== "off") return;
     this.setState("starting");
+    // the choice is read when the stream opens; a chosen device that is gone is an error, the
+    // browser is not allowed to fall back to another microphone
+    const deviceId = getMic();
+    let stream;
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({
-        audio: { channelCount: 1, echoCancellation: false, noiseSuppression: true, autoGainControl: true },
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: micConstraints(deviceId, { channelCount: 1, echoCancellation: false, noiseSuppression: true, autoGainControl: true }),
       });
     } catch (err) {
+      if (this.state === "off") return; // left the case while the browser was asking
       this.setState("off");
-      this.h.onError?.(MIC_ERRORS[err.name] || `Lỗi micro: ${err.message}`);
+      const missing = deviceId && (err.name === "OverconstrainedError" || err.name === "NotFoundError");
+      const msg = missing ? "Không thấy micro đã chọn." : MIC_ERRORS[err.name] || `Lỗi micro: ${err.message}`;
+      const permission = err.name === "NotAllowedError" || err.name === "SecurityError";
+      this.h.onError?.(permission ? msg : `${msg} ${MIC_HINT}`);
       return;
     }
-    this.stream.getAudioTracks()[0]?.addEventListener("ended", () => {
-      this.h.onError?.("Micro bị ngắt kết nối.");
+    if (this.state === "off") { stream.getTracks().forEach((t) => t.stop()); return; }
+    this.stream = stream;
+    this.deviceId = deviceId;
+    stream.getAudioTracks()[0]?.addEventListener("ended", () => {
+      if (this.stream !== stream) return;
+      this.h.onError?.(`Micro bị ngắt kết nối. Phần đã đọc vẫn được giữ. ${MIC_HINT}`);
       this.stop();
     });
     this.ctx = new AudioContext();
-    await this.ctx.audioWorklet.addModule("/pcm-worklet.js");
+    try {
+      await this.ctx.audioWorklet.addModule("/pcm-worklet.js");
+    } catch (err) {
+      if (this.state !== "off") { this.h.onError?.(`Lỗi micro: ${err.message}`); this.stop(); }
+      return;
+    }
+    if (this.state === "off") return; // stop() already released the stream and the context
     const src = this.ctx.createMediaStreamSource(this.stream);
     this.node = new AudioWorkletNode(this.ctx, "pcm-downsampler");
     src.connect(this.node);
-    this.ws = new WebSocket(dictationUrl(this.reportId));
-    this.ws.binaryType = "arraybuffer";
-    this.ws.onmessage = (e) => this.onMessage(JSON.parse(e.data));
-    this.ws.onclose = () => {
+    const ws = new WebSocket(dictationUrl(this.reportId));
+    this.ws = ws;
+    ws.binaryType = "arraybuffer";
+    // a closed session keeps delivering its last segments, but never drives a newer session
+    ws.onmessage = (e) => this.onMessage(JSON.parse(e.data), this.ws === ws);
+    ws.onclose = () => {
       this.stopped?.();
-      if (this.state !== "off") this.stop();
+      if (this.ws === ws && this.state !== "off") this.stop();
     };
-    this.ws.onerror = () => this.h.onError?.("Mất kết nối tới máy chủ nhận diện.");
+    ws.onerror = () => { if (this.ws === ws) this.h.onError?.("Mất kết nối tới máy chủ nhận diện."); };
     this.node.port.onmessage = (e) => {
       this.h.onLevel?.(e.data.level);
       if (this.state === "listening" && this.ws?.readyState === WebSocket.OPEN) this.ws.send(e.data.pcm);
     };
   }
 
-  onMessage(msg) {
+  onMessage(msg, current = true) {
     if (msg.type === "state") {
-      if (msg.state === "listening") this.setState("listening");
+      if (msg.state === "stopped") this.stopped?.();
+      else if (!current) return;
+      else if (msg.state === "listening") this.setState("listening");
       else if (msg.state === "paused") this.setState("paused");
-      else if (msg.state === "stopped") this.stopped?.();
     } else if (msg.type === "partial") this.h.onPartial?.(msg.text);
     else if (msg.type === "final") this.h.onFinal?.(msg.segment);
     else if (msg.type === "report") this.h.onReport?.(msg.report);
@@ -74,15 +97,26 @@ export class Dictation {
     this.setState("listening");
   }
 
+  /** Device choice this open stream was made with ("" = system default). */
+  usesMic(id) {
+    return this.state !== "off" && this.deviceId === id;
+  }
+
   /** Stop capturing; resolves once the server has decoded the last utterance (max 5 s). */
   async stop() {
     if (this.state === "off") return;
     this.setState("off");
     this.stream?.getTracks().forEach((t) => t.stop());
-    await this.ctx?.close().catch(() => {});
+    this.stream = null;
+    if (this.node) this.node.port.onmessage = null;
+    this.node = null;
+    const ctx = this.ctx;
+    this.ctx = null;
+    await ctx?.close().catch(() => {});
     this.h.onLevel?.(0);
     const ws = this.ws;
-    if (ws?.readyState !== WebSocket.OPEN) return;
+    this.ws = null;
+    if (ws?.readyState !== WebSocket.OPEN) { ws?.close(); return; }
     await new Promise((resolve) => {
       const timer = setTimeout(resolve, 5000);
       this.stopped = () => { clearTimeout(timer); resolve(); };

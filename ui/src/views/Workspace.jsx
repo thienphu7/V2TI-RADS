@@ -4,6 +4,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
 import { Dictation } from "../audio/dictation.js";
+import { getMic } from "../audio/micPrefs.js";
+import { AudioSettingsButton, useAudioSettings } from "../components/AudioSettings.jsx";
 import { Icon, ThemeToggle } from "../components/common.jsx";
 import PatientHistory from "../components/PatientHistory.jsx";
 import PidChip from "../components/PidChip.jsx";
@@ -193,7 +195,11 @@ export default function Workspace({ id }) {
     setMicError("");
     if (d.state === "off") await d.start();
     else if (d.state === "listening") d.pause();
-    else if (d.state === "paused") d.resume();
+    else if (d.state === "paused") {
+      // a microphone chosen during the pause: close this session the usual way, open one on the new device
+      if (d.usesMic(getMic())) d.resume();
+      else { await d.stop(); await d.start(); }
+    }
   }, []);
 
   useEffect(() => {
@@ -221,6 +227,8 @@ export default function Workspace({ id }) {
       });
     }
   }, [flash]);
+
+  const audioSettings = useAudioSettings(dictState !== "off");
 
   if (!report || !ref) return <div className="page muted">Đang mở hồ sơ…</div>;
   if (report.error) return <div className="page">Không mở được hồ sơ: {report.error}. <a href="#/cases">Về danh sách</a></div>;
@@ -341,6 +349,7 @@ export default function Workspace({ id }) {
 
   return (
     <div className="ws wsx" ref={root}>
+      {audioSettings.dialog}
       <header className="wx-bar">
         <div className="wx-id">
           <button className="wx-back" onClick={() => navigate("#/cases")} aria-label="Về danh sách hồ sơ" title="Danh sách hồ sơ">
@@ -354,6 +363,7 @@ export default function Workspace({ id }) {
           error={micError} switching={resumeAfterLoad.current} loadingFor={loadingFor} onToggle={toggleMic} onMode={switchMode}
           caption={caption} live={Boolean(partial)} />
         <div className="wx-actions">
+          <AudioSettingsButton onOpen={audioSettings.open} />
           <ThemeToggle />
           <button className="btn ghost" onClick={() => setDialog({ kind: "history" })} title="Các lần siêu âm trước của bệnh nhân">
             <Icon name="history" />Lịch sử</button>
