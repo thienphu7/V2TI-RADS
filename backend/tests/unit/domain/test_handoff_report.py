@@ -110,6 +110,15 @@ def test_gland_choices_from_the_reviewed_form(rules) -> None:
     assert "Hình ảnh nhu mô tuyến giáp giảm âm không đồng nhất." in section_text(doc, "conclusion")
 
 
+def test_undictated_isthmus_has_no_default_sentence(rules) -> None:
+    """Department convention: no "Bề dày eo tuyến bình thường" when the isthmus was not read."""
+    *_, doc = build(["nhu mô đồng nhất"], rules)
+    desc = section_text(doc, "description")
+    assert "Bề dày eo" not in desc
+    assert "o Nhu mô đồng nhất." in desc
+    assert "isthmus" not in doc.defaults_in_use
+
+
 def test_indeterminate_lymph_node_suggests_node_fna(rules) -> None:
     fields, _, _, doc = build(
         ["hạch cổ phải nhóm III cần phân biệt hạch viêm hay hạch bệnh lý kích thước 12 nhân 6"],

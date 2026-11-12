@@ -24,7 +24,8 @@ dictation that differ from the ACR TI-RADS 2017 lexicon or from how the app read
    UI and the report; only `gland.isthmus_thickness_mm` remains ("Bề dày eo tuyến ~ N mm").
    "Eo tuyến bình thường" with no number still places the next nodule at the isthmus but
    records no value. SLM answers stored under schema 1.1 are upgraded on read by dropping the
-   grade. The template's default phrase for an undictated isthmus is unchanged.
+   grade. An undictated isthmus gets no default sentence: the default phrase "Bề dày eo tuyến
+   bình thường" is removed, and the isthmus line reads only its parenchyma and nodules.
 2. Both phrasings give the margin `extrathyroidal_extension` (3 points, as in ACR), labelled
    "Xâm lấn ngoài tuyến giáp (phá vỡ vỏ bao)". Since the capsule is broken, such a nodule also
    counts as against the capsule (`subcapsular`) for the department FNA rule F02 (ADR 0005).
