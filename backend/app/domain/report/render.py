@@ -65,7 +65,6 @@ _SHAPE_TEXT = _ONTOLOGY.report_phrases("nodule.shape")
 _FOCI_TEXT = _ONTOLOGY.report_phrases("nodule.echogenic_foci")
 _PARENCHYMA_TEXT = _ONTOLOGY.report_phrases("gland.echotexture")
 _VASCULARITY_TEXT = _ONTOLOGY.report_phrases("gland.vascularity")
-_ISTHMUS_TEXT = _ONTOLOGY.report_phrases("gland.isthmus_thickness")
 _DEFINITION_TEXT = _ONTOLOGY.report_phrases("nodule.definition")
 _NON_MASS_TEXT = _ONTOLOGY.report_phrases("nodule.kind")
 _EXEMPT = _ONTOLOGY.scoring.exempt_compositions.values
@@ -298,16 +297,11 @@ class _Builder:
         return lines
 
     def isthmus(self, title: str) -> list[ReportLine]:
-        grade = self.value("gland.isthmus_thickness")
+        # department convention: only the measurement, no normal / thick / thin grade
         thick = self.value("gland.isthmus_thickness_mm")
         first: list[ReportSpan] = []
-        if isinstance(grade, str):
-            first.append(
-                self.span("gland.isthmus_thickness", f"Bề dày eo tuyến {_ISTHMUS_TEXT[grade]}")
-            )
         if isinstance(thick, int | float):
-            mm = f"~ {format_number(float(thick))} mm"
-            text = f" ({mm})" if first else f"Bề dày eo tuyến {mm}"
+            text = f"Bề dày eo tuyến ~ {format_number(float(thick))} mm"
             first.append(self.span("gland.isthmus_thickness_mm", text))
         if not first:
             first = [self.default("isthmus", "isthmus")]

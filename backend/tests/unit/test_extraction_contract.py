@@ -17,7 +17,6 @@ LYMPH = ("properties", "lymph_nodes", "properties", "right", "properties")
 
 # schema enum (path) -> app choice list it must equal; the SLM benchmark uses the same schema
 ENUMS = [
-    ((*GLAND, "isthmus_thickness"), "gland.isthmus_thickness", ()),
     ((*GLAND, "echotexture"), "gland.echotexture", ()),
     ((*GLAND, "vascularity"), "gland.vascularity", ()),
     ((*NODULE, "location", "properties", "lobe"), "nodule.lobe", ()),

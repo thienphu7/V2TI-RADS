@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "voice2tirads/tirads_extraction/1.1",
+  "$id": "voice2tirads/tirads_extraction/1.2",
   "$comment": "GENERATED from data/ontology/tirads.yaml by `make ontology`; do not edit.",
   "title": "Voice2TI-RADS – Kết quả trích xuất (output của LLM)",
   "description": "Đầu ra của LLM khi đọc transcript lời bác sĩ. QUY ƯỚC: (1) Mọi key đều bắt buộc có mặt; giá trị null = bác sĩ KHÔNG nhắc tới, giá trị tường minh (vd 'none', 'smooth') = bác sĩ CÓ nói. (2) LLM chỉ trích xuất, KHÔNG tính điểm, KHÔNG suy diễn đặc điểm bác sĩ không nói. Điểm TR do rule engine tính. (3) Kích thước luôn quy về mm. (4) 'evidence' là đoạn nguyên văn trong transcript làm căn cứ. Mọi enum sinh từ ontology 1.0. Schema cố ý không dùng $ref để truyền thẳng vào tham số 'format' của Ollama.",
@@ -17,7 +17,7 @@
   ],
   "properties": {
     "schema_version": {
-      "const": "1.1"
+      "const": "1.2"
     },
     "gland": {
       "description": "Đánh giá chung tuyến giáp.",
@@ -26,7 +26,6 @@
       "required": [
         "right_lobe",
         "left_lobe",
-        "isthmus_thickness",
         "isthmus_thickness_mm",
         "echotexture",
         "vascularity"
@@ -95,19 +94,6 @@
               "minimum": 0
             }
           }
-        },
-        "isthmus_thickness": {
-          "description": "Bề dày eo. normal = bình thường; thickened = dày; thin = mỏng.",
-          "type": [
-            "string",
-            "null"
-          ],
-          "enum": [
-            "normal",
-            "thickened",
-            "thin",
-            null
-          ]
         },
         "isthmus_thickness_mm": {
           "type": [
@@ -373,7 +359,7 @@
             }
           },
           "margin": {
-            "description": "Bờ. smooth = đều; ill_defined = không rõ; lobulated = đa cung; irregular = không đều, tua gai; extrathyroidal_extension = xâm lấn ngoài tuyến giáp; indeterminate = không đánh giá được.",
+            "description": "Bờ. smooth = đều; ill_defined = không rõ; lobulated = đa cung; irregular = không đều, tua gai; extrathyroidal_extension = xâm lấn ngoài tuyến giáp, phá vỡ vỏ bao; indeterminate = không đánh giá được.",
             "type": "object",
             "additionalProperties": false,
             "required": [
@@ -613,7 +599,7 @@
             }
           },
           "margin": {
-            "description": "Bờ. smooth = đều; ill_defined = không rõ; lobulated = đa cung; irregular = không đều, tua gai; extrathyroidal_extension = xâm lấn ngoài tuyến giáp; indeterminate = không đánh giá được.",
+            "description": "Bờ. smooth = đều; ill_defined = không rõ; lobulated = đa cung; irregular = không đều, tua gai; extrathyroidal_extension = xâm lấn ngoài tuyến giáp, phá vỡ vỏ bao; indeterminate = không đánh giá được.",
             "type": "object",
             "additionalProperties": false,
             "required": [

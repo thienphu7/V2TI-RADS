@@ -133,6 +133,9 @@ completeness checks`
   [docs/ontology.md](docs/ontology.md)). A TI-RADS level the physician states is compared, never used.
 - Department FNA rules stricter than ACR (TR5 always, TR4 at the isthmus or against the capsule;
   ADR 0005) are on by default; `V2T_DEPARTMENT_RULES=off` gives pure ACR TI-RADS 2017.
+- Department dictation conventions (ADR 0007): the isthmus is given in mm only; "phá vỡ vỏ
+  bao" is extra-thyroidal extension (and counts as against the capsule for FNA); "không kèm
+  đuôi sao chổi lớn" on its own means no microcalcification.
 - Normal phrases the physician did not dictate ("Hiện không thấy hạch bệnh lý") are shown as
   unconfirmed defaults until confirmed: not mentioned is not normal.
 - Templates (`data/templates/`) define the description blocks and default phrases; physicians

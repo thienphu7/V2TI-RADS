@@ -2,8 +2,9 @@
 
 from datetime import date, datetime
 from enum import StrEnum
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.schemas.assessment import Issue, NoduleAssessment, ReportDocument
 from app.schemas.extraction import TiradsExtraction
@@ -88,6 +89,24 @@ class SlmRecord(BaseModel):
     error_message: str | None = None
     finished_at: datetime
     duration_s: float
+
+    @model_validator(mode="before")
+    @classmethod
+    def _upgrade_stored_extraction(cls, data: Any) -> Any:
+        """Read answers stored under extraction schema 1.1.
+
+        Schema 1.2 dropped ``gland.isthmus_thickness`` (department convention: the isthmus is
+        given in mm only), so an older answer upgrades by dropping that one key.
+        """
+        if not isinstance(data, dict) or not isinstance(data.get("extraction"), dict):
+            return data
+        extraction = data["extraction"]
+        if extraction.get("schema_version") != "1.1":
+            return data
+        gland = {
+            k: v for k, v in (extraction.get("gland") or {}).items() if k != "isthmus_thickness"
+        }
+        return {**data, "extraction": {**extraction, "schema_version": "1.2", "gland": gland}}
 
 
 class TemplateSwitch(BaseModel):

@@ -185,17 +185,61 @@ def test_asr_slips_in_lobe_margin_foci_and_lymph() -> None:
 
 
 @pytest.mark.parametrize(
-    ("line", "value"),
+    ("line", "mm"),
     [
-        ("bề dày eo bình thường", "normal"),
-        ("bề dày eo dày", "thickened"),
-        ("bề dày eo mỏng", "thin"),
-        ("eo tuyến bình thường", "normal"),
-        ("bề dày eo tuyến giáp bình thường", "normal"),
+        ("bề dày eo bình thường", None),
+        ("bề dày eo dày", None),
+        ("eo tuyến mỏng", None),
+        ("bề dày eo 3 mm", 3.0),
+        ("eo giáp dày 5 mm", 5.0),
+        ("bề dày eo tuyến giáp bình thường 4 mm", 4.0),
     ],
 )
-def test_isthmus_thickness_with_or_without_tuyen(line: str, value: str) -> None:
-    assert run("thùy trái 13 nhân 11 nhân 50", line)["gland.isthmus_thickness"] == value
+def test_isthmus_keeps_only_the_measurement(line: str, mm: float | None) -> None:
+    """Department convention: no normal / thick / thin grade for the isthmus, only its mm."""
+    out = run("thùy trái 13 nhân 11 nhân 50", line)
+    assert not any(k.startswith("gland.isthmus") and k != "gland.isthmus_thickness_mm" for k in out)
+    assert out.get("gland.isthmus_thickness_mm") == mm
+
+
+def test_isthmus_without_a_number_still_places_the_next_nodule_at_the_isthmus() -> None:
+    out = run("eo tuyến bình thường có nhân đặc giảm âm")
+    assert out["nodules.1.lobe"] == "isthmus"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "thùy phải có nhân đặc giảm âm, xâm lấn ngoài tuyến giáp",
+        "thùy phải có nhân đặc giảm âm, có xâm lấn phá vỡ vỏ bao",
+        "thùy phải có nhân đặc giảm âm, phá vỡ vỏ bao",
+    ],
+)
+def test_extrathyroidal_extension_and_capsule_breach_are_one_value(line: str) -> None:
+    assert run(line)["nodules.1.margin"] == "extrathyroidal_extension"
+
+
+@pytest.mark.parametrize(
+    ("line", "foci"),
+    [
+        # department convention: said on its own = no microcalcification
+        ("thùy phải có nhân đặc giảm âm, không kèm đuôi sao chổi lớn", ["none"]),
+        ("thùy phải có nhân đặc giảm âm, không có đuôi sao chổi", ["none"]),
+        # after a described focus it only qualifies that focus
+        (
+            "thùy phải có nhân đặc giảm âm, có nốt tăng âm lấm tấm không kèm đuôi sao chổi",
+            ["punctate_echogenic_foci"],
+        ),
+        # a focus described later replaces the "none" it implied, so no contradiction
+        (
+            "thùy phải có nhân đặc giảm âm, không kèm đuôi sao chổi lớn, có vôi hóa thô",
+            ["macrocalcifications"],
+        ),
+        ("thùy phải có nhân đặc giảm âm, có đuôi sao chổi lớn", ["large_comet_tail"]),
+    ],
+)
+def test_no_large_comet_tail_means_no_microcalcification(line: str, foci: list[str]) -> None:
+    assert run(line)["nodules.1.echogenic_foci"] == foci
 
 
 @pytest.mark.parametrize(
@@ -232,3 +276,24 @@ def test_postop_bed_keeps_its_negated_finding() -> None:
 def test_a_nodule_after_a_negation_is_still_read() -> None:
     v = run("không thấy hạch bệnh lý", "thùy trái có nhân đặc giảm âm")
     assert v["nodules.1.lobe"] == "left"
+
+
+def test_slm_answer_stored_under_schema_1_1_still_loads() -> None:
+    from app.schemas.reports import SlmRecord
+
+    record = SlmRecord.model_validate(
+        {
+            "transcript_hash": "h",
+            "model": "m",
+            "request_version": "old",
+            "finished_at": "2026-11-10T00:00:00+00:00",
+            "duration_s": 1.0,
+            "extraction": {
+                "schema_version": "1.1",
+                "gland": {"isthmus_thickness": "normal", "isthmus_thickness_mm": 3.0},
+            },
+        }
+    )
+    assert record.extraction is not None
+    assert record.extraction.schema_version == "1.2"
+    assert record.extraction.gland.isthmus_thickness_mm == 3.0

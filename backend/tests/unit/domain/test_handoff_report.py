@@ -102,10 +102,10 @@ def test_gland_choices_from_the_reviewed_form(rules) -> None:
     )
     assert fields["gland.echotexture"].value == "hypo_heterogeneous"
     assert fields["gland.vascularity"].value == "markedly_increased"
-    assert fields["gland.isthmus_thickness"].value == "thickened"
+    assert "gland.isthmus_thickness" not in fields  # department: measurement only
     assert fields["gland.isthmus_thickness_mm"].value == 6
     desc = section_text(doc, "description")
-    assert "Bề dày eo tuyến dày (~ 6 mm)" in desc
+    assert "Bề dày eo tuyến ~ 6 mm" in desc
     assert "tăng tưới máu mô tuyến mạnh" in desc
     assert "Hình ảnh nhu mô tuyến giáp giảm âm không đồng nhất." in section_text(doc, "conclusion")
 

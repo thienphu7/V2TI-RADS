@@ -53,7 +53,6 @@ class Gland(_Strict):
 
     right_lobe: LobeSize = LobeSize()
     left_lobe: LobeSize = LobeSize()
-    isthmus_thickness: Literal["normal", "thickened", "thin"] | None = None
     isthmus_thickness_mm: float | None = None
     echotexture: Literal["homogeneous", "hypo_heterogeneous", "heterogeneous"] | None = None
     vascularity: Literal["normal", "increased", "markedly_increased"] | None = None
@@ -175,9 +174,9 @@ class LymphNodes(_Strict):
 
 
 class TiradsExtraction(_Strict):
-    """Extraction contract, schema version 1.1."""
+    """Extraction contract, schema version 1.2."""
 
-    schema_version: Literal["1.1"] = "1.1"
+    schema_version: Literal["1.2"] = "1.2"
     gland: Gland = Gland()
     nodules: list[Nodule] = []
     non_mass_lesions: list[NonMassLesion] = []

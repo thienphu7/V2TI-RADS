@@ -17,7 +17,7 @@
 # value's own patterns (a test checks this), so the prompt and the normalizer cannot disagree.
 
 ontology_version: "1.0"
-extraction_schema_version: "1.1"
+extraction_schema_version: "1.2"
 
 standard:
   rules_version: ACR-TIRADS-2017/1.2
@@ -40,38 +40,17 @@ fields:
     label: Kích thước thùy trái
     kind: dims
 
-  gland.isthmus_thickness:
-    label: Bề dày eo
-    kind: choice
-    description: Bề dày eo
-    prompt:
-      title: Eo
-      target: gland.isthmus_thickness
-      notes:
-        - 'Số đo eo (mm) -> gland.isthmus_thickness_mm.'
-    values:
-      normal:
-        label: Bình thường
-        gloss: bình thường
-        report: bình thường
-        say: [eo tuyến bình thường]
-        patterns: ['(?:bề dày eo(?: tuyến(?: giáp)?| giáp)?|eo tuyến(?: giáp)?|eo giáp)(?: bề dày)? bình thường']
-      thickened:
-        label: Dày
-        gloss: dày
-        report: dày
-        say: [eo tuyến dày]
-        patterns: ['(?:bề dày eo(?: tuyến(?: giáp)?| giáp)?|eo tuyến(?: giáp)?|eo giáp)(?: bề dày)? dày']
-      thin:
-        label: Mỏng
-        gloss: mỏng
-        report: mỏng
-        say: [eo tuyến mỏng]
-        patterns: ['(?:bề dày eo(?: tuyến(?: giáp)?| giáp)?|eo tuyến(?: giáp)?|eo giáp)(?: bề dày)? mỏng']
-
   gland.isthmus_thickness_mm:
-    label: Bề dày eo (số đo)
+    label: Bề dày eo
     kind: number
+    description: >-
+      Bề dày eo tuyến (mm). Quy ước khoa (khảo sát bác sĩ 11/2026): chỉ ghi số đo, không dùng
+      mức "bình thường / dày / mỏng".
+    prompt:
+      title: Bề dày eo (mm)
+      target: gland.isthmus_thickness_mm
+      notes:
+        - 'Chỉ lấy số đo; "eo tuyến bình thường / dày / mỏng" không có số thì để null.'
 
   gland.echotexture:
     label: Nhu mô
@@ -429,13 +408,17 @@ fields:
         patterns: ['bờ (?:không đều|tua gai|gai|nham nhở)']
         asr: ['bò (?:không đều|tua gai)']
       extrathyroidal_extension:
-        label: Xâm lấn ngoài tuyến giáp
+        label: Xâm lấn ngoài tuyến giáp (phá vỡ vỏ bao)
         acr: Extra-thyroidal extension
         points: 3
-        gloss: xâm lấn ngoài tuyến giáp
-        report: xâm lấn ngoài tuyến giáp
-        say: [xâm lấn ra ngoài tuyến giáp]
-        patterns: ['(?:xâm lấn|phá vỡ)(?: ra)?(?: ngoài)? (?:vỏ bao|bao giáp|tuyến giáp)']
+        gloss: xâm lấn ngoài tuyến giáp, phá vỡ vỏ bao
+        report: xâm lấn ngoài tuyến giáp (phá vỡ vỏ bao)
+        # Quy ước khoa (khảo sát bác sĩ 11/2026): "xâm lấn ngoài tuyến giáp" và "xâm lấn phá vỡ
+        # vỏ bao" là một; nốt này cũng tính là sát bao cho quy định FNA F02.
+        say: [xâm lấn ra ngoài tuyến giáp, xâm lấn phá vỡ vỏ bao]
+        patterns:
+          - '(?:xâm lấn|phá vỡ)(?: ra)?(?: ngoài)? (?:vỏ bao|bao giáp|tuyến giáp)'
+          - 'xâm lấn phá vỡ (?:vỏ bao|bao giáp|bao tuyến)'
       indeterminate:
         label: Không đánh giá được
         acr: Cannot be determined
@@ -480,7 +463,10 @@ fields:
       title: Nốt tăng âm (mảng)
       target: nodules[].echogenic_foci.value
       notes:
-        - '"không kèm đuôi sao chổi" không thêm giá trị nào.'
+        - >-
+          Quy ước khoa: "không (kèm) đuôi sao chổi (lớn)" nói riêng nghĩa là không vi vôi hóa ->
+          ["none"]; nếu cùng nốt đã mô tả nốt tăng âm (vd "nốt tăng âm lấm tấm không kèm đuôi
+          sao chổi") thì giữ giá trị đó, không thêm "none".
     values:
       none:
         label: Không có

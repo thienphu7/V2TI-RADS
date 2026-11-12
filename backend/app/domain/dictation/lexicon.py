@@ -24,7 +24,6 @@ class EventKind(StrEnum):
     DETAIL = "detail"
     NODULE = "nodule"
     NON_MASS = "non_mass"
-    ISTHMUS_THICKNESS = "isthmus_thickness"
     COMPOSITION = "composition"
     PREDOMINANT = "predominant"
     ECHOGENICITY = "echogenicity"
@@ -34,6 +33,7 @@ class EventKind(StrEnum):
     BOUNDARY = "boundary"
     FOCI = "foci"
     FOCI_UNSPECIFIED = "foci_unspecified"
+    NO_COMET_TAIL = "no_comet_tail"
     IGNORE = "ignore"
     TIRADS = "tirads"
     NUMBERS = "numbers"
@@ -83,8 +83,6 @@ RULES: list[Rule] = [
     _r(K.SEGMENT, None, r"(?:cực|phần) (trên|dưới)"),
     *_vocab(K.SEGMENT, "nodule.segment"),
     _r(K.DETAIL, None, r"(sát (?:eo|bao giáp|bao tuyến|vỏ bao)(?: phía (?:trước|sau))?)"),
-    # isthmus thickness; it also moves the location to the isthmus
-    *_vocab(K.ISTHMUS_THICKNESS, "gland.isthmus_thickness"),
     # non-mass lesion: described like a nodule but never given a TI-RADS level
     *_vocab(K.NON_MASS, "nodule.kind"),
     # "không thấy nhân", "không có khối bất thường": a negated nodule opens none; matched from
@@ -123,7 +121,8 @@ RULES: list[Rule] = [
     *_vocab(K.MARGIN, "nodule.margin"),
     *_vocab(K.BOUNDARY, "nodule.definition"),
     # echogenic foci (additive)
-    _r(K.IGNORE, None, r"không (?:kèm |có )?(?:xảo ảnh )?đuôi sao chổi(?: lớn)?"),
+    # department convention: said on its own, "no large comet tail" means no microcalcification
+    _r(K.NO_COMET_TAIL, None, r"không (?:kèm |có )?(?:xảo ảnh )?đuôi sao chổi(?: lớn)?"),
     *_vocab(K.FOCI, "nodule.echogenic_foci"),
     _r(K.FOCI_UNSPECIFIED, None, r"(?:có )?vôi hóa(?! (?:thô|lớn|cục|viền|vỏ|ngoại vi|vành|vòng))"),
     # TI-RADS stated by the physician; "3 à 4" keeps the correction

@@ -169,7 +169,6 @@ def extraction_schema(onto: Ontology) -> JsonDict:
         {
             "right_lobe": _dims(False),
             "left_lobe": _dims(False),
-            "isthmus_thickness": _choice(onto, "gland.isthmus_thickness"),
             "isthmus_thickness_mm": dict(_NULLABLE_NUMBER),
             "echotexture": _choice(onto, "gland.echotexture"),
             "vascularity": _choice(onto, "gland.vascularity"),
