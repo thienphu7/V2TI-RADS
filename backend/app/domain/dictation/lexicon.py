@@ -33,7 +33,6 @@ class EventKind(StrEnum):
     BOUNDARY = "boundary"
     FOCI = "foci"
     FOCI_UNSPECIFIED = "foci_unspecified"
-    NO_COMET_TAIL = "no_comet_tail"
     IGNORE = "ignore"
     TIRADS = "tirads"
     NUMBERS = "numbers"
@@ -121,8 +120,9 @@ RULES: list[Rule] = [
     *_vocab(K.MARGIN, "nodule.margin"),
     *_vocab(K.BOUNDARY, "nodule.definition"),
     # echogenic foci (additive)
-    # department convention: said on its own, "no large comet tail" means no microcalcification
-    _r(K.NO_COMET_TAIL, None, r"không (?:kèm |có )?(?:xảo ảnh )?đuôi sao chổi(?: lớn)?"),
+    # "nốt tăng âm (lấm tấm) không kèm đuôi sao chổi lớn": the phrase only qualifies the focus
+    # before it, which stays punctate (department convention, ADR 0007)
+    _r(K.IGNORE, None, r"không (?:kèm |có )?(?:xảo ảnh )?đuôi sao chổi(?: lớn)?"),
     *_vocab(K.FOCI, "nodule.echogenic_foci"),
     _r(K.FOCI_UNSPECIFIED, None, r"(?:có )?vôi hóa(?! (?:thô|lớn|cục|viền|vỏ|ngoại vi|vành|vòng))"),
     # TI-RADS stated by the physician; "3 à 4" keeps the correction

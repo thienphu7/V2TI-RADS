@@ -220,26 +220,30 @@ def test_extrathyroidal_extension_and_capsule_breach_are_one_value(line: str) ->
 
 
 @pytest.mark.parametrize(
-    ("line", "foci"),
+    ("focus", "foci"),
     [
-        # department convention: said on its own = no microcalcification
-        ("thùy phải có nhân đặc giảm âm, không kèm đuôi sao chổi lớn", ["none"]),
-        ("thùy phải có nhân đặc giảm âm, không có đuôi sao chổi", ["none"]),
-        # after a described focus it only qualifies that focus
-        (
-            "thùy phải có nhân đặc giảm âm, có nốt tăng âm lấm tấm không kèm đuôi sao chổi",
-            ["punctate_echogenic_foci"],
-        ),
-        # a focus described later replaces the "none" it implied, so no contradiction
-        (
-            "thùy phải có nhân đặc giảm âm, không kèm đuôi sao chổi lớn, có vôi hóa thô",
-            ["macrocalcifications"],
-        ),
-        ("thùy phải có nhân đặc giảm âm, có đuôi sao chổi lớn", ["large_comet_tail"]),
+        # department convention (ADR 0007): with or without "lấm tấm", 3 points
+        ("có nốt tăng âm lấm tấm không kèm đuôi sao chổi lớn", ["punctate_echogenic_foci"]),
+        ("có nốt tăng âm không kèm đuôi sao chổi lớn", ["punctate_echogenic_foci"]),
+        ("có nốt tăng âm không có đuôi sao chổi", ["punctate_echogenic_foci"]),
+        # a focus with a large comet tail is the artifact alone, 0 points
+        ("có nốt tăng âm kèm đuôi sao chổi lớn", ["large_comet_tail"]),
+        ("có nốt tăng âm lấm tấm kèm theo đuôi sao chổi lớn", ["large_comet_tail"]),
+        ("nốt tăng âm có đuôi sao chổi lớn", ["large_comet_tail"]),
+        ("có đuôi sao chổi lớn", ["large_comet_tail"]),
+        # two foci named separately are both kept
+        ("có vi vôi hóa và đuôi sao chổi lớn", ["punctate_echogenic_foci", "large_comet_tail"]),
     ],
 )
-def test_no_large_comet_tail_means_no_microcalcification(line: str, foci: list[str]) -> None:
-    assert run(line)["nodules.1.echogenic_foci"] == foci
+def test_comet_tail_qualifies_the_echogenic_focus(focus: str, foci: list[str]) -> None:
+    assert run(f"thùy phải có nhân đặc giảm âm, {focus}")["nodules.1.echogenic_foci"] == foci
+
+
+def test_no_large_comet_tail_alone_sets_no_focus() -> None:
+    """Physicians never say it on its own; if heard, it adds nothing and foci stay unanswered."""
+    assert "nodules.1.echogenic_foci" not in run(
+        "thùy phải có nhân đặc giảm âm, không kèm đuôi sao chổi lớn"
+    )
 
 
 @pytest.mark.parametrize(

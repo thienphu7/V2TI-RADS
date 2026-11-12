@@ -38,7 +38,6 @@ _SIDES = {"phải": "right", "trái": "left"}
 # A later segment containing these is new findings, not more conclusion text.
 _BODY_KINDS = {
     EventKind.FOCI,
-    EventKind.NO_COMET_TAIL,
     EventKind.SHAPE,
     EventKind.MARGIN,
     EventKind.BOUNDARY,
@@ -178,8 +177,6 @@ class _Machine:
         self._span_event: _Event | None = None
         self.lobe_suggestion: Suggestion | None = None
         self.fresh_location = False  # a lobe / segment was named since the last nodule
-        # nodules whose ["none"] came from "không kèm đuôi sao chổi" (see on_no_comet_tail)
-        self.comet_none: set[int] = set()
 
     # -- helpers ---------------------------------------------------------------
     def evidence(self, ev: _Event, label: str) -> Evidence:
@@ -409,29 +406,10 @@ class _Machine:
             if previous is not None and isinstance(previous.value, list)
             else []
         )
-        if id(nodule) in self.comet_none:
-            # "none" read from "không kèm đuôi sao chổi" gives way to a focus actually described
-            self.comet_none.discard(id(nodule))
-            items = [v for v in items if v != "none"]
         if value not in items:
             items.append(value)
         label = ", ".join(_option_label("nodule.echogenic_foci", v) for v in items)
         nodule.values["echogenic_foci"] = self.suggest(ev, items, label)
-
-    def on_no_comet_tail(self, ev: _Event) -> None:
-        """Department convention: "không kèm đuôi sao chổi" on its own = no microcalcification.
-
-        After a described focus ("nốt tăng âm lấm tấm không kèm đuôi sao chổi") it only
-        qualifies that focus and adds nothing.
-        """
-        nodule = self.target(ev)
-        if nodule is None or "echogenic_foci" in nodule.values:
-            return
-        nodule.values.pop("foci_unspecified", None)
-        nodule.values["echogenic_foci"] = self.suggest(
-            ev, ["none"], _option_label("nodule.echogenic_foci", "none")
-        )
-        self.comet_none.add(id(nodule))
 
     def on_foci_unspecified(self, ev: _Event) -> None:
         nodule = self.target(ev)

@@ -464,9 +464,9 @@ fields:
       target: nodules[].echogenic_foci.value
       notes:
         - >-
-          Quy ước khoa: "không (kèm) đuôi sao chổi (lớn)" nói riêng nghĩa là không vi vôi hóa ->
-          ["none"]; nếu cùng nốt đã mô tả nốt tăng âm (vd "nốt tăng âm lấm tấm không kèm đuôi
-          sao chổi") thì giữ giá trị đó, không thêm "none".
+          Quy ước khoa: "nốt tăng âm (lấm tấm) không kèm đuôi sao chổi lớn" ->
+          ["punctate_echogenic_foci"] (có hay không có "lấm tấm" đều vậy); "nốt tăng âm (lấm
+          tấm) kèm / có đuôi sao chổi lớn" -> chỉ ["large_comet_tail"], không thêm punctate.
     values:
       none:
         label: Không có
@@ -486,7 +486,13 @@ fields:
         gloss: đuôi sao chổi lớn
         report: có xảo ảnh đuôi sao chổi lớn
         say: [đuôi sao chổi lớn]
-        patterns: ['(?:xảo ảnh )?đuôi sao chổi(?: lớn)?']
+        patterns:
+          - '(?:xảo ảnh )?đuôi sao chổi(?: lớn)?'
+          # department convention (ADR 0007): a focus with a large comet tail is the artifact
+          # alone (0 points), not punctate foci as well
+          - >-
+            (?:các )?(?:nốt|chấm) tăng âm(?: (?:lấm tấm|nhỏ|dạng chấm|vi thể))? (?:có |kèm
+            (?:theo )?|có kèm (?:theo )?)?(?:xảo ảnh )?đuôi sao chổi(?: lớn)?
       macrocalcifications:
         label: Vôi hóa thô
         acr: Macrocalcifications

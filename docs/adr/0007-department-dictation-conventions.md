@@ -16,7 +16,10 @@ dictation that differ from the ACR TI-RADS 2017 lexicon or from how the app read
 2. "Xâm lấn ngoài tuyến giáp" (extra-thyroidal extension) and "có xâm lấn phá vỡ vỏ bao"
    (invasion breaking the capsule) mean the same thing.
 3. "Không kèm đuôi sao chổi lớn" (no large comet-tail artifact) means "không vi vôi hóa"
-   (no microcalcification).
+   (no microcalcification). Asked again, the physicians made this precise: the phrase is never
+   said on its own, only after a focus. "Nốt tăng âm (lấm tấm) không kèm đuôi sao chổi lớn" is
+   punctate foci (3 points) whether or not "lấm tấm" is said; "nốt tăng âm kèm đuôi sao chổi
+   lớn" is the large comet-tail artifact (0 points).
 
 ## Decision
 
@@ -30,11 +33,11 @@ dictation that differ from the ACR TI-RADS 2017 lexicon or from how the app read
    "Xâm lấn ngoài tuyến giáp (phá vỡ vỏ bao)". Since the capsule is broken, such a nodule also
    counts as against the capsule (`subcapsular`) for the department FNA rule F02 (ADR 0005).
    That part follows `V2T_DEPARTMENT_RULES`; with the rules off, nothing changes for ACR.
-3. "Không (kèm / có) đuôi sao chổi (lớn)" said on its own gives echogenic foci `none`. When
-   the same nodule already has a described focus, typically "nốt tăng âm lấm tấm không kèm đuôi
-   sao chổi" (ACR punctate echogenic foci, 3 points), the phrase only qualifies that focus and
-   adds nothing; a focus described after it replaces the `none` it implied. This keeps the
-   three points of punctate foci and avoids the blocking error "không vôi hóa" + a focus.
+3. "Không (kèm / có) đuôi sao chổi (lớn)" only qualifies the focus before it and sets nothing,
+   so "nốt tăng âm (lấm tấm) không kèm đuôi sao chổi lớn" is `punctate_echogenic_foci`. Heard
+   on its own, it still sets nothing and echogenic foci stay unanswered for the physician. "Nốt
+   tăng âm (lấm tấm) kèm / có đuôi sao chổi lớn" is `large_comet_tail` alone, not punctate foci
+   as well. Two foci named apart ("vi vôi hóa và đuôi sao chổi lớn") are both kept.
 
 Conventions 1 and 3 change how dictation is read, so they apply whatever the value of
 `V2T_DEPARTMENT_RULES`.
@@ -46,8 +49,7 @@ Conventions 1 and 3 change how dictation is read, so they apply whatever the val
   tấm", and no case has extra-thyroidal extension.
 - The SLM prompt and schema change (prompt hash and schema 1.2); the benchmark gold drops the
   always-null `isthmus_thickness` key. Earlier SLM benchmark numbers were measured on schema 1.1.
-- Convention 3 was confirmed for the phrase on its own. Whether "nốt tăng âm không kèm đuôi sao
-  chổi lớn" (a focus without saying "lấm tấm") should be punctate foci, as the app reads it now,
-  is still to be confirmed with the physicians.
+- Convention 3 reads "nốt tăng âm kèm đuôi sao chổi lớn" as 0 points where it gave 3 before
+  (punctate foci and the artifact together).
 - Review these conventions with physicians from any other department before it uses the
   product, as for ADR 0005.
