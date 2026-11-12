@@ -150,15 +150,16 @@ table.cases tbody tr:hover { background: var(--hover); }
 .cl-head h1 { margin: 0; font: 700 28px/1.2 var(--font-display); letter-spacing: -.02em; color: var(--ink); }
 .cl-head p { margin: 4px 0 0; }
 
-.cl-toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 22px; }
-.cl-search { flex: 1 1 320px; max-width: 460px; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 14px;
+.cl-toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 22px; }
+.cl-search { flex: 0 0 40%; min-width: 0; max-width: 460px; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 14px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px; color: var(--muted); transition: border-color .15s, box-shadow .15s; }
 .cl-search:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent); }
 .cl-search input { flex: 1; border: 0; background: none; padding: 11px 0; outline: none; min-width: 0; color: var(--ink); }
 .cl-search kbd { font: 12px/1 var(--font); border: 1px solid var(--line); border-radius: 5px; padding: 3px 7px; color: var(--faint); }
-.cl-tabs { display: inline-flex; gap: 4px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; flex-wrap: wrap; }
+.cl-tabs { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(4, minmax(max-content, 1fr)); gap: 4px;
+  padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; }
 .cl-tabs button { border: 0; background: none; border-radius: 9px; padding: 7px 12px; font-weight: 500; color: var(--muted);
-  display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; }
 .cl-tabs button:hover { background: var(--hover); color: var(--ink); }
 .cl-tabs button[aria-pressed="true"] { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
 .cl-count { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--hover); font-size: 12px; font-weight: 600;
@@ -247,10 +248,9 @@ table.cases tbody tr:hover { background: var(--hover); }
 }
 @media (max-width: 560px) {
   .cl-head h1 { font-size: 22px; }
-  .cl-search { max-width: none; }
+  .cl-toolbar { gap: 8px; }
   .cl-search kbd { display: none; }
-  .cl-tabs { width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .cl-tabs button { flex: none; padding: 7px 10px; }
+  .cl-tabs button { padding: 7px 10px; }
   .cl .topnav { gap: 6px; }
   .cl .brand { min-width: 0; }
   .cl .brand span { font-size: 15px; overflow: hidden; text-overflow: ellipsis; }
@@ -627,3 +627,16 @@ dialog::backdrop { background: rgba(15, 20, 30, .35); }
 .aud-meter { flex: 1; height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
 .aud-meter i { display: block; height: 100%; background: var(--accent, #0297DE); transition: width 60ms linear; }
 .aud-hint { font-size: 13px; color: var(--muted, inherit); opacity: .85; }
+
+/* New-case dialog: patient found by PID (components/NewCaseDialog.jsx) */
+.nc-patient { min-height: 22px; font-size: 13px; }
+.nc-warn { color: var(--err); display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.nc-reg { padding: 2px 8px; }
+.nc-card { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; margin: 0;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); }
+.nc-card dt { font-size: 12px; color: var(--muted); }
+.nc-card dd { margin: 0; }
+.nc-new { display: grid; gap: 10px; border: 1px dashed var(--line); border-radius: var(--radius); padding: 10px 12px; }
+.nc-new legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
+.nc-new-actions { display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 560px) { .nc-card { grid-template-columns: 1fr; } }

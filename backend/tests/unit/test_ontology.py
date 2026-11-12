@@ -20,7 +20,6 @@ ONTO = get_ontology()
 
 # How a `say` phrase is dictated in context, and where the normalizer must put its value.
 CONTEXTS: dict[str, tuple[str, str]] = {
-    "gland.isthmus_thickness": ("{say}", "gland.isthmus_thickness"),
     "gland.echotexture": ("{say}", "gland.echotexture"),
     "gland.vascularity": ("{say}", "gland.vascularity"),
     "nodule.kind": ("thùy phải có {say}", "nodules.1.kind"),

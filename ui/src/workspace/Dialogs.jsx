@@ -34,7 +34,7 @@ export function BlockedDialog({ errors, onClose }) {
 
 const PHRASE_LABELS = {
   mobility: "Câu di động", parenchyma: "Nhu mô mặc định", vascularity: "Tưới máu mặc định",
-  isthmus: "Eo tuyến mặc định", lymph: "Hạch cổ mặc định", conclusion_normal: "Kết luận bình thường",
+  lymph: "Hạch cổ mặc định", conclusion_normal: "Kết luận bình thường",
   conclusion_lymph: "Kết luận hạch bình thường", postop_bed: "Giường tuyến giáp mặc định",
 };
 

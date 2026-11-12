@@ -10,6 +10,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.adapters.patients.local import LocalPatientDirectory
 from app.adapters.slm.ollama import OllamaClient
 from app.adapters.storage import migrations
 from app.adapters.storage.sql import SqlStore
@@ -50,6 +51,15 @@ def build_slm(
     return SlmRunner(client, request, service.store_slm_result, settings.slm_debounce_s)
 
 
+def build_patient_directory(settings: Settings, store: SqlStore) -> LocalPatientDirectory:
+    """Patient directory for the configured source (ADR 0008)."""
+    if settings.patient_source != "local":
+        raise ValueError(
+            f"V2T_PATIENT_SOURCE={settings.patient_source!r} is not supported yet; use 'local'"
+        )
+    return LocalPatientDirectory(store, can_register=settings.patient_registration)
+
+
 def create_app(
     settings: Settings | None = None,
     store: SqlStore | None = None,
@@ -77,6 +87,7 @@ def create_app(
         slm = build_slm(settings, service, slm_client)
         service.use_slm(slm)
         app.state.store, app.state.rules, app.state.reports = db, rules, service
+        app.state.patients = build_patient_directory(settings, db)
         app.state.engines = manager
         # injected (fake) engines get the plain energy VAD: their test audio is tones
         app.state.vad = DictationVad(VadConfig()) if engines else build_dictation_vad(settings)

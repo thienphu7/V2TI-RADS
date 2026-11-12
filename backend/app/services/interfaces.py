@@ -4,8 +4,31 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Protocol
 
 from app.domain.dictation.extraction import ExtractionResult, SegmentInput
-from app.schemas.reports import Patient, ReportEvent, StoredReport
+from app.schemas.reports import Patient, PatientCreate, ReportEvent, StoredReport
 from app.schemas.templates import ReportTemplate
+
+
+class PatientDirectory(Protocol):
+    """Where patient records come from: this app's database now, the hospital system later.
+
+    The physician only types a PID; name, gender and date of birth come from here (ADR 0008).
+    """
+
+    source: str
+    can_list: bool
+    can_register: bool
+
+    def find_by_pid(self, pid: int) -> Patient | None:
+        """The patient with this PID, or None."""
+        ...
+
+    def list_patients(self) -> list[Patient]:
+        """Every patient, for PID suggestions; only when can_list."""
+        ...
+
+    def register(self, body: PatientCreate) -> Patient:
+        """Add a patient; only when can_register."""
+        ...
 
 
 class AsrEngine(Protocol):
@@ -80,6 +103,14 @@ class ReportStore(Protocol):
 
     def get_patient(self, patient_id: str) -> Patient | None:
         """One patient or None."""
+        ...
+
+    def get_patient_by_pid(self, pid: int) -> Patient | None:
+        """The patient with this hospital PID, or None."""
+        ...
+
+    def log_patient_access(self, action: str, patient_id: str | None) -> None:
+        """Record a lookup or registration of a patient record."""
         ...
 
     def save_report(self, report: StoredReport) -> None:

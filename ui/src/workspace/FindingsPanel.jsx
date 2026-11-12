@@ -10,7 +10,7 @@ const NODULE_ROWS = ["lobe", "segment", "detail", "size", "composition", "predom
 // A non-mass lesion is read in full (location, size, definition, margin) but never scored.
 const NON_MASS_ROWS = ["kind", "lobe", "segment", "detail", "size", "margin", "definition"];
 const GLAND_ROWS = ["gland.right_lobe", "gland.left_lobe", "gland.echotexture", "gland.vascularity",
-  "gland.isthmus_thickness", "gland.isthmus_thickness_mm"];
+  "gland.isthmus_thickness_mm"];
 
 export function tabFor(path) {
   if (!path) return null;

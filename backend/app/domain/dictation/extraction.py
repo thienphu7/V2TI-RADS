@@ -85,6 +85,9 @@ class _Nodule:
     evidence: Evidence
     values: dict[str, Suggestion] = field(default_factory=dict)
     lobe_explicit: bool = False
+    # a nodule word ("có nhân", "nốt ...") was said for it; False when features after a new
+    # location opened it, so the next nodule word names this one instead of opening another
+    named: bool = False
 
 
 class _Stream:
@@ -200,10 +203,12 @@ class _Machine:
             self.nodules.append(self.cur)
             self.cur = None
 
-    def new_nodule(self, ev: _Event) -> _Nodule:
+    def new_nodule(self, ev: _Event, named: bool = False) -> _Nodule:
         self.close_nodule()
         nid = len(self.nodules) + 1
-        nodule = _Nodule(id=nid, evidence=self.evidence(ev, NODULE_LABEL.format(index=nid)))
+        nodule = _Nodule(
+            id=nid, evidence=self.evidence(ev, NODULE_LABEL.format(index=nid)), named=named
+        )
         if self.lobe_suggestion is not None:
             nodule.values["lobe"] = self.lobe_suggestion  # evidence is the "thùy ..." phrase
         nodule.values.update(self.pending)
@@ -326,28 +331,61 @@ class _Machine:
         else:
             self.pending["detail"] = sug
 
-    def on_isthmus_thickness(self, ev: _Event) -> None:
-        self.enter_lobe(ev, "isthmus")
-        value = ev.rule.value or ""
-        self.out["gland.isthmus_thickness"] = self.suggest(
-            ev, value, _option_label("gland.isthmus_thickness", value)
-        )
-
     def on_non_mass(self, ev: _Event) -> None:
         if self.mode != "body":
             self.end_mode(ev.start)
         value = ev.rule.value or ""
-        nodule = self.new_nodule(ev)
+        nodule = self.new_nodule(ev, named=True)
         nodule.values["kind"] = self.suggest(ev, value, _option_label("nodule.kind", value))
 
     def on_nodule(self, ev: _Event) -> None:
         if self.mode != "body":
             self.end_mode(ev.start)
-        nodule = self.new_nodule(ev)
-        if ev.match.group(1) == "nang":
+        nodule = self.mentioned_nodule(ev)
+        if ev.match.group(1) == "nang" and "composition" not in nodule.values:
             nodule.values["composition"] = self.suggest(
                 ev, "cystic", _option_label("nodule.composition", "cystic")
             )
+
+    def mentioned_nodule(self, ev: _Event) -> _Nodule:
+        """Nodule a nodule word names: the one being described, or a new one.
+
+        A new location ("thùy trái ...") always starts a new nodule. Otherwise the word names
+        the nodule being described unless it says it is another one; see _is_another_nodule.
+        """
+        if not self.fresh_location:
+            current = self.cur or (self.nodules[-1] if self.nodules else None)
+            if current is not None and not self._is_another_nodule(ev, current):
+                if self.cur is None:
+                    self.cur = self.nodules.pop()
+                current.named = True
+                return current
+        return self.new_nodule(ev, named=True)
+
+    def _is_another_nodule(self, ev: _Event, current: _Nodule) -> bool:
+        """Whether a nodule word, with no new location, starts a nodule other than current.
+
+        Yes for an ordinal ("nhân thứ 2"), "khác" / "thêm" ("một nhân khác", "thêm 1 nốt"),
+        "có / thấy nhân" after a nodule that was already named, and a second size for a
+        nodule that has one ("nốt kích thước ..."). No when the word names a nodule opened by
+        features alone ("thùy phải 1/3 giữa giảm âm, nốt kích thước ..."), or adds to it.
+        """
+        said = ev.match.group(0)
+        before = self.s.text[max(0, ev.start - 16) : ev.start]
+        # the rest of the phrase: up to the next nodule word or the end of the utterance
+        after = re.split(r"\||\b(?:nhân|nốt|khối)\b", self.s.text[ev.end : ev.end + 60])[0]
+        if re.search(r"\b(?:thứ|số|khác)\b", said):
+            return True
+        if re.search(r"\bthêm(?: #\d+)?\s*$", before):
+            return True
+        if not current.named:
+            return False
+        if re.match(r"(?:có|thấy|xuất hiện)\b", said):
+            return True
+        return (
+            "size" in current.values
+            and re.search(r"\b(?:kích thước|đường kính)\b", after) is not None
+        )
 
     def target(self, ev: _Event) -> _Nodule | None:
         """Nodule a feature belongs to.

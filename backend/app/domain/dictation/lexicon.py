@@ -24,7 +24,6 @@ class EventKind(StrEnum):
     DETAIL = "detail"
     NODULE = "nodule"
     NON_MASS = "non_mass"
-    ISTHMUS_THICKNESS = "isthmus_thickness"
     COMPOSITION = "composition"
     PREDOMINANT = "predominant"
     ECHOGENICITY = "echogenicity"
@@ -59,6 +58,9 @@ class Rule:
     fuzzy: bool = False
 
 
+_UNIT = r"(?:nhân(?! khác)|x|và|mm|cm|ml|mi li mét|mi li|xen ti mét|phân)"
+
+
 def _r(kind: EventKind, value: str | None, pattern: str, fuzzy: bool = False) -> Rule:
     return Rule(
         id=f"{kind}:{value}:{len(pattern)}", kind=kind, pattern=pattern, value=value, fuzzy=fuzzy
@@ -83,8 +85,6 @@ RULES: list[Rule] = [
     _r(K.SEGMENT, None, r"(?:cực|phần) (trên|dưới)"),
     *_vocab(K.SEGMENT, "nodule.segment"),
     _r(K.DETAIL, None, r"(sát (?:eo|bao giáp|bao tuyến|vỏ bao)(?: phía (?:trước|sau))?)"),
-    # isthmus thickness; it also moves the location to the isthmus
-    *_vocab(K.ISTHMUS_THICKNESS, "gland.isthmus_thickness"),
     # non-mass lesion: described like a nodule but never given a TI-RADS level
     *_vocab(K.NON_MASS, "nodule.kind"),
     # "không thấy nhân", "không có khối bất thường": a negated nodule opens none; matched from
@@ -98,6 +98,7 @@ RULES: list[Rule] = [
     # nodule start; "nốt tăng âm" inside a nodule is an echogenic focus, not a new nodule
     _r(K.NODULE, None, rf"(?:có|thấy|xuất hiện) (?:{N} )?(nhân|nốt|khối|nang)(?! tăng âm)"),
     _r(K.NODULE, None, rf"(nhân|nốt) (?:thứ|số) {N}"),
+    _r(K.NODULE, None, r"(nhân|nốt|khối) khác"),  # "một nhân khác": always another nodule
     _r(
         K.NODULE,
         None,
@@ -123,6 +124,8 @@ RULES: list[Rule] = [
     *_vocab(K.MARGIN, "nodule.margin"),
     *_vocab(K.BOUNDARY, "nodule.definition"),
     # echogenic foci (additive)
+    # "nốt tăng âm (lấm tấm) không kèm đuôi sao chổi lớn": the phrase only qualifies the focus
+    # before it, which stays punctate (department convention, ADR 0007)
     _r(K.IGNORE, None, r"không (?:kèm |có )?(?:xảo ảnh )?đuôi sao chổi(?: lớn)?"),
     *_vocab(K.FOCI, "nodule.echogenic_foci"),
     _r(K.FOCI_UNSPECIFIED, None, r"(?:có )?vôi hóa(?! (?:thô|lớn|cục|viền|vỏ|ngoại vi|vành|vòng))"),
@@ -138,8 +141,8 @@ RULES: list[Rule] = [
     _r(
         K.NUMBERS,
         None,
-        rf"(?:(kích thước|đường kính) )?({N}(?: (?:nhân|x|và|mm|cm|ml|mi li mét|mi li|xen ti mét"
-        rf"|phân))*(?: {N}(?: (?:nhân|x|và|mm|cm|ml|mi li mét|mi li|xen ti mét|phân))*){{0,4}})",
+        # "nhân" between numbers is "x"; "1 nhân khác" is another nodule, not a size
+        rf"(?:(kích thước|đường kính) )?({N}(?: {_UNIT})*(?: {N}(?: {_UNIT})*){{0,4}})",
     ),
     # gland
     _r(

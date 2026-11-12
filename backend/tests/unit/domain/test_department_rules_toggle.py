@@ -82,3 +82,18 @@ def test_field_definitions_list_the_rules_in_force(store, flag, ids) -> None:
     with TestClient(create_app(settings=settings, store=store)) as c:
         defs = c.get("/api/v1/field-definitions").json()
     assert [r["id"] for r in defs["department_rules"]] == ids
+
+
+def test_extrathyroidal_extension_counts_as_against_the_capsule() -> None:
+    # department convention: extension beyond the gland breaks the capsule ("phá vỡ vỏ bao")
+    assert location_tags("right", None, "extrathyroidal_extension") == {"subcapsular"}
+    assert location_tags("right", None, "irregular") == frozenset()
+    tr4_ete = NoduleFeatures(
+        "solid", "isoechoic", "wider_than_tall", "extrathyroidal_extension", ("none",), (12.0,),
+        locations=location_tags("right", None, "extrathyroidal_extension"),
+    )  # fmt: skip
+    dept = assess(1, tr4_ete, load_rules(department_rules=True))
+    assert dept.tr_level == "TR4"
+    assert dept.recommendation.action is RecommendationAction.FNA  # F02
+    acr = assess(1, tr4_ete, load_rules(department_rules=False))
+    assert acr.recommendation.action is RecommendationAction.FOLLOW_UP  # ACR TR4: FNA from 15 mm

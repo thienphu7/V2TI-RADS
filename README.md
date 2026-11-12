@@ -31,7 +31,7 @@ managed or dedicated PostgreSQL and run `make migrate` (or the image's start com
 ```bash
 make pgadmin               # pgAdmin 4 on http://localhost:5050 (development only)
 make migrate               # apply pending migrations (Docker does this on start)
-make reset-demo            # empty the database and reseed the demo cases
+make reset-demo            # empty the database and reseed the demo patients
 uv run alembic revision --autogenerate -m "add x"   # new migration after editing tables.py
 ```
 
@@ -59,8 +59,8 @@ make ui-dev                # optional: hot-reload UI on http://localhost:5173
 pass `--all-extras`): a plain `uv run` or `uv sync` removes the ASR extras from the venv, and the
 next `uv sync --extra asr` reinstalls them.
 
-The first start on an empty database seeds mock patients and demo cases (`V2T_SEED_DEMO`);
-`make reset-demo` restores them without restarting the app.
+The first start seeds a fictional patient registry and two earlier studies (`V2T_SEED_DEMO`);
+`make reset-demo` empties the database and restores them without restarting the app.
 
 ### SLM for findings extraction (optional)
 
@@ -85,7 +85,7 @@ a one-line change. The SLM shares the GPU with PhoWhisper: on a 4 GB card prefer
 
 ### ASR models (optional)
 
-The app runs without models (typed transcript, demo cases); the microphone is enabled once an
+The app runs without models (typed transcript, demo patients); the microphone is enabled once an
 engine is ready. Point `.env` at the local models produced by `eval/asr/`:
 
 | Mode | Setting | Folder |
@@ -97,19 +97,22 @@ Both models are loaded at start-up and kept in memory (~4.5 GB RAM, ~2 GB VRAM),
 between Nhanh and Tối ưu is instant, even mid-dictation. PhoWhisper-large takes ~20 s to load the
 first time. Set `V2T_ASR_KEEP_LOADED=false` to keep only the active model on smaller machines.
 
-## Demo cases
+## Demo patients
 
-| Patient (mock) | Scenario |
-| --- | --- |
-| Nguyễn Thị Lan | Correct recognition: complete nodule, TR4, follow-up |
-| Trần Văn Minh | Misrecognition: real Zipformer output ("phôi hóa thô"), calcification missing until corrected |
-| Phạm Quốc Bảo | Missing information: no size, composition, shape, calcification or lymph nodes |
-| Lê Thị Hoa | Physician override: dictation said "đồng âm", the physician chose "giảm âm" |
-| Hoàng Thị Mai | Completed normal study, ready to print |
-| Nguyễn Thị Lan, Lê Thị Hoa | Also have an earlier, printed study (Lịch sử khám) |
-| Vũ Đức Anh | Empty case for live dictation |
+**Tạo ca mới** asks for the patient's PID; name, gender and date of birth come from the patient
+directory ([ADR 0008](docs/adr/0008-patient-directory-by-pid.md)). Until the hospital system is
+connected, the directory is this database, seeded with 20 fictional patients:
 
-Workflow: open a case → choose Nhanh or Tối ưu → turn on the microphone (or F9) → dictate → watch the transcript and
+| PID | Patient (fictional) | Note |
+| --- | --- | --- |
+| 24010501 | Nguyễn Thị Lan | Earlier printed study (Lịch sử khám), 6 months ago |
+| 24010503 | Lê Thị Hoa | Earlier printed study, 1 year ago |
+| 24010502, 24010504 – 24010520 | Trần Văn Minh, Phạm Quốc Bảo, … | No earlier study |
+
+An unknown PID can be registered from the dialog while `V2T_PATIENT_REGISTRATION=true` (set it
+to `false` in production).
+
+Workflow: **Tạo ca mới** → type the PID → **Tạo và mở** → choose Nhanh or Tối ưu → turn on the microphone (or F9) → dictate → watch the transcript and
 report → click a choice to confirm or correct a finding → check the reminders → **Hoàn tất** →
 A4 preview → **In báo cáo** (status becomes **Đã in**).
 
@@ -133,6 +136,10 @@ completeness checks`
   [docs/ontology.md](docs/ontology.md)). A TI-RADS level the physician states is compared, never used.
 - Department FNA rules stricter than ACR (TR5 always, TR4 at the isthmus or against the capsule;
   ADR 0005) are on by default; `V2T_DEPARTMENT_RULES=off` gives pure ACR TI-RADS 2017.
+- Department dictation conventions (ADR 0007): the isthmus is given in mm only, with no
+  default sentence; "phá vỡ vỏ bao" is extra-thyroidal extension (and counts as against the
+  capsule for FNA); "nốt tăng âm (lấm tấm) không kèm đuôi sao chổi lớn" is punctate foci and
+  "nốt tăng âm kèm đuôi sao chổi lớn" is the comet-tail artifact alone.
 - Normal phrases the physician did not dictate ("Hiện không thấy hạch bệnh lý") are shown as
   unconfirmed defaults until confirmed: not mentioned is not normal.
 - Templates (`data/templates/`) define the description blocks and default phrases; physicians

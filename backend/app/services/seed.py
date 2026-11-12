@@ -1,8 +1,9 @@
-"""Mock patients and demo cases (all names and identifiers are fictional).
+"""Fictional patient registry and two earlier studies (all names and identifiers are fictional).
 
-Demo scenarios: correct recognition, misrecognition (real Zipformer output from the
-benchmark recording SYN-003, split at the script's line breaks), missing information,
-physician override, a finalized report ready to print, and an empty case for live dictation.
+The registry stands in for the hospital system until the app is connected to it (ADR 0008): the
+physician types one of these PIDs in the new-case dialog. Nguyễn Thị Lan and Lê Thị Hoa also
+have an earlier, printed study, so the history panel has something to show. New cases are
+created through the dialog; no open case is seeded.
 """
 
 from datetime import UTC, date, datetime, timedelta
@@ -11,7 +12,6 @@ from app.schemas.reports import (
     ConfirmationKind,
     Gender,
     Order,
-    OverrideWrite,
     Patient,
     PatientHistory,
     ReportCreate,
@@ -49,49 +49,31 @@ PATIENTS = [
                                    thyroid_diseases=["Bướu nhân tuyến giáp"])),
 ]  # fmt: skip
 
-CORRECT = [
-    "thùy phải 11 17 59 5 chấm 8",
-    "thùy trái 14 nhân 9 nhân 38 2.5",
-    "thùy trái 1 phần 3 giữa có nhân đặc tăng âm",
-    "bờ đều giới hạn rõ",
-    "trục song song",
-    "bên trong có vôi hóa thô",
-    "KT 11 chấm 3 nhân 10 chấm 3 nhân 9 chấm 2 0 chấm 56 tirads 4",
-    "hai bên không thấy hạch bệnh lý",
-    "kết luận nhân tăng âm thùy trái T4",
-]
-# Zipformer-30M output for the reading of SYN-003 ("trục" -> "trụ", "vôi" -> "phôi" ...).
-MISRECOGNIZED = [
-    "thùy phải mười một mười bảy năm chín năm chấm tám",
-    "thùy trái mười bốn nhân chín nhân ba tám hai chấm năm",
-    "tùy trái một phần ba giữa có nhân đặc tăng âm",
-    "bờ đều giới hạn rõ",
-    "trụ song song",
-    "bên trong có phôi hóa thô",
-    "kt mười một chấm ba nhân mười chấm ba nhân chín chấm hai không chấm năm sáu thirat bốn",
-    "kết luận nhân tăng âm thủy trái tim bốn",
-]
-MISSING_INFO = [
-    "thùy phải kích thước 15 nhân 12 nhân 45",
-    "thùy trái 16 x 13 x 48",
-    "thùy phải 1/3 giữa có nhân giảm âm",
-    "bờ không đều",
-    "tirads 4",
-]
-OVERRIDE = [
-    "thùy phải kích thước 22 nhân 18 nhân 47 9.7",
-    "thùy trái kích thước 19 nhân 17 nhân 58 9 chấm 8",
-    "thùy trái 1 phần 3 trên sát bao giáp phía trước có nhân đặc đồng âm",
-    "bờ không đều giới hạn rõ",
-    "trục lớn song song bề mặt da",
-    "không có vi vôi hóa",
-    "kích thước 10 chấm 2 9 phẩy 8 10 chấm 4 0 chấm 54 TIRADS 4",
-    "hạch cổ phải nhóm VI có một hạch còn quan sát rõ rốn hạch",
-    "KT 8 chấm 8 nhân 5 phẩy 5",
-    "hạch cổ trái không thấy hạch bệnh lý",
-    "kết luận nhân giảm âm thùy trái tirads 4",
-    "hạch nhóm 6 bên phải nghĩ tới hạch viêm phản ứng",
-]
+# The rest of the registry: PIDs a tester can type in the new-case dialog (ADR 0008).
+REGISTRY = [
+    *PATIENTS,
+    *(
+        Patient(id=f"p-demo-{n:02d}", pid=24010500 + n, full_name=name, gender=gender,
+                date_of_birth=born)
+        for n, name, gender, born in [
+            (7, "Đặng Thị Thu", Gender.FEMALE, date(1984, 2, 11)),
+            (8, "Bùi Văn Hùng", Gender.MALE, date(1969, 6, 3)),
+            (9, "Đỗ Thị Ngọc", Gender.FEMALE, date(1990, 12, 25)),
+            (10, "Ngô Minh Tuấn", Gender.MALE, date(1977, 8, 19)),
+            (11, "Dương Thị Hạnh", Gender.FEMALE, date(1961, 4, 7)),
+            (12, "Lý Quang Huy", Gender.MALE, date(1995, 10, 30)),
+            (13, "Trịnh Thị Yến", Gender.FEMALE, date(1982, 3, 16)),
+            (14, "Mai Văn Long", Gender.MALE, date(1955, 7, 22)),
+            (15, "Phan Thị Thảo", Gender.FEMALE, date(1999, 1, 5)),
+            (16, "Hồ Đức Thắng", Gender.MALE, date(1973, 11, 9)),
+            (17, "Võ Thị Kim", Gender.FEMALE, date(1966, 5, 28)),
+            (18, "Tạ Văn Sơn", Gender.MALE, date(1987, 9, 13)),
+            (19, "Lương Thị Nga", Gender.FEMALE, date(1975, 2, 2)),
+            (20, "Cao Minh Khoa", Gender.MALE, date(2001, 6, 17)),
+        ]
+    ),
+]  # fmt: skip
+
 # Earlier studies, so the history panel has something to show.
 PRIOR_LAN = [
     "thùy phải kích thước 11 nhân 16 nhân 58",
@@ -107,13 +89,6 @@ PRIOR_HOA = [
     "hai bên không thấy hạch bệnh lý",
     "kết luận nhu mô giảm âm không đồng nhất",
 ]
-NORMAL = [
-    "thùy phải kích thước 17 nhân 14 nhân 56 7",
-    "thùy trái kích thước 16 x 12 x 55 5 chấm 5",
-    "nhu mô đồng nhất tưới máu bình thường",
-    "không thấy hạch cổ hai bên",
-    "kết luận tuyến giáp bình thường",
-]
 
 
 def _order(base: datetime, n: int, diagnosis: str) -> Order:
@@ -128,34 +103,25 @@ def _order(base: datetime, n: int, diagnosis: str) -> Order:
 
 
 def seed_demo(store: ReportStore, service: ReportService) -> None:
-    """Create mock patients and demo cases when the database is empty."""
+    """Add registry patients that are missing; seed the earlier studies into an empty database."""
+    known_pids = {p.pid for p in store.list_patients()}
+    for patient in REGISTRY:
+        if patient.pid not in known_pids and store.get_patient(patient.id) is None:
+            store.save_patient(patient)
     if store.count_reports() > 0:
         return
-    for p in PATIENTS:
-        store.save_patient(p)
     base = datetime.now(UTC).replace(second=0, microsecond=0)
-
-    def dictate(
-        report_id: str, lines: list[str], source: SegmentSource, engine: str | None = None
-    ) -> None:
-        for i, line in enumerate(lines):
-            at = base + timedelta(seconds=6 * i)
-            service.add_segment(
-                report_id,
-                line,
-                source,
-                engine=engine,
-                started_at=at,
-                ended_at=at + timedelta(seconds=4),
-            )
-
     signers = ReportUpdate(doctor_name="BS. Demo Chẩn Đoán", typist_name="Thư ký Demo")
 
     def prior(patient_id: str, lines: list[str], days_ago: int, diagnosis: str) -> None:
         r = service.create(ReportCreate(patient_id=patient_id, template_id="nodule",
                                         order=_order(base, 0, diagnosis)))  # fmt: skip
         service.update(r.id, signers)
-        dictate(r.id, lines, SegmentSource.SEED)
+        for i, line in enumerate(lines):
+            at = base + timedelta(seconds=6 * i)
+            service.add_segment(
+                r.id, line, SegmentSource.SEED, started_at=at, ended_at=at + timedelta(seconds=4)
+            )
         service.confirm(r.id, ConfirmationKind.DEFAULTS)
         service.finalize(r.id)
         service.mark_printed(r.id)
@@ -173,71 +139,3 @@ def seed_demo(store: ReportStore, service: ReportService) -> None:
 
     prior("p-demo-01", PRIOR_LAN, 182, "Bướu nhân tuyến giáp")
     prior("p-demo-03", PRIOR_HOA, 365, "Viêm giáp tự miễn")
-
-    # 1. correct recognition
-    r = service.create(
-        ReportCreate(
-            patient_id="p-demo-01",
-            template_id="nodule",
-            order=_order(base, 1, "Theo dõi bướu nhân tuyến giáp"),
-        )
-    )
-    service.update(r.id, signers)
-    dictate(r.id, CORRECT, SegmentSource.SEED)
-
-    # 2. misrecognition: real ASR output, fields missed by the extractor are left to the doctor
-    r = service.create(
-        ReportCreate(
-            patient_id="p-demo-02",
-            template_id="nodule",
-            order=_order(base, 2, "Khám sức khỏe, sờ thấy nhân giáp"),
-        )
-    )
-    service.update(r.id, signers)
-    dictate(r.id, MISRECOGNIZED, SegmentSource.ASR, engine="zipformer-30m-rnnt")
-
-    # 3. missing information
-    r = service.create(
-        ReportCreate(
-            patient_id="p-demo-04",
-            template_id="nodule",
-            order=_order(base, 3, "Nhân giáp thùy phải"),
-        )
-    )
-    dictate(r.id, MISSING_INFO, SegmentSource.SEED)
-
-    # 4. physician override: dictation said "đồng âm", the doctor chose "giảm âm"
-    r = service.create(
-        ReportCreate(
-            patient_id="p-demo-03",
-            template_id="nodule",
-            order=_order(base, 4, "Viêm giáp tự miễn, theo dõi nhân giáp"),
-        )
-    )
-    service.update(r.id, signers)
-    dictate(r.id, OVERRIDE, SegmentSource.SEED)
-    nid = service.get(r.id).nodules[0].id
-    service.set_override(r.id, f"nodules.{nid}.echogenicity", OverrideWrite(value="hypoechoic"))
-
-    # 5. finalized report, ready for preview and print
-    r = service.create(
-        ReportCreate(
-            patient_id="p-demo-05",
-            template_id="normal",
-            order=_order(base, 5, "Khám sức khỏe định kỳ"),
-        )
-    )
-    service.update(r.id, signers)
-    dictate(r.id, NORMAL, SegmentSource.SEED)
-    service.confirm(r.id, ConfirmationKind.DEFAULTS)
-    service.finalize(r.id)
-
-    # 6. empty case for live dictation
-    r = service.create(
-        ReportCreate(
-            patient_id="p-demo-06",
-            template_id="nodule",
-            order=_order(base, 6, "Theo dõi nhân giáp"),
-        )
-    )
-    service.update(r.id, signers)

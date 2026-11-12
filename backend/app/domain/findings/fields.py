@@ -41,7 +41,6 @@ GLAND_FIELDS = {
     for key in (
         "gland.right_lobe",
         "gland.left_lobe",
-        "gland.isthmus_thickness",
         "gland.isthmus_thickness_mm",
         "gland.echotexture",
         "gland.vascularity",

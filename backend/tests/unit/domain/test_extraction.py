@@ -185,17 +185,65 @@ def test_asr_slips_in_lobe_margin_foci_and_lymph() -> None:
 
 
 @pytest.mark.parametrize(
-    ("line", "value"),
+    ("line", "mm"),
     [
-        ("bề dày eo bình thường", "normal"),
-        ("bề dày eo dày", "thickened"),
-        ("bề dày eo mỏng", "thin"),
-        ("eo tuyến bình thường", "normal"),
-        ("bề dày eo tuyến giáp bình thường", "normal"),
+        ("bề dày eo bình thường", None),
+        ("bề dày eo dày", None),
+        ("eo tuyến mỏng", None),
+        ("bề dày eo 3 mm", 3.0),
+        ("eo giáp dày 5 mm", 5.0),
+        ("bề dày eo tuyến giáp bình thường 4 mm", 4.0),
     ],
 )
-def test_isthmus_thickness_with_or_without_tuyen(line: str, value: str) -> None:
-    assert run("thùy trái 13 nhân 11 nhân 50", line)["gland.isthmus_thickness"] == value
+def test_isthmus_keeps_only_the_measurement(line: str, mm: float | None) -> None:
+    """Department convention: no normal / thick / thin grade for the isthmus, only its mm."""
+    out = run("thùy trái 13 nhân 11 nhân 50", line)
+    assert not any(k.startswith("gland.isthmus") and k != "gland.isthmus_thickness_mm" for k in out)
+    assert out.get("gland.isthmus_thickness_mm") == mm
+
+
+def test_isthmus_without_a_number_still_places_the_next_nodule_at_the_isthmus() -> None:
+    out = run("eo tuyến bình thường có nhân đặc giảm âm")
+    assert out["nodules.1.lobe"] == "isthmus"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "thùy phải có nhân đặc giảm âm, xâm lấn ngoài tuyến giáp",
+        "thùy phải có nhân đặc giảm âm, có xâm lấn phá vỡ vỏ bao",
+        "thùy phải có nhân đặc giảm âm, phá vỡ vỏ bao",
+    ],
+)
+def test_extrathyroidal_extension_and_capsule_breach_are_one_value(line: str) -> None:
+    assert run(line)["nodules.1.margin"] == "extrathyroidal_extension"
+
+
+@pytest.mark.parametrize(
+    ("focus", "foci"),
+    [
+        # department convention (ADR 0007): with or without "lấm tấm", 3 points
+        ("có nốt tăng âm lấm tấm không kèm đuôi sao chổi lớn", ["punctate_echogenic_foci"]),
+        ("có nốt tăng âm không kèm đuôi sao chổi lớn", ["punctate_echogenic_foci"]),
+        ("có nốt tăng âm không có đuôi sao chổi", ["punctate_echogenic_foci"]),
+        # a focus with a large comet tail is the artifact alone, 0 points
+        ("có nốt tăng âm kèm đuôi sao chổi lớn", ["large_comet_tail"]),
+        ("có nốt tăng âm lấm tấm kèm theo đuôi sao chổi lớn", ["large_comet_tail"]),
+        ("nốt tăng âm có đuôi sao chổi lớn", ["large_comet_tail"]),
+        ("có đuôi sao chổi lớn", ["large_comet_tail"]),
+        # two foci named separately are both kept
+        ("có vi vôi hóa và đuôi sao chổi lớn", ["punctate_echogenic_foci", "large_comet_tail"]),
+    ],
+)
+def test_comet_tail_qualifies_the_echogenic_focus(focus: str, foci: list[str]) -> None:
+    assert run(f"thùy phải có nhân đặc giảm âm, {focus}")["nodules.1.echogenic_foci"] == foci
+
+
+def test_no_large_comet_tail_alone_sets_no_focus() -> None:
+    """Physicians never say it on its own; if heard, it adds nothing and foci stay unanswered."""
+    assert "nodules.1.echogenic_foci" not in run(
+        "thùy phải có nhân đặc giảm âm, không kèm đuôi sao chổi lớn"
+    )
 
 
 @pytest.mark.parametrize(
@@ -232,3 +280,72 @@ def test_postop_bed_keeps_its_negated_finding() -> None:
 def test_a_nodule_after_a_negation_is_still_read() -> None:
     v = run("không thấy hạch bệnh lý", "thùy trái có nhân đặc giảm âm")
     assert v["nodules.1.lobe"] == "left"
+
+
+def test_slm_answer_stored_under_schema_1_1_still_loads() -> None:
+    from app.schemas.reports import SlmRecord
+
+    record = SlmRecord.model_validate(
+        {
+            "transcript_hash": "h",
+            "model": "m",
+            "request_version": "old",
+            "finished_at": "2026-11-10T00:00:00+00:00",
+            "duration_s": 1.0,
+            "extraction": {
+                "schema_version": "1.1",
+                "gland": {"isthmus_thickness": "normal", "isthmus_thickness_mm": 3.0},
+            },
+        }
+    )
+    assert record.extraction is not None
+    assert record.extraction.schema_version == "1.2"
+    assert record.extraction.gland.isthmus_thickness_mm == 3.0
+
+
+# A nodule word opens a new nodule only when it says so (ordinal, "khác", "thêm", "có nhân"
+# after a named nodule, a second size) or after a new location; otherwise it names the nodule
+# being described.
+@pytest.mark.parametrize(
+    "lines",
+    [
+        ("thùy phải 1/3 giữa giảm âm", "nốt kích thước 10 x 8 mm"),
+        ("thùy phải 1/3 giữa giảm âm bờ đều", "có nhân kích thước 10 x 8 mm"),
+        ("thùy phải 1/3 giữa giảm âm, nhân đặc kích thước 10 x 8 mm",),
+        ("thùy trái có nhân đặc kích thước 8 x 6 mm", "nốt giảm âm bờ đều"),
+        ("thùy trái có nhân đặc kích thước 8 x 6 mm", "nhân này giảm âm bờ đều"),
+    ],
+)  # fmt: skip
+def test_nodule_word_names_the_nodule_being_described(lines: tuple[str, ...]) -> None:
+    result = extract([SegmentInput(id=f"s{i}", text=t) for i, t in enumerate(lines)])
+    assert result.nodule_ids == [1]
+    v = {k: s.value for k, s in result.suggestions.items()}
+    assert "nodules.1.size" in v
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        ("thùy phải có nhân giảm âm kích thước 5 x 4 mm", "có nhân đặc kích thước 12 x 10 mm"),
+        ("thùy phải có nhân giảm âm kích thước 5 x 4 mm", "nhân đặc kích thước 12 x 10 mm"),
+        ("thùy phải 1/3 giữa giảm âm kích thước 5 x 4 mm", "một nhân khác đặc kích thước 12 mm"),
+        ("thùy phải 1/3 giữa giảm âm kích thước 5 x 4 mm", "thêm 1 nốt đặc kích thước 12 mm"),
+        ("thùy trái có 2 nhân", "nhân thứ nhất đặc kích thước 8 x 6 mm",
+         "nhân thứ hai nang kích thước 5 x 4 mm"),
+        ("thùy phải có nhân giảm âm kích thước 5 x 4 mm", "thùy trái nốt đặc kích thước 12 mm"),
+    ],
+)  # fmt: skip
+def test_nodule_word_that_says_another_starts_one(lines: tuple[str, ...]) -> None:
+    result = extract([SegmentInput(id=f"s{i}", text=t) for i, t in enumerate(lines)])
+    assert result.nodule_ids == [1, 2]
+
+
+def test_naming_a_nodule_keeps_its_identity() -> None:
+    """The nodule opened by "giảm âm" keeps its first evidence, so overrides stay attached."""
+    result = extract(
+        [
+            SegmentInput("a", "thùy phải 1/3 giữa giảm âm"),
+            SegmentInput("b", "nốt kích thước 10 x 8 mm"),
+        ]
+    )
+    assert result.nodule_evidence[1].segment_id == "a"

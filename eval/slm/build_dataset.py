@@ -173,7 +173,6 @@ def case_gold(c: dict) -> dict:
         "gland": {
             "right_lobe": {"length_mm": rl, "width_mm": rw, "ap_mm": rap},
             "left_lobe": {"length_mm": ll, "width_mm": lw, "ap_mm": lap},
-            "isthmus_thickness": None,
             "isthmus_thickness_mm": None,
             # always dictated "nhu mô (hai thùy) giảm âm không đồng nhất"
             "echotexture": term("gland.echotexture", "nhu mô hai thùy giảm âm không đồng nhất")
