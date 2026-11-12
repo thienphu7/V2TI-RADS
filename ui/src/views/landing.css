@@ -5,6 +5,7 @@
   --pink-50: #fdf0f7; --pink-100: #f9dcec; --blue-50: #eef8fe; --blue-100: #d4eefb;
   --surface: #ffffff; --glass: rgba(255, 255, 255, .72); --glass-strong: rgba(255, 255, 255, .88); --wash: 1;
   --grad: linear-gradient(100deg, var(--blue), var(--pink));
+  --hair: rgba(18, 32, 58, .12); --accent: var(--blue);
   position: relative; min-height: 100vh; overflow: hidden; isolation: isolate;
   background: var(--surface); color: var(--ink); font-family: var(--font-display);
   padding: 18px clamp(16px, 4vw, 56px) 32px;
@@ -50,12 +51,6 @@
 .c-copy h1 { font: 600 clamp(36px, 4.6vw, 64px)/1.1 var(--font-display); letter-spacing: -.03em; margin: 0 0 20px; text-wrap: balance; }
 .c-copy p { font: 17px/1.65 var(--font); color: var(--soft-ink); max-width: 46ch; margin: 0 0 30px; }
 .c-ctas { display: flex; gap: 12px; flex-wrap: wrap; }
-.c-stats { display: flex; gap: 0; margin: 40px 0 0; padding: 0; }
-.c-stats div { padding: 0 28px; border-left: 1px solid var(--pink-100); }
-.c-stats div:first-child { padding-left: 0; border-left: 0; }
-.c-stats dt { font-size: 13px; color: var(--soft-ink); font-family: var(--font); }
-.c-stats dd { margin: 2px 0 0; font-size: 28px; font-weight: 600; color: var(--blue); font-variant-numeric: tabular-nums; }
-.c-stats dd.pink { color: var(--pink); }
 
 /* visual: thyroid in a soft arch with a pink halo and floating cards */
 .c-visual { position: relative; justify-self: center; width: min(100%, 480px); padding: 24px 28px; }
@@ -88,40 +83,60 @@
 /* sections */
 .c-section { max-width: 1240px; margin: 0 auto; padding: clamp(32px, 6vh, 64px) 0; }
 .c-section h2 { font: 600 clamp(28px, 3vw, 40px)/1.15 var(--font-display); letter-spacing: -.02em; margin: 0 0 28px; text-align: center; }
-.c-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
-.c-card { border-radius: 28px; padding: 26px 24px; background: var(--surface); border: 1px solid var(--blue-100);
-  transition: transform .3s ease, box-shadow .3s ease; }
-.c-card.pink { background: linear-gradient(180deg, var(--pink-50), var(--surface)); border-color: var(--pink-100); }
-.c-card.blue { background: linear-gradient(180deg, var(--blue-50), var(--surface)); }
-.c-card:hover { transform: translateY(-4px); box-shadow: 0 24px 40px -28px rgba(216, 57, 149, .6); }
-.c-card-icon { width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center; color: var(--white); margin-bottom: 18px; }
-.c-card.pink .c-card-icon { background: var(--pink); }
-.c-card.blue .c-card-icon { background: var(--blue); }
-.c-card h3 { font-size: 18px; margin: 0 0 8px; font-weight: 600; }
-.c-card p { margin: 0; font: 15px/1.6 var(--font); color: var(--soft-ink); }
 
 /* intro film: the film has its own dark background, so the frame gives it an edge on both themes */
 .c-film { max-width: 1040px; margin: 0 auto; }
 .c-film video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #070f1c; border-radius: 24px;
   border: 1px solid var(--blue-100); box-shadow: 0 30px 60px -34px rgba(2, 151, 222, .6), 0 0 0 6px var(--surface), 0 0 0 7px var(--pink-100); }
-.c-film figcaption { margin-top: 18px; text-align: center; font: 14px/1.5 var(--font); color: var(--soft-ink); }
-.c-film details { margin: 10px auto 0; max-width: 76ch; font: 15px/1.65 var(--font); color: var(--soft-ink); }
-.c-film summary { width: fit-content; margin: 0 auto; padding: 6px 14px; border-radius: 999px; cursor: pointer; color: var(--pink); font-weight: 600; }
-.c-film summary:hover { background: var(--pink-50); }
-.c-film ol { margin: 12px 0 0; padding-left: 22px; display: grid; gap: 8px; }
 
-.c-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; position: relative; }
-.c-steps::before { content: ""; position: absolute; top: 28px; left: 16%; right: 16%; height: 2px; background: var(--grad); opacity: .45; }
-.c-steps li { position: relative; text-align: center; padding: 0 12px; }
-.c-num { width: 56px; height: 56px; border-radius: 50%; margin: 0 auto 16px; display: grid; place-items: center; font-size: 20px; font-weight: 700;
-  background: var(--surface); color: var(--pink); border: 2px solid var(--pink-100); box-shadow: 0 10px 24px -14px var(--pink); }
-.c-steps h3 { font-size: 18px; margin: 0 0 6px; font-weight: 600; }
-.c-steps p { margin: 0; font: 15px/1.6 var(--font); color: var(--soft-ink); }
 
 .c-foot { max-width: 1240px; margin: 24px auto 0; padding-top: 22px; border-top: 1px solid var(--pink-100);
   display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font: 14px var(--font); color: var(--soft-ink); }
 .c-foot a { color: var(--pink); font-weight: 600; text-decoration: none; }
 
+/* section headings: one phrase per heading in Noto Serif italic, blue for the voice, pink for what
+   comes out of it; the gradient stays in the hero only */
+.c-section h2 { text-wrap: balance; }
+.c-em { font: italic 400 1.08em/1 "Noto Serif", Georgia, serif; letter-spacing: -.01em; position: relative; white-space: nowrap; }
+.c-em.blue { color: var(--blue); }
+.c-em.pink { color: var(--pink); }
+/* a soft brush stroke under the phrase */
+.c-em::after { content: ""; position: absolute; left: -2%; right: -2%; bottom: .02em; height: .32em; z-index: -1; border-radius: 999px;
+  background: currentColor; opacity: .16; transform: skewX(-12deg); }
+
+/* features: four cards on one quiet surface; the icon tile carries the only colour */
+.c-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+.c-card { position: relative; border-radius: 28px; padding: 26px 24px; background: var(--glass); border: 1px solid var(--hair);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: transform .3s ease, border-color .3s ease, box-shadow .3s ease; }
+.c-card:hover { transform: translateY(-4px); border-color: color-mix(in srgb, var(--blue) 45%, transparent);
+  box-shadow: 0 24px 40px -30px color-mix(in srgb, var(--blue) 70%, transparent); }
+.c-card-icon { width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center; margin-bottom: 18px;
+  color: var(--accent); background: var(--blue-50); border: 1px solid var(--blue-100); }
+.c-card h3 { font-size: 18px; margin: 0 0 8px; font-weight: 600; }
+.c-card p { margin: 0; font: 15px/1.6 var(--font); color: var(--soft-ink); }
+
+/* steps: numbered rings on a thin line; the last ring (print) is the one pink moment */
+.c-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; position: relative; }
+.c-steps::before { content: ""; position: absolute; top: 28px; left: 16%; right: 16%; height: 1px; background: var(--hair); }
+.c-steps li { position: relative; text-align: center; padding: 0 12px; }
+.c-num { width: 56px; height: 56px; border-radius: 50%; margin: 0 auto 16px; display: grid; place-items: center; font-size: 20px; font-weight: 600;
+  background: var(--surface); color: var(--accent); border: 1px solid var(--blue-100); font-variant-numeric: tabular-nums; }
+.c-steps li:last-child .c-num { color: var(--white); background: var(--pink); border-color: var(--pink);
+  box-shadow: 0 10px 24px -12px var(--pink); }
+.c-steps h3 { font-size: 18px; margin: 0 0 6px; font-weight: 600; }
+.c-steps p { margin: 0; font: 15px/1.6 var(--font); color: var(--soft-ink); }
+
+/* play button over the poster; the native controls appear once the film starts */
+.c-film { position: relative; }
+.c-play { position: absolute; left: 50%; bottom: 13%; transform: translateX(-50%); display: inline-flex; align-items: center;
+  gap: 10px; padding: 12px 22px 12px 14px; border: 0; border-radius: 999px; cursor: pointer; color: var(--white);
+  font: 600 16px/1 var(--font-display); background: var(--pink);
+  box-shadow: 0 0 0 8px color-mix(in srgb, var(--pink) 20%, transparent), 0 18px 40px -16px var(--pink);
+  transition: transform .2s ease, box-shadow .2s ease; }
+.c-play svg { width: 28px; height: 28px; padding: 5px 4px 5px 6px; border-radius: 50%; background: rgba(255, 255, 255, .22); }
+.c-play:hover { transform: translateX(-50%) translateY(-2px);
+  box-shadow: 0 0 0 12px color-mix(in srgb, var(--pink) 20%, transparent), 0 18px 40px -16px var(--pink); }
+.c-film:not(.started) video { cursor: pointer; }
 
 /* dark theme: deep navy night, same blue/pink accents, softer fields */
 :root[data-theme="dark"] .calm {
@@ -129,6 +144,7 @@
   --pink-50: #2a1424; --pink-100: #4b2340; --blue-50: #0d2235; --blue-100: #183c5c;
   --surface: #0b1120; --glass: rgba(16, 24, 42, .72); --glass-strong: rgba(18, 27, 47, .9);
   --grad: linear-gradient(100deg, #38b4ef, #ec5aab);
+  --hair: rgba(238, 242, 251, .12); --accent: #5cc3f2;
   color-scheme: dark;
 }
 :root[data-theme="dark"] .calm-wash { opacity: .75; }
@@ -141,11 +157,11 @@
 :root[data-theme="dark"] .c-halo { animation-name: c-breathe-dim; }
 @keyframes c-breathe-dim { 0%, 100% { transform: scale(1); opacity: .16; } 50% { transform: scale(1.06); opacity: .26; } }
 :root[data-theme="dark"] .c-btn.outline { color: #5cc3f2; }
-:root[data-theme="dark"] .c-stats dd { color: #5cc3f2; }
-:root[data-theme="dark"] .c-stats dd.pink, :root[data-theme="dark"] .c-num,
-:root[data-theme="dark"] .c-listen small, :root[data-theme="dark"] .c-latest small, :root[data-theme="dark"] .c-foot a,
-:root[data-theme="dark"] .c-film summary { color: #f07dbd; }
+
+:root[data-theme="dark"] .c-listen small, :root[data-theme="dark"] .c-latest small, :root[data-theme="dark"] .c-foot a { color: #f07dbd; }
 :root[data-theme="dark"] .c-tag { color: #5cc3f2 !important; }
+:root[data-theme="dark"] .c-em.blue { color: #5cc3f2; }
+:root[data-theme="dark"] .c-em.pink { color: #f07dbd; }
 :root[data-theme="dark"] .c-tag.unprinted { color: #f07dbd !important; }
 :root[data-theme="dark"] .c-links a:hover { color: #f07dbd; }
 
@@ -172,11 +188,10 @@
   .c-brand { font-size: 15px; gap: 8px; padding-left: 4px; }
   .c-logo { --logo-h: 32px; }
   .c-nav .c-btn { padding: 9px 14px; font-size: 13px; }
-  .c-stats div { padding: 0 16px; }
-  .c-stats dd { font-size: 22px; }
   .c-cards, .c-steps { grid-template-columns: 1fr; }
-  .c-film video { border-radius: 14px; }
   .c-steps::before { display: none; }
+  .c-film video { border-radius: 14px; }
+  .c-play { bottom: 8%; padding: 9px 16px 9px 10px; font-size: 14px; }
   .c-listen { max-width: calc(100% - 20px); }
   .c-wave { display: none; }
 }
