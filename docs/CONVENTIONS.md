@@ -44,6 +44,7 @@ voice2tirads/
 │  │  ├─ adapters/
 │  │  │  ├─ asr/                # phowhisper.py, whisper.py, fake.py
 │  │  │  ├─ slm/                # ollama.py, fake.py
+│  │  │  ├─ patients/           # local.py: patient directory by PID (ADR 0008)
 │  │  │  └─ storage/            # tables.py, sql.py (SQLAlchemy Core), migrations.py
 │  │  ├─ ontology/              # loads data/ontology/tirads.yaml, generates schemas and prompts
 │  │  ├─ prompts/               # extraction/v2/system.template.md (+ generated system.md)
@@ -70,7 +71,7 @@ voice2tirads/
 
 - `api` → `services` → `domain`. `services` reach `adapters` only through interfaces.
 - `domain/tirads` is pure Python: no FastAPI, file or network I/O.
-- `adapters` implement `AsrEngine`, `SlmClient` and `ReportStore`; switching PhoWhisper/Whisper, Ollama/vLLM or one PostgreSQL server for another is a configuration change, not a code change.
+- `adapters` implement `AsrEngine`, `SlmClient`, `ReportStore` and `PatientDirectory`; switching PhoWhisper/Whisper, Ollama/vLLM or one PostgreSQL server for another is a configuration change, not a code change.
 - `ui/` talks to the backend over HTTP only (REST under `/api/v1` plus the dictation WebSocket); it never imports backend code. In production the built `ui/dist` is served by FastAPI, so one process serves API and UI.
 
 **Never committed:** `.env`, model weights, audio files, notebook outputs, `__pycache__`, `.venv`. These are covered by `.gitignore`; large files are shared via the team drive.

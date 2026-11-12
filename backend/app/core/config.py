@@ -38,6 +38,11 @@ class Settings(BaseSettings):
     # the postgres service; production points it at a managed or dedicated server.
     database_url: str = ""
     seed_demo: bool = True
+    # Where patient records come from (ADR 0008): "local" = this app's database, the only
+    # source until the hospital system (HIS) is connected through a new adapter.
+    patient_source: str = "local"
+    # local source only: allow adding patients from the new-case dialog (off in production)
+    patient_registration: bool = True
     ui_dir: str = "ui/dist"
     # Local ASR engines; empty paths mean the engine is reported as not installed.
     asr_default_engine: str = "fast"

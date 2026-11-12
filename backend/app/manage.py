@@ -13,7 +13,13 @@ from sqlalchemy import delete
 
 from app.adapters.storage import migrations
 from app.adapters.storage.sql import SqlStore
-from app.adapters.storage.tables import patients, report_events, reports, templates
+from app.adapters.storage.tables import (
+    patient_access_log,
+    patients,
+    report_events,
+    reports,
+    templates,
+)
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.services.reports import ReportService, load_builtin_templates, load_rules
@@ -32,7 +38,7 @@ def reset_demo(store: SqlStore, settings: Settings) -> None:
     """Delete all patients, cases, audit entries and custom templates, then seed the demo."""
     migrate(store)
     with store.engine.begin() as conn:
-        for table in (report_events, reports, templates, patients):
+        for table in (patient_access_log, report_events, reports, templates, patients):
             conn.execute(delete(table))
     rules = load_rules(settings.department_rules)
     service = ReportService(store, rules, load_builtin_templates(settings.templates_dir))

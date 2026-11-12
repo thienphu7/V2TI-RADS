@@ -43,15 +43,51 @@ class PatientHistory(BaseModel):
     thyroid_diseases: list[str] | None = None
 
 
+MAX_PID = 999_999_999_999  # 12 digits; hospital PIDs are positive integers
+
+
 class Patient(BaseModel):
-    """Mock patient record."""
+    """Patient record from the patient directory (ADR 0008)."""
 
     id: str
-    pid: int
+    pid: int = Field(gt=0, le=MAX_PID)
     full_name: str
     gender: Gender
     date_of_birth: date
     history: PatientHistory = PatientHistory()
+
+
+class PatientLookup(BaseModel):
+    """PID typed by the physician; sent in the body so it stays out of URLs and access logs."""
+
+    pid: int = Field(gt=0, le=MAX_PID)
+
+
+class PatientCreate(BaseModel):
+    """New patient for the local directory; HIS-backed deployments never register patients."""
+
+    pid: int = Field(gt=0, le=MAX_PID)
+    full_name: str = Field(min_length=2, max_length=120)
+    gender: Gender
+    date_of_birth: date
+
+    @model_validator(mode="after")
+    def _check(self) -> "PatientCreate":
+        self.full_name = " ".join(self.full_name.split())
+        if len(self.full_name) < 2:
+            raise ValueError("full_name is required")
+        if not date(1900, 1, 1) <= self.date_of_birth <= date.today():
+            raise ValueError("date_of_birth must be between 1900-01-01 and today")
+        return self
+
+
+class PatientDirectoryInfo(BaseModel):
+    """Where patient records come from and what the UI may do with them."""
+
+    source: str
+    # local directory only: offer the PIDs as suggestions and allow registering patients
+    can_list: bool
+    can_register: bool
 
 
 class Order(BaseModel):

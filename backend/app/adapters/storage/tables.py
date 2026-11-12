@@ -37,7 +37,22 @@ patients = Table(
     "patients",
     metadata,
     Column("id", String, primary_key=True),
+    # the hospital patient identifier the physician types; one record per PID
+    Column("pid", BigInteger, nullable=False, unique=True),
+    Column("created_at", DateTime(timezone=True), nullable=False),
     Column("body", Document, nullable=False),
+)
+
+# Who looked up or registered which patient record, when (ADR 0008). The PID typed is not
+# stored for a failed lookup, only whether one was found.
+patient_access_log = Table(
+    "patient_access_log",
+    metadata,
+    Column("id", EventId, primary_key=True, autoincrement=True),
+    Column("at", DateTime(timezone=True), nullable=False),
+    Column("action", String(32), nullable=False),
+    Column("patient_id", String, ForeignKey("patients.id"), nullable=True),
+    Index(None, "patient_id"),
 )
 
 reports = Table(

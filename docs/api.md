@@ -48,7 +48,10 @@ automatic switching for that case.
 | `POST` | `/reports/{report_id}/prints` | Record a print of the completed report (409 `REPORT_NOT_FINALIZED` otherwise) |
 | `GET` | `/reports/{report_id}/events` | Audit trail |
 | `WS` | `/reports/{report_id}/dictation` | Microphone stream (below) |
-| `GET` | `/patients`, `/patients/{patient_id}` | Mock patients |
+| `GET` | `/patient-directory` | Where patients come from: `{source, can_list, can_register}` (ADR 0008) |
+| `POST` | `/patients/lookup` | `{pid}` → the patient with this PID; 404 `PATIENT_NOT_FOUND` (the PID is not echoed). The PID is in the body so it stays out of URLs and access logs; every lookup is written to `patient_access_log` |
+| `POST` | `/patients` | Register `{pid, full_name, gender, date_of_birth}` (201); 409 `PATIENT_EXISTS`, 403 `PATIENT_REGISTRATION_DISABLED` when `V2T_PATIENT_REGISTRATION=false` |
+| `GET` | `/patients`, `/patients/{patient_id}` | All patients, for PID suggestions (404 when the directory cannot be listed) / one patient |
 | `GET` | `/patients/{patient_id}/reports` | The patient's ultrasound history (newest first, with conclusion lines) |
 | `GET` / `POST` | `/templates` | Built-in + custom templates / save custom |
 | `PUT` / `DELETE` | `/templates/{template_id}` | Update / delete custom (built-ins: 409 `TEMPLATE_READ_ONLY`). A finalized report keeps the template version it was finalized with; drafts follow the current version and keep their last copy if the template is deleted. Reports finalized before copies were kept get the current template once, at startup (event `template_frozen`); one whose template is already gone stays in `GET /reports` and the patient history, but `GET /reports/{id}` returns 409 `REPORT_TEMPLATE_MISSING` |
