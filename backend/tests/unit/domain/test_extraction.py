@@ -349,3 +349,65 @@ def test_naming_a_nodule_keeps_its_identity() -> None:
         ]
     )
     assert result.nodule_evidence[1].segment_id == "a"
+
+
+# The physician says a sentence again because the ASR misheard a word of it. The repeat
+# agrees with the nodule just described (same or missing values only), so the report keeps
+# one nodule, completed by the repeat.
+@pytest.mark.parametrize(
+    ("lines", "expected"),
+    [
+        # lobe misheard ("từ trái" is not a lobe variant)
+        (("từ trái một phần ba giữa có nhân đặc", "thùy trái một phần ba giữa có nhân đặc"),
+         {"lobe": "left", "segment": "middle", "composition": "solid"}),
+        # third misheard ("sửa" for "giữa")
+        (("thùy trái một phần ba sửa có nhân đặc", "thùy trái một phần ba giữa có nhân đặc"),
+         {"lobe": "left", "segment": "middle", "composition": "solid"}),
+        # the same sentence said twice
+        (("thùy trái một phần ba giữa có nhân đặc", "thùy trái một phần ba giữa có nhân đặc"),
+         {"lobe": "left", "segment": "middle", "composition": "solid"}),
+        # the repeat also gives the size
+        (("thùy phải một phần ba dưới có nhân đặc", "bờ đều",
+          "thùy phải một phần ba dưới có nhân đặc kích thước 9 x 7 mm"),
+         {"lobe": "right", "segment": "lower", "margin": "smooth",
+          "size": {"length_mm": 9, "width_mm": 7, "ap_mm": None}}),
+    ],
+)  # fmt: skip
+def test_repeating_a_misheard_sentence_keeps_one_nodule(
+    lines: tuple[str, ...], expected: dict[str, object]
+) -> None:
+    result = extract([SegmentInput(id=f"s{i}", text=t) for i, t in enumerate(lines)])
+    assert result.nodule_ids == [1]
+    v = {k: s.value for k, s in result.suggestions.items()}
+    for key, value in expected.items():
+        assert v[f"nodules.1.{key}"] == value
+
+
+# Controls: a size already read, a different value, an explicit "another", or a nodule in
+# between still mean another nodule.
+@pytest.mark.parametrize(
+    "lines",
+    [
+        ("thùy trái một phần ba giữa có nhân đặc kích thước 8 x 6 mm",
+         "thùy trái một phần ba giữa có nhân đặc kích thước 5 x 4 mm"),
+        ("từ trái một phần ba giữa có nhân đặc", "thùy trái một phần ba dưới có nhân đặc"),
+        ("thùy phải một phần ba giữa có nhân đặc", "thùy trái một phần ba giữa có nhân đặc"),
+        ("thùy phải một phần ba giữa có nhân đặc", "một phần ba giữa có nhân nang"),
+        ("một phần ba giữa có nhân đặc", "một phần ba giữa có nhân nang"),
+        ("thùy phải một phần ba giữa có nhân đặc", "thêm 1 nốt đặc"),
+        ("thùy phải 1/3 giữa giảm âm kích thước 5 x 4 mm", "một nhân khác đặc kích thước 12 mm"),
+    ],
+)  # fmt: skip
+def test_a_differing_or_explicit_next_nodule_is_another_nodule(lines: tuple[str, ...]) -> None:
+    result = extract([SegmentInput(id=f"s{i}", text=t) for i, t in enumerate(lines)])
+    assert result.nodule_ids == [1, 2]
+
+
+def test_only_the_nodule_just_described_can_be_repeated() -> None:
+    lines = (
+        "thùy phải một phần ba giữa có nhân đặc",
+        "thùy trái một phần ba dưới có nhân nang",
+        "thùy phải một phần ba giữa có nhân đặc",
+    )
+    result = extract([SegmentInput(id=f"s{i}", text=t) for i, t in enumerate(lines)])
+    assert result.nodule_ids == [1, 2, 3]

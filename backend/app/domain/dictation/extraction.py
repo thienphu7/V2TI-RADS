@@ -88,6 +88,8 @@ class _Nodule:
     # a nodule word ("có nhân", "nốt ...") was said for it; False when features after a new
     # location opened it, so the next nodule word names this one instead of opening another
     named: bool = False
+    # opened by words that say it is another nodule ("nhân thứ 2", "một nhân khác", "thêm")
+    said_another: bool = False
 
 
 class _Stream:
@@ -360,7 +362,17 @@ class _Machine:
                     self.cur = self.nodules.pop()
                 current.named = True
                 return current
-        return self.new_nodule(ev, named=True)
+        nodule = self.new_nodule(ev, named=True)
+        nodule.said_another = self._says_another(ev)
+        return nodule
+
+    def _says_another(self, ev: _Event) -> bool:
+        """Whether the nodule word itself says another nodule: an ordinal, "khác", "thêm"."""
+        before = self.s.text[max(0, ev.start - 16) : ev.start]
+        return bool(
+            re.search(r"\b(?:thứ|số|khác)\b", ev.match.group(0))
+            or re.search(r"\bthêm(?: #\d+)?\s*$", before)
+        )
 
     def _is_another_nodule(self, ev: _Event, current: _Nodule) -> bool:
         """Whether a nodule word, with no new location, starts a nodule other than current.
@@ -371,12 +383,9 @@ class _Machine:
         features alone ("thùy phải 1/3 giữa giảm âm, nốt kích thước ..."), or adds to it.
         """
         said = ev.match.group(0)
-        before = self.s.text[max(0, ev.start - 16) : ev.start]
         # the rest of the phrase: up to the next nodule word or the end of the utterance
         after = re.split(r"\||\b(?:nhân|nốt|khối)\b", self.s.text[ev.end : ev.end + 60])[0]
-        if re.search(r"\b(?:thứ|số|khác)\b", said):
-            return True
-        if re.search(r"\bthêm(?: #\d+)?\s*$", before):
+        if self._says_another(ev):
             return True
         if not current.named:
             return False
@@ -604,6 +613,9 @@ class _Machine:
                     at=ev_seg.at,
                 ),
             )
+        self.nodules = _merge_repeats(
+            self.nodules, {seg.id: i for i, seg in enumerate(self.s.segments)}
+        )
         for nodule in self.nodules:
             _apply_inferences(nodule)
             for key, sug in nodule.values.items():
@@ -617,6 +629,55 @@ class _Machine:
                 {seg.id: seg.text for seg in self.s.segments},
             ),
         )
+
+
+def _segments_of(nodule: _Nodule, index: dict[str, int]) -> list[int]:
+    return [index[nodule.evidence.segment_id]] + [
+        index[s.evidence.segment_id] for s in nodule.values.values()
+    ]
+
+
+def _repeats(prev: _Nodule, nxt: _Nodule, index: dict[str, int]) -> bool:
+    """Whether ``nxt`` is the physician saying ``prev`` again after the ASR misheard a word.
+
+    The repeat is one utterance right after the sentences that described ``prev``, is not
+    announced as another nodule, comes before ``prev`` has a size, shares at least two values
+    with it and contradicts none: it only repeats or completes what was heard.
+    """
+    if nxt.said_another or "size" in prev.values:
+        return False
+    prev_segs, next_segs = _segments_of(prev, index), _segments_of(nxt, index)
+    if len(set(next_segs)) != 1 or next_segs[0] <= prev_segs[0]:
+        return False
+    if next_segs[0] > max(prev_segs) + 1:
+        return False
+    shared = prev.values.keys() & nxt.values.keys()
+    if len(shared) < 2:
+        return False
+    return all(prev.values[k].value == nxt.values[k].value for k in shared)
+
+
+def _merge_repeats(nodules: list[_Nodule], index: dict[str, int]) -> list[_Nodule]:
+    """Fold repeated sentences into the nodule they repeat, then number nodules again."""
+    out: list[_Nodule] = []
+    for nodule in nodules:
+        if out and _repeats(out[-1], nodule, index):
+            for key, sug in nodule.values.items():
+                out[-1].values.setdefault(key, sug)  # the repeat completes, never overwrites
+            continue
+        out.append(nodule)
+    for nid, nodule in enumerate(out, start=1):
+        if nodule.id != nid:
+            label = NODULE_LABEL.format(index=nodule.id)
+            nodule.evidence = nodule.evidence.model_copy(
+                update={
+                    "rule_label": nodule.evidence.rule_label.replace(
+                        label, NODULE_LABEL.format(index=nid)
+                    )
+                }
+            )
+            nodule.id = nid
+    return out
 
 
 def nodule_anchors(
