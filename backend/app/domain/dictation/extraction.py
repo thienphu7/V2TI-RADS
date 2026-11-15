@@ -640,21 +640,34 @@ def _segments_of(nodule: _Nodule, index: dict[str, int]) -> list[int]:
 def _repeats(prev: _Nodule, nxt: _Nodule, index: dict[str, int]) -> bool:
     """Whether ``nxt`` is the physician saying ``prev`` again after the ASR misheard a word.
 
-    The repeat is one utterance right after the sentences that described ``prev``, is not
-    announced as another nodule, comes before ``prev`` has a size, shares at least two values
-    with it and contradicts none: it only repeats or completes what was heard.
+    The repeat comes right after the sentences that described ``prev``, is not announced as
+    another nodule, comes before ``prev`` has a size and contradicts none of its values: it
+    only repeats or completes what was heard. A whole sentence said again is one utterance
+    and shares at least two values with ``prev``. A part of it re-read without a location of
+    its own (its lobe is the one carried over from ``prev``'s sentence) shares at least one;
+    it may take a few consecutive attempts ("có nhân đặc giảm âm", "nhân đặc khảm âm").
     """
     if nxt.said_another or "size" in prev.values:
         return False
-    prev_segs, next_segs = _segments_of(prev, index), _segments_of(nxt, index)
-    if len(set(next_segs)) != 1 or next_segs[0] <= prev_segs[0]:
+    # values carried over from the location said for prev were not said again
+    own = {k: v for k, v in nxt.values.items() if prev.values.get(k) != v}
+    if not own:
         return False
-    if next_segs[0] > max(prev_segs) + 1:
+    prev_segs = _segments_of(prev, index)
+    next_segs = [index[nxt.evidence.segment_id]] + [
+        index[v.evidence.segment_id] for v in own.values()
+    ]
+    partial = not own.keys() & {"lobe", "segment"}
+    said = sorted(set(next_segs))
+    consecutive = said == list(range(said[0], said[-1] + 1))
+    if not (consecutive if partial else len(said) == 1) or said[0] <= prev_segs[0]:
         return False
-    shared = prev.values.keys() & nxt.values.keys()
-    if len(shared) < 2:
+    if said[0] > max(prev_segs) + 1:
         return False
-    return all(prev.values[k].value == nxt.values[k].value for k in shared)
+    shared = prev.values.keys() & own.keys()
+    if any(prev.values[k].value != own[k].value for k in shared):
+        return False
+    return len(shared) >= (1 if partial else 2)
 
 
 def _merge_repeats(nodules: list[_Nodule], index: dict[str, int]) -> list[_Nodule]:
