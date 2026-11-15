@@ -10,6 +10,7 @@ from app.schemas.assessment import Issue, NoduleAssessment, ReportDocument
 from app.schemas.extraction import TiradsExtraction
 from app.schemas.findings import FieldState, FieldValue, Override
 from app.schemas.templates import ReportTemplate
+from app.schemas.voice_profiles import VoiceProfileRef
 
 
 class Gender(StrEnum):
@@ -181,6 +182,9 @@ class ReportState(BaseModel):
     # change what was signed; a draft follows the current template and falls back to this
     # copy only if the template was deleted. None = saved before this field existed.
     template_snapshot: ReportTemplate | None = None
+    # the voice profile version the transcript is read with; a draft moves to the profile's
+    # latest version when dictation continues with it, a finalized report keeps this one
+    voice_profile: VoiceProfileRef | None = None
 
 
 class StoredReport(BaseModel):
@@ -220,12 +224,15 @@ class SegmentCreate(BaseModel):
     """Typed transcript line."""
 
     text: str = Field(min_length=1, max_length=2000)
+    # voice profile to read the transcript with (None = keep the report's current one)
+    profile_id: str | None = None
 
 
 class SegmentUpdate(BaseModel):
     """Corrected transcript line."""
 
     text: str = Field(max_length=2000)
+    profile_id: str | None = None
 
 
 class OverrideWrite(BaseModel):
@@ -357,3 +364,4 @@ class ReportRead(BaseModel):
     rules_version: str
     slm: SlmStatus = SlmStatus()
     template_switch: TemplateSwitch | None = None
+    voice_profile: VoiceProfileRef | None = None

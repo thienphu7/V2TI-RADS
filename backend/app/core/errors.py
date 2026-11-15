@@ -161,3 +161,24 @@ class SlmTimeoutError(AppError):
 
     code = "SLM_TIMEOUT"
     http_status = 504
+
+
+class VoiceProfileNotFoundError(AppError):
+    """Requested voice profile (or variant of it) does not exist."""
+
+    code = "VOICE_PROFILE_NOT_FOUND"
+    http_status = 404
+
+
+class VoiceVariantRejectedError(AppError):
+    """A variant would be unsafe to apply (``details.reason`` says why)."""
+
+    code = "VOICE_VARIANT_REJECTED"
+    http_status = 400
+
+
+class VoiceProfileChangedError(AppError):
+    """The profile got a new version while this change was being made; reload and retry."""
+
+    code = "VOICE_PROFILE_CHANGED"
+    http_status = 409

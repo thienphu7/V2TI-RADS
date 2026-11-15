@@ -14,6 +14,8 @@ from enum import StrEnum
 from app.ontology import get_ontology
 
 N = r"#\d+"
+# the word that names each side of the neck (lobe values right / left)
+SIDE_WORDS = {"right": "phải", "left": "trái"}
 
 
 class EventKind(StrEnum):
@@ -183,6 +185,12 @@ RULES: list[Rule] = [
     _r(K.POSTOP_BED, None, r"giường tuyến giáp|vùng giường giáp|giường giáp"),
 ]
 
-COMPILED: list[tuple[Rule, re.Pattern[str]]] = [
-    (rule, re.compile(rf"(?<![^\s|])(?:{rule.pattern})(?![^\s|])")) for rule in RULES
-]
+CompiledRule = tuple[Rule, re.Pattern[str]]
+
+
+def compile_rule(rule: Rule) -> CompiledRule:
+    """A rule with its pattern anchored on whole tokens of the canonical stream."""
+    return rule, re.compile(rf"(?<![^\s|])(?:{rule.pattern})(?![^\s|])")
+
+
+COMPILED: list[CompiledRule] = [compile_rule(rule) for rule in RULES]

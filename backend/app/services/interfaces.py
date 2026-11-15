@@ -1,11 +1,14 @@
 """Interfaces implemented by adapters."""
 
 from collections.abc import Mapping, Sequence
+from datetime import datetime
 from typing import Any, Protocol
 
 from app.domain.dictation.extraction import ExtractionResult, SegmentInput
+from app.domain.dictation.lexicon import CompiledRule
 from app.schemas.reports import Patient, PatientCreate, ReportEvent, StoredReport
 from app.schemas.templates import ReportTemplate
+from app.schemas.voice_profiles import VoiceProfileRead, VoiceProfileVersion
 
 
 class PatientDirectory(Protocol):
@@ -85,8 +88,37 @@ class SlmClient(Protocol):
 class Extractor(Protocol):
     """Transcript-to-findings extractor (rule-based today, SLM later)."""
 
-    def __call__(self, segments: Sequence[SegmentInput]) -> ExtractionResult:
-        """Return suggestions with evidence for the final transcript."""
+    def __call__(
+        self, segments: Sequence[SegmentInput], extra_rules: Sequence[CompiledRule] = ()
+    ) -> ExtractionResult:
+        """Return suggestions with evidence for the final transcript.
+
+        ``extra_rules`` are the rules of the physician's voice profile, if any.
+        """
+        ...
+
+
+class VoiceProfileStore(Protocol):
+    """Persistence for voice profiles; versions are inserted, never updated."""
+
+    def create_voice_profile(self, profile_id: str, name: str, at: datetime) -> None:
+        """Insert a profile with an empty version 1."""
+        ...
+
+    def add_voice_profile_version(
+        self, profile_id: str, version: int, body: VoiceProfileVersion, at: datetime
+    ) -> bool:
+        """Insert a version; False when that version number already exists."""
+        ...
+
+    def get_voice_profile(
+        self, profile_id: str, version: int | None = None
+    ) -> VoiceProfileRead | None:
+        """A profile at a version (the latest when None), or None."""
+        ...
+
+    def list_voice_profiles(self) -> list[VoiceProfileRead]:
+        """Every profile at its latest version."""
         ...
 
 

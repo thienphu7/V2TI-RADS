@@ -12,7 +12,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from app.domain.dictation.lexicon import COMPILED, EventKind, Rule
+from app.domain.dictation.lexicon import COMPILED, CompiledRule, EventKind, Rule
 from app.domain.dictation.text import format_number, rejoin_split_numbers, tokenize
 from app.messages.vi import EVIDENCE, FIELD_LABELS, NODULE_LABEL, OPTION_LABELS
 from app.ontology import get_ontology
@@ -140,10 +140,11 @@ class _Stream:
         return span.strip(" ,")
 
 
-def _match_events(text: str) -> list[_Event]:
+def _match_events(text: str, extra_rules: Sequence[CompiledRule] = ()) -> list[_Event]:
+    # extra (voice profile) rules come last: on an equal span the standard rule wins (stable sort)
     found = [
         _Event(m.start(), m.end(), rule, m)
-        for rule, pattern in COMPILED
+        for rule, pattern in [*COMPILED, *extra_rules]
         for m in pattern.finditer(text)
         if m.end() > m.start()
     ]
@@ -717,10 +718,18 @@ def _dims(values: list[float]) -> dict[str, float | None]:
     return {"length_mm": padded[0], "width_mm": padded[1], "ap_mm": padded[2]}
 
 
-def extract(segments: Sequence[SegmentInput]) -> ExtractionResult:
-    """Extract suggestions from the final transcript segments, in dictation order."""
+def extract(
+    segments: Sequence[SegmentInput], extra_rules: Sequence[CompiledRule] = ()
+) -> ExtractionResult:
+    """Extract suggestions from the final transcript segments, in dictation order.
+
+    Args:
+        segments: Final transcript segments in dictation order.
+        extra_rules: Rules of one physician's voice profile (see ``voice.compile_variants``),
+            tried after the standard lexicon.
+    """
     stream = _Stream(segments)
-    events = _match_events(stream.text)
+    events = _match_events(stream.text, extra_rules)
     body = {stream.segment_index(ev.start) for ev in events if ev.rule.kind in _BODY_KINDS}
     machine = _Machine(stream, body)
     for ev in events:

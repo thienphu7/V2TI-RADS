@@ -85,3 +85,22 @@ templates = Table(
     Column("id", String, primary_key=True),
     Column("body", Document, nullable=False),
 )
+
+# A physician's voice profile. Its variants live in versions that are only ever inserted, so a
+# report that records (profile, version) reads its transcript the same way forever.
+voice_profiles = Table(
+    "voice_profiles",
+    metadata,
+    Column("id", String, primary_key=True),
+    Column("name", String, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+)
+
+voice_profile_versions = Table(
+    "voice_profile_versions",
+    metadata,
+    Column("profile_id", String, ForeignKey("voice_profiles.id"), primary_key=True),
+    Column("version", Integer, primary_key=True),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("body", Document, nullable=False),
+)
