@@ -429,25 +429,43 @@ class SqlStore:
         self, profile_id: str, version: int | None = None
     ) -> VoiceProfileRead | None:
         """A profile at a version (the latest when None), or None."""
-        p, v = voice_profiles.c, voice_profile_versions.c
-        query = select(p.id, p.name, p.created_at, p.user_id, v.version, v.body).join(
-            voice_profile_versions, v.profile_id == p.id
-        )
-        query = query.where(p.id == profile_id)
-        query = query.where(v.version == version) if version else query.order_by(v.version.desc())
+        v = voice_profile_versions.c
+        query = _VOICE_PROFILE_ROWS.where(voice_profiles.c.id == profile_id)
+        if version is None:
+            query = query.order_by(v.version.desc())
+        else:
+            query = query.where(v.version == version)
         with self._read() as conn:
             row = conn.execute(query.limit(1)).first()
         return _voice_profile(row) if row is not None else None
 
     def list_voice_profiles(self, user_id: str | None = None) -> list[VoiceProfileRead]:
         """Profiles at their latest version, by name; only those of ``user_id`` when given."""
-        query = select(voice_profiles.c.id)
+        v = voice_profile_versions.c
+        latest = (
+            select(v.profile_id, func.max(v.version).label("version"))
+            .group_by(v.profile_id)
+            .subquery()
+        )
+        query = _VOICE_PROFILE_ROWS.join(
+            latest, (latest.c.profile_id == v.profile_id) & (latest.c.version == v.version)
+        )
         if user_id is not None:
             query = query.where(voice_profiles.c.user_id == user_id)
         with self._read() as conn:
-            ids = conn.execute(query).scalars().all()
-        found = [self.get_voice_profile(i) for i in ids]
-        return sorted((p for p in found if p is not None), key=lambda p: p.name)
+            rows = conn.execute(query).all()
+        return sorted((_voice_profile(row) for row in rows), key=lambda p: p.name)
+
+
+# a profile joined to its versions: one row per (profile, version)
+_VOICE_PROFILE_ROWS = select(
+    voice_profiles.c.id,
+    voice_profiles.c.name,
+    voice_profiles.c.created_at,
+    voice_profiles.c.user_id,
+    voice_profile_versions.c.version,
+    voice_profile_versions.c.body,
+).join(voice_profile_versions, voice_profile_versions.c.profile_id == voice_profiles.c.id)
 
 
 def _voice_profile(row: Any) -> VoiceProfileRead:
