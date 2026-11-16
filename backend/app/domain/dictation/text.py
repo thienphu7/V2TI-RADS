@@ -298,3 +298,51 @@ def rejoin_split_numbers(texts: list[str]) -> list[str]:
         words[k] = cur[n:]
         out[k - 1], out[k] = " ".join(prev), " ".join(words[k])
     return out
+
+
+_TONE_MARKS = {"̀": 2, "́": 3, "̃": 4, "̉": 5, "̣": 6}
+_ONSET = re.compile(r"(ngh|ng|nh|gh|gi|ch|tr|th|ph|kh|qu|[bcdđghklmnpqrstvx])?(.*)")
+# onsets that ASR confuses for one another (Northern / Southern pronunciation, spelling)
+_CLOSE_ONSETS = [
+    {"s", "x"},
+    {"gi", "d", "r", "v"},
+    {"ch", "tr"},
+    {"n", "l"},
+    {"th", "t"},
+    {"c", "k", "q"},
+]
+
+
+def _syllable_parts(syllable: str) -> tuple[str, str, int]:
+    decomposed = unicodedata.normalize("NFD", syllable)
+    tone = next((_TONE_MARKS[c] for c in decomposed if c in _TONE_MARKS), 1)
+    base = unicodedata.normalize("NFC", "".join(c for c in decomposed if c not in _TONE_MARKS))
+    match = _ONSET.match(base)
+    assert match is not None  # the pattern matches any string
+    return match.group(1) or "", match.group(2), tone
+
+
+def _edit_distance(a: str, b: str) -> int:
+    row = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        nxt = [i]
+        for j, y in enumerate(b, 1):
+            nxt.append(min(row[j] + 1, nxt[j - 1] + 1, row[j - 1] + (x != y)))
+        row = nxt
+    return row[-1]
+
+
+def syllable_distance(a: str, b: str) -> float:
+    """How differently two syllables sound (0 = the same).
+
+    Onset 0 / 0.5 (a close pair) / 1, plus 0.7 per rhyme edit, plus 0.3 for another tone
+    (closed-slot evaluation, 2026-11-15).
+    """
+    (onset_a, rhyme_a, tone_a), (onset_b, rhyme_b, tone_b) = _syllable_parts(a), _syllable_parts(b)
+    if onset_a == onset_b:
+        onset = 0.0
+    elif any(onset_a in pair and onset_b in pair for pair in _CLOSE_ONSETS):
+        onset = 0.5
+    else:
+        onset = 1.0
+    return onset + 0.7 * _edit_distance(rhyme_a, rhyme_b) + (0.0 if tone_a == tone_b else 0.3)

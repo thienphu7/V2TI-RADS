@@ -23,6 +23,7 @@ from app.api.v1 import (
     health,
     reports,
     transcriptions,
+    voice_enrollment,
     voice_profiles,
 )
 from app.core.config import Settings, get_settings, legacy_slm_keys
@@ -135,7 +136,7 @@ def create_app(
     # asr guards its own routes: the dictation WebSocket answers in its message protocol
     for module in (health, auth, consents, asr):
         app.include_router(module.router, prefix="/api/v1")
-    for module in (transcriptions, reports, catalog, voice_profiles):
+    for module in (transcriptions, reports, catalog, voice_profiles, voice_enrollment):
         app.include_router(module.router, prefix="/api/v1", dependencies=[Depends(require_user)])
     ui_dir = Path(settings.ui_dir)
     if ui_dir.is_dir():

@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     asr_engine: str = "fake"
     asr_model: str = "vinai/PhoWhisper-medium"
     max_audio_seconds: int = 300
+    # longest enrollment reading accepted (the full script is about 60 s)
+    enrollment_max_audio_seconds: int = 120
     # SLM that fills findings from the transcript: "ollama" or "off" ("fake" also means off).
     # The model is the only thing to change once the benchmark picks one (eval/slm).
     slm_backend: str = "off"

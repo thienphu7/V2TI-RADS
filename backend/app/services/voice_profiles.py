@@ -77,6 +77,11 @@ class VoiceProfileService:
                 f"Variant refused: {problem.value}", {"reason": problem.value}
             )
         profile = self.get(profile_id, user_id=user_id)
+        if any(
+            (v.field_key, v.value, v.heard) == (spec.field_key, spec.value, spec.heard)
+            for v in profile.variants
+        ):
+            return profile  # already on (e.g. learned again from a second reading)
         variant = VoiceVariant(
             id=uuid.uuid4().hex[:12],
             field_key=spec.field_key,

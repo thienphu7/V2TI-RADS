@@ -16,6 +16,9 @@ from app.ontology import get_ontology
 N = r"#\d+"
 # the word that names each side of the neck (lobe values right / left)
 SIDE_WORDS = {"right": "phải", "left": "trái"}
+# what opens a nodule in a dictated sentence, and a third as written / as read out
+OPEN_NODULE = "có nhân"
+THIRD_WRITTEN, THIRD_SPOKEN = "1/3", "một phần ba"
 
 
 class EventKind(StrEnum):

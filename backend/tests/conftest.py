@@ -1,4 +1,5 @@
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, contextmanager
 
 import pytest
 from fastapi.testclient import TestClient
@@ -52,31 +53,50 @@ def fake_engine() -> FakeAsrEngine:
 
 
 @pytest.fixture
-def client(store, fake_engine) -> Iterator[TestClient]:
-    engines = AsrEngineManager(
-        [
-            EngineSlot(
-                mode=EngineMode.FAST,
-                label="Fake",
-                model="fake",
-                device="CPU",
-                factory=lambda: fake_engine,
-            )
-        ],
-        EngineMode.FAST,
-    )
-    settings = Settings(
-        seed_demo=False,
-        asr_preload=True,
-        ui_dir="__none__",
-        slm_backend="off",
-        env="dev",
-        signup_code="",
-        auth_scrypt_n=2**4,  # the real work factor would add seconds to every test
-    )
-    app = create_app(settings=settings, store=store, engines=engines)
-    with TestClient(app) as c:
-        # signed in as a physician; tests of the sign-in itself clear c.cookies
-        r = c.post("/api/v1/auth/users", json=TEST_USER)
-        assert r.status_code == 201, r.text
+def make_client(store) -> Callable[..., AbstractContextManager[TestClient]]:
+    """A running app on ``store`` with one fake ASR engine, signed in as a physician.
+
+    ``preload=False`` leaves the engine unloaded. ``signed_in=False`` turns sign-in off, for a
+    second app on a store whose test user already exists.
+    """
+
+    @contextmanager
+    def make(
+        engine: FakeAsrEngine, *, preload: bool = True, signed_in: bool = True
+    ) -> Iterator[TestClient]:
+        engines = AsrEngineManager(
+            [
+                EngineSlot(
+                    mode=EngineMode.FAST,
+                    label="Fake",
+                    model="fake",
+                    device="CPU",
+                    factory=lambda: engine,
+                )
+            ],
+            EngineMode.FAST,
+        )
+        settings = Settings(
+            auth_required=signed_in,
+            seed_demo=False,
+            asr_preload=preload,
+            ui_dir="__none__",
+            slm_backend="off",
+            env="dev",
+            signup_code="",
+            auth_scrypt_n=2**4,  # the real work factor would add seconds to every test
+        )
+        with TestClient(create_app(settings=settings, store=store, engines=engines)) as c:
+            if signed_in:
+                # signed in as a physician; tests of the sign-in itself clear c.cookies
+                r = c.post("/api/v1/auth/users", json=TEST_USER)
+                assert r.status_code == 201, r.text
+            yield c
+
+    return make
+
+
+@pytest.fixture
+def client(make_client, fake_engine) -> Iterator[TestClient]:
+    with make_client(fake_engine) as c:
         yield c

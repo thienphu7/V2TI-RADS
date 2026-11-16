@@ -38,3 +38,12 @@ def test_change_made_from_a_stale_version_is_refused(store, monkeypatch) -> None
 def test_a_stored_variant_that_became_unsafe_is_skipped_not_applied() -> None:
     # e.g. the shared vocabulary later gained the same phrase: the standard meaning wins
     assert compile_variants([VoiceVariantSpec("nodule.lobe", "right", "thùy trái")]) == []
+
+
+def test_reading_again_does_not_duplicate_a_learned_variant(store) -> None:
+    service = VoiceProfileService(store, clock=lambda: AT)
+    pid = service.create("BS Demo").id
+    body = VoiceVariantCreate(field_key="nodule.lobe", value="left", heard="từ trái")
+    first = service.add_variant(pid, body)
+    again = service.add_variant(pid, body)
+    assert (again.version, len(again.variants)) == (first.version, 1)

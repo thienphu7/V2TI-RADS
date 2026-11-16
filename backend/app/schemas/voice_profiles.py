@@ -56,3 +56,58 @@ class VoiceProfileRef(BaseModel):
 
     id: str
     version: int
+
+
+class EnrollmentPhrase(BaseModel):
+    """One value of one field, as the enrollment reading says it."""
+
+    field_key: str
+    value: str
+    text: str
+
+
+class EnrollmentLine(BaseModel):
+    """One sentence of the enrollment reading; ``chunks`` are its reading groups (same words)."""
+
+    text: str
+    chunks: list[str]
+    phrases: list[EnrollmentPhrase]
+
+
+class EnrollmentScriptRead(BaseModel):
+    """The enrollment reading; send ``version`` back with the recording."""
+
+    version: str
+    word_count: int
+    max_seconds: int  # longest reading the analysis accepts
+    lines: list[EnrollmentLine]
+
+
+class EnrollmentPhraseResult(BaseModel):
+    """What ASR wrote for one phrase of the reading.
+
+    ``status``: heard (as said), known (misheard, the shared rules already read it right),
+    proposed (a variant ``heard`` -> ``value`` would fix it), refused (must not be learned,
+    ``problem`` says why) or missed (nothing written).
+    """
+
+    field_key: str
+    value: str
+    expected: str
+    heard: str
+    status: str
+    problem: str | None = None
+
+
+class EnrollmentAnalysisRead(BaseModel):
+    """Result of one recorded reading; nothing is saved (variants are turned on separately)."""
+
+    script_version: str
+    engine: str
+    heard_text: str
+    # share of the script's words written exactly
+    reading_match: float
+    learnable: bool  # False: the reading did not match the script, nothing is proposed (read again)
+    heard_count: int
+    total: int
+    phrases: list[EnrollmentPhraseResult]

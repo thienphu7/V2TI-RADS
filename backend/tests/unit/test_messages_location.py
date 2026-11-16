@@ -20,6 +20,8 @@ ALLOWED = {
     "domain/dictation/lexicon.py",
     "domain/dictation/text.py",
     "domain/dictation/extraction.py",
+    # the enrollment reading: dictation wording a physician reads aloud once
+    "domain/dictation/enrollment.py",
     # the report body itself (sections, sentence fragments), reviewed as clinical wording
     "domain/report/render.py",
     # SLM request and generated schema text (CONVENTIONS §1: prompts are Vietnamese)
