@@ -138,7 +138,7 @@ stored as if posted with that `profile_id`; an unknown id, or one of another use
 Server → client:
 
 ```json
-{"type": "state", "state": "listening", "engine": "zipformer-30m-rnnt", "commands": "on"}
+{"type": "state", "state": "listening", "engine": "gipformer1.5-68m", "commands": "on"}
 {"type": "partial", "utterance": 3, "text": "thùy phải một phần ba dưới có nhân"}
 {"type": "final", "utterance": 3, "segment": {"id": "…", "text": "…", "source": "asr", "…": "…"}}
 {"type": "report", "report": {"…": "full ReportRead after re-extraction"}}

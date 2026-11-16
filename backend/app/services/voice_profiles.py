@@ -44,7 +44,7 @@ class VoiceProfileService:
 
     def create(self, name: str, user_id: str | None = None) -> VoiceProfileRead:
         """New profile with no variants (version 1), owned by ``user_id``."""
-        profile_id = uuid.uuid4().hex
+        profile_id = str(uuid.uuid4())
         self._store.create_voice_profile(profile_id, name.strip(), self._now(), user_id)
         return self.get(profile_id)
 

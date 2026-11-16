@@ -1,4 +1,9 @@
-"""Zipformer-30M RNN-T (hynt/Zipformer-30M-RNNT-6000h) on CPU via sherpa-onnx."""
+"""Fast engine: a Zipformer RNN-T transducer on CPU via sherpa-onnx.
+
+The model is gipformer1.5-68M (g-group-ai-lab/gipformer1.5-68M-rnnt, MIT licence), chosen in
+ADR 0010 over the earlier hynt/Zipformer-30M-RNNT-6000h (CC BY-NC-ND). Any sherpa-onnx
+transducer folder with encoder/decoder/joiner .onnx files, tokens and bpe.model loads the same way.
+"""
 
 import asyncio
 import tempfile
@@ -18,9 +23,9 @@ def _find(model_dir: Path, prefix: str) -> Path:
 
 
 class ZipformerAsrEngine:
-    """Offline transducer decoding of one utterance at a time (RTF ~0.03 on CPU)."""
+    """Offline transducer decoding of one utterance at a time (RTF ~0.04 on CPU)."""
 
-    name = "zipformer-30m-rnnt"
+    name = "gipformer1.5-68m"
 
     def __init__(self, model_dir: str, num_threads: int = 4, hotwords: bool = True) -> None:
         """Point the engine at the folder with encoder/decoder/joiner ONNX files.
