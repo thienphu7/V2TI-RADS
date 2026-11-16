@@ -19,15 +19,20 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.pool import StaticPool
 
 from app.adapters.storage.tables import (
+    consent_notices,
+    consent_records,
     patient_access_log,
     patients,
     report_events,
     reports,
+    sessions,
     templates,
+    users,
     voice_profile_versions,
     voice_profiles,
 )
-from app.core.errors import PatientExistsError
+from app.core.errors import PatientExistsError, UsernameTakenError
+from app.schemas.auth import ConsentNotice, ConsentRecordRead, ConsentStatus, StoredUser
 from app.schemas.reports import Patient, ReportEvent, StoredReport
 from app.schemas.templates import ReportTemplate
 from app.schemas.voice_profiles import VoiceProfileRead, VoiceProfileVersion
@@ -258,12 +263,144 @@ class SqlStore:
         with self._write() as conn:
             conn.execute(delete(templates).where(templates.c.id == template_id))
 
+    # -- accounts and sessions (ADR 0009) ----------------------------------------
+    def create_user(self, user: StoredUser) -> None:
+        """Insert an account; raise UsernameTakenError when the username is in use."""
+        with self._write() as conn:
+            taken = conn.execute(
+                select(users.c.id).where(users.c.username == user.username)
+            ).scalar_one_or_none()
+            if taken is not None:
+                raise UsernameTakenError("This username is already in use")
+            conn.execute(insert(users).values(**user.model_dump()))
+
+    def _user(self, where: Any) -> StoredUser | None:
+        with self._read() as conn:
+            row = conn.execute(select(users).where(where)).one_or_none()
+        if row is None:
+            return None
+        return StoredUser(**{**row._asdict(), "created_at": _aware(row.created_at)})
+
+    def get_user_by_username(self, username: str) -> StoredUser | None:
+        """The account with this username, or None."""
+        return self._user(users.c.username == username)
+
+    def create_session(self, token_hash: str, user_id: str, expires_at: datetime) -> None:
+        """Store a sign-in session by the hash of its token."""
+        with self._write() as conn:
+            conn.execute(
+                insert(sessions).values(
+                    token_hash=token_hash,
+                    user_id=user_id,
+                    created_at=datetime.now(UTC),
+                    expires_at=expires_at,
+                )
+            )
+
+    def get_session_user(self, token_hash: str) -> StoredUser | None:
+        """The account of an unexpired session, or None."""
+        with self._read() as conn:
+            row = conn.execute(
+                select(sessions.c.user_id, sessions.c.expires_at).where(
+                    sessions.c.token_hash == token_hash
+                )
+            ).one_or_none()
+        if row is None or _aware(row.expires_at) <= datetime.now(UTC):
+            return None
+        return self._user(users.c.id == row.user_id)
+
+    def delete_session(self, token_hash: str) -> None:
+        """End one session (sign-out)."""
+        with self._write() as conn:
+            conn.execute(delete(sessions).where(sessions.c.token_hash == token_hash))
+
+    def delete_expired_sessions(self) -> None:
+        """Remove sessions past their expiry."""
+        with self._write() as conn:
+            conn.execute(delete(sessions).where(sessions.c.expires_at <= datetime.now(UTC)))
+
+    # -- consent record (append-only) ----------------------------------------------
+    def add_consent_records(
+        self,
+        user_id: str,
+        notice: ConsentNotice,
+        decisions: Mapping[str, ConsentStatus],
+        evidence: Mapping[str, Any],
+    ) -> None:
+        """Append one decision per purpose, with the notice it was made on, in one transaction."""
+        now = datetime.now(UTC)
+        with self._write() as conn:
+            known = conn.execute(
+                select(consent_notices.c.sha256).where(consent_notices.c.sha256 == notice.sha256)
+            ).scalar_one_or_none()
+            if known is None:
+                conn.execute(
+                    insert(consent_notices).values(
+                        sha256=notice.sha256,
+                        version=notice.version,
+                        first_used_at=now,
+                        body=notice.model_dump(mode="json"),
+                    )
+                )
+            for purpose, decision in decisions.items():
+                conn.execute(
+                    insert(consent_records).values(
+                        user_id=user_id,
+                        purpose=purpose,
+                        decision=decision.value,
+                        at=now,
+                        notice_sha256=notice.sha256,
+                        evidence=dict(evidence),
+                    )
+                )
+
+    def list_consent_records(self, user_id: str) -> list[ConsentRecordRead]:
+        """Consent decisions of one user, newest first."""
+        r, n = consent_records.c, consent_notices.c
+        query = (
+            select(r.id, r.purpose, r.decision, r.at, r.notice_sha256, n.version)
+            .join(consent_notices, n.sha256 == r.notice_sha256)
+            .where(r.user_id == user_id)
+            .order_by(r.id.desc())
+        )
+        with self._read() as conn:
+            rows = conn.execute(query).all()
+        return [
+            ConsentRecordRead(
+                id=row.id,
+                purpose=row.purpose,
+                decision=ConsentStatus(row.decision),
+                at=_aware(row.at),
+                notice_version=row.version,
+                notice_sha256=row.notice_sha256,
+            )
+            for row in rows
+        ]
+
+    def get_consent_evidence(self, record_id: int) -> dict[str, Any] | None:
+        """Stored evidence of one decision and the notice text it was made on; for audits."""
+        r, n = consent_records.c, consent_notices.c
+        query = (
+            select(r.evidence, n.body)
+            .join(consent_notices, n.sha256 == r.notice_sha256)
+            .where(r.id == record_id)
+        )
+        with self._read() as conn:
+            row = conn.execute(query).one_or_none()
+        return None if row is None else {"evidence": row.evidence, "notice": row.body}
+
     # -- voice profiles --------------------------------------------------------
-    def create_voice_profile(self, profile_id: str, name: str, at: datetime) -> None:
-        """Insert a profile with an empty version 1."""
+    def create_voice_profile(
+        self, profile_id: str, name: str, at: datetime, user_id: str | None = None
+    ) -> None:
+        """Insert a profile with an empty version 1, owned by ``user_id``."""
         body = VoiceProfileVersion().model_dump(mode="json")
         with self._write() as conn:
-            conn.execute(insert(voice_profiles).values(id=profile_id, name=name, created_at=at))
+            conn.execute(
+                insert(voice_profiles).values(
+                    id=profile_id, name=name, created_at=at, user_id=user_id
+                )
+            )
             conn.execute(
                 insert(voice_profile_versions).values(
                     profile_id=profile_id, version=1, created_at=at, body=body
@@ -293,7 +430,7 @@ class SqlStore:
     ) -> VoiceProfileRead | None:
         """A profile at a version (the latest when None), or None."""
         p, v = voice_profiles.c, voice_profile_versions.c
-        query = select(p.id, p.name, p.created_at, v.version, v.body).join(
+        query = select(p.id, p.name, p.created_at, p.user_id, v.version, v.body).join(
             voice_profile_versions, v.profile_id == p.id
         )
         query = query.where(p.id == profile_id)
@@ -302,10 +439,13 @@ class SqlStore:
             row = conn.execute(query.limit(1)).first()
         return _voice_profile(row) if row is not None else None
 
-    def list_voice_profiles(self) -> list[VoiceProfileRead]:
-        """Every profile at its latest version, by name."""
+    def list_voice_profiles(self, user_id: str | None = None) -> list[VoiceProfileRead]:
+        """Profiles at their latest version, by name; only those of ``user_id`` when given."""
+        query = select(voice_profiles.c.id)
+        if user_id is not None:
+            query = query.where(voice_profiles.c.user_id == user_id)
         with self._read() as conn:
-            ids = conn.execute(select(voice_profiles.c.id)).scalars().all()
+            ids = conn.execute(query).scalars().all()
         found = [self.get_voice_profile(i) for i in ids]
         return sorted((p for p in found if p is not None), key=lambda p: p.name)
 
@@ -316,6 +456,7 @@ def _voice_profile(row: Any) -> VoiceProfileRead:
         id=row.id,
         name=row.name,
         created_at=_aware(row.created_at),
+        user_id=row.user_id,
         version=row.version,
         variants=body.variants,
     )

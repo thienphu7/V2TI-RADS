@@ -48,9 +48,9 @@ automatic switching for that case.
 | `POST` | `/reports/{report_id}/prints` | Record a print of the completed report (409 `REPORT_NOT_FINALIZED` otherwise) |
 | `GET` | `/reports/{report_id}/events` | Audit trail |
 | `WS` | `/reports/{report_id}/dictation?profile_id=` | Microphone stream (below); `profile_id` optional |
-| `GET` / `POST` | `/voice-profiles` | Profiles at their latest version / create `{name}` (201, version 1, no variants) |
-| `GET` | `/voice-profiles/{profile_id}` | One profile at its latest version (404 `VOICE_PROFILE_NOT_FOUND`) |
-| `POST` | `/voice-profiles/{profile_id}/variants` | Turn a variant on `{field_key, value, heard}` (201, new version); 400 `VOICE_VARIANT_REJECTED` with `details.reason`, 409 `VOICE_PROFILE_CHANGED` on a concurrent change |
+| `GET` / `POST` | `/voice-profiles` | The signed-in user's profiles at their latest version / create `{name}` (201, version 1, no variants, owned by the user; 403 `VOICE_CONSENT_REQUIRED`) |
+| `GET` | `/voice-profiles/{profile_id}` | One profile at its latest version (404 `VOICE_PROFILE_NOT_FOUND`, also for a profile of another user) |
+| `POST` | `/voice-profiles/{profile_id}/variants` | Turn a variant on `{field_key, value, heard}` (201, new version); 400 `VOICE_VARIANT_REJECTED` with `details.reason`, 409 `VOICE_PROFILE_CHANGED` on a concurrent change, 403 `VOICE_CONSENT_REQUIRED` |
 | `DELETE` | `/voice-profiles/{profile_id}/variants/{variant_id}` | Turn a variant off (new version) |
 | `GET` | `/patient-directory` | Where patients come from: `{source, can_list, can_register}` (ADR 0008) |
 | `POST` | `/patients/lookup` | `{pid}` → the patient with this PID; 404 `PATIENT_NOT_FOUND` (the PID is not echoed). The PID is in the body so it stays out of URLs and access logs; every lookup is written to `patient_access_log` |
@@ -63,7 +63,17 @@ automatic switching for that case.
 | `GET` | `/report-header` | Hospital header for the printout |
 | `GET` | `/asr/engines` | Engine states (`unavailable`, `idle`, `loading`, `ready`, `error`) |
 | `PUT` | `/asr/active-engine` | `{mode: "fast" \| "accurate"}`; instant when the engine is loaded, otherwise loads in the background (202) |
-| `GET` | `/health`, `/version` | Liveness, versions |
+| `GET` | `/health`, `/version` | Liveness, versions (no sign-in needed) |
+| `GET` | `/auth/policy` | `{signup_open, signup_code_required, password_min_length}` (no sign-in needed) |
+| `POST` | `/auth/users` | Sign up `{username, full_name, password, signup_code?}` (201, signs in); 409 `USERNAME_TAKEN`, 422 `INVALID_PASSWORD`, 403 `SIGNUP_CLOSED` / `SIGNUP_CODE_INVALID` |
+| `POST` / `GET` / `DELETE` | `/auth/session` | Sign in `{username, password}` (401 `INVALID_CREDENTIALS`, 429 `LOGIN_THROTTLED` with `details.retry_after_s`) / who is signed in `{user, consent_pending}` / sign out (204) |
+| `GET` | `/consents/voice` | The notice in force (`notice`, with `sha256` and `purposes`), `status` per purpose (`pending`, `granted`, `declined`, `withdrawn`), `pending`, and the user's own `history` |
+| `POST` | `/consents/voice` | `{notice_sha256, decisions: {purpose_id: "granted" \| "declined"}}` for every purpose; declining a granted purpose records `withdrawn`. 409 `CONSENT_NOTICE_OUTDATED`, 422 `INVALID_CONSENT` |
+
+Every endpoint except `/health`, `/version` and `/auth/*` answers 401 `NOT_AUTHENTICATED`
+without the `v2t_session` cookie that sign-in sets (HttpOnly, `SameSite=Strict`); the dictation
+WebSocket sends `{type: "error", code: "NOT_AUTHENTICATED"}` and closes. See
+[ADR 0009](adr/0009-accounts-and-voice-consent.md).
 
 Field paths: `gland.right_lobe`, `gland.echotexture`, `nodules.{id}.echogenicity`,
 `nodules.{id}.size`, `lymph.right.status`, `comparison`, `postop.procedure`, …
@@ -110,12 +120,20 @@ version (event `voice_profile`), and the report is read with the recorded versio
 A finalized report keeps its version. An unknown `profile_id` is a 404, never a silent
 fallback; without `profile_id` a report keeps the profile it has.
 
+A profile belongs to the account that created it (`user_id`) and is a 404 for every other
+user, on these endpoints and as a `profile_id` on a segment or the dictation socket.
+Creating a profile, turning a variant on and dictating with a `profile_id` need the user's
+consent to the `voice_profile` purpose (`GET /consents/voice`); otherwise 403
+`VOICE_CONSENT_REQUIRED` with `details.purpose`. Reading a profile and turning a variant off
+work without it. A draft already read with a profile keeps its recorded version after a
+withdrawal. See [ADR 0009](adr/0009-accounts-and-voice-consent.md).
+
 ## Dictation WebSocket
 
 Client → server: binary frames of 16 kHz mono PCM16 (the UI sends 100 ms chunks), and JSON
 `{"type": "pause" | "resume" | "stop"}`. With `?profile_id=`, every final utterance is
-stored as if posted with that `profile_id`; an unknown id sends `error`
-`VOICE_PROFILE_NOT_FOUND` and closes the socket.
+stored as if posted with that `profile_id`; an unknown id, or one of another user, sends `error`
+`VOICE_PROFILE_NOT_FOUND` and closes the socket (`VOICE_CONSENT_REQUIRED` without consent).
 
 Server → client:
 

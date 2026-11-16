@@ -126,7 +126,13 @@ def test_restart_freezes_earlier_finalized_reports(client, store) -> None:
         ],
         EngineMode.FAST,
     )
-    settings = Settings(seed_demo=False, asr_preload=False, ui_dir="__none__", slm_backend="off")
+    settings = Settings(
+        auth_required=False,
+        seed_demo=False,
+        asr_preload=False,
+        ui_dir="__none__",
+        slm_backend="off",
+    )
 
     with TestClient(create_app(settings=settings, store=store, engines=engines)) as restarted:
         res = restarted.put(f"{API}/templates/{tid}", json=template_payload(restarted, "QA-V2"))

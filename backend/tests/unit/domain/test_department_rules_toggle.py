@@ -77,7 +77,12 @@ def test_switch_changes_nothing_but_recommendations() -> None:
 @pytest.mark.parametrize(("flag", "ids"), [(True, ["F01", "F02"]), (False, [])])
 def test_field_definitions_list_the_rules_in_force(store, flag, ids) -> None:
     settings = Settings(
-        _env_file=None, seed_demo=False, asr_preload=False, ui_dir="__none__", department_rules=flag
+        auth_required=False,
+        _env_file=None,
+        seed_demo=False,
+        asr_preload=False,
+        ui_dir="__none__",
+        department_rules=flag,
     )
     with TestClient(create_app(settings=settings, store=store)) as c:
         defs = c.get("/api/v1/field-definitions").json()

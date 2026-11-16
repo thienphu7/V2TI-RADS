@@ -58,7 +58,8 @@ def main() -> None:
         if (out / "model.bin").exists():
             print(f"{m.name}: already converted")
             continue
-        src = fetch(m.hf_repo, m.hf_subfolder, root / "_tmp")
+        pinned = root / f"{m.source}-hf"  # round 2: download.py fetched a pinned revision
+        src = pinned if pinned.is_dir() else fetch(m.hf_repo, m.hf_subfolder, root / "_tmp")
         copy = [f for f in TOKENIZER_FILES if (src / f).exists()]
         print(f"{m.name}: converting {src} -> {out}")
         # weights stored as float16; int8 for large models is applied at load time

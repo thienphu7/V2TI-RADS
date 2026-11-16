@@ -16,7 +16,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect, status
 
-from app.api.deps import get_engines
+from app.api.deps import get_engines, get_profile_user_id, require_user
 from app.core.errors import AppError
 from app.domain.dictation.commands import Command, CommandGate, Routed
 from app.schemas.asr import ActiveEngineWrite, AsrStatus, CommandMode, EngineMode
@@ -32,13 +32,17 @@ Engines = Annotated[AsrEngineManager, Depends(get_engines)]
 PARTIAL_INTERVAL_S = {EngineMode.FAST: 0.6, EngineMode.ACCURATE: 1.5}
 
 
-@router.get("/asr/engines")
+@router.get("/asr/engines", dependencies=[Depends(require_user)])
 async def get_engines_status(engines: Engines) -> AsrStatus:
     """Engine states for the model selector."""
     return engines.status()
 
 
-@router.put("/asr/active-engine", status_code=status.HTTP_202_ACCEPTED)
+@router.put(
+    "/asr/active-engine",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(require_user)],
+)
 async def put_active_engine(body: ActiveEngineWrite, engines: Engines) -> AsrStatus:
     """Switch engines; loading continues in the background (poll GET /asr/engines)."""
     engines.activate_in_background(body.mode)
@@ -57,9 +61,13 @@ async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None
             await websocket.send_text(json.dumps(message, ensure_ascii=False, default=str))
 
     try:
+        # the browser sends the session cookie with the WebSocket handshake
+        require_user(websocket)
+        # a profile must be the user's own, and needs their consent (ADR 0009)
+        user_id = get_profile_user_id(websocket, profile_id)
         service.get(report_id)
         if profile_id is not None:
-            websocket.app.state.voices.current(profile_id)
+            websocket.app.state.voices.current(profile_id, user_id)
         engine = engines.ready_engine()
     except AppError as err:
         await send({"type": "error", "code": err.code, "message": err.message})
@@ -138,6 +146,7 @@ async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None
                 started_at=started,
                 ended_at=ended,
                 profile_id=profile_id,
+                user_id=user_id,
             )
         except AppError as err:
             await send({"type": "error", "code": err.code, "message": err.message})

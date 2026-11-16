@@ -5,8 +5,17 @@ import math
 
 import pytest
 
+from tests.conftest import decide_voice_consent
+
 API = "/api/v1"
 ACCENT = "từ trái có nhân đặc giảm âm"
+
+
+@pytest.fixture(autouse=True)
+def consenting_physician(client) -> None:
+    # profiles need the signed-in physician's consent to the voice_profile purpose (ADR 0009)
+    r = decide_voice_consent(client, voice_profile="granted", voice_model_training="declined")
+    assert r.status_code == 200, r.text
 
 
 def create_report(client) -> str:
