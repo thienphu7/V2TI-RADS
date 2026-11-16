@@ -618,10 +618,14 @@ class ReportService:
         started_at: datetime | None = None,
         ended_at: datetime | None = None,
         profile_id: str | None = None,
+        user_id: str | None = None,
     ) -> ReportRead:
-        """Append a final utterance (ASR) or a typed line, read with ``profile_id`` if given."""
+        """Append a final utterance (ASR) or a typed line, read with ``profile_id`` if given.
+
+        ``user_id`` is the signed-in user; the profile must be theirs.
+        """
         report = self._load_draft(report_id)
-        voice = self._voice_ref(profile_id)
+        voice = self._voice_ref(profile_id, user_id)
         text = text.strip()
         ts = started_at or self._now()
         seg = TranscriptSegment(
@@ -640,11 +644,16 @@ class ReportService:
         return self._save(report, "segment_added", summary)
 
     def edit_segment(
-        self, report_id: str, segment_id: str, text: str, profile_id: str | None = None
+        self,
+        report_id: str,
+        segment_id: str,
+        text: str,
+        profile_id: str | None = None,
+        user_id: str | None = None,
     ) -> ReportRead:
         """Correct a transcript line; the ASR original is kept."""
         report = self._load_draft(report_id)
-        voice = self._voice_ref(profile_id)
+        voice = self._voice_ref(profile_id, user_id)
         seg = next((s for s in report.state.transcript if s.id == segment_id), None)
         if seg is None:
             raise SegmentNotFoundError(f"Segment {segment_id} not found")
@@ -655,13 +664,15 @@ class ReportService:
         summary = AUDIT["segment_edited"].format(old=old[:60], new=seg.text[:60])
         return self._save(report, "segment_edited", summary)
 
-    def _voice_ref(self, profile_id: str | None) -> VoiceProfileRef | None:
+    def _voice_ref(
+        self, profile_id: str | None, user_id: str | None = None
+    ) -> VoiceProfileRef | None:
         """Latest version of the profile dictation continues with; unknown ids are an error."""
         if profile_id is None:
             return None
         if self._voices is None:
             raise VoiceProfileNotFoundError(f"Voice profile {profile_id} not found")
-        return self._voices.current(profile_id)
+        return self._voices.current(profile_id, user_id)
 
     def _use_voice(self, report: StoredReport, voice: VoiceProfileRef | None) -> None:
         """Read this draft with ``voice`` from now on; the change is in the audit trail."""

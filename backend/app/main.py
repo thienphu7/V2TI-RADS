@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -14,9 +14,12 @@ from app.adapters.patients.local import LocalPatientDirectory
 from app.adapters.slm.ollama import OllamaClient
 from app.adapters.storage import migrations
 from app.adapters.storage.sql import SqlStore
+from app.api.deps import require_user
 from app.api.v1 import (
     asr,
+    auth,
     catalog,
+    consents,
     health,
     reports,
     transcriptions,
@@ -34,6 +37,7 @@ from app.services.asr_engines import (
     build_dictation_vad,
     build_engine_manager,
 )
+from app.services.auth import AuthService
 from app.services.dictation import VadConfig
 from app.services.interfaces import SlmClient
 from app.services.reports import ReportService, load_builtin_templates, load_rules
@@ -101,6 +105,7 @@ def create_app(
         app.state.store, app.state.rules, app.state.reports = db, rules, service
         app.state.voices = voices
         app.state.patients = build_patient_directory(settings, db)
+        app.state.auth = AuthService(db, settings)
         app.state.engines = manager
         # injected (fake) engines get the plain energy VAD: their test audio is tones
         app.state.vad = DictationVad(VadConfig()) if engines else build_dictation_vad(settings)
@@ -125,16 +130,11 @@ def create_app(
             },
         )
 
-    for module in (
-        health,
-        transcriptions,
-        reports,
-        catalog,
-        asr,
-        voice_profiles,
-        voice_enrollment,
-    ):
+    # asr guards its own routes: the dictation WebSocket answers in its message protocol
+    for module in (health, auth, consents, asr):
         app.include_router(module.router, prefix="/api/v1")
+    for module in (transcriptions, reports, catalog, voice_profiles, voice_enrollment):
+        app.include_router(module.router, prefix="/api/v1", dependencies=[Depends(require_user)])
     ui_dir = Path(settings.ui_dir)
     if ui_dir.is_dir():
         app.mount("/", StaticFiles(directory=ui_dir, html=True), name="ui")

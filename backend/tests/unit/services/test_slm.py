@@ -43,7 +43,12 @@ SLM_ANSWER = TiradsExtraction(
 
 def make_client(store, slm_client) -> Iterator[TestClient]:
     settings = Settings(
-        seed_demo=False, asr_preload=False, ui_dir="__none__", slm_backend="off", slm_debounce_s=0
+        auth_required=False,
+        seed_demo=False,
+        asr_preload=False,
+        ui_dir="__none__",
+        slm_backend="off",
+        slm_debounce_s=0,
     )
     with TestClient(create_app(settings=settings, store=store, slm_client=slm_client)) as c:
         yield c

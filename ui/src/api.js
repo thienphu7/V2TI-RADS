@@ -10,6 +10,8 @@ export class ApiError extends Error {
   }
 }
 
+export const SIGNED_OUT_EVENT = "v2t:signed-out";
+
 async function request(method, path, body) {
   const res = await fetch(BASE + path, {
     method,
@@ -18,6 +20,10 @@ async function request(method, path, body) {
   });
   if (res.status === 204) return null;
   const data = await res.json().catch(() => null);
+  // a 401 anywhere but the session check itself means the session ended: back to sign-in
+  if (res.status === 401 && data?.error?.code === "NOT_AUTHENTICATED" && path !== "/auth/session") {
+    window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+  }
   if (!res.ok) throw new ApiError(res.status, data);
   return data;
 }
@@ -25,6 +31,13 @@ async function request(method, path, body) {
 const enc = encodeURIComponent;
 
 export const api = {
+  authPolicy: () => request("GET", "/auth/policy"),
+  session: () => request("GET", "/auth/session"),
+  signIn: (body) => request("POST", "/auth/session", body),
+  signUp: (body) => request("POST", "/auth/users", body),
+  signOut: () => request("DELETE", "/auth/session"),
+  voiceConsent: () => request("GET", "/consents/voice"),
+  decideVoiceConsent: (body) => request("POST", "/consents/voice", body),
   reports: () => request("GET", "/reports"),
   report: (id) => request("GET", `/reports/${id}`),
   createReport: (body) => request("POST", "/reports", body),

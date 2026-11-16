@@ -8,6 +8,7 @@ import { AudioSettingsButton, useAudioSettings } from "../components/AudioSettin
 import NewCaseDialog from "../components/NewCaseDialog.jsx";
 import PatientHistory from "../components/PatientHistory.jsx";
 import PidChip from "../components/PidChip.jsx";
+import UserMenu from "../components/UserMenu.jsx";
 import { fmtDate, toast, workflowStatus } from "../util.js";
 
 const FILTERS = [["all", "Tất cả"], ["draft", "Đang soạn"], ["ready", "Chờ in"], ["printed", "Đã in"]];
@@ -89,6 +90,7 @@ export default function CaseList() {
         <span className="spacer" />
         <AudioSettingsButton onOpen={audioSettings.open} />
         <ThemeToggle />
+        <UserMenu />
         <button className="cl-new" onClick={() => setCreating(true)} disabled={!data}>+ Tạo ca mới</button>
       </nav>
 

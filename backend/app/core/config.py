@@ -67,6 +67,19 @@ class Settings(BaseSettings):
     # energy VAD only: Silero speech check before decoding; utterances with less speech than
     # this are dropped (the engines invent text for breaths and noise). 0 turns it off.
     asr_min_speech_ms: int = 250
+    # Sign-in (ADR 0009). Off only for tests and scripts that call the API without a browser.
+    auth_required: bool = True
+    auth_session_hours: int = 12
+    # send the session cookie over HTTPS only; turn on wherever the app is served over TLS
+    auth_cookie_secure: bool = False
+    # Department registration code a new account must give. Empty = sign-up is open when
+    # V2T_ENV=dev and closed everywhere else.
+    signup_code: str = ""
+    # scrypt work factor N (a power of two); tests lower it
+    auth_scrypt_n: int = 2**15
+    # Legal entity named as data controller in the consent notice; empty = the default in
+    # messages/consent.py. Legal must confirm the name before production.
+    data_controller: str = ""
 
 
 def legacy_slm_keys(env: Mapping[str, str], env_file: Path = Path(".env")) -> list[str]:
