@@ -16,6 +16,7 @@ ALLOWED = {
     "messages/consent.py",
     # what the physician says: patterns and vocabulary matched in the transcript
     "adapters/asr/biasing.py",
+    "domain/dictation/commands.py",
     "domain/dictation/lexicon.py",
     "domain/dictation/text.py",
     "domain/dictation/extraction.py",
