@@ -103,9 +103,12 @@ async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None
     async def on_final(utterance: int, text: str, started: datetime, ended: datetime) -> None:
         routed = gate.route(text, started, ended)
         if routed.wake:
-            # the only trace of what was taken out of the report; shadow runs are judged on it
+            # shadow runs are judged on these counts. Only the command name and a word count are
+            # logged: after a misheard wake word ``heard`` is dictated report content, and logs
+            # never hold patient text (the UI gets the words in the ``command`` message).
             name = routed.command or ("waiting" if routed.waiting else "unknown")
-            logger.info("voice command %s%s: %r", name, " (shadow)" if shadow else "", routed.heard)
+            words = len(routed.heard.split())
+            logger.info("voice command %s%s (%d words)", name, " (shadow)" if shadow else "", words)
             if shadow:
                 routed = Routed(before=text)
         if routed.before and not flags["muted"]:
