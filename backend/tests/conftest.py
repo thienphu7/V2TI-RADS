@@ -13,6 +13,16 @@ from app.services.asr_engines import AsrEngineManager, EngineSlot
 from app.services.reports import ReportService, load_builtin_templates, load_rules
 from app.services.seed import PATIENTS
 
+TEST_USER = {"username": "bs.test", "full_name": "Bác sĩ Thử Nghiệm", "password": "mat-khau-thu-1"}
+
+
+def decide_voice_consent(client: TestClient, **decisions: str):
+    """Answer the voice-data notice as the signed-in user, e.g. voice_profile="granted"."""
+    sha = client.get("/api/v1/consents/voice").json()["notice"]["sha256"]
+    return client.post(
+        "/api/v1/consents/voice", json={"notice_sha256": sha, "decisions": decisions}
+    )
+
 
 @pytest.fixture
 def rules():
@@ -55,7 +65,18 @@ def client(store, fake_engine) -> Iterator[TestClient]:
         ],
         EngineMode.FAST,
     )
-    settings = Settings(seed_demo=False, asr_preload=True, ui_dir="__none__", slm_backend="off")
+    settings = Settings(
+        seed_demo=False,
+        asr_preload=True,
+        ui_dir="__none__",
+        slm_backend="off",
+        env="dev",
+        signup_code="",
+        auth_scrypt_n=2**4,  # the real work factor would add seconds to every test
+    )
     app = create_app(settings=settings, store=store, engines=engines)
     with TestClient(app) as c:
+        # signed in as a physician; tests of the sign-in itself clear c.cookies
+        r = c.post("/api/v1/auth/users", json=TEST_USER)
+        assert r.status_code == 201, r.text
         yield c

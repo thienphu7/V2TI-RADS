@@ -94,6 +94,10 @@ voice_profiles = Table(
     Column("id", String, primary_key=True),
     Column("name", String, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
+    # the account it belongs to (ADR 0009); NULL = made before accounts existed, or with
+    # sign-in switched off, and then no signed-in user can read or use it
+    Column("user_id", String, ForeignKey("users.id"), nullable=True),
+    Index(None, "user_id"),
 )
 
 voice_profile_versions = Table(
@@ -103,4 +107,53 @@ voice_profile_versions = Table(
     Column("version", Integer, primary_key=True),
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("body", Document, nullable=False),
+)
+
+# Staff accounts (ADR 0009). The password is stored only as a salted scrypt hash.
+users = Table(
+    "users",
+    metadata,
+    Column("id", String, primary_key=True),
+    Column("username", String(64), nullable=False, unique=True),
+    Column("full_name", String(120), nullable=False),
+    Column("password_hash", String, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+)
+
+# Sign-in sessions; the browser holds the token, the database only its SHA-256.
+sessions = Table(
+    "sessions",
+    metadata,
+    Column("token_hash", String(64), primary_key=True),
+    Column("user_id", String, ForeignKey("users.id"), nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("expires_at", DateTime(timezone=True), nullable=False),
+    Index(None, "user_id"),
+)
+
+# Every notice text a consent decision was made on, kept as shown (keyed by its SHA-256), so
+# the content agreed to can be reproduced after the notice changes.
+consent_notices = Table(
+    "consent_notices",
+    metadata,
+    Column("sha256", String(64), primary_key=True),
+    Column("version", String(32), nullable=False),
+    Column("first_used_at", DateTime(timezone=True), nullable=False),
+    Column("body", Document, nullable=False),
+)
+
+# Append-only: one row per decision per purpose (granted, declined, withdrawn). Rows are never
+# updated or deleted; the current state of a purpose is its newest row.
+consent_records = Table(
+    "consent_records",
+    metadata,
+    Column("id", EventId, primary_key=True, autoincrement=True),
+    Column("user_id", String, ForeignKey("users.id"), nullable=False),
+    Column("purpose", String(64), nullable=False),
+    Column("decision", String(16), nullable=False),
+    Column("at", DateTime(timezone=True), nullable=False),
+    Column("notice_sha256", String(64), ForeignKey("consent_notices.sha256"), nullable=False),
+    # who decided and how: username and full name at that time, method, IP address, browser
+    Column("evidence", Document, nullable=False),
+    Index(None, "user_id", "id"),
 )

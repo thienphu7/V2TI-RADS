@@ -78,6 +78,7 @@ def test_invalid_registration_is_422(client, change) -> None:
 def his_like_client(store) -> Iterator[TestClient]:
     """A deployment where patients come from the hospital system: registration is off."""
     settings = Settings(
+        auth_required=False,
         seed_demo=False,
         asr_preload=False,
         ui_dir="__none__",
@@ -98,7 +99,13 @@ def test_registration_can_be_switched_off(his_like_client) -> None:
 
 
 def test_unsupported_source_fails_at_start(store) -> None:
-    settings = Settings(seed_demo=False, asr_preload=False, ui_dir="__none__", patient_source="his")
+    settings = Settings(
+        auth_required=False,
+        seed_demo=False,
+        asr_preload=False,
+        ui_dir="__none__",
+        patient_source="his",
+    )
     with (
         pytest.raises(ValueError, match="V2T_PATIENT_SOURCE"),
         TestClient(create_app(settings=settings, store=store)),
