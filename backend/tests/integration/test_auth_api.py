@@ -12,8 +12,8 @@ from app.core.passwords import hash_password, verify_password
 from app.main import create_app
 from app.messages.consent import PURPOSE_MODEL_TRAINING, PURPOSE_VOICE_PROFILE, build_voice_notice
 from tests.conftest import TEST_USER, decide_voice_consent
+from tests.helpers import API
 
-API = "/api/v1"
 NEW_USER = {"username": "bs.lan", "full_name": "Nguyễn Thị Lan", "password": "mot-mat-khau-dai"}
 PURPOSES = [PURPOSE_VOICE_PROFILE, PURPOSE_MODEL_TRAINING]
 

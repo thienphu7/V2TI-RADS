@@ -3,8 +3,8 @@
 from fastapi.testclient import TestClient
 
 from tests.conftest import TEST_USER, decide_voice_consent
+from tests.helpers import API
 
-API = "/api/v1"
 OTHER = {"username": "bs.khac", "full_name": "Bác sĩ Khác", "password": "mat-khau-khac-1"}
 VARIANT = {"field_key": "nodule.lobe", "value": "left", "heard": "từ trái"}
 

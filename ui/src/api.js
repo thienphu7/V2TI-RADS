@@ -12,11 +12,12 @@ export class ApiError extends Error {
 
 export const SIGNED_OUT_EVENT = "v2t:signed-out";
 
-async function request(method, path, body) {
+/** One backend call. `body` is sent as JSON, or as it is (audio) when `binary` is set. */
+async function request(method, path, body, binary = false) {
   const res = await fetch(BASE + path, {
     method,
-    headers: body === undefined ? {} : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: body === undefined ? {} : { "Content-Type": binary ? "application/octet-stream" : "application/json" },
+    body: body === undefined || binary ? body : JSON.stringify(body),
   });
   if (res.status === 204) return null;
   const data = await res.json().catch(() => null);
@@ -83,16 +84,8 @@ export const api = {
   removeVoiceVariant: (id, variantId) => request("DELETE", `/voice-profiles/${enc(id)}/variants/${enc(variantId)}`),
   enrollmentScript: () => request("GET", "/voice-enrollment/script"),
   // one reading as 16 kHz mono PCM16; decoded in memory with the loaded engine, never stored
-  analyseEnrollment: async (version, pcm) => {
-    const res = await fetch(`${BASE}/voice-enrollment/analysis?script_version=${enc(version)}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/octet-stream" },
-      body: pcm,
-    });
-    const data = await res.json().catch(() => null);
-    if (!res.ok) throw new ApiError(res.status, data);
-    return data;
-  },
+  analyseEnrollment: (version, pcm) =>
+    request("POST", `/voice-enrollment/analysis?script_version=${enc(version)}`, pcm, true),
 };
 
 /** Run a request with the account's profile; one the backend no longer has, or no longer allows (consent withdrawn), is dropped, never an error. */

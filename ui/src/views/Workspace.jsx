@@ -11,7 +11,8 @@ import { AudioSettingsButton, useAudioSettings } from "../components/AudioSettin
 import { Icon, ThemeToggle } from "../components/common.jsx";
 import PatientHistory from "../components/PatientHistory.jsx";
 import PidChip from "../components/PidChip.jsx";
-import { actionToast, sameValue, toast } from "../util.js";
+import { readPref, writePref } from "../prefs.js";
+import { sameValue, toast } from "../util.js";
 import DictationControl from "../workspace/DictationControl.jsx";
 import { BlockedDialog, FinalizeDialog, TemplateEditor } from "../workspace/Dialogs.jsx";
 import FindingsPanel, { FieldEditor, findingTabs, tabFor } from "../workspace/FindingsPanel.jsx";
@@ -37,12 +38,12 @@ export default function Workspace({ id }) {
   const [pane, setPane] = useState("assist"); // which pane shows on tablets / phones
   const [txOpen, setTxOpen] = useState(false); // full transcript window
   const [leftPct, setLeftPct] = useState(() => {
-    try { return Number(localStorage.getItem("v2t-assist-pct")) || 60; } catch { return 60; }
+    return Number(readPref("v2t-assist-pct")) || 60;
   });
   const mainRef = useRef(null);
   const saveLeft = (v) => {
     setLeftPct(v);
-    try { localStorage.setItem("v2t-assist-pct", String(v)); } catch { /* session only */ }
+    writePref("v2t-assist-pct", String(v));
   };
 
   // drag the divider between the report and the assist panes
@@ -375,7 +376,7 @@ export default function Workspace({ id }) {
     if (readonly) return;
     setVivi((v) => (waiting ? { kind: "waiting", ms: waitingS * 1000, n: (v?.n || 0) + 1 }
       : name ? { kind: "done", ms: 900, n: (v?.n || 0) + 1 } : null));
-    const note = (text, action, cue = "ok") => { playCue(cue); actionToast(text, action); };
+    const note = (text, action, cue = "ok") => { playCue(cue); toast(text, { ms: 8000, action, slot: "voice" }); };
     const keep = { label: "Đưa vào báo cáo", run: () => act(() => api.addSegment(id, heard)) };
     if (waiting) playCue("waiting"); // the frame says the rest
     else if (!name) note(`Không hiểu lệnh: “${heard}”`, keep, "unknown");

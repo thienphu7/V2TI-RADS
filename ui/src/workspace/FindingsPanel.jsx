@@ -3,6 +3,7 @@
 // The line under each choice explains where the suggestion came from.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../components/common.jsx";
+import { readPref, writePref } from "../prefs.js";
 import { capitalize, fmtClock, fmtNum, isCommitEnter } from "../util.js";
 
 const NODULE_ROWS = ["lobe", "segment", "detail", "size", "composition", "predominant", "echogenicity",
@@ -347,12 +348,10 @@ export default function FindingsPanel({ report, defs, templates, tab, onTab, rea
   const f = report.fields;
   const body = useRef(null);
   // the sections rail can be folded to a narrow strip; the choice is remembered on this computer
-  const [railOpen, setRailOpen] = useState(() => {
-    try { return localStorage.getItem("v2t-rail") !== "closed"; } catch { return true; }
-  });
+  const [railOpen, setRailOpen] = useState(() => readPref("v2t-rail") !== "closed");
   const toggleRail = () => {
     setRailOpen((open) => {
-      try { localStorage.setItem("v2t-rail", open ? "closed" : "open"); } catch { /* session only */ }
+      writePref("v2t-rail", open ? "closed" : "open");
       return !open;
     });
   };
