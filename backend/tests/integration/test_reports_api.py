@@ -250,7 +250,18 @@ def test_shadow_mode_logs_the_command_and_stores_the_whole_line(
     assert not any(m["type"] == "command" for m in messages)
     stored = [s["text"] for s in client.get(f"{API}/reports/{rid}").json()["transcript"]]
     assert stored == [heard]
-    assert "voice command next_nodule (shadow): 'vi vi ơi nhân tiếp theo'" in caplog.text
+    assert "voice command next_nodule (shadow)" in caplog.text
+    assert "nhân tiếp theo" not in caplog.text
+
+
+def test_voice_command_log_never_holds_what_was_dictated(client, fake_engine, caplog) -> None:
+    # after a misheard wake word the rest of the line is dictation; logs must not keep it
+    rid = create(client)["id"]
+    with caplog.at_level("INFO", logger="app.api.v1.asr"):
+        speak(client, rid, fake_engine, "vi vi ơi nhân thùy phải kích thước 12 mm")
+    assert "voice command unknown" in caplog.text
+    assert "thùy phải" not in caplog.text
+    assert "12 mm" not in caplog.text
 
 
 def test_pause_recording_command_stops_writing_content(client, fake_engine) -> None:
