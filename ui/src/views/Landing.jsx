@@ -2,8 +2,10 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
+import { useSession } from "../auth.js";
 import { Icon, Logo, ThemeToggle } from "../components/common.jsx";
 import NewCaseDialog from "../components/NewCaseDialog.jsx";
+import UserMenu from "../components/UserMenu.jsx";
 import { fmtOrderTime, printStatus, toast } from "../util.js";
 import "./landing.css";
 
@@ -56,12 +58,17 @@ function IntroFilm() {
 export default function Landing() {
   const [data, setData] = useState(null);
   const [creating, setCreating] = useState(false);
+  const { user, consentPending } = useSession();
+  // the page is public; cases are read only for a signed-in user who has answered the consent screen
+  const ready = Boolean(user) && !consentPending;
 
   useEffect(() => {
+    setData(null);
+    if (!ready) return;
     Promise.all([api.reports(), api.templates()])
       .then(([reports, templates]) => setData({ reports, templates }))
       .catch((err) => toast(err.message));
-  }, []);
+  }, [ready]);
 
   const latest = data
     ? [...data.reports].sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)))[0]
@@ -83,7 +90,8 @@ export default function Landing() {
           <a href="#c-steps">Quy trình</a>
         </div>
         <ThemeToggle />
-        <button className="c-btn pink sm" onClick={() => navigate("#/cases")}>Vào danh sách ca</button>
+        <UserMenu />
+        <button className="c-btn pink sm" onClick={() => navigate("#/cases")}>{user ? "Vào danh sách ca" : "Đăng nhập"}</button>
       </nav>
 
       <header className="c-hero">
@@ -92,7 +100,7 @@ export default function Landing() {
           <p>Bác sĩ đọc kết quả, hệ thống điền mẫu báo cáo và tính điểm TI-RADS theo khuyến cáo ACR.
             Bác sĩ xem lại, xác nhận rồi in.</p>
           <div className="c-ctas">
-            <button className="c-btn pink" onClick={() => setCreating(true)} disabled={!data}>
+            <button className="c-btn pink" onClick={() => (ready ? setCreating(true) : navigate("#/cases"))} disabled={ready && !data}>
               Tạo ca mới <Icon name="arrow" size={16} />
             </button>
             <button className="c-btn outline" onClick={() => navigate("#/cases")}>Xem danh sách hồ sơ</button>
@@ -155,7 +163,7 @@ export default function Landing() {
         <a href="#/cases">Danh sách hồ sơ →</a>
       </footer>
 
-      {creating && <NewCaseDialog templates={data.templates} onDone={() => setCreating(false)} />}
+      {creating && data && <NewCaseDialog templates={data.templates} onDone={() => setCreating(false)} />}
     </div>
   );
 }
