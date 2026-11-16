@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 
 from app.adapters.asr.biasing import GLOSSARY_PROMPT, HOTWORDS
-from app.domain.dictation.commands import Command, CommandGate, route
+from app.domain.dictation.commands import DEFAULT_WAKE_WORD, Command, CommandGate, route
 
-WAKE = "vivi ơi"
+WAKE = DEFAULT_WAKE_WORD
 T0 = datetime(2026, 11, 15, 8, 0, tzinfo=UTC)
 # reading scripts of the benchmark cases and what the two ASR engines made of the recordings
 CASES = Path(__file__).resolve().parents[4] / "eval" / "slm" / "data" / "cases.jsonl"
@@ -22,17 +22,19 @@ def say(gate: CommandGate, text: str, at_s: float, duration_s: float = 1.0):
 @pytest.mark.parametrize(
     ("spoken", "command"),
     [
-        ("ViVi ơi, nhân tiếp theo.", Command.NEXT_NODULE),
-        ("VI VI ƠI CHUYỂN SANG NHÂN TIẾP THEO", Command.NEXT_NODULE),
-        ("vy vy ơi nhân trước", Command.PREVIOUS_NODULE),
-        ("vi vi ơi nốt tiếp theo", Command.NEXT_NODULE),
-        ("vi vi ơi quay lại nốt trước", Command.PREVIOUS_NODULE),
-        ("vivi ơi dừng ghi", Command.PAUSE_RECORDING),
-        ("vi vi ơi tiếp tục ghi", Command.RESUME_RECORDING),
-        ("vi vi ơi tiếp tục", Command.RESUME_RECORDING),
-        ("vi vi ơi hoàn tắc", Command.UNDO),  # a wrong tone from the ASR
-        ("Vivi ôi xem trước", Command.PREVIEW),
-        ("vi vi ơi in báo cáo", Command.FINISH),
+        ("Trợ lý ơi, nhân tiếp theo.", Command.NEXT_NODULE),
+        ("TRỢ LÝ ƠI CHUYỂN SANG NHÂN TIẾP THEO", Command.NEXT_NODULE),
+        ("trợ lí ơi nhân trước", Command.PREVIOUS_NODULE),
+        ("chợ lý ơi nhân trước", Command.PREVIOUS_NODULE),  # tr heard as ch
+        ("trợlý ơi dừng ghi", Command.PAUSE_RECORDING),
+        ("trợ lý ơi nốt tiếp theo", Command.NEXT_NODULE),
+        ("trợ lý ơi quay lại nốt trước", Command.PREVIOUS_NODULE),
+        ("trợ lý ơi dừng ghi", Command.PAUSE_RECORDING),
+        ("trợ lý ơi tiếp tục ghi", Command.RESUME_RECORDING),
+        ("trợ lý ơi tiếp tục", Command.RESUME_RECORDING),
+        ("trợ lý ơi hoàn tắc", Command.UNDO),  # a wrong tone from the ASR
+        ("Trợ lý ôi xem trước", Command.PREVIEW),
+        ("trợ lý ơi in báo cáo", Command.FINISH),
     ],
 )
 def test_wake_word_then_a_known_phrase_is_a_command(spoken: str, command: Command) -> None:
@@ -50,7 +52,8 @@ def test_wake_word_then_a_known_phrase_is_a_command(spoken: str, command: Comman
         "hoàn tất",
         "in báo cáo",
         "có vi vôi hóa, vi vôi hóa rải rác",
-        "vi vôi nhân tiếp theo",
+        "trợ lý nhân tiếp theo",
+        "bác sĩ trợ lý đã xem",
         "ơi nhân tiếp theo",
         "tirads bốn",
         GLOSSARY_PROMPT,
@@ -65,32 +68,34 @@ def test_without_the_wake_word_everything_is_content(content: str) -> None:
 
 
 def test_content_around_a_command_is_kept() -> None:
-    routed = route("bờ đều, ViVi ơi nhân tiếp theo. Nhân đặc giảm âm", WAKE)
+    routed = route("bờ đều, Trợ lý ơi nhân tiếp theo. Nhân đặc giảm âm", WAKE)
     assert routed.before == "bờ đều,"
     assert routed.command is Command.NEXT_NODULE
-    assert routed.heard == "ViVi ơi nhân tiếp theo."
+    assert routed.heard == "Trợ lý ơi nhân tiếp theo."
     assert routed.after == "Nhân đặc giảm âm"
 
 
 def test_longest_phrase_wins() -> None:
-    routed = route("vi vi ơi tiếp tục ghi nhân đặc", WAKE)
+    routed = route("trợ lý ơi tiếp tục ghi nhân đặc", WAKE)
     assert routed.command is Command.RESUME_RECORDING
     assert routed.after == "nhân đặc"
 
 
-@pytest.mark.parametrize("spoken", ["vi vi ơi mở cửa giúp tôi", "vivi ơi", "vi vi ơi nhân tiếp"])
+@pytest.mark.parametrize(
+    "spoken", ["trợ lý ơi mở cửa giúp tôi", "trợ lý ơi", "trợ lý ơi nhân tiếp"]
+)
 def test_wake_word_without_a_known_phrase_is_held_back(spoken: str) -> None:
     routed = route(spoken, WAKE)
     assert routed.wake
     assert routed.command is None
     assert routed.heard == spoken
     assert (routed.before, routed.after) == ("", "")
-    assert routed.waiting == (spoken == "vivi ơi")
+    assert routed.waiting == (spoken == "trợ lý ơi")
 
 
 def test_command_after_a_pause_following_the_wake_word() -> None:
     gate = CommandGate(WAKE, window_s=5.0)
-    assert say(gate, "bờ đều ViVi ơi", at_s=0).waiting
+    assert say(gate, "bờ đều Trợ lý ơi", at_s=0).waiting
     routed = say(gate, "Nhân tiếp theo.", at_s=3.0)
     assert (routed.command, routed.heard, routed.before) == (
         Command.NEXT_NODULE,
@@ -103,7 +108,7 @@ def test_command_after_a_pause_following_the_wake_word() -> None:
 
 def test_wait_for_a_command_ends_with_the_window() -> None:
     gate = CommandGate(WAKE, window_s=5.0)
-    say(gate, "vi vi ơi", at_s=0)
+    say(gate, "trợ lý ơi", at_s=0)
     routed = say(gate, "nhân tiếp theo", at_s=6.5)
     assert (routed.wake, routed.before) == (False, "nhân tiếp theo")
 
@@ -113,7 +118,7 @@ def test_wait_for_a_command_ends_with_the_window() -> None:
 )
 def test_while_waiting_only_a_whole_phrase_is_a_command(content: str) -> None:
     gate = CommandGate(WAKE, window_s=5.0)
-    say(gate, "vi vi ơi", at_s=0)
+    say(gate, "trợ lý ơi", at_s=0)
     routed = say(gate, content, at_s=2.0)
     assert (routed.wake, routed.before) == (False, content)
 
@@ -131,11 +136,11 @@ def test_no_benchmark_report_line_is_a_whole_command_phrase() -> None:
     hits = []
     for line in (ln for c in cases for ln in c["input"].splitlines()):
         gate = CommandGate(WAKE, window_s=5.0)
-        say(gate, "vi vi ơi", at_s=0)
+        say(gate, "trợ lý ơi", at_s=0)
         if say(gate, line, at_s=2.0).wake:
             hits.append(line)
     assert hits == []
 
 
 def test_an_empty_wake_word_turns_commands_off() -> None:
-    assert route("vi vi ơi nhân tiếp theo", "").before == "vi vi ơi nhân tiếp theo"
+    assert route("trợ lý ơi nhân tiếp theo", "").before == "trợ lý ơi nhân tiếp theo"

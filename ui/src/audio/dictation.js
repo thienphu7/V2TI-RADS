@@ -78,7 +78,7 @@ export class Dictation {
     if (msg.type === "state") {
       if (msg.state === "stopped") this.stopped?.();
       else if (!current) return;
-      else if (msg.state === "listening") { this.h.onCommands?.(msg.commands || "off"); this.setState("listening"); }
+      else if (msg.state === "listening") { this.h.onCommands?.(msg.commands || "off", msg.wake_word || ""); this.setState("listening"); }
       else if (msg.state === "muted") this.setState("muted");
       else if (msg.state === "paused") this.setState("paused");
     } else if (msg.type === "partial") this.h.onPartial?.(msg.text);
