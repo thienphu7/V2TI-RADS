@@ -108,7 +108,8 @@ def test_earlier_finalized_report_without_template_returns_409_and_stays_listed(
 def test_restart_freezes_earlier_finalized_reports(client, store, make_client) -> None:
     tid, a, before = finalized_case(client)
     make_legacy(store, a)
-    with make_client(FakeAsrEngine("thùy phải có nhân"), preload=False) as restarted:
+    restart = make_client(FakeAsrEngine("thùy phải có nhân"), preload=False, signed_in=False)
+    with restart as restarted:
         res = restarted.put(f"{API}/templates/{tid}", json=template_payload(restarted, "QA-V2"))
         assert res.status_code == 200
         assert signed(restarted.get(f"{API}/reports/{a}").json()) == before

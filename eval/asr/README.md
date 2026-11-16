@@ -30,6 +30,51 @@ Notes:
 - `textnorm.normalize` maps digits, "KT", "T4", "1/3", Roman numerals and TI-RADS
   spellings to one spoken form and drops fillers before scoring.
 
+## Round 2 (2026-11-15): new candidates
+
+Results: `eval/results/2026-11-15-asr-benchmark-round2.md`. Round-2 entries in `models.py`
+have `round=2`; `download.py` fetches them into `<bench>/models/<name>` at a pinned revision
+(a `REVISION` file in each folder). Extra backends: `sherpa-transducer` (any local sherpa-onnx
+transducer), `onnx-asr` (Parakeet CTC), and `torch_models.py` (ChunkFormer, Qwen3-ASR, MOSS).
+
+The PyTorch models need a second venv: CUDA torch wheels pull an `nvidia-cublas` newer than
+CTranslate2 accepts, and MOSS needs transformers 5.22 (the `qwen-asr` package pins 4.57, so
+Qwen3-ASR runs through the Transformers-native `-hf` checkpoint instead).
+
+```bash
+uv pip install --python <bench>/.venv onnx-asr
+uv venv --python 3.11 <bench>/.venv-torch
+uv pip install --python <bench>/.venv-torch torch torchaudio --index-url https://download.pytorch.org/whl/cu126
+uv pip install --python <bench>/.venv-torch "transformers==5.22.1" accelerate librosa soundfile psutil jiwer numpy huggingface_hub pyyaml pandas tqdm colorama pydub sentencepiece
+uv pip install --python <bench>/.venv-torch --no-deps chunkformer   # its deps include deepspeed, which does not build on Windows
+
+<bench>/.venv/Scripts/python eval/asr/download.py --models-dir <bench>/models
+<bench>/.venv/Scripts/python eval/asr/convert.py --models-dir <bench>/models --only phoasr-whisper-small
+```
+
+Run each cut (`work-r2` = round-1 20 s cuts, `work-app-r2` = the app's ≤ 12 s cuts; copy
+`manifest.jsonl` and `noise.jsonl` from `work` / `work-app`) with the venv each model needs
+(`venv="torch"` in `models.py`), then the biasing variants on the app cuts. Set
+`TQDM_DISABLE=1` (ChunkFormer prints a progress bar per utterance):
+
+```bash
+<bench>/.venv/Scripts/python eval/asr/run.py --work-dir <bench>/work-app-r2 --models-dir <bench>/models \
+    --only phowhisper-large zipformer-30m-rnnt vietasr-zipformer-68m gipformer1.5-68m ...
+<bench>/.venv-torch/Scripts/python eval/asr/run.py --work-dir <bench>/work-app-r2 --models-dir <bench>/models \
+    --only chunkformer-rnnt-large qwen3-asr-0.6b moss-vi-6000h moss-base
+<bench>/.venv/Scripts/python eval/asr/run.py ... --variant hotwords --hotwords-score 1.5   # transducers
+<bench>/.venv/Scripts/python eval/asr/run.py ... --variant glossary_prev                  # Whisper family
+<bench>/.venv-torch/Scripts/python eval/asr/run.py ... --variant glossary                 # Qwen3-ASR context
+<bench>/.venv-torch/Scripts/python eval/asr/run.py ... --variant hotwords|plain           # MOSS
+<bench>/.venv/Scripts/python eval/asr/score.py --work-dir <bench>/work-app-r2 --out eval/results/asr-round2-app
+uv run --all-extras python eval/asr/downstream.py --work-dir <bench>/work-app-r2 --out eval/results/asr-round2-app
+```
+
+`run.py` now also stores per-utterance decode seconds (`seg_s`), which `score.py` turns into
+p50/p95 latency per utterance and mean seconds per recording. `downstream.py` runs the app's
+rule-based extraction on each model's utterances and scores the report fields against the
+gold of the SLM benchmark (`eval/slm/data/cases.jsonl`).
+
 ## Biasing experiment (prompt / hotwords)
 
 `biasing.py` holds a Whisper `initial_prompt` glossary and a Zipformer hotword list.

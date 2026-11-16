@@ -48,8 +48,8 @@ showed one scenario. That was enough for the MVP demo, but not for use in the de
 
 - An existing database keeps its old demo cases until `make reset-demo`; the registry patients
   are added at the next start.
-- The access log has no user yet: the app has no login. When authentication comes, the log
-  gains the user id.
+- The access log has no user yet. Sign-in now exists
+  ([ADR 0009](0009-accounts-and-voice-consent.md)); adding the user id to the log is still open.
 - The scenario cases (misrecognition, missing information, override) are no longer one click
   away; the extraction tests cover them, and testers dictate them in a new case.
 - Connecting the HIS needs its interface (API, HL7 or a database view) and a new adapter; the

@@ -6,6 +6,7 @@ from typing import Any, Protocol
 
 from app.domain.dictation.extraction import ExtractionResult, SegmentInput
 from app.domain.dictation.lexicon import CompiledRule
+from app.schemas.auth import ConsentNotice, ConsentRecordRead, ConsentStatus, StoredUser
 from app.schemas.reports import Patient, PatientCreate, ReportEvent, StoredReport
 from app.schemas.templates import ReportTemplate
 from app.schemas.voice_profiles import VoiceProfileRead, VoiceProfileVersion
@@ -101,8 +102,10 @@ class Extractor(Protocol):
 class VoiceProfileStore(Protocol):
     """Persistence for voice profiles; versions are inserted, never updated."""
 
-    def create_voice_profile(self, profile_id: str, name: str, at: datetime) -> None:
-        """Insert a profile with an empty version 1."""
+    def create_voice_profile(
+        self, profile_id: str, name: str, at: datetime, user_id: str | None = None
+    ) -> None:
+        """Insert a profile with an empty version 1, owned by ``user_id``."""
         ...
 
     def add_voice_profile_version(
@@ -117,8 +120,8 @@ class VoiceProfileStore(Protocol):
         """A profile at a version (the latest when None), or None."""
         ...
 
-    def list_voice_profiles(self) -> list[VoiceProfileRead]:
-        """Every profile at its latest version."""
+    def list_voice_profiles(self, user_id: str | None = None) -> list[VoiceProfileRead]:
+        """Profiles at their latest version; only those of ``user_id`` when given."""
         ...
 
 
@@ -181,4 +184,46 @@ class ReportStore(Protocol):
 
     def delete_template(self, template_id: str) -> None:
         """Remove a custom template."""
+        ...
+
+
+class AuthStore(Protocol):
+    """Persistence for accounts, sign-in sessions and the append-only consent record."""
+
+    def create_user(self, user: StoredUser) -> None:
+        """Insert an account; raise UsernameTakenError when the username is in use."""
+        ...
+
+    def get_user_by_username(self, username: str) -> StoredUser | None:
+        """The account with this username, or None."""
+        ...
+
+    def create_session(self, token_hash: str, user_id: str, expires_at: datetime) -> None:
+        """Store a sign-in session by the hash of its token."""
+        ...
+
+    def get_session_user(self, token_hash: str) -> StoredUser | None:
+        """The account of an unexpired session, or None."""
+        ...
+
+    def delete_session(self, token_hash: str) -> None:
+        """End one session."""
+        ...
+
+    def delete_expired_sessions(self) -> None:
+        """Remove sessions past their expiry."""
+        ...
+
+    def add_consent_records(
+        self,
+        user_id: str,
+        notice: ConsentNotice,
+        decisions: Mapping[str, ConsentStatus],
+        evidence: Mapping[str, Any],
+    ) -> None:
+        """Append one decision per purpose, with the notice it was made on."""
+        ...
+
+    def list_consent_records(self, user_id: str) -> list[ConsentRecordRead]:
+        """Consent decisions of one user, newest first."""
         ...

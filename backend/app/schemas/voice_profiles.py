@@ -29,6 +29,8 @@ class VoiceProfileRead(BaseModel):
     id: str
     name: str
     created_at: datetime
+    # the account that owns it; None for a profile made before accounts existed
+    user_id: str | None = None
     version: int
     variants: list[VoiceVariant]
 

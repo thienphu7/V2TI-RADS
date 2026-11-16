@@ -37,6 +37,7 @@ eval/results/**/per_file.csv
 eval/results/**/summary.json
 eval/results/**/summary.csv
 eval/results/**/per_case.csv
+eval/results/**/downstream_*.csv
 eval/results/**/predictions/
 eval/results/**/archive/
 eval/**/work/
