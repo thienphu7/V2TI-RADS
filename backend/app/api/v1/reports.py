@@ -52,7 +52,9 @@ async def update_report(report_id: str, body: ReportUpdate, service: Service) ->
 @router.post("/{report_id}/transcript-segments", status_code=status.HTTP_201_CREATED)
 async def create_segment(report_id: str, body: SegmentCreate, service: Service) -> ReportRead:
     """Append a typed transcript line."""
-    return service.add_segment(report_id, body.text, SegmentSource.TYPED)
+    return service.add_segment(
+        report_id, body.text, SegmentSource.TYPED, profile_id=body.profile_id
+    )
 
 
 @router.patch("/{report_id}/transcript-segments/{segment_id}")
@@ -60,7 +62,7 @@ async def update_segment(
     report_id: str, segment_id: str, body: SegmentUpdate, service: Service
 ) -> ReportRead:
     """Correct a transcript line."""
-    return service.edit_segment(report_id, segment_id, body.text)
+    return service.edit_segment(report_id, segment_id, body.text, body.profile_id)
 
 
 @router.delete("/{report_id}/transcript-segments/{segment_id}")

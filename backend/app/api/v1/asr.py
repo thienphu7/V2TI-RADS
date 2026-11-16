@@ -1,6 +1,7 @@
 """ASR engine selection and the dictation WebSocket.
 
-WebSocket ``/api/v1/reports/{report_id}/dictation``: the client sends 16 kHz mono PCM16 as
+WebSocket ``/api/v1/reports/{report_id}/dictation[?profile_id=...]``: the client sends 16 kHz
+mono PCM16 as
 binary frames and JSON control messages ``{"type": "pause" | "resume" | "stop"}``. The server
 sends ``partial``, ``final`` (the stored segment), ``report`` (the updated case view),
 ``state`` and ``error`` messages. Audio never leaves this machine.
@@ -43,8 +44,8 @@ async def put_active_engine(body: ActiveEngineWrite, engines: Engines) -> AsrSta
 
 
 @router.websocket("/reports/{report_id}/dictation")
-async def dictation(websocket: WebSocket, report_id: str) -> None:
-    """Stream microphone audio into a report."""
+async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None = None) -> None:
+    """Stream microphone audio into a report, read with the physician's voice profile if given."""
     service: ReportService = websocket.app.state.reports
     engines: AsrEngineManager = websocket.app.state.engines
     await websocket.accept()
@@ -55,6 +56,8 @@ async def dictation(websocket: WebSocket, report_id: str) -> None:
 
     try:
         service.get(report_id)
+        if profile_id is not None:
+            websocket.app.state.voices.current(profile_id)
         engine = engines.ready_engine()
     except AppError as err:
         await send({"type": "error", "code": err.code, "message": err.message})
@@ -82,6 +85,7 @@ async def dictation(websocket: WebSocket, report_id: str) -> None:
                 engine=current["name"],
                 started_at=started,
                 ended_at=ended,
+                profile_id=profile_id,
             )
         except AppError as err:
             await send({"type": "error", "code": err.code, "message": err.message})

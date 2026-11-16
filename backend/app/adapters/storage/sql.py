@@ -15,6 +15,7 @@ from typing import Any
 from sqlalchemy import Engine, Table, create_engine, delete, event, func, insert, select
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.engine import Connection
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.pool import StaticPool
 
 from app.adapters.storage.tables import (
@@ -23,10 +24,13 @@ from app.adapters.storage.tables import (
     report_events,
     reports,
     templates,
+    voice_profile_versions,
+    voice_profiles,
 )
 from app.core.errors import PatientExistsError
 from app.schemas.reports import Patient, ReportEvent, StoredReport
 from app.schemas.templates import ReportTemplate
+from app.schemas.voice_profiles import VoiceProfileRead, VoiceProfileVersion
 
 
 def build_engine(url: str) -> Engine:
@@ -253,3 +257,65 @@ class SqlStore:
         """Remove a custom template."""
         with self._write() as conn:
             conn.execute(delete(templates).where(templates.c.id == template_id))
+
+    # -- voice profiles --------------------------------------------------------
+    def create_voice_profile(self, profile_id: str, name: str, at: datetime) -> None:
+        """Insert a profile with an empty version 1."""
+        body = VoiceProfileVersion().model_dump(mode="json")
+        with self._write() as conn:
+            conn.execute(insert(voice_profiles).values(id=profile_id, name=name, created_at=at))
+            conn.execute(
+                insert(voice_profile_versions).values(
+                    profile_id=profile_id, version=1, created_at=at, body=body
+                )
+            )
+
+    def add_voice_profile_version(
+        self, profile_id: str, version: int, body: VoiceProfileVersion, at: datetime
+    ) -> bool:
+        """Insert a version; False when that version number already exists (a concurrent edit)."""
+        try:
+            with self._write() as conn:
+                conn.execute(
+                    insert(voice_profile_versions).values(
+                        profile_id=profile_id,
+                        version=version,
+                        created_at=at,
+                        body=body.model_dump(mode="json"),
+                    )
+                )
+        except IntegrityError:
+            return False
+        return True
+
+    def get_voice_profile(
+        self, profile_id: str, version: int | None = None
+    ) -> VoiceProfileRead | None:
+        """A profile at a version (the latest when None), or None."""
+        p, v = voice_profiles.c, voice_profile_versions.c
+        query = select(p.id, p.name, p.created_at, v.version, v.body).join(
+            voice_profile_versions, v.profile_id == p.id
+        )
+        query = query.where(p.id == profile_id)
+        query = query.where(v.version == version) if version else query.order_by(v.version.desc())
+        with self._read() as conn:
+            row = conn.execute(query.limit(1)).first()
+        return _voice_profile(row) if row is not None else None
+
+    def list_voice_profiles(self) -> list[VoiceProfileRead]:
+        """Every profile at its latest version, by name."""
+        with self._read() as conn:
+            ids = conn.execute(select(voice_profiles.c.id)).scalars().all()
+        found = [self.get_voice_profile(i) for i in ids]
+        return sorted((p for p in found if p is not None), key=lambda p: p.name)
+
+
+def _voice_profile(row: Any) -> VoiceProfileRead:
+    body = VoiceProfileVersion.model_validate(row.body)
+    return VoiceProfileRead(
+        id=row.id,
+        name=row.name,
+        created_at=_aware(row.created_at),
+        version=row.version,
+        variants=body.variants,
+    )

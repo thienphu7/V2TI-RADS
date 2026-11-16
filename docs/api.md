@@ -37,8 +37,8 @@ automatic switching for that case.
 | `POST` | `/reports` | Open a draft case `{patient_id, template_id, order?}` |
 | `GET` | `/reports/{report_id}` | Full case view (`ReportRead`) |
 | `PATCH` | `/reports/{report_id}` | Template, order, doctor / typist names, history answered for this case (`history`, replaces the patient record in this report) |
-| `POST` | `/reports/{report_id}/transcript-segments` | Typed line `{text}` |
-| `PATCH` / `DELETE` | `/reports/{report_id}/transcript-segments/{segment_id}` | Correct / remove a line (ASR original kept) |
+| `POST` | `/reports/{report_id}/transcript-segments` | Typed line `{text, profile_id?}` (voice profiles below) |
+| `PATCH` / `DELETE` | `/reports/{report_id}/transcript-segments/{segment_id}` | Correct `{text, profile_id?}` / remove a line (ASR original kept) |
 | `PUT` / `DELETE` | `/reports/{report_id}/overrides/{field_path}` | Physician value `{value}` or `{unknown: true}` / follow dictation again (422 `INVALID_FIELD` for a nodule id that does not exist, 409 `NODULE_MOVED` when `nodule_anchor` no longer matches) |
 | `POST` | `/reports/{report_id}/nodules` | Add a nodule by hand (201); the server allocates its id |
 | `POST` | `/reports/{report_id}/confirmations` | `{kind: "suggestions" \| "defaults"}` accept all |
@@ -47,7 +47,11 @@ automatic switching for that case.
 | `POST` / `DELETE` | `/reports/{report_id}/finalization` | Complete (409 `FINALIZATION_BLOCKED` while errors remain) / reopen (clears the print mark) |
 | `POST` | `/reports/{report_id}/prints` | Record a print of the completed report (409 `REPORT_NOT_FINALIZED` otherwise) |
 | `GET` | `/reports/{report_id}/events` | Audit trail |
-| `WS` | `/reports/{report_id}/dictation` | Microphone stream (below) |
+| `WS` | `/reports/{report_id}/dictation?profile_id=` | Microphone stream (below); `profile_id` optional |
+| `GET` / `POST` | `/voice-profiles` | Profiles at their latest version / create `{name}` (201, version 1, no variants) |
+| `GET` | `/voice-profiles/{profile_id}` | One profile at its latest version (404 `VOICE_PROFILE_NOT_FOUND`) |
+| `POST` | `/voice-profiles/{profile_id}/variants` | Turn a variant on `{field_key, value, heard}` (201, new version); 400 `VOICE_VARIANT_REJECTED` with `details.reason`, 409 `VOICE_PROFILE_CHANGED` on a concurrent change |
+| `DELETE` | `/voice-profiles/{profile_id}/variants/{variant_id}` | Turn a variant off (new version) |
 | `GET` | `/patient-directory` | Where patients come from: `{source, can_list, can_register}` (ADR 0008) |
 | `POST` | `/patients/lookup` | `{pid}` → the patient with this PID; 404 `PATIENT_NOT_FOUND` (the PID is not echoed). The PID is in the body so it stays out of URLs and access logs; every lookup is written to `patient_access_log` |
 | `POST` | `/patients` | Register `{pid, full_name, gender, date_of_birth}` (201); 409 `PATIENT_EXISTS`, 403 `PATIENT_REGISTRATION_DISABLED` when `V2T_PATIENT_REGISTRATION=false` |
@@ -87,10 +91,31 @@ so a screen drawn before a sentence was edited or deleted cannot edit the wrong 
 `nodule_anchor` the path is taken as it is now. An orphaned value is never overwritten or
 cleared by an edit on the nodule that now has its number.
 
+### Voice profiles
+
+A voice profile holds one physician's ASR confusions: a variant says that where ASR wrote
+`heard`, the physician said `value` of `field_key` (e.g. `heard` "từ trái" → `nodule.lobe`
+`left`). Variants are added to the dictation rules only for a report read with that profile,
+after the standard phrases, and their matches carry `evidence.fuzzy: true` and a rule id
+starting with `voice:`. Only closed-value nodule features are allowed (`nodule.lobe`,
+`segment`, `composition`, `echogenicity`, `shape`, `margin`, `definition`, `echogenic_foci`).
+`details.reason` of a refused variant: `field_not_allowed`, `unknown_value`, `no_words`,
+`standard_phrase` (the phrase already means something in the shared vocabulary) or
+`side_mismatch` (a lobe variant must contain the side it means and not the other one).
+
+Every change to a profile inserts a new version; versions are never edited. A report records
+the version it is read with in `voice_profile` (`{id, version}`, `null` without a profile):
+a segment added or corrected with `profile_id` moves a draft to that profile's latest
+version (event `voice_profile`), and the report is read with the recorded version until then.
+A finalized report keeps its version. An unknown `profile_id` is a 404, never a silent
+fallback; without `profile_id` a report keeps the profile it has.
+
 ## Dictation WebSocket
 
 Client → server: binary frames of 16 kHz mono PCM16 (the UI sends 100 ms chunks), and JSON
-`{"type": "pause" | "resume" | "stop"}`.
+`{"type": "pause" | "resume" | "stop"}`. With `?profile_id=`, every final utterance is
+stored as if posted with that `profile_id`; an unknown id sends `error`
+`VOICE_PROFILE_NOT_FOUND` and closes the socket.
 
 Server → client:
 
