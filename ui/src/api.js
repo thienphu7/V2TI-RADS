@@ -29,8 +29,11 @@ export const api = {
   report: (id) => request("GET", `/reports/${id}`),
   createReport: (body) => request("POST", "/reports", body),
   updateReport: (id, body) => request("PATCH", `/reports/${id}`, body),
-  addSegment: (id, text) => request("POST", `/reports/${id}/transcript-segments`, { text }),
-  editSegment: (id, segId, text) => request("PATCH", `/reports/${id}/transcript-segments/${segId}`, { text }),
+  // typed and corrected lines are read with this browser's voice profile, like dictation
+  addSegment: (id, text) => withProfile((profile_id) =>
+    request("POST", `/reports/${id}/transcript-segments`, { text, profile_id })),
+  editSegment: (id, segId, text) => withProfile((profile_id) =>
+    request("PATCH", `/reports/${id}/transcript-segments/${segId}`, { text, profile_id })),
   deleteSegment: (id, segId) => request("DELETE", `/reports/${id}/transcript-segments/${segId}`),
   // noduleAnchor: the anchor of the nodule shown under this path, so a stale screen cannot
   // edit another nodule after renumbering (409 NODULE_MOVED)
@@ -60,9 +63,47 @@ export const api = {
   reportHeader: () => request("GET", "/report-header"),
   engines: () => request("GET", "/asr/engines"),
   setEngine: (mode) => request("PUT", "/asr/active-engine", { mode }),
+  voiceProfile: (id) => request("GET", `/voice-profiles/${enc(id)}`),
+  createVoiceProfile: (name) => request("POST", "/voice-profiles", { name }),
+  addVoiceVariant: (id, body) => request("POST", `/voice-profiles/${enc(id)}/variants`, body),
+  removeVoiceVariant: (id, variantId) => request("DELETE", `/voice-profiles/${enc(id)}/variants/${enc(variantId)}`),
+  enrollmentScript: () => request("GET", "/voice-enrollment/script"),
+  // one reading as 16 kHz mono PCM16; decoded in memory with the loaded engine, never stored
+  analyseEnrollment: async (version, pcm) => {
+    const res = await fetch(`${BASE}/voice-enrollment/analysis?script_version=${enc(version)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream" },
+      body: pcm,
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new ApiError(res.status, data);
+    return data;
+  },
 };
+
+/** Run a request with the stored profile; a profile the backend no longer has is dropped, never an error. */
+async function withProfile(send) {
+  const id = profileIdGetter();
+  try {
+    return await send(id || null);
+  } catch (err) {
+    if (!id || err.code !== "VOICE_PROFILE_NOT_FOUND") throw err;
+    profileIdReset();
+    return send(null);
+  }
+}
+
+// set by audio/voiceProfile.js (kept out of this module's imports to avoid a cycle)
+let profileIdGetter = () => "";
+let profileIdReset = () => {};
+export function connectProfileStore(getter, reset) {
+  profileIdGetter = getter;
+  profileIdReset = reset;
+}
 
 export function dictationUrl(reportId) {
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
-  return `${proto}//${location.host}${BASE}/reports/${reportId}/dictation`;
+  const profile = profileIdGetter();
+  const query = profile ? `?profile_id=${enc(profile)}` : "";
+  return `${proto}//${location.host}${BASE}/reports/${reportId}/dictation${query}`;
 }

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
 import { Icon, Logo, ThemeToggle } from "../components/common.jsx";
+import { checkProfile, enrollmentSkipped, getProfileId, onProfileChange, skipEnrollment } from "../audio/voiceProfile.js";
 import { AudioSettingsButton, useAudioSettings } from "../components/AudioSettings.jsx";
 import NewCaseDialog from "../components/NewCaseDialog.jsx";
 import PatientHistory from "../components/PatientHistory.jsx";
@@ -64,6 +65,12 @@ export default function CaseList() {
   }, [data, query, filter]);
 
   const audioSettings = useAudioSettings();
+  // one-time, non-blocking reminder to read the enrollment script; never shown inside a case
+  const [remindEnroll, setRemindEnroll] = useState(() => !getProfileId() && !enrollmentSkipped());
+  useEffect(() => {
+    checkProfile();
+    return onProfileChange((id) => setRemindEnroll(!id && !enrollmentSkipped()));
+  }, []);
   const shown = groups.reduce((n, [, list]) => n + list.length, 0);
   const open = (r) => navigate(`#/cases/${r.id}`);
   const onSearchKey = (e) => {
@@ -89,6 +96,14 @@ export default function CaseList() {
         <h1>Hồ sơ siêu âm tuyến giáp</h1>
         {!data && <p className="muted">Đang tải danh sách…</p>}
       </div>
+
+      {remindEnroll && (
+        <div className="enr-banner" role="status">
+          <span>Đọc mẫu khoảng 60 giây để hệ thống quen giọng của bạn. Không đọc thì hệ thống vẫn chạy như bình thường.</span>
+          <button type="button" className="btn sm" onClick={() => audioSettings.open(true)}>Đọc mẫu</button>
+          <button type="button" className="btn ghost sm" onClick={skipEnrollment}>Bỏ qua</button>
+        </div>
+      )}
 
       <div className="cl-toolbar">
         <label className="cl-search">
