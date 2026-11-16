@@ -4,6 +4,7 @@ import pytest
 
 from app.adapters.asr.fake import FakeAsrEngine
 from app.domain.dictation.enrollment import enrollment_script
+from tests.conftest import decide_voice_consent
 from tests.helpers import API, create_report, first_lobe, say, utterance
 
 SCRIPT = " ".join(line.text for line in enrollment_script().lines)
@@ -16,6 +17,18 @@ def fake_engine(request) -> FakeAsrEngine:
     return FakeAsrEngine(
         written if written is not None else SCRIPT.replace("thùy trái", "từ trái", 1)
     )
+
+
+def grant_voice_consent(client) -> None:
+    r = decide_voice_consent(client, voice_profile="granted", voice_model_training="declined")
+    assert r.status_code == 200, r.text
+
+
+@pytest.fixture
+def client(client):
+    # the reading is the physician's own voice: analysing it needs their consent (ADR 0009)
+    grant_voice_consent(client)
+    return client
 
 
 def test_script_lists_lines_phrases_and_a_version(client) -> None:
@@ -161,6 +174,7 @@ def test_reading_something_else_teaches_nothing(client) -> None:
 
 def test_analysis_waits_for_a_loaded_engine_and_never_loads_one(make_client, fake_engine) -> None:
     with make_client(fake_engine, preload=False) as client:
+        grant_voice_consent(client)
         res = analyse(client, utterance(1.2))
         assert res.status_code == 503, res.text
         assert res.json()["error"]["code"] == "MODEL_NOT_READY"
@@ -176,10 +190,41 @@ class _BrokenEngine(FakeAsrEngine):
 @pytest.mark.filterwarnings("ignore::DeprecationWarning")
 def test_an_asr_failure_is_an_error_not_an_empty_reading(make_client) -> None:
     with make_client(_BrokenEngine()) as client:
+        grant_voice_consent(client)
         res = analyse(client, utterance(1.2))
         assert res.status_code == 502, res.text
         assert res.json()["error"]["code"] == "ASR_FAILED"
         assert client.get(f"{API}/voice-profiles").json() == []
+
+
+# --- sign-in and consent (ADR 0009) ----------------------------------------------------------
+
+
+@pytest.mark.parametrize("decision", [None, "declined"])
+def test_analysis_needs_consent_to_the_voice_profile_purpose(
+    make_client, fake_engine, decision
+) -> None:
+    with make_client(fake_engine) as client:
+        if decision:
+            decide_voice_consent(client, voice_profile=decision, voice_model_training="declined")
+        res = analyse(client, utterance(1.2))
+        assert res.status_code == 403, res.text
+        assert res.json()["error"]["code"] == "VOICE_CONSENT_REQUIRED"
+        # the script is text only: it stays readable, so the choice can be made knowingly
+        assert client.get(f"{API}/voice-enrollment/script").status_code == 200
+
+
+def test_enrollment_needs_a_session(make_client, fake_engine) -> None:
+    with make_client(fake_engine) as client:
+        version = client.get(f"{API}/voice-enrollment/script").json()["version"]
+        client.cookies.clear()
+        assert client.get(f"{API}/voice-enrollment/script").status_code == 401
+        res = client.post(
+            f"{API}/voice-enrollment/analysis?script_version={version}",
+            content=utterance(1.2),
+            headers=HEADERS,
+        )
+        assert res.status_code == 401, res.text
 
 
 # --- the UI takes its limits from the backend, never its own copy ---------------------------

@@ -3,6 +3,10 @@
 The recording is 16 kHz mono PCM16 in the request body. It is decoded in memory with the ASR
 engine already loaded and dropped when the request ends: never written to disk or logged.
 The analysis saves nothing; variants are turned on through ``/voice-profiles``.
+
+The reading is the physician's own voice, so the analysis needs their consent to the
+`voice_profile` purpose, like building a profile does (ADR 0009). The script is text only
+and needs a session, nothing more.
 """
 
 from collections.abc import AsyncIterator
@@ -10,10 +14,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 
-from app.api.deps import get_engines
+from app.api.deps import get_engines, get_voice_profile_user
 from app.core.config import get_settings
 from app.core.errors import AudioTooLongError, EmptyAudioError
 from app.domain.dictation.enrollment import enrollment_script
+from app.schemas.auth import UserRead
 from app.schemas.voice_profiles import (
     EnrollmentAnalysisRead,
     EnrollmentLine,
@@ -26,6 +31,7 @@ from app.services.enrollment import analyse_recording
 
 router = APIRouter(prefix="/voice-enrollment", tags=["voice-profiles"])
 Engines = Annotated[AsrEngineManager, Depends(get_engines)]
+ConsentingUser = Annotated[UserRead | None, Depends(get_voice_profile_user)]
 _BYTES_PER_SECOND = SAMPLE_RATE * 2  # PCM16 mono
 
 
@@ -53,9 +59,12 @@ async def get_script() -> EnrollmentScriptRead:
 
 @router.post("/analysis")
 async def analyse(
-    request: Request, script_version: str, engines: Engines
+    request: Request, script_version: str, engines: Engines, _user: ConsentingUser
 ) -> EnrollmentAnalysisRead:
-    """Decode one reading with the loaded engine and judge each phrase; nothing is saved."""
+    """Decode one reading with the loaded engine and judge each phrase; nothing is saved.
+
+    403 VOICE_CONSENT_REQUIRED before any audio is read when the physician has not agreed.
+    """
     limit_s = get_settings().enrollment_max_audio_seconds
     declared = request.headers.get("content-length")
     audio = await read_limited(
