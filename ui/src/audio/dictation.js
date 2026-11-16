@@ -14,8 +14,9 @@ const MIC_ERRORS = {
 export class Dictation {
   constructor(reportId, handlers) {
     this.reportId = reportId;
-    this.h = handlers; // onState, onPartial, onFinal, onReport, onError, onLevel
-    this.state = "off"; // off | starting | listening | paused
+    this.h = handlers; // onState, onPartial, onFinal, onReport, onCommand, onCommands, onError, onLevel
+    // muted: stopped by the voice command "dừng ghi"; audio still flows so "tiếp tục ghi" is heard
+    this.state = "off"; // off | starting | listening | muted | paused
   }
 
   async start() {
@@ -69,7 +70,7 @@ export class Dictation {
     ws.onerror = () => { if (this.ws === ws) this.h.onError?.("Mất kết nối tới máy chủ nhận diện."); };
     this.node.port.onmessage = (e) => {
       this.h.onLevel?.(e.data.level);
-      if (this.state === "listening" && this.ws?.readyState === WebSocket.OPEN) this.ws.send(e.data.pcm);
+      if ((this.state === "listening" || this.state === "muted") && this.ws?.readyState === WebSocket.OPEN) this.ws.send(e.data.pcm);
     };
   }
 
@@ -77,11 +78,13 @@ export class Dictation {
     if (msg.type === "state") {
       if (msg.state === "stopped") this.stopped?.();
       else if (!current) return;
-      else if (msg.state === "listening") this.setState("listening");
+      else if (msg.state === "listening") { this.h.onCommands?.(msg.commands || "off"); this.setState("listening"); }
+      else if (msg.state === "muted") this.setState("muted");
       else if (msg.state === "paused") this.setState("paused");
     } else if (msg.type === "partial") this.h.onPartial?.(msg.text);
     else if (msg.type === "final") this.h.onFinal?.(msg.segment);
     else if (msg.type === "report") this.h.onReport?.(msg.report);
+    else if (msg.type === "command") this.h.onCommand?.(msg);
     else if (msg.type === "error") this.h.onError?.(msg.message, msg.code);
   }
 
@@ -92,7 +95,7 @@ export class Dictation {
   }
 
   resume() {
-    if (this.state !== "paused") return;
+    if (this.state !== "paused" && this.state !== "muted") return;
     this.ws?.send(JSON.stringify({ type: "resume" }));
     this.setState("listening");
   }
