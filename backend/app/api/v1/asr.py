@@ -1,10 +1,9 @@
 """ASR engine selection and the dictation WebSocket.
 
 WebSocket ``/api/v1/reports/{report_id}/dictation[?profile_id=...]``: the client sends 16 kHz
-mono PCM16 as
-binary frames and JSON control messages ``{"type": "pause" | "resume" | "stop"}``. The server
-sends ``partial``, ``final`` (the stored segment), ``report`` (the updated case view),
-``state`` and ``error`` messages. Audio never leaves this machine.
+mono PCM16 as binary frames and JSON control messages ``{"type": "pause" | "resume" | "stop"}``.
+The server sends ``partial``, ``final`` (the stored segment), ``report`` (the updated case
+view), ``state`` and ``error`` messages. Audio never leaves this machine.
 """
 
 import contextlib
