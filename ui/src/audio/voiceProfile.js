@@ -1,41 +1,39 @@
-// The voice profile this browser dictates with (made by the enrollment reading), and whether the
-// one-time reminder to read it was dismissed. Only the profile id is stored here; the profile
-// itself lives on the local backend.
+// The voice profile the signed-in physician dictates with (made by the enrollment reading).
+// A profile belongs to an account, not to a browser (ADR 0009): the backend says which one it is
+// and whether the physician agreed to its use, so a shared workstation never mixes two people's
+// profiles. Only the choice to skip the reminder is kept in this browser, per account.
 import { api, connectProfileStore } from "../api.js";
+import { sessionUser } from "../auth.js";
 
-const KEY = "v2t-voice-profile";
+export const PROFILE_NAME = "Hồ sơ giọng";
 const SKIP_KEY = "v2t-voice-enroll-skip";
 const listeners = new Set();
+let state = { id: "", consented: false };
 
-function read(key) {
-  try {
-    return localStorage.getItem(key) || "";
-  } catch {
-    return "";
-  }
+function set(next) {
+  state = next;
+  listeners.forEach((fn) => fn());
 }
 
-function write(key, value) {
-  try {
-    if (value) localStorage.setItem(key, value);
-    else localStorage.removeItem(key);
-  } catch {
-    // storage refused: the choice lasts until the page is reloaded
-  }
+connectProfileStore(() => getProfileId(), () => set({ ...state, id: "" }));
+
+/** The account's profile, with or without consent: it can always be read and cleared. */
+export function ownProfileId() {
+  return state.id;
 }
 
-let current = read(KEY);
-connectProfileStore(() => current, () => setProfileId(""));
-
-/** Profile id sent with dictation ("" = none: dictation works exactly as without profiles). */
+/** Profile id sent with dictation; "" without consent or profile: dictation then works as without profiles. */
 export function getProfileId() {
-  return current;
+  return state.consented ? state.id : "";
 }
 
 export function setProfileId(id) {
-  current = id || "";
-  write(KEY, current);
-  listeners.forEach((fn) => fn(current));
+  set({ ...state, id: id || "" });
+}
+
+/** Whether the physician agreed to the `voice_profile` purpose: needed to read the script and to dictate with a profile. */
+export function voiceConsented() {
+  return state.consented;
 }
 
 export function onProfileChange(fn) {
@@ -43,22 +41,34 @@ export function onProfileChange(fn) {
   return () => listeners.delete(fn);
 }
 
-/** Forget a stored profile the backend no longer has (database reset), so dictation never fails on it. */
-export async function checkProfile() {
-  const id = current;
-  if (!id) return;
+/** Ask the backend for this account's consent and profile. If it cannot say, dictation goes on without a profile. */
+export async function syncProfile() {
   try {
-    await api.voiceProfile(id);
-  } catch (err) {
-    if (err.code === "VOICE_PROFILE_NOT_FOUND" && current === id) setProfileId("");
+    const [consent, profiles] = await Promise.all([api.voiceConsent(), api.voiceProfiles()]);
+    const own = profiles.find((p) => p.name === PROFILE_NAME) || profiles[0];
+    set({ id: own?.id || "", consented: consent.status.voice_profile === "granted" });
+  } catch {
+    set({ id: "", consented: false });
   }
 }
 
+function skipKey() {
+  return `${SKIP_KEY}:${sessionUser()?.id || ""}`;
+}
+
 export function enrollmentSkipped() {
-  return read(SKIP_KEY) === "1";
+  try {
+    return localStorage.getItem(skipKey()) === "1";
+  } catch {
+    return false;
+  }
 }
 
 export function skipEnrollment() {
-  write(SKIP_KEY, "1");
-  listeners.forEach((fn) => fn(current));
+  try {
+    localStorage.setItem(skipKey(), "1");
+  } catch {
+    // storage refused: the reminder comes back after a reload
+  }
+  listeners.forEach((fn) => fn());
 }

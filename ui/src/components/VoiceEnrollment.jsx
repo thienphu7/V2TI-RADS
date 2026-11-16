@@ -6,12 +6,11 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { saveProposals as saveInto } from "../audio/saveProposals.js";
 import { useEnrollmentRecorder } from "../audio/useEnrollmentRecorder.js";
-import { getProfileId, setProfileId } from "../audio/voiceProfile.js";
+import { PROFILE_NAME, onProfileChange, ownProfileId, setProfileId, syncProfile, voiceConsented } from "../audio/voiceProfile.js";
 import { EnrollmentResult, LearnedList, phraseLabels } from "./EnrollmentResult.jsx";
 
 const MARGIN_SECONDS = 5; // stop a little before the backend limit (script.max_seconds)
 const MIN_SECONDS = 5;
-const PROFILE_NAME = "Hồ sơ giọng";
 
 /** One nodule as physicians dictate it: one line per breath. */
 function readingLine(line) {
@@ -23,7 +22,10 @@ function micError(err) {
   return err.name === "NotAllowedError" ? "Trình duyệt chưa cho phép dùng micro." : `Không mở được micro: ${err.message}`;
 }
 
+const NO_CONSENT = "Bạn chưa đồng ý cho hệ thống dùng giọng nói của mình để cá nhân hoá, nên chưa đọc mẫu được.";
+
 function analysisError(err) {
+  if (err.code === "VOICE_CONSENT_REQUIRED") return NO_CONSENT;
   if (err.code === "ENROLLMENT_SCRIPT_CHANGED") return "Đoạn đọc mẫu vừa được cập nhật. Hãy đọc lại đoạn mới.";
   if (err.code === "MODEL_NOT_READY") return "Bộ nhận diện giọng nói chưa sẵn sàng. Thử lại sau ít phút.";
   return err.message || "Không phân tích được bản đọc.";
@@ -35,10 +37,12 @@ export function VoiceEnrollment({ busy, startNow = false }) {
   const [step, setStep] = useState("idle"); // idle | ready | asking | recording | analysing | result
   const [result, setResult] = useState(null); // { learnable, heard, total, learned: [variant], failed: [proposal] }
   const [error, setError] = useState("");
+  // the reading is the physician's own voice: it needs their consent (ADR 0009)
+  const [consented, setConsented] = useState(voiceConsented);
   const recorder = useEnrollmentRecorder(() => finish());
 
   const loadProfile = useCallback(async () => {
-    const id = getProfileId();
+    const id = ownProfileId();
     if (!id) { setProfile(null); return; }
     try {
       setProfile(await api.voiceProfile(id));
@@ -50,12 +54,14 @@ export function VoiceEnrollment({ busy, startNow = false }) {
 
   useEffect(() => {
     api.enrollmentScript().then(setScript).catch(() => setError("Không tải được đoạn đọc mẫu."));
-    loadProfile();
+    const off = onProfileChange(() => setConsented(voiceConsented()));
+    syncProfile().then(loadProfile);
+    return off;
   }, [loadProfile]);
 
   const { cancel: cancelRecording, isRecording } = recorder;
   useEffect(() => { if (busy && isRecording()) { cancelRecording(); setStep("ready"); } }, [busy, cancelRecording, isRecording]);
-  useEffect(() => { if (startNow && !busy) setStep("ready"); }, [startNow, busy]);
+  useEffect(() => { if (startNow && !busy && consented) setStep("ready"); }, [startNow, busy, consented]);
 
   const labels = phraseLabels(script);
 
@@ -88,12 +94,13 @@ export function VoiceEnrollment({ busy, startNow = false }) {
     } catch (err) {
       setStep("ready");
       if (err.code === "ENROLLMENT_SCRIPT_CHANGED") api.enrollmentScript().then(setScript).catch(() => {});
+      if (err.code === "VOICE_CONSENT_REQUIRED") { setStep("idle"); syncProfile(); } // withdrawn meanwhile
       setError(analysisError(err));
     }
   }
 
   async function saveProposals(proposed) {
-    const saved = await saveInto(proposed, { api, getProfileId, setProfileId, profileName: PROFILE_NAME });
+    const saved = await saveInto(proposed, { api, getProfileId: ownProfileId, setProfileId, profileName: PROFILE_NAME });
     if (saved.profile) setProfile(saved.profile);
     return saved;
   }
@@ -104,7 +111,7 @@ export function VoiceEnrollment({ busy, startNow = false }) {
   }
 
   async function remove(variant) {
-    const id = getProfileId();
+    const id = ownProfileId();
     if (!id) return;
     try {
       setProfile(await api.removeVoiceVariant(id, variant.id));
@@ -130,11 +137,17 @@ export function VoiceEnrollment({ busy, startNow = false }) {
         <>
           {variants.length
             ? <><div className="aud-hint">Hệ thống đã học {variants.length} cách nghe riêng của bạn. Thấy dòng nào sai thì bấm “Bỏ”.</div><LearnedList variants={variants} labels={labels} onRemove={remove} /></>
-            : <div className="aud-hint">Đọc một đoạn mẫu khoảng 60 giây để hệ thống quen giọng của bạn. Có thể bỏ qua: không đọc thì hệ thống vẫn chạy như bình thường.</div>}
-          <button type="button" className="btn" onClick={() => setStep("ready")} disabled={busy || !script}>
-            {profile ? "Đọc mẫu lại" : "Đọc mẫu"}
-          </button>
-          {busy && <div className="aud-hint">Đang có phiên đọc mở; dừng đọc để đọc mẫu.</div>}
+            : consented && <div className="aud-hint">Đọc một đoạn mẫu khoảng 60 giây để hệ thống quen giọng của bạn. Có thể bỏ qua: không đọc thì hệ thống vẫn chạy như bình thường.</div>}
+          {consented ? (
+            <button type="button" className="btn" onClick={() => setStep("ready")} disabled={busy || !script}>
+              {profile ? "Đọc mẫu lại" : "Đọc mẫu"}
+            </button>
+          ) : (
+            // what was learned can still be seen and removed; nothing new is read or used
+            <div className="aud-hint">{NO_CONSENT} {variants.length > 0 && "Các mục đã học hiện không được dùng khi đọc. "}
+              <a href="#/privacy">Xem và đổi lựa chọn</a></div>
+          )}
+          {busy && consented && <div className="aud-hint">Đang có phiên đọc mở; dừng đọc để đọc mẫu.</div>}
         </>
       )}
       {["ready", "asking", "recording"].includes(step) && script && (

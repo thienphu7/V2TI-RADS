@@ -1,4 +1,4 @@
-// Save what an enrollment reading proposes into this browser's voice profile; nothing is lost
+// Save what an enrollment reading proposes into the physician's voice profile; nothing is lost
 // silently. Kept apart from the component so it can be tested without a browser (npm test).
 
 /** The profile to save into; made on first use (or again when `fresh`). Null when it cannot be made now. */

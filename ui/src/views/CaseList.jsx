@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
 import { Icon, Logo, ThemeToggle } from "../components/common.jsx";
-import { checkProfile, enrollmentSkipped, getProfileId, onProfileChange, skipEnrollment } from "../audio/voiceProfile.js";
+import { enrollmentSkipped, onProfileChange, ownProfileId, skipEnrollment, syncProfile, voiceConsented } from "../audio/voiceProfile.js";
 import { AudioSettingsButton, useAudioSettings } from "../components/AudioSettings.jsx";
 import NewCaseDialog from "../components/NewCaseDialog.jsx";
 import PatientHistory from "../components/PatientHistory.jsx";
@@ -67,10 +67,12 @@ export default function CaseList() {
 
   const audioSettings = useAudioSettings();
   // one-time, non-blocking reminder to read the enrollment script; never shown inside a case
-  const [remindEnroll, setRemindEnroll] = useState(() => !getProfileId() && !enrollmentSkipped());
+  // only for a physician who agreed to voice profiles and has none yet; unknown until the backend answers
+  const [remindEnroll, setRemindEnroll] = useState(false);
   useEffect(() => {
-    checkProfile();
-    return onProfileChange((id) => setRemindEnroll(!id && !enrollmentSkipped()));
+    const off = onProfileChange(() => setRemindEnroll(voiceConsented() && !ownProfileId() && !enrollmentSkipped()));
+    syncProfile();
+    return off;
   }, []);
   const shown = groups.reduce((n, [, list]) => n + list.length, 0);
   const open = (r) => navigate(`#/cases/${r.id}`);

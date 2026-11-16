@@ -42,7 +42,7 @@ export const api = {
   report: (id) => request("GET", `/reports/${id}`),
   createReport: (body) => request("POST", "/reports", body),
   updateReport: (id, body) => request("PATCH", `/reports/${id}`, body),
-  // typed and corrected lines are read with this browser's voice profile, like dictation
+  // typed and corrected lines are read with the physician's voice profile, like dictation
   addSegment: (id, text) => withProfile((profile_id) =>
     request("POST", `/reports/${id}/transcript-segments`, { text, profile_id })),
   editSegment: (id, segId, text) => withProfile((profile_id) =>
@@ -76,6 +76,7 @@ export const api = {
   reportHeader: () => request("GET", "/report-header"),
   engines: () => request("GET", "/asr/engines"),
   setEngine: (mode) => request("PUT", "/asr/active-engine", { mode }),
+  voiceProfiles: () => request("GET", "/voice-profiles"),
   voiceProfile: (id) => request("GET", `/voice-profiles/${enc(id)}`),
   createVoiceProfile: (name) => request("POST", "/voice-profiles", { name }),
   addVoiceVariant: (id, body) => request("POST", `/voice-profiles/${enc(id)}/variants`, body),
@@ -94,17 +95,19 @@ export const api = {
   },
 };
 
-/** Run a request with the stored profile; a profile the backend no longer has is dropped, never an error. */
+/** Run a request with the account's profile; one the backend no longer has, or no longer allows (consent withdrawn), is dropped, never an error. */
 async function withProfile(send) {
   const id = profileIdGetter();
   try {
     return await send(id || null);
   } catch (err) {
-    if (!id || err.code !== "VOICE_PROFILE_NOT_FOUND") throw err;
+    if (!id || !PROFILE_GONE.includes(err.code)) throw err;
     profileIdReset();
     return send(null);
   }
 }
+
+const PROFILE_GONE = ["VOICE_PROFILE_NOT_FOUND", "VOICE_CONSENT_REQUIRED"];
 
 // set by audio/voiceProfile.js (kept out of this module's imports to avoid a cycle)
 let profileIdGetter = () => "";

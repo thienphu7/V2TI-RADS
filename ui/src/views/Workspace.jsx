@@ -5,7 +5,7 @@ import { api } from "../api.js";
 import { navigate } from "../App.jsx";
 import { Dictation } from "../audio/dictation.js";
 import { getMic } from "../audio/micPrefs.js";
-import { checkProfile } from "../audio/voiceProfile.js";
+import { syncProfile } from "../audio/voiceProfile.js";
 import { AudioSettingsButton, useAudioSettings } from "../components/AudioSettings.jsx";
 import { Icon, ThemeToggle } from "../components/common.jsx";
 import PatientHistory from "../components/PatientHistory.jsx";
@@ -120,8 +120,8 @@ export default function Workspace({ id }) {
 
   // initial load
   useEffect(() => {
-    // a stored voice profile the backend no longer has is dropped before dictation can use it
-    Promise.all([api.report(id), api.fieldDefinitions(), api.templates(), api.engines(), checkProfile()])
+    // dictation opens with this account's voice profile, or none when there is no consent for it
+    Promise.all([api.report(id), api.fieldDefinitions(), api.templates(), api.engines(), syncProfile()])
       .then(([r, defs, templates, eng]) => {
         setReport(r);
         setRef({ defs, templates });
