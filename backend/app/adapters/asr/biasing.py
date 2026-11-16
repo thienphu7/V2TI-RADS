@@ -2,9 +2,10 @@
 
 Measured on the benchmark, cut the way the app cuts (eval/results/2026-11-08-asr-biasing.md):
 PhoWhisper with the glossary and the previous line lowers WER from 19.5% to 13.7%. Zipformer
-with hotwords at score 1.5 lowers it from 16.6% to 14.2% (term errors from 27.2% to 21.7%).
-Higher hotword scores cost numbers and TI-RADS values. The benchmark imports these lists, so
-what is measured is what runs.
+with hotwords at score 1.5 lowers it from 16.6% to 14.2% (term errors from 27.2% to 21.7%);
+on the fast engine's current model, gipformer1.5-68M, from 13.4% to 11.9% (term errors from
+24.4% to 20.6%; eval/results/2026-11-15-asr-benchmark-round2.md). Higher hotword scores cost
+numbers and TI-RADS values. The benchmark imports these lists, so what is measured is what runs.
 
 Both lists hold vocabulary only: no numbers and no negated phrases ("không có vi vôi hóa"),
 so a biased model cannot copy a finding the physician did not dictate.
