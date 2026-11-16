@@ -1,0 +1,62 @@
+/* Sign-in, sign-up and the consent screen. */
+.au { min-height: 100%; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 28px; }
+.au-splash { justify-content: center; color: var(--muted); }
+.au-nav { width: 100%; max-width: 1240px; display: flex; align-items: center; gap: 10px; }
+.au-nav .brand { display: flex; align-items: center; gap: 10px; margin-right: auto; text-decoration: none;
+  color: var(--ink); font-weight: 700; }
+.au-who { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; }
+
+.au-card { width: 100%; max-width: 420px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  padding: 28px; }
+.au-card.wide { max-width: 760px; }
+.au-card h1 { margin: 0 0 6px; font-size: 24px; line-height: 1.25; letter-spacing: -.01em; }
+.au-card h2 { margin: 26px 0 10px; font-size: 17px; }
+.au-step { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--accent); }
+.au-form { display: grid; gap: 14px; margin-top: 18px; }
+.au-submit { justify-content: center; padding: 10px 14px; }
+.au-hint { color: var(--warn); font-size: 13px; }
+.au-error { margin: 0; padding: 8px 12px; border-radius: var(--radius); background: var(--err-soft); color: var(--err); }
+.au-note { margin: 0; padding: 10px 12px; border-radius: var(--radius); background: var(--accent-soft); font-size: 14px; }
+.au-alt { margin: 18px 0 0; text-align: center; color: var(--muted); }
+.au-alt a { color: var(--accent); font-weight: 600; }
+
+.co-sensitive { display: flex; gap: 10px; align-items: flex-start; margin: 16px 0; padding: 12px 14px;
+  border: 1px solid var(--warn); border-radius: var(--radius); background: var(--warn-soft); color: var(--ink); }
+.co-sensitive .icon { margin-top: 2px; color: var(--warn); }
+.co-terms { margin: 0; display: grid; gap: 12px; }
+.co-terms dt { font-weight: 600; color: var(--ink); }
+.co-terms dd { margin: 2px 0 0; }
+.co-purpose { margin: 0 0 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+.co-purpose legend { padding: 0 6px; font-weight: 600; color: var(--ink); }
+.co-purpose p { margin: 0 0 12px; }
+/* the two answers look the same until one is chosen: neither is the suggested one */
+.co-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 6px; }
+.co-options label { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--line);
+  border-radius: var(--radius); font-weight: 500; color: var(--ink); cursor: pointer; }
+.co-options label:hover { background: var(--hover); }
+.co-options label.on { border-color: var(--accent); background: var(--accent-soft); }
+.co-options input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+.co-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+.co-history { overflow-x: auto; }
+.co-history table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.co-history th, .co-history td { text-align: left; padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line); }
+.co-history th { color: var(--label); font-weight: 600; }
+.co-foot { margin: 22px 0 0; }
+
+/* account menu in the case-list and landing bars */
+.um { position: relative; }
+.um summary { list-style: none; cursor: pointer; }
+.um summary::-webkit-details-marker { display: none; }
+.um-name { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; }
+.um-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 200px; padding: 6px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: 0 12px 28px -16px rgb(0 0 0 / .35); display: grid; }
+.um-menu small { padding: 6px 10px; color: var(--muted); }
+.um-menu button { border: 0; background: none; text-align: left; padding: 8px 10px; border-radius: 6px; color: var(--ink); }
+.um-menu button:hover { background: var(--hover); }
+
+@media (max-width: 520px) {
+  .au-card { padding: 20px 16px; }
+  .co-options { grid-template-columns: 1fr; }
+  .au-who { display: none; }
+}

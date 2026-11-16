@@ -37,7 +37,9 @@ def test_recording_streams_into_a_report(mode: str) -> None:
     migrations.upgrade(store.engine)
     for p in PATIENTS:
         store.save_patient(p)
-    app = create_app(settings=Settings(seed_demo=False, asr_preload=False), store=store)
+    app = create_app(
+        settings=Settings(auth_required=False, seed_demo=False, asr_preload=False), store=store
+    )
     pcm = load_pcm16(AUDIO) + b"\x00\x00" * 16000
     with TestClient(app) as client:
         client.put("/api/v1/asr/active-engine", json={"mode": mode})

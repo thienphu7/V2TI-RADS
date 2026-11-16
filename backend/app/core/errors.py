@@ -161,3 +161,94 @@ class SlmTimeoutError(AppError):
 
     code = "SLM_TIMEOUT"
     http_status = 504
+
+
+class VoiceProfileNotFoundError(AppError):
+    """Requested voice profile (or variant of it) does not exist."""
+
+    code = "VOICE_PROFILE_NOT_FOUND"
+    http_status = 404
+
+
+class VoiceVariantRejectedError(AppError):
+    """A variant would be unsafe to apply (``details.reason`` says why)."""
+
+    code = "VOICE_VARIANT_REJECTED"
+    http_status = 400
+
+
+class VoiceProfileChangedError(AppError):
+    """The profile got a new version while this change was being made; reload and retry."""
+
+    code = "VOICE_PROFILE_CHANGED"
+    http_status = 409
+
+
+class NotAuthenticatedError(AppError):
+    """The request has no valid sign-in session."""
+
+    code = "NOT_AUTHENTICATED"
+    http_status = 401
+
+
+class InvalidCredentialsError(AppError):
+    """Unknown username or wrong password (never says which)."""
+
+    code = "INVALID_CREDENTIALS"
+    http_status = 401
+
+
+class LoginThrottledError(AppError):
+    """Too many failed sign-ins for this username; wait before trying again."""
+
+    code = "LOGIN_THROTTLED"
+    http_status = 429
+
+
+class UsernameTakenError(AppError):
+    """Another account already uses this username."""
+
+    code = "USERNAME_TAKEN"
+    http_status = 409
+
+
+class SignupClosedError(AppError):
+    """Accounts cannot be created on this deployment (no registration code set)."""
+
+    code = "SIGNUP_CLOSED"
+    http_status = 403
+
+
+class SignupCodeInvalidError(AppError):
+    """The department registration code is missing or wrong."""
+
+    code = "SIGNUP_CODE_INVALID"
+    http_status = 403
+
+
+class InvalidPasswordError(AppError):
+    """The password does not meet the policy."""
+
+    code = "INVALID_PASSWORD"
+    http_status = 422
+
+
+class ConsentNoticeOutdatedError(AppError):
+    """The decision was made on a notice that is no longer current; show it again."""
+
+    code = "CONSENT_NOTICE_OUTDATED"
+    http_status = 409
+
+
+class InvalidConsentError(AppError):
+    """The decision does not cover exactly the purposes of the notice."""
+
+    code = "INVALID_CONSENT"
+    http_status = 422
+
+
+class VoiceConsentRequiredError(AppError):
+    """The physician has not agreed to the purpose this voice feature processes data for."""
+
+    code = "VOICE_CONSENT_REQUIRED"
+    http_status = 403

@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -14,7 +14,17 @@ from app.adapters.patients.local import LocalPatientDirectory
 from app.adapters.slm.ollama import OllamaClient
 from app.adapters.storage import migrations
 from app.adapters.storage.sql import SqlStore
-from app.api.v1 import asr, catalog, health, reports, transcriptions
+from app.api.deps import require_user
+from app.api.v1 import (
+    asr,
+    auth,
+    catalog,
+    consents,
+    health,
+    reports,
+    transcriptions,
+    voice_profiles,
+)
 from app.core.config import Settings, get_settings, legacy_slm_keys
 from app.core.errors import AppError
 from app.core.logging import configure_logging
@@ -26,11 +36,13 @@ from app.services.asr_engines import (
     build_dictation_vad,
     build_engine_manager,
 )
+from app.services.auth import AuthService
 from app.services.dictation import VadConfig
 from app.services.interfaces import SlmClient
 from app.services.reports import ReportService, load_builtin_templates, load_rules
 from app.services.seed import seed_demo
 from app.services.slm import SlmRunner
+from app.services.voice_profiles import VoiceProfileService
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +89,10 @@ def create_app(
             # the schema belongs to the migrations (`make migrate`), never created here
             migrations.check_up_to_date(db.engine)
         rules = load_rules(settings.department_rules)
-        service = ReportService(db, rules, load_builtin_templates(settings.templates_dir))
+        voices = VoiceProfileService(db)
+        service = ReportService(
+            db, rules, load_builtin_templates(settings.templates_dir), voices=voices
+        )
         if settings.seed_demo:
             seed_demo(db, service)
         frozen = service.freeze_legacy_finalized_templates()
@@ -87,7 +102,9 @@ def create_app(
         slm = build_slm(settings, service, slm_client)
         service.use_slm(slm)
         app.state.store, app.state.rules, app.state.reports = db, rules, service
+        app.state.voices = voices
         app.state.patients = build_patient_directory(settings, db)
+        app.state.auth = AuthService(db, settings)
         app.state.engines = manager
         # injected (fake) engines get the plain energy VAD: their test audio is tones
         app.state.vad = DictationVad(VadConfig()) if engines else build_dictation_vad(settings)
@@ -112,8 +129,11 @@ def create_app(
             },
         )
 
-    for module in (health, transcriptions, reports, catalog, asr):
+    # asr guards its own routes: the dictation WebSocket answers in its message protocol
+    for module in (health, auth, consents, asr):
         app.include_router(module.router, prefix="/api/v1")
+    for module in (transcriptions, reports, catalog, voice_profiles):
+        app.include_router(module.router, prefix="/api/v1", dependencies=[Depends(require_user)])
     ui_dir = Path(settings.ui_dir)
     if ui_dir.is_dir():
         app.mount("/", StaticFiles(directory=ui_dir, html=True), name="ui")

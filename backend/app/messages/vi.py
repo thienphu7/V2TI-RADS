@@ -99,6 +99,7 @@ AUDIT: dict[str, str] = {
     "source_typed": "nhập tay",
     "segment_edited": "Sửa transcript: “{old}” → “{new}”",
     "segment_deleted": "Xóa một câu transcript",
+    "voice_profile": "Đọc theo hồ sơ giọng “{name}” (phiên bản {version})",
     "nodule_added": "Thêm nốt thủ công",
     "nodule_removed": "Xóa {nodule}",
     "override": "Bác sĩ chọn {field}: {value}",

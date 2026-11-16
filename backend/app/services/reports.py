@@ -26,8 +26,10 @@ from app.core.errors import (
     SegmentNotFoundError,
     TemplateNotFoundError,
     TemplateReadOnlyError,
+    VoiceProfileNotFoundError,
 )
 from app.domain.dictation.extraction import ExtractionResult, SegmentInput, extract
+from app.domain.dictation.lexicon import CompiledRule
 from app.domain.dictation.slm_merge import SlmSource, merge_slm
 from app.domain.findings.fields import (
     ResolvedOverrides,
@@ -88,8 +90,10 @@ from app.schemas.reports import (
     TranscriptSegment,
 )
 from app.schemas.templates import ReportTemplate, TemplateKind, TemplateWrite
+from app.schemas.voice_profiles import VoiceProfileRef
 from app.services.interfaces import Extractor, ReportStore
 from app.services.slm import SlmRunner, transcript_hash, transcript_text
+from app.services.voice_profiles import VoiceProfileService
 
 EDITABLE_SECTIONS = ("technique", "description", "conclusion")
 _DATA_EVENTS = {
@@ -355,13 +359,15 @@ class ReportService:
         builtin_templates: dict[str, ReportTemplate],
         extractor: Extractor = extract,
         clock: Callable[[], datetime] = now,
+        voices: VoiceProfileService | None = None,
     ) -> None:
-        """Wire the service to its store, rule set, templates and extractor."""
+        """Wire the service to its store, rule set, templates, extractor and voice profiles."""
         self._store = store
         self._rules = rules
         self._builtin = builtin_templates
         self._extract = extractor
         self._now = clock
+        self._voices = voices
         self._slm: SlmRunner | None = None
 
     def use_slm(self, runner: SlmRunner | None) -> None:
@@ -507,7 +513,7 @@ class ReportService:
         if NODULE_TEMPLATE_ID not in self._builtin:
             return False
         segments = [SegmentInput(id=s.id, text=s.text) for s in state.transcript]
-        if not self._extract(segments).nodule_ids:
+        if not self._extract(segments, self._voice_rules(report)).nodule_ids:
             return False
         if any(
             r.id != report.id and r.patient_id == report.patient_id and r.finalized_at is not None
@@ -611,9 +617,15 @@ class ReportService:
         engine: str | None = None,
         started_at: datetime | None = None,
         ended_at: datetime | None = None,
+        profile_id: str | None = None,
+        user_id: str | None = None,
     ) -> ReportRead:
-        """Append a final utterance (ASR) or a typed line."""
+        """Append a final utterance (ASR) or a typed line, read with ``profile_id`` if given.
+
+        ``user_id`` is the signed-in user; the profile must be theirs.
+        """
         report = self._load_draft(report_id)
+        voice = self._voice_ref(profile_id, user_id)
         text = text.strip()
         ts = started_at or self._now()
         seg = TranscriptSegment(
@@ -626,21 +638,56 @@ class ReportService:
             ended_at=ended_at,
         )
         report.state.transcript.append(seg)
+        self._use_voice(report, voice)
         who = AUDIT["source_asr"] if source is SegmentSource.ASR else AUDIT["source_typed"]
         summary = AUDIT["segment_added"].format(source=who, text=text[:80])
         return self._save(report, "segment_added", summary)
 
-    def edit_segment(self, report_id: str, segment_id: str, text: str) -> ReportRead:
+    def edit_segment(
+        self,
+        report_id: str,
+        segment_id: str,
+        text: str,
+        profile_id: str | None = None,
+        user_id: str | None = None,
+    ) -> ReportRead:
         """Correct a transcript line; the ASR original is kept."""
         report = self._load_draft(report_id)
+        voice = self._voice_ref(profile_id, user_id)
         seg = next((s for s in report.state.transcript if s.id == segment_id), None)
         if seg is None:
             raise SegmentNotFoundError(f"Segment {segment_id} not found")
+        self._use_voice(report, voice)
         old = seg.text
         seg.text = text.strip()
         seg.edited = seg.text != seg.original_text
         summary = AUDIT["segment_edited"].format(old=old[:60], new=seg.text[:60])
         return self._save(report, "segment_edited", summary)
+
+    def _voice_ref(
+        self, profile_id: str | None, user_id: str | None = None
+    ) -> VoiceProfileRef | None:
+        """Latest version of the profile dictation continues with; unknown ids are an error."""
+        if profile_id is None:
+            return None
+        if self._voices is None:
+            raise VoiceProfileNotFoundError(f"Voice profile {profile_id} not found")
+        return self._voices.current(profile_id, user_id)
+
+    def _use_voice(self, report: StoredReport, voice: VoiceProfileRef | None) -> None:
+        """Read this draft with ``voice`` from now on; the change is in the audit trail."""
+        if voice is None or voice == report.state.voice_profile or self._voices is None:
+            return
+        report.state.voice_profile = voice
+        name = self._voices.get(voice.id, voice.version).name
+        summary = AUDIT["voice_profile"].format(name=name, version=voice.version)
+        self._store.add_event(report.id, "voice_profile", summary, voice.model_dump())
+
+    def _voice_rules(self, report: StoredReport) -> list[CompiledRule]:
+        """Rules of the profile version this report recorded (none without one)."""
+        if self._voices is None:
+            return []
+        return self._voices.rules_for(report.state.voice_profile)
 
     def delete_segment(self, report_id: str, segment_id: str) -> ReportRead:
         """Remove a transcript line."""
@@ -1020,6 +1067,7 @@ class ReportService:
             rules_version=self._rules.rules_version,
             slm=slm_status,
             template_switch=state.template_switch,
+            voice_profile=state.voice_profile,
         )
 
     def _derive(
@@ -1030,7 +1078,8 @@ class ReportService:
             SegmentInput(id=s.id, text=s.text, at=s.started_at.isoformat())
             for s in report.state.transcript
         ]
-        extraction, slm_status = self._with_slm(report, self._extract(segments))
+        extracted = self._extract(segments, self._voice_rules(report))
+        extraction, slm_status = self._with_slm(report, extracted)
         if report.status is ReportStatus.DRAFT:
             self._bind_legacy_overrides(report, extraction)
         resolved = resolve_overrides(report.state.overrides, extraction.nodule_anchors)

@@ -12,8 +12,11 @@ from pathlib import Path
 APP = Path(__file__).resolve().parents[2] / "app"
 ALLOWED = {
     "messages/vi.py",
+    # the consent notice the physician reads (ADR 0009), versioned on its own
+    "messages/consent.py",
     # what the physician says: patterns and vocabulary matched in the transcript
     "adapters/asr/biasing.py",
+    "domain/dictation/commands.py",
     "domain/dictation/lexicon.py",
     "domain/dictation/text.py",
     "domain/dictation/extraction.py",

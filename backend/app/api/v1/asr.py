@@ -1,6 +1,7 @@
 """ASR engine selection and the dictation WebSocket.
 
-WebSocket ``/api/v1/reports/{report_id}/dictation``: the client sends 16 kHz mono PCM16 as
+WebSocket ``/api/v1/reports/{report_id}/dictation[?profile_id=...]``: the client sends 16 kHz
+mono PCM16 as
 binary frames and JSON control messages ``{"type": "pause" | "resume" | "stop"}``. The server
 sends ``partial``, ``final`` (the stored segment), ``report`` (the updated case view),
 ``state`` and ``error`` messages. Audio never leaves this machine.
@@ -14,7 +15,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect, status
 
-from app.api.deps import get_engines
+from app.api.deps import get_engines, get_profile_user_id, require_user
 from app.core.errors import AppError
 from app.schemas.asr import ActiveEngineWrite, AsrStatus, EngineMode
 from app.schemas.reports import SegmentSource
@@ -29,13 +30,17 @@ Engines = Annotated[AsrEngineManager, Depends(get_engines)]
 PARTIAL_INTERVAL_S = {EngineMode.FAST: 0.6, EngineMode.ACCURATE: 1.5}
 
 
-@router.get("/asr/engines")
+@router.get("/asr/engines", dependencies=[Depends(require_user)])
 async def get_engines_status(engines: Engines) -> AsrStatus:
     """Engine states for the model selector."""
     return engines.status()
 
 
-@router.put("/asr/active-engine", status_code=status.HTTP_202_ACCEPTED)
+@router.put(
+    "/asr/active-engine",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(require_user)],
+)
 async def put_active_engine(body: ActiveEngineWrite, engines: Engines) -> AsrStatus:
     """Switch engines; loading continues in the background (poll GET /asr/engines)."""
     engines.activate_in_background(body.mode)
@@ -43,8 +48,8 @@ async def put_active_engine(body: ActiveEngineWrite, engines: Engines) -> AsrSta
 
 
 @router.websocket("/reports/{report_id}/dictation")
-async def dictation(websocket: WebSocket, report_id: str) -> None:
-    """Stream microphone audio into a report."""
+async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None = None) -> None:
+    """Stream microphone audio into a report, read with the physician's voice profile if given."""
     service: ReportService = websocket.app.state.reports
     engines: AsrEngineManager = websocket.app.state.engines
     await websocket.accept()
@@ -54,7 +59,13 @@ async def dictation(websocket: WebSocket, report_id: str) -> None:
             await websocket.send_text(json.dumps(message, ensure_ascii=False, default=str))
 
     try:
+        # the browser sends the session cookie with the WebSocket handshake
+        require_user(websocket)
+        # a profile must be the user's own, and needs their consent (ADR 0009)
+        user_id = get_profile_user_id(websocket, profile_id)
         service.get(report_id)
+        if profile_id is not None:
+            websocket.app.state.voices.current(profile_id, user_id)
         engine = engines.ready_engine()
     except AppError as err:
         await send({"type": "error", "code": err.code, "message": err.message})
@@ -82,6 +93,8 @@ async def dictation(websocket: WebSocket, report_id: str) -> None:
                 engine=current["name"],
                 started_at=started,
                 ended_at=ended,
+                profile_id=profile_id,
+                user_id=user_id,
             )
         except AppError as err:
             await send({"type": "error", "code": err.code, "message": err.message})
