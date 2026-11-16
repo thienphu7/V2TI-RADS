@@ -1,10 +1,12 @@
-// Personal audio settings (Ctrl+Shift+M): which microphone dictation opens, a local level test, and
-// the tones that answer voice commands (on/off, volume).
-// The test stays in the browser: no recording, no transcript, no WebSocket, nothing sent anywhere.
+// Personal audio settings (Ctrl+Shift+M): which microphone dictation opens, a local level test,
+// the tones that answer voice commands (on/off, volume) and the voice profile (enrollment
+// reading, VoiceEnrollment.jsx). The level test stays in the browser: no recording, no
+// transcript, no WebSocket, nothing sent anywhere.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getCuePrefs, playCue, setCuePrefs } from "../audio/cue.js";
 import { DEFAULT_MIC, SETTINGS_SHORTCUT, getMic, listMics, micConstraints, micStored, setMic } from "../audio/micPrefs.js";
 import { Icon, Modal } from "./common.jsx";
+import { VoiceEnrollment } from "./VoiceEnrollment.jsx";
 
 const TEST_ERRORS = {
   NotAllowedError: "Trình duyệt chưa cho phép dùng micro. Bấm biểu tượng ổ khóa cạnh địa chỉ trang để cho phép.",
@@ -14,7 +16,7 @@ const TEST_ERRORS = {
   NotReadableError: "Micro đang bị ứng dụng khác sử dụng.",
 };
 
-function AudioSettingsDialog({ busy, onClose }) {
+function AudioSettingsDialog({ busy, enroll, onClose }) {
   const [mic, setMicState] = useState(getMic);
   const [stored, setStored] = useState(micStored);
   const [devices, setDevices] = useState(null);
@@ -150,6 +152,7 @@ function AudioSettingsDialog({ busy, onClose }) {
         </div>
         {!cue.on && <div className="aud-hint">Đã tắt tiếng báo. Lệnh vẫn được thông báo bằng chữ trên màn hình.</div>}
       </div>
+      <VoiceEnrollment busy={busy || test !== "off"} startNow={enroll} />
     </Modal>
   );
 }
@@ -170,17 +173,19 @@ export function AudioSettingsButton({ onOpen }) {
  */
 export function useAudioSettings(busy = false) {
   const [open, setOpen] = useState(false);
+  const [enroll, setEnroll] = useState(false); // open straight on the enrollment reading
   const back = useRef(null);
-  const show = useCallback(() => {
+  const show = useCallback((startEnrollment = false) => {
     if (document.querySelector("dialog[open]")) return; // another dialog is in charge
     back.current = document.activeElement;
+    setEnroll(startEnrollment === true);
     setOpen(true);
   }, []);
   useEffect(() => {
     const onKey = (e) => {
       if (!SETTINGS_SHORTCUT.match(e)) return;
       e.preventDefault();
-      show();
+      show(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -191,5 +196,8 @@ export function useAudioSettings(busy = false) {
     back.current = null;
     requestAnimationFrame(() => { if (el?.isConnected) el.focus?.(); });
   }, []);
-  return { dialog: open ? <AudioSettingsDialog busy={busy} onClose={close} /> : null, open: show };
+  return {
+    dialog: open ? <AudioSettingsDialog busy={busy} enroll={enroll} onClose={close} /> : null,
+    open: show,
+  };
 }

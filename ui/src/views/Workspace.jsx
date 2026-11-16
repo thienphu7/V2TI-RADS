@@ -6,6 +6,7 @@ import { navigate } from "../App.jsx";
 import { playCue } from "../audio/cue.js";
 import { Dictation } from "../audio/dictation.js";
 import { getMic } from "../audio/micPrefs.js";
+import { syncProfile } from "../audio/voiceProfile.js";
 import { AudioSettingsButton, useAudioSettings } from "../components/AudioSettings.jsx";
 import { Icon, ThemeToggle } from "../components/common.jsx";
 import PatientHistory from "../components/PatientHistory.jsx";
@@ -125,7 +126,8 @@ export default function Workspace({ id }) {
 
   // initial load
   useEffect(() => {
-    Promise.all([api.report(id), api.fieldDefinitions(), api.templates(), api.engines()])
+    // dictation opens with this account's voice profile, or none when there is no consent for it
+    Promise.all([api.report(id), api.fieldDefinitions(), api.templates(), api.engines(), syncProfile()])
       .then(([r, defs, templates, eng]) => {
         setReport(r);
         setRef({ defs, templates });
