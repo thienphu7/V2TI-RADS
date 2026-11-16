@@ -3,8 +3,10 @@
 Measured on the benchmark, cut the way the app cuts (eval/results/2026-11-08-asr-biasing.md):
 PhoWhisper with the glossary and the previous line lowers WER from 19.5% to 13.7%. Zipformer
 with hotwords at score 1.5 lowers it from 16.6% to 14.2% (term errors from 27.2% to 21.7%).
-Higher hotword scores cost numbers and TI-RADS values. The benchmark imports these lists, so
-what is measured is what runs.
+The fast engine's current model, gipformer1.5-68M, was re-tuned (scores 0.5-4): at score 2,
+WER goes from 13.4% to 11.2% and term errors from 24.4% to 19.1%, with numbers and TI-RADS
+values level (eval/results/2026-11-15-asr-benchmark-round2.md). From 2.5 up, TI-RADS values
+and numbers start to slip. The benchmark imports these lists, so what is measured is what runs.
 
 Both lists hold vocabulary only: no numbers and no negated phrases ("không có vi vôi hóa"),
 so a biased model cannot copy a finding the physician did not dictate.
@@ -36,7 +38,7 @@ HOTWORDS = [
     "vi vôi hóa", "vôi hóa thô", "vôi hóa viền", "đuôi sao chổi",
     "tirads", "hạch cổ", "rốn hạch", "tưới máu",
 ]  # fmt: skip
-HOTWORDS_SCORE = 1.5
+HOTWORDS_SCORE = 2.0  # tuned on gipformer1.5-68M; Zipformer-30M was tuned at 1.5
 
 # Whisper keeps at most 223 prompt tokens; Vietnamese costs several tokens a syllable, so the
 # previous line is cut to its last words and placed after the glossary (the tail is kept).
