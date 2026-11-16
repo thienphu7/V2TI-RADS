@@ -90,7 +90,7 @@ engine is ready. Point `.env` at the local models produced by `eval/asr/`:
 
 | Mode | Setting | Folder |
 | --- | --- | --- |
-| Nhanh (Zipformer, CPU) | `V2T_ASR_ZIPFORMER_DIR` | snapshot of `hynt/Zipformer-30M-RNNT-6000h` (encoder/decoder/joiner `.onnx`) |
+| Nhanh (Zipformer, CPU) | `V2T_ASR_ZIPFORMER_DIR` | `g-group-ai-lab/gipformer1.5-68M-rnnt` (MIT) at a pinned revision: `eval/asr/download.py --only gipformer1.5-68m` (encoder/decoder/joiner `.onnx`, `tokens.txt`, `bpe.model`; ADR 0010) |
 | Tối ưu (PhoWhisper, GPU) | `V2T_ASR_PHOWHISPER_DIR` | CTranslate2 export of `vinai/PhoWhisper-large` (`eval/asr/convert.py`) |
 
 Both models are loaded at start-up and kept in memory (~4.5 GB RAM, ~2 GB VRAM), so switching

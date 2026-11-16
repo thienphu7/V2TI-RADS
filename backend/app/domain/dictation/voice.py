@@ -5,9 +5,9 @@ A variant says "when ASR writes ``heard``, this physician said ``value`` of ``fi
 the lexicon only for reports dictated with that physician's profile, after the standard
 rules, and every match they produce is marked approximate like the ontology's ``asr`` rules.
 
-Safety limits, from the closed-slot evaluation of 2026-11-15 (.local/git-tracking/context-slot):
-only closed-value nodule features; a variant may not redefine a standard phrase; a lobe
-variant must keep the side it was heard with, so it fixes the word but never the side.
+Safety limits: only closed-value nodule features; a variant may not redefine a standard
+phrase; a lobe variant must keep the side it was heard with, so it fixes the word but never
+the side.
 """
 
 import re
@@ -62,7 +62,7 @@ class VoiceVariantSpec:
 
 
 def _canonical(heard: str) -> tuple[list[str], str]:
-    """Words of the phrase (numbers as None) and its form in the canonical stream."""
+    """Words of the phrase (a number as an empty string) and its form in the canonical stream."""
     tokens = tokenize(heard)
     words = [t.text if t.value is None else "" for t in tokens]
     stream = " ".join(w or f"#{i}" for i, w in enumerate(words))

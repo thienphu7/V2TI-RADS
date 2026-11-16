@@ -363,7 +363,8 @@ timestamps (25.6% vs 28.3%, CIs overlap).
   1. Make `ZipformerAsrEngine.name` come from configuration or the model folder, not the
      hard-coded `"zipformer-30m-rnnt"`, so status and audit show the model in use. For example,
      add a `name` argument to `__init__`, filled from a new `asr_zipformer_name` setting.
-  2. Re-tune the hotword score for gipformer1.5: 1.5 was tuned on Zipformer-30M.
+  2. Re-tune the hotword score for gipformer1.5: 1.5 was tuned on Zipformer-30M. Done on
+     2026-11-16; the app now uses score 2 (see "Hotword score for gipformer1.5" below).
 
 **Accurate engine (GPU): keep PhoWhisper-large + glossary_prev.** No round-2 GPU model beats
 it. Its only remaining advantage over gipformer1.5 is medical-term accuracy (TermER 15.3% vs
@@ -384,6 +385,58 @@ any model vs 93% from the script, and every engine gains from fixing it.
 **Do not adopt** MOSS (either), ZipFormer-150M, Qwen3-ASR, EraX, PhoASR-small, ChunkFormer or
 the Parakeet export. Never enable prompt/hotword biasing on Qwen3-ASR or MOSS: both copy the
 term list into the report.
+
+## Hotword score for gipformer1.5 (follow-up, 2026-11-16)
+
+The hotword score 1.5 was tuned on Zipformer-30M (`2026-11-08-asr-biasing.md`). Once the app
+switched to gipformer1.5-68M (ADR 0010), the score was swept from 0.5 to 4 on both cuts. The
+hotword list was the same, from `backend/app/adapters/asr/biasing.py`, and the decoding settings
+were otherwise unchanged. The rule was the one used in round 1: take the highest score that
+leaves numbers and TI-RADS values level.
+
+**App cuts (≤ 12 s utterances, what the app decodes):**
+
+| gipformer1.5-68m | WER | NumER | TermER | TR-Acc | NegER | Noise | p50 utt | No critical error | TR (dictated) | TR (computed) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| no hotwords | 13.4% | 2.8% | 24.4% | 95.8% | 38.2% | 2/17 | 0.29 s | 5/44 | 12% | 66% |
+| hotwords 0.5 | 12.8% | 2.8% | 22.8% | 95.8% | 36.8% | 2/17 | 0.31 s | 5/44 | 14% | 67% |
+| hotwords 1 | 12.4% | 2.8% | 22.1% | 95.8% | 36.8% | 2/17 | 0.34 s | 4/44 | 12% | 68% |
+| hotwords 1.5 (before) | 11.9% | 2.8% | 20.6% | 95.8% | 36.8% | 2/17 | 0.36 s | 3/44 | 15% | 68% |
+| **hotwords 2 (now)** | **11.2%** | **2.8%** | 19.1% | **96.5%** | 34.2% | 2/17 | 0.33 s | 4/44 | 18% | **71%** |
+| hotwords 2.5 | 11.0% | 2.8% | 18.4% | 95.8% | 34.2% | 2/17 | 0.41 s | 6/44 | 23% | 71% |
+| hotwords 3 | 10.9% | 3.1% | 17.9% | 93.7% | 35.5% | 2/17 | 0.36 s | 6/44 | 22% | 71% |
+| hotwords 4 | 11.6% | 4.0% | 18.5% | 85.9% | 38.2% | 2/17 | 0.28 s | 5/44 | 21% | 68% |
+
+**20 s cuts (round-1 protocol):**
+
+| gipformer1.5-68m | WER | NumER | TermER | TR-Acc |
+| --- | --- | --- | --- | --- |
+| no hotwords | 11.6% | 1.5% | 22.4% | 98.6% |
+| hotwords 0.5 | 10.9% | 1.5% | 20.7% | 98.6% |
+| hotwords 1 | 10.5% | 1.5% | 19.7% | 98.6% |
+| **hotwords 2** | **9.6%** | 1.5% | 17.3% | **98.6%** |
+| hotwords 2.5 | 9.6% | 1.6% | 17.0% | 97.2% |
+| hotwords 3 | 9.5% | 1.7% | 16.7% | 96.5% |
+| hotwords 4 | 9.8% | 2.4% | 16.5% | 89.4% |
+
+- **Score 2 over 1.5 (app cuts, paired bootstrap):** WER −0.66 points [−0.89, −0.42] and
+  TermER −1.4 points [−2.1, −0.9], both outside the noise. NumER, TR-Acc, term insertions
+  (TermFP 0.7%) and no-speech clips (2/17) stay the same. On 20 s cuts, score 2 over no
+  hotwords gives WER −2.0 points and TermER −5.1 points, with numbers and TI-RADS level.
+- **Above 2, the cost appears.** From 2.5 up, TR-Acc drops on the 20 s cuts (98.6% → 97.2%),
+  and at 3 it drops on both cuts, along with NumER. At 4, one TI-RADS value in seven is lost.
+  The WER gain from 2 to 2.5 is 0.24 points: real, but small next to the risk to numbers.
+- Downstream fields at score 2 are at least as good as at 1.5 on every field but nodule size
+  (60% → 59%, one nodule). Computed TI-RADS rises from 68% to 71%; these are small samples
+  (73 nodules).
+- Latency does not change: the p50 differences between scores (0.28-0.41 s) do not follow
+  the score and are within the CPU timing noise noted under Limitations.
+- One thing to watch: on 20 s cuts, score 2 flips one more negation than no hotwords (3 vs 2
+  out of 76), and the lymph-node impression is wrong in one of the 4 lymph cases. App cuts show
+  neither.
+
+**Decision:** `HOTWORDS_SCORE = 2.0` in `backend/app/adapters/asr/biasing.py`. The app and
+the benchmark both read this value.
 
 ## Limitations
 
@@ -415,4 +468,7 @@ See `eval/asr/README.md`, "Round 2". In short:
 # per cut (work-r2, work-app-r2): run.py with the venv each model needs, then the variants
 python eval/asr/score.py --work-dir <bench>/work-app-r2 --out eval/results/asr-round2-app
 uv run --all-extras python eval/asr/downstream.py --work-dir <bench>/work-app-r2 --out eval/results/asr-round2-app
+# hotword score sweep (follow-up), per cut
+for s in 0.5 1 1.5 2 2.5 3 4; do <bench>/.venv/Scripts/python eval/asr/run.py --work-dir <bench>/work-app-r2 \
+    --models-dir <bench>/models --only gipformer1.5-68m --variant hotwords --hotwords-score $s; done
 ```
