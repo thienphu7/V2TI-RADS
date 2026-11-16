@@ -1,8 +1,6 @@
 import pytest
 
-from tests.helpers import tone as pcm_tone
-
-API = "/api/v1"
+from tests.helpers import API, utterance
 
 
 def create(client, template: str = "nodule") -> dict:
@@ -180,8 +178,7 @@ def test_websocket_dictation_stores_final_segments(client) -> None:
     assert status["active"] == "fast"
     with client.websocket_connect(f"{API}/reports/{rid}/dictation") as ws:
         assert ws.receive_json()["state"] == "listening"
-        silence = b"\x00\x00" * 8000
-        ws.send_bytes(silence + pcm_tone(1.2) + silence * 3)
+        ws.send_bytes(utterance(1.2))
         ws.send_text('{"type": "stop"}')
         messages = []
         while True:
@@ -199,7 +196,7 @@ def speak(client, rid: str, fake_engine, heard: str) -> list[dict]:
     """One utterance through the dictation WebSocket, recognised as ``heard``."""
     fake_engine._transcript = heard
     with client.websocket_connect(f"{API}/reports/{rid}/dictation") as ws:
-        ws.send_bytes(b"\x00\x00" * 8000 + pcm_tone(1.2) + b"\x00\x00" * 24000)
+        ws.send_bytes(utterance(1.2))
         ws.send_text('{"type": "stop"}')
         messages = []
         while True:
@@ -242,7 +239,7 @@ def test_wake_word_alone_waits_for_the_command(client, fake_engine) -> None:
 def test_shadow_mode_logs_the_command_and_stores_the_whole_line(
     client, fake_engine, caplog
 ) -> None:
-    client.app.state.commands_shadow = True
+    client.app.state.settings.voice_commands_shadow = True
     rid = create(client)["id"]
     heard = "bờ đều vi vi ơi nhân tiếp theo"
     with caplog.at_level("INFO", logger="app.api.v1.asr"):
@@ -277,7 +274,7 @@ def test_dictation_into_a_finalized_report_is_refused(client) -> None:
     dictate(client, rid, *FULL)
     client.post(f"{API}/reports/{rid}/finalization")
     with client.websocket_connect(f"{API}/reports/{rid}/dictation") as ws:
-        ws.send_bytes(b"\x00\x00" * 8000 + pcm_tone(1.0) + b"\x00\x00" * 24000)
+        ws.send_bytes(utterance(1.0))
         ws.send_text('{"type": "stop"}')
         msgs = []
         while True:

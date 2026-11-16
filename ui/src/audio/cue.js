@@ -1,6 +1,8 @@
 // Short tones that answer a voice command: the physician is looking at the ultrasound screen,
 // not at this one. Each tone is 100 ms, too short for the dictation VAD to open an utterance on.
 // On/off and loudness are a personal choice kept in this browser, like the microphone.
+import { readPref, writePref } from "../prefs.js";
+
 const KEY = "v2t-cue";
 const TONES = { ok: [660, 880], waiting: [880], unknown: [330, 330] };
 const MAX_GAIN = 0.4; // at volume 1; the default 0.3 is the level the cues were first tuned at
@@ -11,7 +13,7 @@ let ctx;
 
 function read() {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) || "{}");
+    const saved = JSON.parse(readPref(KEY) || "{}");
     const volume = Number(saved.volume);
     return { on: saved.on !== false, volume: volume > 0 && volume <= 1 ? volume : DEFAULTS.volume };
   } catch {
@@ -26,7 +28,7 @@ export function getCuePrefs() {
 /** Change on/off or volume (0–1]; kept until the page reloads when the browser refuses storage. */
 export function setCuePrefs(change) {
   prefs = { ...prefs, ...change };
-  try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { /* this page only */ }
+  writePref(KEY, JSON.stringify(prefs));
 }
 
 export function playCue(kind) {

@@ -3,6 +3,7 @@
 from fastapi import Request
 from starlette.requests import HTTPConnection
 
+from app.core.config import Settings
 from app.messages.consent import PURPOSE_VOICE_PROFILE
 from app.schemas.auth import UserRead
 from app.services.asr_engines import AsrEngineManager
@@ -34,6 +35,12 @@ def get_voices(request: Request) -> VoiceProfileService:
     """Voice profile service."""
     service: VoiceProfileService = request.app.state.voices
     return service
+
+
+def get_app_settings(conn: HTTPConnection) -> Settings:
+    """The settings the app was built with (not the process-wide default)."""
+    settings: Settings = conn.app.state.settings
+    return settings
 
 
 def get_auth(conn: HTTPConnection) -> AuthService:

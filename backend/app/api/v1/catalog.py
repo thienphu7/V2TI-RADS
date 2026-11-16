@@ -6,8 +6,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, status
 
-from app.api.deps import get_patients, get_reports
-from app.core.config import get_settings
+from app.api.deps import get_app_settings, get_patients, get_reports
 from app.core.errors import (
     PatientNotFoundError,
     PatientRegistrationDisabledError,
@@ -152,8 +151,8 @@ async def list_field_definitions(request: Request) -> dict[str, Any]:
 
 
 @router.get("/report-header")
-async def get_report_header() -> dict[str, Any]:
+async def get_report_header(request: Request) -> dict[str, Any]:
     """Hospital header printed on the report."""
-    path = Path(get_settings().templates_dir) / "report_header.json"
+    path = Path(get_app_settings(request).templates_dir) / "report_header.json"
     header: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
     return {k: v for k, v in header.items() if not k.startswith("_")}

@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Request
 
-from app.core.config import get_settings
+from app.api.deps import get_app_settings
 
 router = APIRouter(tags=["system"])
 
@@ -16,7 +16,7 @@ async def get_health() -> dict[str, str]:
 @router.get("/version")
 async def get_version(request: Request) -> dict[str, str]:
     """Return app, model and prompt versions, and the dictation VAD in use."""
-    settings = get_settings()
+    settings = get_app_settings(request)
     vad = getattr(request.app.state, "vad", None)
     return {
         "app": settings.app_version,

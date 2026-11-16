@@ -4,6 +4,7 @@
 // profiles. Only the choice to skip the reminder is kept in this browser, per account.
 import { api, connectProfileStore } from "../api.js";
 import { sessionUser } from "../auth.js";
+import { readPref, writePref } from "../prefs.js";
 
 export const PROFILE_NAME = "Hồ sơ giọng";
 const SKIP_KEY = "v2t-voice-enroll-skip";
@@ -57,18 +58,10 @@ function skipKey() {
 }
 
 export function enrollmentSkipped() {
-  try {
-    return localStorage.getItem(skipKey()) === "1";
-  } catch {
-    return false;
-  }
+  return readPref(skipKey()) === "1";
 }
 
 export function skipEnrollment() {
-  try {
-    localStorage.setItem(skipKey(), "1");
-  } catch {
-    // storage refused: the reminder comes back after a reload
-  }
+  writePref(skipKey(), "1"); // refused: the reminder comes back after a reload
   listeners.forEach((fn) => fn());
 }

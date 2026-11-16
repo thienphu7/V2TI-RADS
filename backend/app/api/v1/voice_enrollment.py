@@ -14,8 +14,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 
-from app.api.deps import get_engines, get_voice_profile_user
-from app.core.config import get_settings
+from app.api.deps import get_app_settings, get_engines, get_voice_profile_user
+from app.core.config import Settings
 from app.core.errors import AudioTooLongError, EmptyAudioError
 from app.domain.dictation.enrollment import enrollment_script
 from app.schemas.auth import UserRead
@@ -31,18 +31,19 @@ from app.services.enrollment import analyse_recording
 
 router = APIRouter(prefix="/voice-enrollment", tags=["voice-profiles"])
 Engines = Annotated[AsrEngineManager, Depends(get_engines)]
+AppSettings = Annotated[Settings, Depends(get_app_settings)]
 ConsentingUser = Annotated[UserRead | None, Depends(get_voice_profile_user)]
 _BYTES_PER_SECOND = SAMPLE_RATE * 2  # PCM16 mono
 
 
 @router.get("/script")
-async def get_script() -> EnrollmentScriptRead:
+async def get_script(settings: AppSettings) -> EnrollmentScriptRead:
     """The reading, built from the dictation rules' own words."""
     script = enrollment_script()
     return EnrollmentScriptRead(
         version=script.version,
         word_count=script.word_count,
-        max_seconds=get_settings().enrollment_max_audio_seconds,
+        max_seconds=settings.enrollment_max_audio_seconds,
         lines=[
             EnrollmentLine(
                 text=line.text,
@@ -59,13 +60,17 @@ async def get_script() -> EnrollmentScriptRead:
 
 @router.post("/analysis")
 async def analyse(
-    request: Request, script_version: str, engines: Engines, _user: ConsentingUser
+    request: Request,
+    script_version: str,
+    engines: Engines,
+    settings: AppSettings,
+    _user: ConsentingUser,
 ) -> EnrollmentAnalysisRead:
     """Decode one reading with the loaded engine and judge each phrase; nothing is saved.
 
     403 VOICE_CONSENT_REQUIRED before any audio is read when the physician has not agreed.
     """
-    limit_s = get_settings().enrollment_max_audio_seconds
+    limit_s = settings.enrollment_max_audio_seconds
     declared = request.headers.get("content-length")
     audio = await read_limited(
         request.stream(),

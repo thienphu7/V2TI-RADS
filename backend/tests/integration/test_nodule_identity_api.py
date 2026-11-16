@@ -1,6 +1,7 @@
 """Nodule identity over HTTP: a manual edit stays with its nodule when a sentence is deleted."""
 
-API = "/api/v1"
+from tests.helpers import API
+
 RIGHT = "thùy phải có nhân đặc đồng âm"
 LEFT = "thùy trái có một nhân đặc tăng âm"
 

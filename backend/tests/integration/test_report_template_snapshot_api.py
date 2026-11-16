@@ -1,8 +1,8 @@
 """QA-02 over HTTP: a finalized report survives edits and deletion of its custom template."""
 
 from app.adapters.asr.fake import FakeAsrEngine
+from tests.helpers import API
 
-API = "/api/v1"
 FULL = [
     "thùy phải kích thước 11 17 59",
     "thùy trái 14 nhân 9 nhân 38",

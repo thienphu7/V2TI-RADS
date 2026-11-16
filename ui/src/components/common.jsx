@@ -1,5 +1,6 @@
 // Shared small components: icons, theme toggle, modal dialog.
 import { useEffect, useRef, useState } from "react";
+import { readPref, writePref } from "../prefs.js";
 
 const paths = {
   mic: "M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0M12 17v4m-3 0h6",
@@ -58,23 +59,11 @@ export function Spinner({ size = 16 }) {
   return <span className="spinner" style={{ width: size, height: size }} aria-hidden="true" />;
 }
 
-function readTheme() {
-  try {
-    return localStorage.getItem("v2t-theme") || "light";
-  } catch {
-    return "light";
-  }
-}
-
 export function ThemeToggle() {
-  const [theme, setTheme] = useState(readTheme);
+  const [theme, setTheme] = useState(() => readPref("v2t-theme") || "light");
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    try {
-      localStorage.setItem("v2t-theme", theme);
-    } catch {
-      /* private mode: keep the theme for this session only */
-    }
+    writePref("v2t-theme", theme);
   }, [theme]);
   const next = theme === "light" ? "dark" : "light";
   return (

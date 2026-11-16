@@ -58,22 +58,15 @@ export function capitalize(s) {
   return s ? s[0].toUpperCase() + s.slice(1) : s;
 }
 
-/** Show a short status message at the bottom of the screen. */
-export function toast(message, ms = 2800) {
+const slots = new Map();
+/**
+ * Show a short notice at the bottom of the screen. It is drawn outside the views, so it stays
+ * when the screen changes. `action` ({ label, run }) adds one button (undo, keep). A notice
+ * given a `slot` replaces the previous one in that slot instead of covering it.
+ */
+export function toast(message, { ms = 2800, action = null, slot = "" } = {}) {
   const el = document.createElement("div");
-  el.className = "toast";
-  el.textContent = message;
-  document.body.append(el);
-  setTimeout(() => el.remove(), ms);
-}
-
-let actionEl = null;
-/** A notice with one action (undo, keep). It replaces the previous one and, unlike a notice drawn
- *  by a screen, stays when the screen changes, so the action is still there after "xem trước". */
-export function actionToast(message, action, ms = 8000) {
-  actionEl?.remove();
-  const el = document.createElement("div");
-  el.className = "toast toast-action toast-voice";
+  el.className = slot ? `toast toast-action toast-${slot}` : "toast";
   el.setAttribute("role", "status");
   const text = document.createElement("span");
   text.textContent = message;
@@ -85,8 +78,11 @@ export function actionToast(message, action, ms = 8000) {
     button.onclick = () => { el.remove(); action.run(); };
     el.append(button);
   }
+  if (slot) {
+    slots.get(slot)?.remove();
+    slots.set(slot, el);
+  }
   document.body.append(el);
-  actionEl = el;
   setTimeout(() => el.remove(), ms);
 }
 

@@ -15,7 +15,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect, status
 
-from app.api.deps import get_engines, get_profile_user_id, require_user
+from app.api.deps import get_app_settings, get_engines, get_profile_user_id, require_user
 from app.core.errors import AppError
 from app.domain.dictation.commands import Command, CommandGate, Routed
 from app.schemas.asr import ActiveEngineWrite, AsrStatus, CommandMode, EngineMode
@@ -82,12 +82,13 @@ async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None
         current["name"] = eng.name
         return eng
 
-    state = websocket.app.state
-    window_s: float = state.command_window_s
-    gate = CommandGate(state.wake_word, window_s)
-    shadow: bool = state.commands_shadow
+    settings = get_app_settings(websocket)
+    wake_word = settings.voice_wake_word if settings.voice_commands else ""
+    window_s = settings.voice_command_window_s
+    gate = CommandGate(wake_word, window_s)
+    shadow = settings.voice_commands_shadow
     commands = (
-        CommandMode.OFF if not state.wake_word else CommandMode.SHADOW if shadow else CommandMode.ON
+        CommandMode.OFF if not wake_word else CommandMode.SHADOW if shadow else CommandMode.ON
     )
     # muted by the "dừng ghi" command: audio is still decoded so "tiếp tục ghi" is heard,
     # but nothing is written to the report

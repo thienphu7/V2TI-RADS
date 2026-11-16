@@ -1,5 +1,6 @@
 // Personal microphone choice: one per browser origin, shared by every case. Only the device id the
 // browser issued is stored ("" = system default); it never goes to the backend or into a report.
+import { prefsAvailable, readPref, writePref } from "../prefs.js";
 
 const KEY = "v2t-mic";
 export const DEFAULT_MIC = "";
@@ -11,11 +12,7 @@ let stored = current.ok;
 const listeners = new Set();
 
 function read() {
-  try {
-    return { id: localStorage.getItem(KEY) || DEFAULT_MIC, ok: true };
-  } catch {
-    return { id: DEFAULT_MIC, ok: false };
-  }
+  return { id: readPref(KEY) || DEFAULT_MIC, ok: prefsAvailable() };
 }
 
 export function getMic() {
@@ -29,13 +26,7 @@ export function micStored() {
 
 export function setMic(id) {
   current = { ...current, id: id || DEFAULT_MIC };
-  try {
-    if (current.id) localStorage.setItem(KEY, current.id);
-    else localStorage.removeItem(KEY);
-    stored = true;
-  } catch {
-    stored = false;
-  }
+  stored = writePref(KEY, current.id);
   listeners.forEach((fn) => fn(current.id));
 }
 
