@@ -50,8 +50,10 @@ automatic switching for that case.
 | `WS` | `/reports/{report_id}/dictation?profile_id=` | Microphone stream (below); `profile_id` optional |
 | `GET` / `POST` | `/voice-profiles` | Profiles at their latest version / create `{name}` (201, version 1, no variants) |
 | `GET` | `/voice-profiles/{profile_id}` | One profile at its latest version (404 `VOICE_PROFILE_NOT_FOUND`) |
-| `POST` | `/voice-profiles/{profile_id}/variants` | Turn a variant on `{field_key, value, heard}` (201, new version); 400 `VOICE_VARIANT_REJECTED` with `details.reason`, 409 `VOICE_PROFILE_CHANGED` on a concurrent change |
+| `POST` | `/voice-profiles/{profile_id}/variants` | Turn a variant on `{field_key, value, heard}` (201, new version; an identical variant already on returns the profile unchanged); 400 `VOICE_VARIANT_REJECTED` with `details.reason`, 409 `VOICE_PROFILE_CHANGED` on a concurrent change |
 | `DELETE` | `/voice-profiles/{profile_id}/variants/{variant_id}` | Turn a variant off (new version) |
+| `GET` | `/voice-enrollment/script` | The enrollment reading `{version, word_count, max_seconds, lines: [{text, chunks, phrases: [{field_key, value, text}]}]}`; `chunks` are the line's reading groups (same words as `text`); `max_seconds` is the longest reading the analysis accepts |
+| `POST` | `/voice-enrollment/analysis?script_version=` | Body: one reading as 16 kHz mono PCM16 (`application/octet-stream`). Returns `{script_version, engine, heard_text, reading_match, learnable, heard_count, total, phrases: [{field_key, value, expected, heard, status, problem}]}`; saves nothing. `learnable` is false when the reading does not match the script (nothing proposed; read again). 400 `EMPTY_AUDIO`, 413 `AUDIO_TOO_LONG` (over `V2T_ENROLLMENT_MAX_AUDIO_SECONDS`), 409 `ENROLLMENT_SCRIPT_CHANGED`, 503 `MODEL_NOT_READY` when no engine is loaded (never loads one), 502 `ASR_FAILED` |
 | `GET` | `/patient-directory` | Where patients come from: `{source, can_list, can_register}` (ADR 0008) |
 | `POST` | `/patients/lookup` | `{pid}` → the patient with this PID; 404 `PATIENT_NOT_FOUND` (the PID is not echoed). The PID is in the body so it stays out of URLs and access logs; every lookup is written to `patient_access_log` |
 | `POST` | `/patients` | Register `{pid, full_name, gender, date_of_birth}` (201); 409 `PATIENT_EXISTS`, 403 `PATIENT_REGISTRATION_DISABLED` when `V2T_PATIENT_REGISTRATION=false` |
@@ -109,6 +111,19 @@ a segment added or corrected with `profile_id` moves a draft to that profile's l
 version (event `voice_profile`), and the report is read with the recorded version until then.
 A finalized report keeps its version. An unknown `profile_id` is a 404, never a silent
 fallback; without `profile_id` a report keeps the profile it has.
+
+### Enrollment reading
+
+Before using voice profiles a physician reads the enrollment script once (about 60 s). The
+script is built from the dictation rules' own words: the `say` phrases of the closed-value
+nodule fields a profile may learn, values with known ASR confusions read twice, long or rare
+values left out, at most one value per field per sentence, thirds only after the right or
+left lobe. The recording is decoded like live dictation (same VAD, same engine) but only with
+the engine already loaded: it never loads a model or switches the active engine. The audio is
+kept in memory for the request only. Each phrase gets a `status`: `heard`, `known` (misheard,
+the shared rules already read it right), `proposed` (a variant `heard` → `value` would fix it;
+turn it on with `POST /voice-profiles/{id}/variants`), `refused` (`problem` as for variants)
+or `missed`.
 
 ## Dictation WebSocket
 

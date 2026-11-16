@@ -14,7 +14,15 @@ from app.adapters.patients.local import LocalPatientDirectory
 from app.adapters.slm.ollama import OllamaClient
 from app.adapters.storage import migrations
 from app.adapters.storage.sql import SqlStore
-from app.api.v1 import asr, catalog, health, reports, transcriptions, voice_profiles
+from app.api.v1 import (
+    asr,
+    catalog,
+    health,
+    reports,
+    transcriptions,
+    voice_enrollment,
+    voice_profiles,
+)
 from app.core.config import Settings, get_settings, legacy_slm_keys
 from app.core.errors import AppError
 from app.core.logging import configure_logging
@@ -117,7 +125,15 @@ def create_app(
             },
         )
 
-    for module in (health, transcriptions, reports, catalog, asr, voice_profiles):
+    for module in (
+        health,
+        transcriptions,
+        reports,
+        catalog,
+        asr,
+        voice_profiles,
+        voice_enrollment,
+    ):
         app.include_router(module.router, prefix="/api/v1")
     ui_dir = Path(settings.ui_dir)
     if ui_dir.is_dir():

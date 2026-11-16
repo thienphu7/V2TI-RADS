@@ -24,7 +24,7 @@ from app.domain.dictation.lexicon import (
     Rule,
     compile_rule,
 )
-from app.domain.dictation.text import tokenize
+from app.domain.dictation.text import syllable_distance, tokenize
 from app.ontology import get_ontology
 
 # closed-value nodule features a profile may teach, and the extractor event each one feeds
@@ -48,6 +48,8 @@ class VariantProblem(StrEnum):
     NO_WORDS = "no_words"
     SIDE_MISMATCH = "side_mismatch"
     STANDARD_PHRASE = "standard_phrase"
+    SOUNDS_DIFFERENT = "sounds_different"
+    READING_MISMATCH = "reading_mismatch"
 
 
 @dataclass(frozen=True)
@@ -85,6 +87,22 @@ def check_variant(spec: VoiceVariantSpec) -> VariantProblem | None:
         if SIDE_WORDS[spec.value] not in words or other in words:
             return VariantProblem.SIDE_MISMATCH
     return None
+
+
+# A misheard syllable must sound like the one said: the lobe confusions the rules already list
+# reach 1.4 ("thì"), the physician-specific "từ" 1.9; unrelated words are far above.
+MAX_SYLLABLE_DISTANCE = 2.0
+
+
+def sounds_like(heard: str, said: str) -> bool:
+    """Whether ``heard`` can be a mishearing of ``said``: as many syllables, each close."""
+    heard_words, said_words = heard.split(), said.split()
+    if len(heard_words) != len(said_words):
+        return False
+    return all(
+        syllable_distance(h, s) <= MAX_SYLLABLE_DISTANCE
+        for h, s in zip(heard_words, said_words, strict=True)
+    )
 
 
 def compile_variants(specs: Sequence[VoiceVariantSpec]) -> list[CompiledRule]:

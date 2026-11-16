@@ -182,3 +182,24 @@ class VoiceProfileChangedError(AppError):
 
     code = "VOICE_PROFILE_CHANGED"
     http_status = 409
+
+
+class EmptyAudioError(AppError):
+    """The request carried no audio."""
+
+    code = "EMPTY_AUDIO"
+    http_status = 400
+
+
+class EnrollmentScriptChangedError(AppError):
+    """The reading was recorded against an older version of the enrollment script."""
+
+    code = "ENROLLMENT_SCRIPT_CHANGED"
+    http_status = 409
+
+
+class AsrFailedError(AppError):
+    """The ASR engine failed while decoding."""
+
+    code = "ASR_FAILED"
+    http_status = 502
