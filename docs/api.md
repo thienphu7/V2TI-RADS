@@ -120,12 +120,28 @@ stored as if posted with that `profile_id`; an unknown id sends `error`
 Server → client:
 
 ```json
-{"type": "state", "state": "listening", "engine": "zipformer-30m-rnnt"}
+{"type": "state", "state": "listening", "engine": "zipformer-30m-rnnt", "commands": "on"}
 {"type": "partial", "utterance": 3, "text": "thùy phải một phần ba dưới có nhân"}
 {"type": "final", "utterance": 3, "segment": {"id": "…", "text": "…", "source": "asr", "…": "…"}}
 {"type": "report", "report": {"…": "full ReportRead after re-extraction"}}
+{"type": "command", "utterance": 4, "name": "next_nodule", "heard": "vi vi ơi nhân tiếp theo", "waiting": false, "waiting_s": 0}
 {"type": "error", "code": "MODEL_NOT_READY", "message": "…"}
 ```
+
+**Voice commands.** What follows the wake word (`V2T_VOICE_WAKE_WORD`, default "vivi ơi") in an
+utterance is a command and is never stored; text before the wake word and after the command is
+stored as usual. `name` is one of `next_nodule`, `previous_nodule`, `pause_recording`,
+`resume_recording`, `undo`, `preview`, `finish`, or `null` when the wake word was heard without a
+known phrase (the UI shows `heard` and offers to add it to the report). `waiting: true` means the
+wake word ended the utterance: the next utterance is a command if it starts within
+`V2T_VOICE_COMMAND_WINDOW_S` and is exactly one phrase, otherwise it is content; `waiting_s` is
+what is left of that window when the message is sent. `commands` in `state` is `on`, `shadow` or
+`off`. With
+`V2T_VOICE_COMMANDS_SHADOW=true` commands are only logged and every line is stored. The UI carries the
+command out; only `pause_recording` / `resume_recording` change the server: state `muted` means
+audio is still decoded for commands but no content is stored, until the command or a client
+`resume`. Without the wake word nothing is ever a command. `V2T_VOICE_COMMANDS=false` turns the
+routing off.
 
 The active engine is read for every utterance, so switching modes during dictation takes effect
 from the next sentence without reconnecting. An utterance ends after 400 ms of silence or at 12 s (cut at the quietest point). Partials

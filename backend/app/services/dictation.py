@@ -127,6 +127,10 @@ class DictationSession:
         """Whether speech is currently being captured."""
         return self._utt is not None
 
+    def now(self) -> datetime:
+        """Time of the audio consumed so far, on the clock the utterance times are given in."""
+        return self._time(self._processed)
+
     def _time(self, offset_bytes: int) -> datetime:
         return self._t0 + timedelta(seconds=offset_bytes / BYTES_PER_S)
 
