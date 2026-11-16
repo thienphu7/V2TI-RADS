@@ -31,7 +31,8 @@ suggestive, not proven.
 
 ## Decision
 
-1. The fast engine runs gipformer1.5-68M in fp32 with the same hotword list at score 1.5.
+1. The fast engine runs gipformer1.5-68M in fp32 with the same hotword list, at score 2
+   (re-tuned for this model; see below).
    `V2T_ASR_ZIPFORMER_DIR` (and `ZIPFORMER_HOST_DIR` in Docker) points at the folder written by
    `eval/asr/download.py --only gipformer1.5-68m`, which pins the revision.
 2. The adapter is unchanged apart from its name: `ZipformerAsrEngine` loads any sherpa-onnx
@@ -48,6 +49,8 @@ suggestive, not proven.
 - The fast engine's licence allows commercial use (MIT); its training data is not disclosed.
 - About 80 ms more per utterance and 0.6-1.8 GB RAM for the fast engine.
 - Transcripts stored before this change keep the engine name `zipformer-30m-rnnt`.
-- The hotword score 1.5 was tuned on Zipformer-30M; re-tuning it for gipformer1.5 is open.
+- The hotword score was re-tuned for gipformer1.5 (sweep 0.5-4, report section "Hotword
+  score for gipformer1.5"): score 2 lowers WER to 11.2% and TermER to 19.1% on app cuts, with
+  numbers and TI-RADS values level. From 2.5 up, TI-RADS values start to slip.
 - The evidence is synthetic dictation by non-clinical readers; it should be confirmed on real
   dictation in the department.
