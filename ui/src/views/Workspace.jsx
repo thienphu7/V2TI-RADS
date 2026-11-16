@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
+import { playCue } from "../audio/cue.js";
 import { Dictation } from "../audio/dictation.js";
 import { getMic } from "../audio/micPrefs.js";
 import { AudioSettingsButton, useAudioSettings } from "../components/AudioSettings.jsx";
 import { Icon, ThemeToggle } from "../components/common.jsx";
 import PatientHistory from "../components/PatientHistory.jsx";
 import PidChip from "../components/PidChip.jsx";
-import { sameValue, toast } from "../util.js";
+import { actionToast, sameValue, toast } from "../util.js";
 import DictationControl from "../workspace/DictationControl.jsx";
 import { BlockedDialog, FinalizeDialog, TemplateEditor } from "../workspace/Dialogs.jsx";
 import FindingsPanel, { FieldEditor, findingTabs, tabFor } from "../workspace/FindingsPanel.jsx";
@@ -67,6 +68,10 @@ export default function Workspace({ id }) {
     saveLeft(Math.min(70, Math.max(38, leftPct + (e.key === "ArrowLeft" ? -2 : 2))));
   };
   const keyActions = useRef(null); // shortcuts that need the loaded case; set on every render
+  const voice = useRef(null); // carries out a voice command; set on every render
+  const [commands, setCommands] = useState("off"); // voice commands in this session: on | shadow | off
+  // what ViVi is doing, drawn as a frame around the screen: { kind: "waiting" | "done", ms, n }
+  const [vivi, setVivi] = useState(null);
   const [flash, setFlash] = useState({ paths: [], rows: false, n: 0 });
   const root = useRef(null);
   const dictation = useRef(null);
@@ -90,6 +95,7 @@ export default function Workspace({ id }) {
       if (!prev.template_switch && next.template_switch) setSwitchNote(next.template_switch);
     }
     if (!next.template_switch) setSwitchNote(null);
+    reportRef.current = next; // a voice command can arrive before the next render
     setReport(next);
   }, []);
 
@@ -134,8 +140,10 @@ export default function Workspace({ id }) {
     const d = new Dictation(id, {
       onState: (s) => setDictState(s),
       onPartial: (t) => setPartial(t),
-      onFinal: () => setPartial(""),
+      onFinal: () => { setPartial(""); setVivi(null); },
+      onCommands: (mode) => setCommands(mode),
       onReport: (r) => applyReport(r, true),
+      onCommand: (c) => { setPartial(""); voice.current?.(c); },
       // device problems stay in the control; recognition problems get a short notice
       onError: (msg, code) => (code ? toast("Nhận diện tạm gián đoạn, vui lòng đọc lại câu vừa rồi.") : setMicError(msg)),
       onLevel: (lv) => setLevel(lv),
@@ -195,6 +203,7 @@ export default function Workspace({ id }) {
     setMicError("");
     if (d.state === "off") await d.start();
     else if (d.state === "listening") d.pause();
+    else if (d.state === "muted") d.resume();
     else if (d.state === "paused") {
       // a microphone chosen during the pause: close this session the usual way, open one on the new device
       if (d.usesMic(getMic())) d.resume();
@@ -213,6 +222,13 @@ export default function Workspace({ id }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [toggleMic]);
+
+  // the frame leaves when the wait for a command is over, or shortly after a command was done
+  useEffect(() => {
+    if (!vivi) return undefined;
+    const t = setTimeout(() => setVivi(null), vivi.ms);
+    return () => clearTimeout(t);
+  }, [vivi]);
 
   // flash what changed: report spans always; findings rows only when the change came from the voice,
   // since a row the physician just clicked already shows the new choice under the pointer
@@ -341,6 +357,45 @@ export default function Workspace({ id }) {
     section: (i) => { if (tabs[i]) { setTab(tabs[i].id); setPane("assist"); lastTabClick.current = Date.now(); } },
   };
   const currentTab = tabs.some((t) => t.id === tab) ? tab : "gland";
+  const stepNodule = (step) => {
+    const nods = tabs.filter((t) => /^nd+$/.test(t.id));
+    const i = nods.findIndex((t) => t.id === currentTab);
+    const target = i < 0 ? nods[step > 0 ? 0 : nods.length - 1] : nods[i + step];
+    if (!target) return step > 0 ? "Không còn nốt tiếp theo" : "Không còn nốt trước";
+    setTab(target.id);
+    setPane("assist");
+    lastTabClick.current = Date.now();
+    return `Đã chuyển sang ${target.label}`;
+  };
+  // Nothing said after the wake word is lost: a note says what was done (with a tone, since the
+  // physician is watching the ultrasound) and offers to put the words in the report instead.
+  voice.current = ({ name, heard, waiting, waiting_s: waitingS }) => {
+    if (readonly) return;
+    setVivi((v) => (waiting ? { kind: "waiting", ms: waitingS * 1000, n: (v?.n || 0) + 1 }
+      : name ? { kind: "done", ms: 900, n: (v?.n || 0) + 1 } : null));
+    const note = (text, action, cue = "ok") => { playCue(cue); actionToast(text, action); };
+    const keep = { label: "Đưa vào báo cáo", run: () => act(() => api.addSegment(id, heard)) };
+    if (waiting) playCue("waiting"); // the frame says the rest
+    else if (!name) note(`Không hiểu lệnh: “${heard}”`, keep, "unknown");
+    else if (name === "next_nodule") note(stepNodule(1), keep);
+    else if (name === "previous_nodule") note(stepNodule(-1), keep);
+    else if (name === "pause_recording") note("Đã dừng ghi. Nói “ViVi ơi, tiếp tục ghi” để đọc tiếp.");
+    else if (name === "resume_recording") note("Đang ghi tiếp");
+    else if (name === "undo") {
+      const seg = reportRef.current.transcript.at(-1);
+      if (!seg) { note("Chưa có câu nào để bỏ", null, "unknown"); return; }
+      act(() => api.deleteSegment(id, seg.id));
+      note(`Đã bỏ câu: “${seg.text}”`, { label: "Khôi phục", run: () => act(() => api.addSegment(id, seg.text)) });
+    } else if (name === "preview") {
+      // this screen and its microphone close: the note comes back here with the words kept
+      const back = () => api.addSegment(id, heard).then(() => navigate(`#/cases/${id}`)).catch((err) => toast(err.message));
+      note("Đã mở bản xem trước theo lệnh", { label: "Không phải lệnh", run: back });
+      navigate(`#/cases/${id}/preview`);
+    } else if (name === "finish") {
+      note("Đã mở hộp thoại hoàn tất theo lệnh", keep);
+      startFinalize(); // the dialog asks before anything is finalized
+    }
+  };
   const template = ref.templates.find((t) => t.id === report.template_id);
   const p = report.patient;
   const openItems = report.checklist.filter((i) => !i.done).length; // same count as the reminders list
@@ -361,7 +416,7 @@ export default function Workspace({ id }) {
         </div>
         <DictationControl dictState={dictState} level={level} engines={engines} readonly={readonly} elapsed={elapsed}
           error={micError} switching={resumeAfterLoad.current} loadingFor={loadingFor} onToggle={toggleMic} onMode={switchMode}
-          caption={caption} live={Boolean(partial)} />
+          caption={caption} live={Boolean(partial)} commands={commands} />
         <div className="wx-actions">
           <AudioSettingsButton onOpen={audioSettings.open} />
           <ThemeToggle />
@@ -426,6 +481,13 @@ export default function Workspace({ id }) {
         <TemplateEditor template={template} defaultPhrases={ref.defs.default_phrases} onClose={closeTemplateEditor} />
       )}
       {dialog?.kind === "history" && <PatientHistory patient={report.patient} currentId={report.id} onClose={() => setDialog(null)} />}
+      {(vivi || dictState === "muted") && (
+        <div key={vivi ? `${vivi.kind}${vivi.n}` : "muted"} className={`vivi-frame ${vivi?.kind || "muted"}`} role="status"
+          style={vivi?.kind === "waiting" ? { "--wait": `${vivi.ms}ms` } : undefined}>
+          <span className="vivi-tag">{vivi?.kind === "waiting" ? "ViVi đang nghe lệnh…" : vivi ? "ViVi đã nhận lệnh"
+            : "Đã dừng ghi · nói “ViVi ơi, tiếp tục ghi”"}</span>
+        </div>
+      )}
       {switchNote && (
         <div className="toast toast-action" role="status">
           <span>Đã tự đổi sang mẫu “{ref.templates.find((t) => t.id === switchNote.to_template_id)?.name}” vì phát hiện nhân.</span>

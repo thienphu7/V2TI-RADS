@@ -108,6 +108,9 @@ def create_app(
         app.state.engines = manager
         # injected (fake) engines get the plain energy VAD: their test audio is tones
         app.state.vad = DictationVad(VadConfig()) if engines else build_dictation_vad(settings)
+        app.state.wake_word = settings.voice_wake_word if settings.voice_commands else ""
+        app.state.command_window_s = settings.voice_command_window_s
+        app.state.commands_shadow = settings.voice_commands_shadow
         if settings.asr_preload:
             manager.preload_in_background()
         yield

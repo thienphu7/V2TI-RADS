@@ -3,7 +3,8 @@
 WebSocket ``/api/v1/reports/{report_id}/dictation[?profile_id=...]``: the client sends 16 kHz
 mono PCM16 as binary frames and JSON control messages ``{"type": "pause" | "resume" | "stop"}``.
 The server sends ``partial``, ``final`` (the stored segment), ``report`` (the updated case
-view), ``state`` and ``error`` messages. Audio never leaves this machine.
+view), ``command`` (a voice command for the UI to carry out), ``state`` and ``error``
+messages. Audio never leaves this machine.
 """
 
 import contextlib
@@ -16,7 +17,8 @@ from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect, status
 
 from app.api.deps import get_engines, get_profile_user_id, require_user
 from app.core.errors import AppError
-from app.schemas.asr import ActiveEngineWrite, AsrStatus, EngineMode
+from app.domain.dictation.commands import Command, CommandGate, Routed
+from app.schemas.asr import ActiveEngineWrite, AsrStatus, CommandMode, EngineMode
 from app.schemas.reports import SegmentSource
 from app.services.asr_engines import AsrEngineManager, DictationVad
 from app.services.dictation import DictationSession
@@ -80,10 +82,60 @@ async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None
         current["name"] = eng.name
         return eng
 
+    state = websocket.app.state
+    window_s: float = state.command_window_s
+    gate = CommandGate(state.wake_word, window_s)
+    shadow: bool = state.commands_shadow
+    commands = (
+        CommandMode.OFF if not state.wake_word else CommandMode.SHADOW if shadow else CommandMode.ON
+    )
+    # muted by the "dừng ghi" command: audio is still decoded so "tiếp tục ghi" is heard,
+    # but nothing is written to the report
+    flags = {"paused": False, "muted": False}
+
+    def listening_state() -> dict[str, object]:
+        return {"type": "state", "state": "listening", "engine": engine_name, "commands": commands}
+
     async def on_partial(utterance: int, text: str) -> None:
-        await send({"type": "partial", "utterance": utterance, "text": text})
+        if not flags["muted"]:
+            await send({"type": "partial", "utterance": utterance, "text": text})
 
     async def on_final(utterance: int, text: str, started: datetime, ended: datetime) -> None:
+        routed = gate.route(text, started, ended)
+        if routed.wake:
+            # the only trace of what was taken out of the report; shadow runs are judged on it
+            name = routed.command or ("waiting" if routed.waiting else "unknown")
+            logger.info("voice command %s%s: %r", name, " (shadow)" if shadow else "", routed.heard)
+            if shadow:
+                routed = Routed(before=text)
+        if routed.before and not flags["muted"]:
+            await store(utterance, routed.before, started, ended)
+        if not routed.wake:
+            return
+        if routed.command in (Command.PAUSE_RECORDING, Command.RESUME_RECORDING):
+            flags["muted"] = routed.command is Command.PAUSE_RECORDING
+            listening = "muted" if flags["muted"] else "listening"
+            await send(
+                {"type": "state", "state": listening, "engine": engine_name, "commands": commands}
+            )
+        await send(
+            {
+                "type": "command",
+                "utterance": utterance,
+                "name": routed.command,
+                "heard": routed.heard,
+                "waiting": routed.waiting,
+                # what is left of the wait on the gate's clock: audio time, which stands still
+                # while the microphone is paused
+                "waiting_s": max(0.0, window_s - (session.now() - ended).total_seconds())
+                if routed.waiting
+                else 0.0,
+            }
+        )
+        if routed.after and not flags["muted"]:
+            await store(utterance, routed.after, started, ended)
+
+    async def store(utterance: int, text: str, started: datetime, ended: datetime) -> None:
         try:
             view = service.add_segment(
                 report_id,
@@ -121,26 +173,25 @@ async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None
         has_speech=vad.has_speech,
         speech_prob=vad.speech_prob() if vad.speech_prob else None,
     )
-    paused = False
-    await send({"type": "state", "state": "listening", "engine": engine_name})
+    await send(listening_state())
     try:
         while True:
             message = await websocket.receive()
             if message["type"] == "websocket.disconnect":
                 break
             if message.get("bytes") is not None:
-                if not paused:
+                if not flags["paused"]:
                     await session.feed(message["bytes"])
                 continue
             control = json.loads(message.get("text") or "{}")
             kind = control.get("type")
             if kind == "pause":
-                paused = True
+                flags["paused"] = True
                 await session.flush()
                 await send({"type": "state", "state": "paused"})
             elif kind == "resume":
-                paused = False
-                await send({"type": "state", "state": "listening", "engine": engine_name})
+                flags["paused"] = flags["muted"] = False
+                await send(listening_state())
             elif kind == "stop":
                 await session.flush()
                 await send({"type": "state", "state": "stopped"})

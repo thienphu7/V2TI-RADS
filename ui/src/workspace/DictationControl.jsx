@@ -17,7 +17,7 @@ function modeNote(engine) {
 }
 
 export default function DictationControl({
-  dictState, level, engines, readonly, elapsed, error, switching, loadingFor, onToggle, onMode, caption, live,
+  dictState, level, engines, readonly, elapsed, error, switching, loadingFor, onToggle, onMode, caption, live, commands,
 }) {
   const active = engines?.engines.find((e) => e.mode === engines.active);
   const ready = active?.state === "ready";
@@ -35,6 +35,9 @@ export default function DictationControl({
   } else if (dictState === "listening") {
     status = `Đang nghe · ${fmtDuration(elapsed)}`;
     sub = "F9 hoặc bấm micro để tạm dừng";
+  } else if (dictState === "muted") {
+    status = "Đã dừng ghi theo lệnh";
+    sub = "Nói “ViVi ơi, tiếp tục ghi” hoặc bấm micro";
   } else if (dictState === "paused") {
     status = `Tạm dừng · ${fmtDuration(elapsed)}`;
     sub = "Bấm micro để đọc tiếp";
@@ -54,7 +57,7 @@ export default function DictationControl({
     sub = "Bấm micro hoặc F9 để bắt đầu đọc";
   }
 
-  const micClass = dictState === "listening" ? "listening" : dictState === "paused" ? "paused"
+  const micClass = dictState === "listening" ? "listening" : dictState === "paused" || dictState === "muted" ? "paused"
     : loading || dictState === "starting" ? "busy" : "";
   const micDisabled = readonly || (dictState === "off" && !ready);
   const ring = dictState === "listening" ? 1 + Math.min(1, level * 6) * 0.45 : 1;
@@ -69,7 +72,11 @@ export default function DictationControl({
           : <Icon name={dictState === "listening" ? "pause" : "mic"} size={20} strokeWidth={2.2} />}
       </button>
       <div className="dictate-text" aria-live="polite">
-        <div className="dictate-status">{status}</div>
+        <div className="dictate-status">{status}
+          {/* voice commands act in this session: the wake word will be taken as one */}
+          {commands === "on" && (dictState === "listening" || dictState === "muted")
+            && <span className="vivi-badge" title="Lệnh giọng nói đang bật: nói “ViVi ơi” rồi đọc lệnh">ViVi</span>}
+        </div>
         {/* what the recogniser just heard, readable from the probe side of the room */}
         {caption && !error && !readonly
           ? <div className={`dictate-caption ${live ? "live" : ""}`} title={sub}>{caption}</div>
