@@ -25,6 +25,11 @@ export function useSession() {
   );
 }
 
+/** The signed-in user, for code outside a component (null when signed out). */
+export function sessionUser() {
+  return state.user;
+}
+
 export async function loadSession() {
   try {
     set(signedIn(await api.session()));
