@@ -67,6 +67,29 @@ export function toast(message, ms = 2800) {
   setTimeout(() => el.remove(), ms);
 }
 
+let actionEl = null;
+/** A notice with one action (undo, keep). It replaces the previous one and, unlike a notice drawn
+ *  by a screen, stays when the screen changes, so the action is still there after "xem trước". */
+export function actionToast(message, action, ms = 8000) {
+  actionEl?.remove();
+  const el = document.createElement("div");
+  el.className = "toast toast-action toast-voice";
+  el.setAttribute("role", "status");
+  const text = document.createElement("span");
+  text.textContent = message;
+  el.append(text);
+  if (action) {
+    const button = document.createElement("button");
+    button.className = "toast-btn";
+    button.textContent = action.label;
+    button.onclick = () => { el.remove(); action.run(); };
+    el.append(button);
+  }
+  document.body.append(el);
+  actionEl = el;
+  setTimeout(() => el.remove(), ms);
+}
+
 /** Where a case is in the physician's workflow: still being written, done but not printed, printed. */
 export function workflowStatus(report) {
   if (report.printed_at) return { cls: "printed", label: "Đã in" };

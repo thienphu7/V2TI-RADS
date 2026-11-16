@@ -195,6 +195,72 @@ def test_websocket_dictation_stores_final_segments(client) -> None:
     assert report["fields"]["nodules.1.echogenicity"]["value"] == "hypoechoic"
 
 
+def speak(client, rid: str, fake_engine, heard: str) -> list[dict]:
+    """One utterance through the dictation WebSocket, recognised as ``heard``."""
+    fake_engine._transcript = heard
+    with client.websocket_connect(f"{API}/reports/{rid}/dictation") as ws:
+        ws.send_bytes(b"\x00\x00" * 8000 + pcm_tone(1.2) + b"\x00\x00" * 24000)
+        ws.send_text('{"type": "stop"}')
+        messages = []
+        while True:
+            msg = ws.receive_json()
+            messages.append(msg)
+            if msg["type"] == "state" and msg["state"] == "stopped":
+                return messages
+
+
+def test_voice_command_is_not_stored_and_content_around_it_is(client, fake_engine) -> None:
+    rid = create(client)["id"]
+    heard = "nhân đặc giảm âm vi vi ơi nhân tiếp theo bờ đều"
+    messages = speak(client, rid, fake_engine, heard)
+    command = next(m for m in messages if m["type"] == "command")
+    assert (command["name"], command["heard"]) == ("next_nodule", "vi vi ơi nhân tiếp theo")
+    stored = [s["text"] for s in client.get(f"{API}/reports/{rid}").json()["transcript"]]
+    assert stored == ["nhân đặc giảm âm", "bờ đều"]
+
+
+def test_unknown_voice_command_is_reported_and_not_stored(client, fake_engine) -> None:
+    rid = create(client)["id"]
+    messages = speak(client, rid, fake_engine, "vi vi ơi mở cửa")
+    command = next(m for m in messages if m["type"] == "command")
+    assert (command["name"], command["heard"]) == (None, "vi vi ơi mở cửa")
+    assert client.get(f"{API}/reports/{rid}").json()["transcript"] == []
+
+
+def test_wake_word_alone_waits_for_the_command(client, fake_engine) -> None:
+    rid = create(client)["id"]
+    messages = speak(client, rid, fake_engine, "bờ đều vi vi ơi")
+    command = next(m for m in messages if m["type"] == "command")
+    assert (command["name"], command["waiting"]) == (None, True)
+    assert 0 < command["waiting_s"] <= 5
+    listening = next(m for m in messages if m["type"] == "state" and m["state"] == "listening")
+    assert listening["commands"] == "on"
+    stored = [s["text"] for s in client.get(f"{API}/reports/{rid}").json()["transcript"]]
+    assert stored == ["bờ đều"]
+
+
+def test_shadow_mode_logs_the_command_and_stores_the_whole_line(
+    client, fake_engine, caplog
+) -> None:
+    client.app.state.commands_shadow = True
+    rid = create(client)["id"]
+    heard = "bờ đều vi vi ơi nhân tiếp theo"
+    with caplog.at_level("INFO", logger="app.api.v1.asr"):
+        messages = speak(client, rid, fake_engine, heard)
+    assert not any(m["type"] == "command" for m in messages)
+    stored = [s["text"] for s in client.get(f"{API}/reports/{rid}").json()["transcript"]]
+    assert stored == [heard]
+    assert "voice command next_nodule (shadow): 'vi vi ơi nhân tiếp theo'" in caplog.text
+
+
+def test_pause_recording_command_stops_writing_content(client, fake_engine) -> None:
+    rid = create(client)["id"]
+    messages = speak(client, rid, fake_engine, "bờ đều vi vi ơi dừng ghi chị nằm yên nhé")
+    assert any(m["type"] == "state" and m["state"] == "muted" for m in messages)
+    stored = [s["text"] for s in client.get(f"{API}/reports/{rid}").json()["transcript"]]
+    assert stored == ["bờ đều"]
+
+
 def test_dictation_into_a_finalized_report_is_refused(client) -> None:
     rid = create(client)["id"]
     dictate(client, rid, *FULL)

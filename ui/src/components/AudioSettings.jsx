@@ -1,7 +1,9 @@
 // Personal audio settings (Ctrl+Shift+M): which microphone dictation opens, a local level test,
-// and the voice profile (enrollment reading, VoiceEnrollment.jsx). The level test stays in the
-// browser: no recording, no transcript, no WebSocket, nothing sent anywhere.
+// the tones that answer voice commands (on/off, volume) and the voice profile (enrollment
+// reading, VoiceEnrollment.jsx). The level test stays in the browser: no recording, no
+// transcript, no WebSocket, nothing sent anywhere.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { getCuePrefs, playCue, setCuePrefs } from "../audio/cue.js";
 import { DEFAULT_MIC, SETTINGS_SHORTCUT, getMic, listMics, micConstraints, micStored, setMic } from "../audio/micPrefs.js";
 import { Icon, Modal } from "./common.jsx";
 import { VoiceEnrollment } from "./VoiceEnrollment.jsx";
@@ -21,6 +23,7 @@ function AudioSettingsDialog({ busy, enroll, onClose }) {
   const [test, setTest] = useState("off"); // off | asking | on
   const [testError, setTestError] = useState("");
   const [level, setLevel] = useState(0);
+  const [cue, setCue] = useState(getCuePrefs);
   const run = useRef(null); // the live test: { stream, ctx, raf }; replaced to cancel a pending one
 
   const refresh = useCallback(() => {
@@ -103,6 +106,11 @@ function AudioSettingsDialog({ busy, enroll, onClose }) {
     setStored(micStored());
   }
 
+  function changeCue(change) {
+    setCuePrefs(change);
+    setCue(getCuePrefs());
+  }
+
   const list = devices || [];
   const known = mic === DEFAULT_MIC || list.some((d) => d.deviceId === mic);
   const unnamed = devices !== null && (list.length === 0 || list.some((d) => !d.label));
@@ -131,6 +139,19 @@ function AudioSettingsDialog({ busy, enroll, onClose }) {
       {test === "asking" && <div className="aud-hint">Trình duyệt đang hỏi quyền dùng micro…</div>}
       {test === "on" && <div className="aud-hint">Nói thử: thanh tín hiệu chạy là micro đang nhận tiếng. Âm thanh thử không được ghi hay gửi đi.</div>}
       {testError && <div className="rem error"><i />{testError}</div>}
+      <div className="aud-cue">
+        <label className="aud-cue-on">
+          <input type="checkbox" checked={cue.on} onChange={(e) => changeCue({ on: e.target.checked })} />
+          Tiếng báo khi nhận lệnh giọng nói
+        </label>
+        <div className="aud-test">
+          <input type="range" min={5} max={100} step={5} value={Math.round(cue.volume * 100)} disabled={!cue.on}
+            aria-label="Âm lượng tiếng báo" title={`Âm lượng ${Math.round(cue.volume * 100)}%`}
+            onChange={(e) => changeCue({ volume: Number(e.target.value) / 100 })} />
+          <button type="button" className="btn" onClick={() => playCue("ok")} disabled={!cue.on}>Nghe thử</button>
+        </div>
+        {!cue.on && <div className="aud-hint">Đã tắt tiếng báo. Lệnh vẫn được thông báo bằng chữ trên màn hình.</div>}
+      </div>
       <VoiceEnrollment busy={busy || test !== "off"} startNow={enroll} />
     </Modal>
   );

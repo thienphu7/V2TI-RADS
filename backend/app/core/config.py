@@ -67,6 +67,15 @@ class Settings(BaseSettings):
     # energy VAD only: Silero speech check before decoding; utterances with less speech than
     # this are dropped (the engines invent text for breaths and noise). 0 turns it off.
     asr_min_speech_ms: int = 250
+    # Voice commands (domain/dictation/commands.py): what follows the wake word in a dictated
+    # line is a command, not report content. Off = every line is content, as before.
+    voice_commands: bool = True
+    # "ViVi ơi"; the match ignores tone marks, case and spacing
+    voice_wake_word: str = "vivi oi"
+    # after the wake word alone, a command is accepted if it starts within this pause
+    voice_command_window_s: float = 5.0
+    # trial run: commands are recognised and logged, but every line still goes to the report
+    voice_commands_shadow: bool = False
     # Sign-in (ADR 0009). Off only for tests and scripts that call the API without a browser.
     auth_required: bool = True
     auth_session_hours: int = 12

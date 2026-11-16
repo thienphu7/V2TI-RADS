@@ -22,6 +22,14 @@ class EngineState(StrEnum):
     ERROR = "error"
 
 
+class CommandMode(StrEnum):
+    """Whether voice commands act in a dictation session (sent with its ``state`` messages)."""
+
+    ON = "on"
+    SHADOW = "shadow"  # recognised and logged only
+    OFF = "off"
+
+
 class EngineStatus(BaseModel):
     """One engine as shown in the model selector."""
 

@@ -77,6 +77,8 @@ b, strong, h1, h2, h3, h4 { color: var(--ink); }
   padding: 9px 16px; border-radius: var(--radius); font-size: 14px; z-index: 50; max-width: 92vw; }
 /* a toast with an action (undo) stays until the physician acts or closes it */
 .toast-action { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; }
+/* voice-command notes sit above the other notice so both can be read */
+.toast-voice { bottom: 70px; }
 .toast-btn { white-space: nowrap; border: 0; background: none; color: var(--panel); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; padding: 4px 6px; }
 .toast-x { border: 0; background: none; color: var(--panel); cursor: pointer; padding: 4px; display: inline-flex; opacity: .8; }
 
@@ -626,6 +628,9 @@ dialog::backdrop { background: rgba(15, 20, 30, .35); }
 .aud-test { display: flex; align-items: center; gap: 12px; }
 .aud-meter { flex: 1; height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
 .aud-meter i { display: block; height: 100%; background: var(--accent, #0297DE); transition: width 60ms linear; }
+.aud-cue { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.aud-cue-on { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.aud-cue input[type=range] { flex: 1; accent-color: var(--accent, #0297DE); }
 .aud-hint { font-size: 13px; color: var(--muted, inherit); opacity: .85; }
 
 /* New-case dialog: patient found by PID (components/NewCaseDialog.jsx) */
