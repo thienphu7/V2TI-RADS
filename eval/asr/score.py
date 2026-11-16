@@ -193,6 +193,17 @@ def main() -> None:
             )
         wl, wh = ci(rows, "w")
         nl, nh = ci(rows, "num")
+        # latency (run.py writes per-segment decode seconds since round 2)
+        seg_s = sorted(s for j in hyp_rows.values() for s in j.get("seg_s", []))
+        file_s = [sum(j["seg_s"]) for j in hyp_rows.values() if j.get("seg_s")]
+        lat = {}
+        if seg_s:
+            lat = {
+                "seg_p50_s": round(seg_s[len(seg_s) // 2], 3),
+                "seg_p95_s": round(seg_s[min(len(seg_s) - 1, int(0.95 * len(seg_s)))], 3),
+                "seg_max_s": round(seg_s[-1], 3),
+                "file_mean_s": round(sum(file_s) / len(file_s), 2),
+            }
         noise_path = work / "hyp" / "noise" / f"{name}.jsonl"
         noise_words = noise_any = noise_n = None
         if noise_path.exists():
@@ -226,6 +237,7 @@ def main() -> None:
                 "gpu_mb": run["gpu_mb"],
                 "ram_mb": run["ram_mb"],
                 "load_s": run["load_s"],
+                **lat,
             }
         )
 

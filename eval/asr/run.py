@@ -33,6 +33,33 @@ import soundfile as sf  # noqa: E402
 from biasing import HOTWORDS_SCORE, whisper_prompt, write_bpe_vocab, write_hotwords  # noqa: E402
 from models import MODELS, ModelSpec  # noqa: E402
 
+# Biasing each stack supports (base = none). Whisper: initial_prompt; transducers: hotwords;
+# MOSS: hotword hint in its instruction ("plain" = speaker-only prompt, no timestamps);
+# Qwen3-ASR: the glossary as context.
+VARIANTS = {
+    "faster-whisper": ("glossary", "prev", "glossary_prev"),
+    "zipformer": ("hotwords",),
+    "sherpa-transducer": ("hotwords",),
+    "moss": ("hotwords", "plain"),
+    "qwen3-asr": ("glossary",),
+}
+
+
+def release_gpu() -> None:
+    """Free the previous model's GPU memory, so the next model's VRAM baseline is idle.
+
+    PyTorch keeps freed blocks in its cache; without this, models run after a torch model in
+    the same process were measured against a baseline that still held the old weights.
+    """
+    import gc
+    import sys
+
+    gc.collect()
+    if "torch" in sys.modules:
+        torch = sys.modules["torch"]
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
 
 class PeakMonitor:
     """Poll GPU memory (nvidia-smi) and process RSS while a model runs."""
@@ -106,6 +133,70 @@ def load(
 
         return transcribe
 
+    if spec.backend == "sherpa-transducer":  # round 2: a local folder from download.py
+        import sherpa_onnx
+
+        d = models_dir / spec.source
+        int8 = spec.compute_type == "int8"
+
+        def pick(part: str) -> str:
+            files = sorted(d.glob(f"{part}*.onnx"), key=lambda p: ("int8" in p.name) != int8)
+            return str(files[0])
+
+        hot = {}
+        if variant == "hotwords":
+            (work / spec.name).mkdir(exist_ok=True)
+            hot = {
+                "hotwords_file": str(write_hotwords(work / spec.name)),
+                "hotwords_score": score,
+                "modeling_unit": "bpe",
+                "bpe_vocab": str(write_bpe_vocab(d / "bpe.model", work / spec.name)),
+            }
+        rec = sherpa_onnx.OfflineRecognizer.from_transducer(
+            encoder=pick("encoder"),
+            decoder=pick("decoder"),
+            joiner=pick("joiner"),
+            tokens=str(d / "tokens.txt" if (d / "tokens.txt").exists() else d / "config.json"),
+            num_threads=4,
+            sample_rate=16000,
+            feature_dim=80,
+            decoding_method="modified_beam_search",
+            max_active_paths=4,
+            **hot,
+        )
+
+        def transcribe(audio, prev=""):
+            s = rec.create_stream()
+            s.accept_waveform(16000, audio)
+            rec.decode_stream(s)
+            return s.result.text
+
+        return transcribe
+
+    if spec.backend == "onnx-asr":
+        import onnx_asr
+        import onnxruntime as ort
+
+        opts = ort.SessionOptions()
+        opts.intra_op_num_threads = 4  # same thread budget as the Zipformers
+        model = onnx_asr.load_model(
+            "nemo-conformer-ctc",
+            models_dir / spec.source,
+            quantization="int8" if spec.compute_type == "int8" else None,
+            sess_options=opts,
+            providers=["CPUExecutionProvider"],
+        )
+
+        def transcribe(audio, prev=""):
+            return model.recognize(audio, sample_rate=16000)
+
+        return transcribe
+
+    if spec.backend in ("chunkformer", "qwen3-asr", "moss"):
+        from torch_models import load_torch_model
+
+        return load_torch_model(spec, models_dir / spec.source, variant)
+
     if spec.backend == "zipformer":
         import sherpa_onnx
         from huggingface_hub import snapshot_download
@@ -152,9 +243,7 @@ def main() -> None:
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--force", action="store_true", help="re-run models that already have output")
     ap.add_argument(
-        "--variant",
-        default="base",
-        choices=["base", "glossary", "prev", "glossary_prev", "hotwords"],
+        "--variant", default="base", choices=["base", *sorted(set().union(*VARIANTS.values()))]
     )
     ap.add_argument("--hotwords-score", type=float, default=HOTWORDS_SCORE)
     a = ap.parse_args()
@@ -172,11 +261,14 @@ def main() -> None:
     for spec in MODELS:
         if a.only and spec.name not in a.only:
             continue
-        if a.variant != "base" and (spec.backend == "zipformer") != (a.variant == "hotwords"):
-            continue  # prompts are for Whisper models, hotwords for Zipformer
+        if a.variant != "base" and a.variant not in VARIANTS.get(spec.backend, ()):
+            continue  # each stack has its own kind of biasing (VARIANTS)
         name = spec.name
         if a.variant != "base":
-            name += f"+{a.variant}" + (f"{a.hotwords_score:g}" if a.variant == "hotwords" else "")
+            transducer = spec.backend in ("zipformer", "sherpa-transducer")
+            name += f"+{a.variant}" + (
+                f"{a.hotwords_score:g}" if a.variant == "hotwords" and transducer else ""
+            )
         out = work / "hyp" / f"{name}.jsonl"
         if out.exists() and not a.force:
             print(f"{name}: done, skipping")
@@ -191,13 +283,18 @@ def main() -> None:
                 rows, t_dec = [], 0.0
                 for r in recs:
                     parts: list[str] = []
+                    secs: list[float] = []
                     for seg in r["segments"]:
                         audio = sf.read(seg["path"], dtype="float32")[0]
                         t1 = time.perf_counter()
                         # the previous line is the model's own output, so its errors carry over
                         parts.append(transcribe(audio, parts[-1] if parts else ""))
-                        t_dec += time.perf_counter() - t1
-                    rows.append({"id": r["id"], "hyp": " ".join(parts), "segments": parts})
+                        secs.append(round(time.perf_counter() - t1, 4))
+                        t_dec += secs[-1]
+                    rows.append(
+                        {"id": r["id"], "hyp": " ".join(parts), "segments": parts, "seg_s": secs}
+                    )
+                    print(f"  {r['id']}: {sum(secs):.1f}s, slowest {max(secs):.1f}s", flush=True)
                 noise_rows = [
                     {
                         "id": n["id"],
@@ -232,6 +329,7 @@ def main() -> None:
         (work / "runs" / f"{name}.json").write_text(json.dumps(run, indent=1), encoding="utf-8")
         print(f"{name}: RTF {run['rtf']}, VRAM {run['gpu_mb']} MB, RAM {run['ram_mb']} MB")
         del transcribe
+        release_gpu()
 
 
 if __name__ == "__main__":
