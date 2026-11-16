@@ -1,12 +1,6 @@
 """QA-02 over HTTP: a finalized report survives edits and deletion of its custom template."""
 
-from fastapi.testclient import TestClient
-
 from app.adapters.asr.fake import FakeAsrEngine
-from app.core.config import Settings
-from app.main import create_app
-from app.schemas.asr import EngineMode
-from app.services.asr_engines import AsrEngineManager, EngineSlot
 
 API = "/api/v1"
 FULL = [
@@ -111,24 +105,10 @@ def test_earlier_finalized_report_without_template_returns_409_and_stays_listed(
     assert a in {r["id"] for r in listed.json()}
 
 
-def test_restart_freezes_earlier_finalized_reports(client, store) -> None:
+def test_restart_freezes_earlier_finalized_reports(client, store, make_client) -> None:
     tid, a, before = finalized_case(client)
     make_legacy(store, a)
-    engines = AsrEngineManager(
-        [
-            EngineSlot(
-                mode=EngineMode.FAST,
-                label="Fake",
-                model="fake",
-                device="CPU",
-                factory=lambda: FakeAsrEngine("thùy phải có nhân"),
-            )
-        ],
-        EngineMode.FAST,
-    )
-    settings = Settings(seed_demo=False, asr_preload=False, ui_dir="__none__", slm_backend="off")
-
-    with TestClient(create_app(settings=settings, store=store, engines=engines)) as restarted:
+    with make_client(FakeAsrEngine("thùy phải có nhân"), preload=False) as restarted:
         res = restarted.put(f"{API}/templates/{tid}", json=template_payload(restarted, "QA-V2"))
         assert res.status_code == 200
         assert signed(restarted.get(f"{API}/reports/{a}").json()) == before

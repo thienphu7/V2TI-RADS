@@ -1,7 +1,6 @@
-import array
-import math
-
 import pytest
+
+from tests.helpers import tone as pcm_tone
 
 API = "/api/v1"
 
@@ -172,13 +171,6 @@ def test_field_definitions_carry_acr_points(client) -> None:
     echo = {o["value"]: o["points"] for o in defs["fields"]["nodule.echogenicity"]["options"]}
     assert echo["very_hypoechoic"] == 3
     assert defs["rules_version"].startswith("ACR-TIRADS-2017")
-
-
-def pcm_tone(seconds: float) -> bytes:
-    return array.array(
-        "h",
-        (int(6000 * math.sin(2 * math.pi * 220 * i / 16000)) for i in range(int(16000 * seconds))),
-    ).tobytes()
 
 
 @pytest.mark.filterwarnings("ignore::DeprecationWarning")

@@ -1,18 +1,11 @@
 """Voice profiles over the API: variants are versioned and each report keeps the version it used."""
 
-import array
-import math
-
 import pytest
 
-API = "/api/v1"
+from tests.helpers import API, create_report, say, utterance
+from tests.helpers import first_lobe as lobe
+
 ACCENT = "từ trái có nhân đặc giảm âm"
-
-
-def create_report(client) -> str:
-    res = client.post(f"{API}/reports", json={"patient_id": "p-demo-01", "template_id": "nodule"})
-    assert res.status_code == 201
-    return res.json()["id"]
 
 
 def create_profile(client, name: str = "BS Demo") -> dict:
@@ -26,18 +19,6 @@ def add_variant(client, pid: str, field_key: str, value: str, heard: str):
         f"{API}/voice-profiles/{pid}/variants",
         json={"field_key": field_key, "value": value, "heard": heard},
     )
-
-
-def say(client, rid: str, text: str, profile_id: str | None = None) -> dict:
-    body = {"text": text} if profile_id is None else {"text": text, "profile_id": profile_id}
-    res = client.post(f"{API}/reports/{rid}/transcript-segments", json=body)
-    assert res.status_code == 201, res.text
-    return res.json()
-
-
-def lobe(view: dict):
-    field = view["fields"].get("nodules.1.lobe")
-    return None if field is None else field["value"]
 
 
 def test_profile_versions_grow_with_each_variant_change(client) -> None:
@@ -141,8 +122,7 @@ def test_dictation_socket_records_the_profile(client) -> None:
         assert (msg["type"], msg["code"]) == ("error", "VOICE_PROFILE_NOT_FOUND")
     with client.websocket_connect(f"{API}/reports/{rid}/dictation?profile_id={pid}") as ws:
         assert ws.receive_json()["state"] == "listening"
-        silence = b"\x00\x00" * 8000
-        ws.send_bytes(silence + _tone(1.2) + silence * 3)
+        ws.send_bytes(utterance(1.2))
         ws.send_text('{"type": "stop"}')
         reports = []
         while True:
@@ -152,10 +132,3 @@ def test_dictation_socket_records_the_profile(client) -> None:
             if msg["type"] == "state" and msg["state"] == "stopped":
                 break
     assert reports and reports[-1]["voice_profile"] == {"id": pid, "version": 1}
-
-
-def _tone(seconds: float) -> bytes:
-    return array.array(
-        "h",
-        (int(6000 * math.sin(2 * math.pi * 220 * i / 16000)) for i in range(int(16000 * seconds))),
-    ).tobytes()

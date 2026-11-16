@@ -1,4 +1,5 @@
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, contextmanager
 
 import pytest
 from fastapi.testclient import TestClient
@@ -42,20 +43,33 @@ def fake_engine() -> FakeAsrEngine:
 
 
 @pytest.fixture
-def client(store, fake_engine) -> Iterator[TestClient]:
-    engines = AsrEngineManager(
-        [
-            EngineSlot(
-                mode=EngineMode.FAST,
-                label="Fake",
-                model="fake",
-                device="CPU",
-                factory=lambda: fake_engine,
-            )
-        ],
-        EngineMode.FAST,
-    )
-    settings = Settings(seed_demo=False, asr_preload=True, ui_dir="__none__", slm_backend="off")
-    app = create_app(settings=settings, store=store, engines=engines)
-    with TestClient(app) as c:
+def make_client(store) -> Callable[..., AbstractContextManager[TestClient]]:
+    """A running app on ``store`` with one fake ASR engine; ``preload=False`` leaves it unloaded."""
+
+    @contextmanager
+    def make(engine: FakeAsrEngine, *, preload: bool = True) -> Iterator[TestClient]:
+        engines = AsrEngineManager(
+            [
+                EngineSlot(
+                    mode=EngineMode.FAST,
+                    label="Fake",
+                    model="fake",
+                    device="CPU",
+                    factory=lambda: engine,
+                )
+            ],
+            EngineMode.FAST,
+        )
+        settings = Settings(
+            seed_demo=False, asr_preload=preload, ui_dir="__none__", slm_backend="off"
+        )
+        with TestClient(create_app(settings=settings, store=store, engines=engines)) as c:
+            yield c
+
+    return make
+
+
+@pytest.fixture
+def client(make_client, fake_engine) -> Iterator[TestClient]:
+    with make_client(fake_engine) as c:
         yield c
