@@ -77,4 +77,4 @@ def test_recording_streams_into_a_report(mode: str) -> None:
     assert finals and report is not None
     nodules = report["nodules"]
     print("  nodules:", [(n["index"], n["assessment"]["tr_level"]) for n in nodules])
-    assert report["transcript"][0]["engine"] in ("zipformer-30m-rnnt", "phowhisper-large")
+    assert report["transcript"][0]["engine"] in ("gipformer1.5-68m", "phowhisper-large")

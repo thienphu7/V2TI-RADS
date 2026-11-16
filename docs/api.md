@@ -95,7 +95,7 @@ Client → server: binary frames of 16 kHz mono PCM16 (the UI sends 100 ms chunk
 Server → client:
 
 ```json
-{"type": "state", "state": "listening", "engine": "zipformer-30m-rnnt"}
+{"type": "state", "state": "listening", "engine": "gipformer1.5-68m"}
 {"type": "partial", "utterance": 3, "text": "thùy phải một phần ba dưới có nhân"}
 {"type": "final", "utterance": 3, "segment": {"id": "…", "text": "…", "source": "asr", "…": "…"}}
 {"type": "report", "report": {"…": "full ReportRead after re-extraction"}}
