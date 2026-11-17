@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getCuePrefs, playCue, setCuePrefs } from "../audio/cue.js";
 import { DEFAULT_MIC, SETTINGS_SHORTCUT, getMic, listMics, micConstraints, micStored, setMic } from "../audio/micPrefs.js";
 import { Icon, Modal } from "./common.jsx";
+import Dropdown from "./Dropdown.jsx";
 import { VoiceEnrollment } from "./VoiceEnrollment.jsx";
 
 const TEST_ERRORS = {
@@ -129,22 +130,18 @@ function AudioSettingsDialog({ busy, enroll, onClose }) {
 
   const list = devices || [];
   const known = mic === DEFAULT_MIC || list.some((d) => d.deviceId === mic);
-  const current = list.find((d) => d.deviceId === mic);
   const unnamed = devices !== null && (list.length === 0 || list.some((d) => !d.label));
 
   return (
     <Modal title="Cài đặt âm thanh" onClose={onClose}
       footer={<button className="btn primary" value="close">Đóng</button>}>
-      <label className="field"><span>Micro</span>
-        <div className="aud-select">
-          <select value={mic} onChange={(e) => choose(e.target.value)} autoFocus
-            title={current?.label || (mic === DEFAULT_MIC ? "Mặc định của hệ thống" : undefined)}>
-            <option value={DEFAULT_MIC}>Mặc định của hệ thống</option>
-            {!known && <option value={mic}>Micro đã chọn (hiện không thấy)</option>}
-            {list.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `Micro ${i + 1}`}</option>)}
-          </select>
-        </div>
-      </label>
+      <div className="field"><span>Micro</span>
+        <Dropdown className="aud-mic" value={mic} onChange={choose} label="Micro" options={[
+          { value: DEFAULT_MIC, label: "Mặc định của hệ thống" },
+          ...(known ? [] : [{ value: mic, label: "Micro đã chọn (hiện không thấy)" }]),
+          ...list.map((d, i) => ({ value: d.deviceId, label: d.label || `Micro ${i + 1}` })),
+        ]} />
+      </div>
       {!known && <div className="rem warning"><i />Micro đã chọn chưa được kết nối. Cắm lại thiết bị hoặc chọn micro khác.</div>}
       {unnamed && (
         <div className="aud-hint aud-allow">
