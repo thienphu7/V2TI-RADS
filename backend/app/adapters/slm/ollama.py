@@ -57,7 +57,8 @@ class OllamaClient:
                 f"Model {self.model} is not pulled", {"pull": f"ollama pull {self.model}"}
             )
         if r.status_code >= 400:
-            raise SlmUnavailableError(f"Ollama HTTP {r.status_code}: {r.text[:300]}")
+            # the error body can echo the request, which holds the transcript: keep the status only
+            raise SlmUnavailableError(f"Ollama HTTP {r.status_code}")
         content: str = r.json()["message"]["content"]
         return content
 

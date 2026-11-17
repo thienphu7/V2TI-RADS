@@ -221,6 +221,16 @@ async def test_ollama_errors_are_typed() -> None:
         await ollama(refuse).complete_json([], {}, {})
 
 
+@pytest.mark.anyio
+async def test_ollama_error_body_is_not_kept() -> None:
+    """The error body can echo the request (the transcript); only the status is kept."""
+    echo = ollama(lambda r: httpx.Response(500, json={"error": f"bad input near {SENTINEL}"}))
+    with pytest.raises(SlmUnavailableError) as caught:
+        await echo.complete_json([{"role": "user", "content": SENTINEL}], {}, {})
+    assert "500" in caught.value.message
+    assert SENTINEL not in caught.value.message and SENTINEL not in str(caught.value)
+
+
 # -- the app sends exactly what the benchmark measured ---------------------------------------
 BENCH = Path("eval/slm")
 
