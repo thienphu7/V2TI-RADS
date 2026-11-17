@@ -7,9 +7,11 @@ from pathlib import Path
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from app.adapters.slm.fake import FakeSlmClient
 from app.adapters.slm.ollama import OllamaClient
+from app.adapters.storage.tables import report_events
 from app.core.config import Settings
 from app.core.errors import SlmModelMissingError, SlmUnavailableError
 from app.main import create_app
@@ -138,6 +140,42 @@ def test_invalid_answer_is_retried_once_then_reported(store) -> None:
         c.post(f"/api/v1/reports/{rid}/transcript-segments", json={"text": ASR_LINE})
         assert wait_slm(c, rid)["slm"]["error_code"] == "SLM_INVALID_OUTPUT"
     assert len(slm_client.calls) == 2
+
+
+SENTINEL = "SENTINEL-PHI-123"  # stands for dictated text the SLM copied into a field
+
+
+@pytest.fixture
+def leaky_api(store) -> Iterator[TestClient]:
+    # built during setup so the app's logging setup runs before caplog attaches its handler
+    size = {"length_mm": SENTINEL, f"{SENTINEL}-key": 1}  # a bad value and an unknown key
+    answer = json.dumps({"nodules": [{"nodule_id": 1, "size": size}]})
+    yield from make_client(store, FakeSlmClient(answer))
+
+
+def test_invalid_answer_never_stores_or_logs_what_the_slm_wrote(leaky_api, store, caplog) -> None:
+    with caplog.at_level("DEBUG", logger="app"):
+        rid = new_case(leaky_api)
+        leaky_api.post(f"/api/v1/reports/{rid}/transcript-segments", json={"text": ASR_LINE})
+        view = wait_slm(leaky_api, rid)
+        events = leaky_api.get(f"/api/v1/reports/{rid}/events").json()
+    assert view["slm"]["error_code"] == "SLM_INVALID_OUTPUT"
+    record = store.get_report(rid).state.slm
+    assert record.error_message is not None
+    assert "nodules.0.size.length_mm" in record.error_message  # still says where it went wrong
+    with store.engine.connect() as conn:
+        payloads = conn.execute(select(report_events.c.payload)).scalars().all()
+    assert {"request_version": record.request_version, "error": record.error_message} in payloads
+    assert caplog.records, "the invalid answer should still be logged"
+    for text in (
+        caplog.text,
+        *(r.getMessage() for r in caplog.records),
+        store.get_report(rid).state.model_dump_json(),
+        json.dumps(payloads),
+        json.dumps(view),
+        json.dumps(events),
+    ):
+        assert SENTINEL not in text
 
 
 def test_slm_is_off_by_default(client) -> None:
