@@ -24,6 +24,7 @@ function AudioSettingsDialog({ busy, enroll, onClose }) {
   const [testError, setTestError] = useState("");
   const [level, setLevel] = useState(0);
   const [cue, setCue] = useState(getCuePrefs);
+  const [revealing, setRevealing] = useState(false);
   const run = useRef(null); // the live test: { stream, ctx, raf }; replaced to cancel a pending one
 
   const refresh = useCallback(() => {
@@ -98,6 +99,21 @@ function AudioSettingsDialog({ busy, enroll, onClose }) {
     refresh(); // names appear once permission is granted
   }
 
+  // a one-off permission request so the list shows real names; the stream is closed at once
+  async function revealNames() {
+    setTestError("");
+    setRevealing(true);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => t.stop());
+    } catch (err) {
+      setTestError(TEST_ERRORS[err.name] || `Lỗi micro: ${err.message}`);
+    } finally {
+      setRevealing(false);
+      refresh();
+    }
+  }
+
   function choose(id) {
     stopTest();
     setTestError("");
@@ -113,20 +129,31 @@ function AudioSettingsDialog({ busy, enroll, onClose }) {
 
   const list = devices || [];
   const known = mic === DEFAULT_MIC || list.some((d) => d.deviceId === mic);
+  const current = list.find((d) => d.deviceId === mic);
   const unnamed = devices !== null && (list.length === 0 || list.some((d) => !d.label));
 
   return (
     <Modal title="Cài đặt âm thanh" onClose={onClose}
       footer={<button className="btn primary" value="close">Đóng</button>}>
       <label className="field"><span>Micro</span>
-        <select value={mic} onChange={(e) => choose(e.target.value)} autoFocus>
-          <option value={DEFAULT_MIC}>Mặc định của hệ thống</option>
-          {!known && <option value={mic}>Micro đã chọn (hiện không thấy)</option>}
-          {list.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `Micro ${i + 1}`}</option>)}
-        </select>
+        <div className="aud-select">
+          <select value={mic} onChange={(e) => choose(e.target.value)} autoFocus
+            title={current?.label || (mic === DEFAULT_MIC ? "Mặc định của hệ thống" : undefined)}>
+            <option value={DEFAULT_MIC}>Mặc định của hệ thống</option>
+            {!known && <option value={mic}>Micro đã chọn (hiện không thấy)</option>}
+            {list.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `Micro ${i + 1}`}</option>)}
+          </select>
+        </div>
       </label>
       {!known && <div className="rem warning"><i />Micro đã chọn chưa được kết nối. Cắm lại thiết bị hoặc chọn micro khác.</div>}
-      {unnamed && <div className="aud-hint">Trình duyệt chỉ hiện tên micro sau khi được cấp quyền. Bấm “Thử micro” hoặc bắt đầu đọc một lần để cho phép.</div>}
+      {unnamed && (
+        <div className="aud-hint aud-allow">
+          <span>Trình duyệt chỉ hiện tên micro sau khi được cấp quyền.</span>
+          <button type="button" className="btn ghost" onClick={revealNames} disabled={busy || test !== "off" || revealing}>
+            {revealing ? "Đang hỏi quyền…" : "Hiện tên micro"}
+          </button>
+        </div>
+      )}
       {!stored && <div className="aud-hint">Trình duyệt không cho lưu lựa chọn; micro này chỉ được dùng đến khi tải lại trang.</div>}
       <div className="aud-test">
         {test === "off"

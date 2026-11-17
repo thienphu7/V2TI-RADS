@@ -632,6 +632,18 @@ dialog::backdrop { background: rgba(15, 20, 30, .35); }
 .aud-cue-on { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .aud-cue input[type=range] { flex: 1; accent-color: var(--accent, #0297DE); }
 .aud-hint { font-size: 13px; color: var(--muted, inherit); opacity: .85; }
+.aud-select { position: relative; }
+.aud-select::after { content: ""; position: absolute; right: 14px; top: 50%; width: 7px; height: 7px; margin-top: -6px;
+  border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); pointer-events: none; transition: border-color .12s; }
+.field .aud-select select { appearance: none; -webkit-appearance: none; min-height: 40px; padding: 8px 38px 8px 12px; border-radius: 10px;
+  cursor: pointer; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; transition: border-color .12s, box-shadow .12s; }
+.aud-select:hover select { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.aud-select:hover::after, .aud-select:focus-within::after { border-color: var(--accent); }
+.field .aud-select select:focus-visible { outline: none; border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.aud-select option { background: var(--panel); color: var(--ink); }
+.aud-allow { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.aud-allow .btn { padding: 4px 10px; font-size: 13px; color: var(--accent); font-weight: 600; }
 
 /* New-case dialog: patient found by PID (components/NewCaseDialog.jsx) */
 .nc-patient { min-height: 22px; font-size: 13px; }
