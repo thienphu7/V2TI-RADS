@@ -32,10 +32,10 @@ function noduleFacts(n, report, defs) {
   const dims = size && typeof size === "object" ? Object.values(size).filter((v) => v !== null) : [];
   const sizeLabel = dims.length ? `${dims.map(fmtNum).join(" × ")} mm` : null;
   const tr = n.non_mass ? null : n.assessment?.tr_level;
-  const rows = [["Vị trí", lobeLabel], ["Kích thước", sizeLabel], ["TI-RADS", tr]].filter(([, v]) => v);
+  const meta = [lobeLabel, sizeLabel].filter(Boolean).join(" · ");
   // "Nốt 2 (thùy trái, 6 × 5 × 4 mm, TR3)" for the toast after the delete
   const parts = [lobeLabel?.toLowerCase(), sizeLabel, tr].filter(Boolean);
-  return { name, rows, nonMass: n.non_mass, summary: parts.length ? `${name} (${parts.join(", ")})` : name };
+  return { name, meta, tr, nonMass: n.non_mass, summary: parts.length ? `${name} (${parts.join(", ")})` : name };
 }
 
 export default function Workspace({ id }) {

@@ -23,35 +23,31 @@ export function FinalizeDialog({ report, onClose }) {
 }
 
 /**
- * Warning before a nodule leaves the report. Names the nodule with what the doctor sees on screen
- * (location, size, TI-RADS) so the right one is deleted; "Hủy" comes first and holds the focus,
- * so Enter or Esc never deletes by accident.
+ * Warning before a nodule leaves the report. Shows the nodule as the doctor knows it (name,
+ * TI-RADS, location, size) so the right one goes; "Hủy" comes first and holds the focus, so Enter
+ * or Esc never deletes by accident. Undo is offered by the toast after the delete.
  */
 export function DeleteNoduleDialog({ facts, onClose }) {
   const noun = facts.nonMass ? "vùng" : "nốt";
+  const tr = facts.tr ? `tr${facts.tr.replace(/\D/g, "")}` : "none";
   return (
     <Modal className="alert-dlg" onClose={onClose}
       footer={<><button className="btn" value="cancel">Hủy</button>
-        <button className="btn danger-solid" value="ok"><Icon name="trash" size={16} />Xóa {noun}</button></>}>
-      <div className="alert-head">
-        <span className="alert-icon" aria-hidden="true"><Icon name="trash" size={22} /></span>
-        <div>
-          <h2>Xóa {facts.name} khỏi báo cáo?</h2>
-          <p>{capitalizeFirst(noun)} này sẽ không còn trong phần mô tả và kết luận. Lời đọc vẫn giữ nguyên;
-            sau khi xóa vẫn có thể bấm <b>Hoàn tác</b>.</p>
-        </div>
+        <button className="btn danger-solid" value="ok">Xóa {noun}</button></>}>
+      <span className="alert-icon" aria-hidden="true"><Icon name="trash" size={20} /></span>
+      <div className="alert-text">
+        <h2>Xóa {facts.name}?</h2>
+        <p>{noun === "nốt" ? "Nốt" : "Vùng"} sẽ bị bỏ khỏi báo cáo. Lời đọc vẫn giữ nguyên.</p>
       </div>
-      {facts.rows.length > 0 && (
-        <dl className="alert-card">
-          {facts.rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
-        </dl>
-      )}
+      <div className="alert-item">
+        <div className="alert-item-head">
+          <b>{facts.name.charAt(0).toUpperCase() + facts.name.slice(1)}</b>
+          {facts.tr && <span className={`cl-tr ${tr}`}>{facts.tr}</span>}
+        </div>
+        <div className="alert-item-meta">{facts.meta || "Chưa có vị trí và kích thước"}</div>
+      </div>
     </Modal>
   );
-}
-
-function capitalizeFirst(s) {
-  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 export function BlockedDialog({ errors, onClose }) {
