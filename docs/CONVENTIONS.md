@@ -136,7 +136,7 @@ Python 3.11 (pinned in `.python-version`) with `uv` for dependencies, `ruff` for
 
 - Domain errors subclass `AppError` (`app/core/errors.py`) and carry a stable `code`. A single exception handler in `main.py` maps them to HTTP; services never raise `HTTPException`.
 - Bare `except:` and swallowed exceptions are forbidden; re-raise with `raise ... from err`.
-- Use `logging.getLogger(__name__)` with JSON output; every record includes the `request_id`.
+- Use `logging.getLogger(__name__)` with JSON output; every record starts with `ts` (UTC ISO 8601 with milliseconds, `2026-11-02T07:16:00.123Z`) and includes the `request_id`.
 - Configuration comes from one `Settings` class (pydantic-settings) with the `V2T_` prefix. No hard-coded URLs, paths, model names or thresholds; every new variable goes into `.env.example`.
 - Endpoints are `async`; blocking model inference runs in a thread pool, and outbound HTTP uses a shared `httpx.AsyncClient` with timeouts.
 

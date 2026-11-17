@@ -38,6 +38,21 @@ def transcript_text(lines: Sequence[str]) -> str:
     return "\n".join(line.strip() for line in lines if line.strip())
 
 
+def _describe_invalid_answer(err: ValidationError) -> str:
+    """Where and how an SLM answer broke the contract, without the values it held.
+
+    Example: ``nodules.0.size.length_mm: float_parsing``. The answer is derived from the dictated
+    transcript, so its values must never reach logs or stored records; ``str(err)`` would quote
+    them. Only the field path and the error type are kept, and an unexpected key is reported by
+    its parent path, since the key itself is model output.
+    """
+    parts = []
+    for error in err.errors(include_url=False, include_context=False, include_input=False):
+        loc = error["loc"][:-1] if error["type"] == "extra_forbidden" else error["loc"]
+        parts.append(f"{'.'.join(str(p) for p in loc) or '<root>'}: {error['type']}")
+    return "; ".join(parts)[:500]
+
+
 @dataclass
 class _Job:
     transcript_hash: str
@@ -133,7 +148,7 @@ class SlmRunner:
                 code = message = None
                 break
             except ValidationError as err:
-                code, message = "SLM_INVALID_OUTPUT", str(err)[:500]
+                code, message = "SLM_INVALID_OUTPUT", _describe_invalid_answer(err)
                 logger.warning("SLM answer invalid (attempt %d): %s", attempt, message)
             except AppError as err:
                 code, message = err.code, err.message
