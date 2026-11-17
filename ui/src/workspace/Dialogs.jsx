@@ -1,6 +1,6 @@
 // Finalize confirmation, blocking errors, and the template editor.
 import { useState } from "react";
-import { Modal } from "../components/common.jsx";
+import { Icon, Modal } from "../components/common.jsx";
 
 export function FinalizeDialog({ report, onClose }) {
   const warnings = report.issues.filter((i) => i.severity === "warning");
@@ -20,6 +20,38 @@ export function FinalizeDialog({ report, onClose }) {
       ) : <div>Không còn cảnh báo.</div>}
     </Modal>
   );
+}
+
+/**
+ * Warning before a nodule leaves the report. Names the nodule with what the doctor sees on screen
+ * (location, size, TI-RADS) so the right one is deleted; "Hủy" comes first and holds the focus,
+ * so Enter or Esc never deletes by accident.
+ */
+export function DeleteNoduleDialog({ facts, onClose }) {
+  const noun = facts.nonMass ? "vùng" : "nốt";
+  return (
+    <Modal className="alert-dlg" onClose={onClose}
+      footer={<><button className="btn" value="cancel">Hủy</button>
+        <button className="btn danger-solid" value="ok"><Icon name="trash" size={16} />Xóa {noun}</button></>}>
+      <div className="alert-head">
+        <span className="alert-icon" aria-hidden="true"><Icon name="trash" size={22} /></span>
+        <div>
+          <h2>Xóa {facts.name} khỏi báo cáo?</h2>
+          <p>{capitalizeFirst(noun)} này sẽ không còn trong phần mô tả và kết luận. Lời đọc vẫn giữ nguyên;
+            sau khi xóa vẫn có thể bấm <b>Hoàn tác</b>.</p>
+        </div>
+      </div>
+      {facts.rows.length > 0 && (
+        <dl className="alert-card">
+          {facts.rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+        </dl>
+      )}
+    </Modal>
+  );
+}
+
+function capitalizeFirst(s) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 export function BlockedDialog({ errors, onClose }) {
