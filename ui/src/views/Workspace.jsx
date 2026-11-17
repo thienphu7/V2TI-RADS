@@ -12,7 +12,7 @@ import { Icon, ThemeToggle } from "../components/common.jsx";
 import PatientHistory from "../components/PatientHistory.jsx";
 import PidChip from "../components/PidChip.jsx";
 import { readPref, writePref } from "../prefs.js";
-import { capitalize, sameValue, toast } from "../util.js";
+import { capitalize, fmtNum, sameValue, toast } from "../util.js";
 import DictationControl from "../workspace/DictationControl.jsx";
 import { BlockedDialog, FinalizeDialog, TemplateEditor } from "../workspace/Dialogs.jsx";
 import FindingsPanel, { FieldEditor, findingTabs, tabFor } from "../workspace/FindingsPanel.jsx";
@@ -21,6 +21,22 @@ import { RemindersPanel, TranscriptDock, TranscriptPanel, TranscriptPopup, TypeL
 import "../workspace/workspace.css";
 
 const AUTO_FOLLOW_MS = 15000;
+
+/** "Nốt 2 (thùy trái, 6 × 5 × 4 mm, TR3)": enough to tell which nodule a delete took away. */
+function describeNodule(n, report, defs) {
+  const name = n.non_mass ? `vùng không tạo khối ${n.index}` : `Nốt ${n.index}`;
+  const value = (k) => report.fields[`nodules.${n.id}.${k}`]?.value;
+  const lobe = value("lobe");
+  const lobeLabel = lobe ? defs?.fields["nodule.lobe"]?.options.find((o) => o.value === lobe)?.label : null;
+  const size = value("size");
+  const dims = size && typeof size === "object" ? Object.values(size).filter((v) => v !== null) : [];
+  const parts = [
+    lobeLabel?.toLowerCase(),
+    dims.length ? `${dims.map(fmtNum).join(" × ")} mm` : null,
+    n.non_mass ? null : n.assessment?.tr_level,
+  ].filter(Boolean);
+  return parts.length ? `${name} (${parts.join(", ")})` : name;
+}
 
 export default function Workspace({ id }) {
   const [report, setReport] = useState(null);
@@ -325,9 +341,30 @@ export default function Workspace({ id }) {
       }
       return next;
     },
-    removeNodule: (nid) => {
-      if (!window.confirm("Xóa nốt này khỏi báo cáo? (Lời đọc không thay đổi)")) return null;
-      return act(() => setOv(`nodules.${nid}._removed`, true));
+    // no confirm box: the nodule goes at once and the toast names it, with an undo that brings
+    // the same nodule back (the anchor is kept, so the undo cannot land on a renumbered one)
+    removeNodule: async (nid) => {
+      const n = report.nodules.find((x) => x.id === nid);
+      const anchor = n?.anchor ?? null;
+      const path = `nodules.${nid}._removed`;
+      const what = n ? describeNodule(n, report, ref?.defs) : "nốt";
+      const next = await act(() => api.setOverride(id, path, true, false, anchor));
+      if (!next) return null;
+      toast(`Đã xóa ${what}. Lời đọc không thay đổi.`, {
+        ms: 10000,
+        slot: "nodule",
+        action: {
+          label: "Hoàn tác",
+          run: async () => {
+            const back = await act(() => api.clearOverride(id, path, anchor));
+            if (back?.nodules.some((x) => x.id === nid)) {
+              setTab(`n${nid}`);
+              lastTabClick.current = Date.now();
+            }
+          },
+        },
+      });
+      return next;
     },
   };
 
