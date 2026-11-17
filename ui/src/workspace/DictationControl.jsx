@@ -17,7 +17,7 @@ function modeNote(engine) {
 }
 
 export default function DictationControl({
-  dictState, level, engines, readonly, elapsed, error, switching, loadingFor, onToggle, onMode, caption, live, commands,
+  dictState, level, engines, readonly, elapsed, error, switching, loadingFor, onToggle, onMode, caption, live, commands, wake,
 }) {
   const active = engines?.engines.find((e) => e.mode === engines.active);
   const ready = active?.state === "ready";
@@ -37,7 +37,7 @@ export default function DictationControl({
     sub = "F9 hoặc bấm micro để tạm dừng";
   } else if (dictState === "muted") {
     status = "Đã dừng ghi theo lệnh";
-    sub = "Nói “ViVi ơi, tiếp tục ghi” hoặc bấm micro";
+    sub = `Nói “${wake}, tiếp tục ghi” hoặc bấm micro`;
   } else if (dictState === "paused") {
     status = `Tạm dừng · ${fmtDuration(elapsed)}`;
     sub = "Bấm micro để đọc tiếp";
@@ -75,7 +75,7 @@ export default function DictationControl({
         <div className="dictate-status">{status}
           {/* voice commands act in this session: the wake word will be taken as one */}
           {commands === "on" && (dictState === "listening" || dictState === "muted")
-            && <span className="vivi-badge" title="Lệnh giọng nói đang bật: nói “ViVi ơi” rồi đọc lệnh">ViVi</span>}
+            && <span className="wake-badge" title={`Lệnh giọng nói đang bật: nói “${wake}” rồi đọc lệnh`}>{wake}</span>}
         </div>
         {/* what the recogniser just heard, readable from the probe side of the room */}
         {caption && !error && !readonly

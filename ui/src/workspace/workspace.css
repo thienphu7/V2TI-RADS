@@ -381,21 +381,21 @@
 .wsx .attr .chips, .wsx .attr .dims { padding-right: 30px; }
 
 
-/* ViVi (voice commands). A frame around the whole screen, readable from the corner of the eye while
-   the physician watches the ultrasound: pink while ViVi waits for a command (it fades with the time
+/* Voice commands. A frame around the whole screen, readable from the corner of the eye while
+   the physician watches the ultrasound: pink while the assistant waits for a command (it fades with the time
    left) or has just carried one out, orange for as long as recording is stopped by "dừng ghi".
    Colour is never the only sign: the tag names the state, and a tone plays (audio/cue.js). */
-.vivi-frame { position: fixed; inset: 0; z-index: 60; pointer-events: none; border-radius: 10px;
-  --vivi: var(--brand-pink); box-shadow: inset 0 0 0 4px var(--vivi), inset 0 0 26px 2px color-mix(in srgb, var(--vivi) 45%, transparent); }
-.vivi-frame.waiting { animation: vivi-wait var(--wait, 5s) linear forwards; }
-.vivi-frame.done { animation: vivi-done .9s ease-out forwards; }
-.vivi-frame.muted { --vivi: #e8851c; }
+.wake-frame { position: fixed; inset: 0; z-index: 60; pointer-events: none; border-radius: 10px;
+  --wake: var(--brand-pink); box-shadow: inset 0 0 0 4px var(--wake), inset 0 0 26px 2px color-mix(in srgb, var(--wake) 45%, transparent); }
+.wake-frame.waiting { animation: wake-wait var(--wait, 5s) linear forwards; }
+.wake-frame.done { animation: wake-done .9s ease-out forwards; }
+.wake-frame.muted { --wake: #e8851c; }
 /* under the top bar, so the dictation status stays readable */
-.vivi-tag { position: absolute; top: calc(var(--bar-h, 76px) + 8px); left: 50%; transform: translateX(-50%); padding: 4px 14px; border-radius: 999px;
-  background: var(--vivi); color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
-.vivi-frame.muted .vivi-tag { color: #1b1200; }
-@keyframes vivi-wait { 0%, 70% { opacity: 1; } 100% { opacity: .25; } }
-@keyframes vivi-done { 0% { opacity: 1; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .vivi-frame.waiting, .vivi-frame.done { animation: none; } }
-.vivi-badge { margin-left: 8px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .02em;
+.wake-tag { position: absolute; top: calc(var(--bar-h, 76px) + 8px); left: 50%; transform: translateX(-50%); padding: 4px 14px; border-radius: 999px;
+  background: var(--wake); color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.wake-frame.muted .wake-tag { color: #1b1200; }
+@keyframes wake-wait { 0%, 70% { opacity: 1; } 100% { opacity: .25; } }
+@keyframes wake-done { 0% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .wake-frame.waiting, .wake-frame.done { animation: none; } }
+.wake-badge { margin-left: 8px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .02em;
   color: var(--brand-pink); background: var(--pink-soft); vertical-align: 1px; }

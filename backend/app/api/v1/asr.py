@@ -17,7 +17,7 @@ from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect, status
 
 from app.api.deps import get_app_settings, get_engines, get_profile_user_id, require_user
 from app.core.errors import AppError
-from app.domain.dictation.commands import Command, CommandGate, Routed
+from app.domain.dictation.commands import DEFAULT_WAKE_WORD, Command, CommandGate, Routed
 from app.schemas.asr import ActiveEngineWrite, AsrStatus, CommandMode, EngineMode
 from app.schemas.reports import SegmentSource
 from app.services.asr_engines import AsrEngineManager, DictationVad
@@ -83,7 +83,7 @@ async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None
         return eng
 
     settings = get_app_settings(websocket)
-    wake_word = settings.voice_wake_word if settings.voice_commands else ""
+    wake_word = (settings.voice_wake_word or DEFAULT_WAKE_WORD) if settings.voice_commands else ""
     window_s = settings.voice_command_window_s
     gate = CommandGate(wake_word, window_s)
     shadow = settings.voice_commands_shadow
@@ -95,7 +95,13 @@ async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None
     flags = {"paused": False, "muted": False}
 
     def listening_state() -> dict[str, object]:
-        return {"type": "state", "state": "listening", "engine": engine_name, "commands": commands}
+        return {
+            "type": "state",
+            "state": "listening",
+            "engine": engine_name,
+            "commands": commands,
+            "wake_word": wake_word,
+        }
 
     async def on_partial(utterance: int, text: str) -> None:
         if not flags["muted"]:

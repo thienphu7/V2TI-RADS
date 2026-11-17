@@ -153,15 +153,15 @@ stored as if posted with that `profile_id`; an unknown id, or one of another use
 Server → client:
 
 ```json
-{"type": "state", "state": "listening", "engine": "gipformer1.5-68m", "commands": "on"}
+{"type": "state", "state": "listening", "engine": "gipformer1.5-68m", "commands": "on", "wake_word": "trợ lý ơi"}
 {"type": "partial", "utterance": 3, "text": "thùy phải một phần ba dưới có nhân"}
 {"type": "final", "utterance": 3, "segment": {"id": "…", "text": "…", "source": "asr", "…": "…"}}
 {"type": "report", "report": {"…": "full ReportRead after re-extraction"}}
-{"type": "command", "utterance": 4, "name": "next_nodule", "heard": "vi vi ơi nhân tiếp theo", "waiting": false, "waiting_s": 0}
+{"type": "command", "utterance": 4, "name": "next_nodule", "heard": "trợ lý ơi nhân tiếp theo", "waiting": false, "waiting_s": 0}
 {"type": "error", "code": "MODEL_NOT_READY", "message": "…"}
 ```
 
-**Voice commands.** What follows the wake word (`V2T_VOICE_WAKE_WORD`, default "vivi ơi") in an
+**Voice commands.** What follows the wake word (`V2T_VOICE_WAKE_WORD`, default "trợ lý ơi"; sent as `wake_word` in `state` for the UI to show) in an
 utterance is a command and is never stored; text before the wake word and after the command is
 stored as usual. `name` is one of `next_nodule`, `previous_nodule`, `pause_recording`,
 `resume_recording`, `undo`, `preview`, `finish`, or `null` when the wake word was heard without a

@@ -70,8 +70,9 @@ class Settings(BaseSettings):
     # Voice commands (domain/dictation/commands.py): what follows the wake word in a dictated
     # line is a command, not report content. Off = every line is content, as before.
     voice_commands: bool = True
-    # "ViVi ơi"; the match ignores tone marks, case and spacing
-    voice_wake_word: str = "vivi oi"
+    # empty = the built-in "trợ lý ơi" (commands.DEFAULT_WAKE_WORD); the match ignores tone
+    # marks, case and spacing
+    voice_wake_word: str = ""
     # after the wake word alone, a command is accepted if it starts within this pause
     voice_command_window_s: float = 5.0
     # trial run: commands are recognised and logged, but every line still goes to the report

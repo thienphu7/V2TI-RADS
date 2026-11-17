@@ -12,7 +12,7 @@ import { Icon, ThemeToggle } from "../components/common.jsx";
 import PatientHistory from "../components/PatientHistory.jsx";
 import PidChip from "../components/PidChip.jsx";
 import { readPref, writePref } from "../prefs.js";
-import { sameValue, toast } from "../util.js";
+import { capitalize, sameValue, toast } from "../util.js";
 import DictationControl from "../workspace/DictationControl.jsx";
 import { BlockedDialog, FinalizeDialog, TemplateEditor } from "../workspace/Dialogs.jsx";
 import FindingsPanel, { FieldEditor, findingTabs, tabFor } from "../workspace/FindingsPanel.jsx";
@@ -72,8 +72,10 @@ export default function Workspace({ id }) {
   const keyActions = useRef(null); // shortcuts that need the loaded case; set on every render
   const voice = useRef(null); // carries out a voice command; set on every render
   const [commands, setCommands] = useState("off"); // voice commands in this session: on | shadow | off
-  // what ViVi is doing, drawn as a frame around the screen: { kind: "waiting" | "done", ms, n }
-  const [vivi, setVivi] = useState(null);
+  // the wake word of this session as the physician says it ("Trợ lý ơi"), from the backend
+  const [wake, setWake] = useState("");
+  // what the assistant is doing, drawn as a frame around the screen: { kind: "waiting" | "done", ms, n }
+  const [frame, setFrame] = useState(null);
   const [flash, setFlash] = useState({ paths: [], rows: false, n: 0 });
   const root = useRef(null);
   const dictation = useRef(null);
@@ -143,8 +145,8 @@ export default function Workspace({ id }) {
     const d = new Dictation(id, {
       onState: (s) => setDictState(s),
       onPartial: (t) => setPartial(t),
-      onFinal: () => { setPartial(""); setVivi(null); },
-      onCommands: (mode) => setCommands(mode),
+      onFinal: () => { setPartial(""); setFrame(null); },
+      onCommands: (mode, word) => { setCommands(mode); setWake(capitalize(word)); },
       onReport: (r) => applyReport(r, true),
       onCommand: (c) => { setPartial(""); voice.current?.(c); },
       // device problems stay in the control; recognition problems get a short notice
@@ -228,10 +230,10 @@ export default function Workspace({ id }) {
 
   // the frame leaves when the wait for a command is over, or shortly after a command was done
   useEffect(() => {
-    if (!vivi) return undefined;
-    const t = setTimeout(() => setVivi(null), vivi.ms);
+    if (!frame) return undefined;
+    const t = setTimeout(() => setFrame(null), frame.ms);
     return () => clearTimeout(t);
-  }, [vivi]);
+  }, [frame]);
 
   // flash what changed: report spans always; findings rows only when the change came from the voice,
   // since a row the physician just clicked already shows the new choice under the pointer
@@ -360,6 +362,7 @@ export default function Workspace({ id }) {
     section: (i) => { if (tabs[i]) { setTab(tabs[i].id); setPane("assist"); lastTabClick.current = Date.now(); } },
   };
   const currentTab = tabs.some((t) => t.id === tab) ? tab : "gland";
+  const assistant = wake.replace(/\s+ơi$/i, ""); // who answers: "Trợ lý"
   const stepNodule = (step) => {
     const nods = tabs.filter((t) => /^nd+$/.test(t.id));
     const i = nods.findIndex((t) => t.id === currentTab);
@@ -374,7 +377,7 @@ export default function Workspace({ id }) {
   // physician is watching the ultrasound) and offers to put the words in the report instead.
   voice.current = ({ name, heard, waiting, waiting_s: waitingS }) => {
     if (readonly) return;
-    setVivi((v) => (waiting ? { kind: "waiting", ms: waitingS * 1000, n: (v?.n || 0) + 1 }
+    setFrame((v) => (waiting ? { kind: "waiting", ms: waitingS * 1000, n: (v?.n || 0) + 1 }
       : name ? { kind: "done", ms: 900, n: (v?.n || 0) + 1 } : null));
     const note = (text, action, cue = "ok") => { playCue(cue); toast(text, { ms: 8000, action, slot: "voice" }); };
     const keep = { label: "Đưa vào báo cáo", run: () => act(() => api.addSegment(id, heard)) };
@@ -382,7 +385,7 @@ export default function Workspace({ id }) {
     else if (!name) note(`Không hiểu lệnh: “${heard}”`, keep, "unknown");
     else if (name === "next_nodule") note(stepNodule(1), keep);
     else if (name === "previous_nodule") note(stepNodule(-1), keep);
-    else if (name === "pause_recording") note("Đã dừng ghi. Nói “ViVi ơi, tiếp tục ghi” để đọc tiếp.");
+    else if (name === "pause_recording") note(`Đã dừng ghi. Nói “${wake}, tiếp tục ghi” để đọc tiếp.`);
     else if (name === "resume_recording") note("Đang ghi tiếp");
     else if (name === "undo") {
       const seg = reportRef.current.transcript.at(-1);
@@ -419,7 +422,7 @@ export default function Workspace({ id }) {
         </div>
         <DictationControl dictState={dictState} level={level} engines={engines} readonly={readonly} elapsed={elapsed}
           error={micError} switching={resumeAfterLoad.current} loadingFor={loadingFor} onToggle={toggleMic} onMode={switchMode}
-          caption={caption} live={Boolean(partial)} commands={commands} />
+          caption={caption} live={Boolean(partial)} commands={commands} wake={wake} />
         <div className="wx-actions">
           <AudioSettingsButton onOpen={audioSettings.open} />
           <ThemeToggle />
@@ -484,11 +487,11 @@ export default function Workspace({ id }) {
         <TemplateEditor template={template} defaultPhrases={ref.defs.default_phrases} onClose={closeTemplateEditor} />
       )}
       {dialog?.kind === "history" && <PatientHistory patient={report.patient} currentId={report.id} onClose={() => setDialog(null)} />}
-      {(vivi || dictState === "muted") && (
-        <div key={vivi ? `${vivi.kind}${vivi.n}` : "muted"} className={`vivi-frame ${vivi?.kind || "muted"}`} role="status"
-          style={vivi?.kind === "waiting" ? { "--wait": `${vivi.ms}ms` } : undefined}>
-          <span className="vivi-tag">{vivi?.kind === "waiting" ? "ViVi đang nghe lệnh…" : vivi ? "ViVi đã nhận lệnh"
-            : "Đã dừng ghi · nói “ViVi ơi, tiếp tục ghi”"}</span>
+      {(frame || dictState === "muted") && (
+        <div key={frame ? `${frame.kind}${frame.n}` : "muted"} className={`wake-frame ${frame?.kind || "muted"}`} role="status"
+          style={frame?.kind === "waiting" ? { "--wait": `${frame.ms}ms` } : undefined}>
+          <span className="wake-tag">{frame?.kind === "waiting" ? `${assistant} đang nghe lệnh…` : frame ? `${assistant} đã nhận lệnh`
+            : `Đã dừng ghi · nói “${wake}, tiếp tục ghi”`}</span>
         </div>
       )}
       {switchNote && (

@@ -1,11 +1,11 @@
 """Voice commands spoken into the dictation stream.
 
-Everything the physician says is report content unless it follows the wake word ("ViVi ơi").
+Everything the physician says is report content unless it follows the wake word ("Trợ lý ơi").
 An utterance is split into three parts: the text before the wake word (content), the wake word
 with the command after it, and the text after the command (content again):
 
-    "bờ đều ViVi ơi nhân tiếp theo nhân đặc giảm âm"
-     ^content ^command               ^content
+    "bờ đều trợ lý ơi nhân tiếp theo nhân đặc giảm âm"
+     ^content ^command                 ^content
 
 A command is one of the fixed phrases below, matched whole right after the wake word; a word
 inside a sentence never triggers one. When the wake word is heard but no phrase follows, the
@@ -18,8 +18,8 @@ utterance is a command when it starts within the window and is exactly one of th
 anything else is content as usual.
 
 Matching ignores case, punctuation and tone marks, since the ASR engines often get a tone
-wrong ("hoàn tác" / "hoàn tắc") and write the wake word in several ways ("vi vi ơi", "Vivi ơi",
-"vy vy ơi").
+wrong ("hoàn tác" / "hoàn tắc") and write the wake word in several ways ("trợ lý ơi", "Trợ lí ơi",
+"chợ lý ơi").
 """
 
 import unicodedata
@@ -64,7 +64,10 @@ _PHRASES: dict[Command, tuple[str, ...]] = {
     # opens the finalize dialog, where the physician confirms by hand
     Command.FINISH: ("in báo cáo", "hoàn tất", "hoàn tất báo cáo"),
 }
-# the wake word is at most this many ASR words ("vi vi ơi")
+# What the physician says before a command, unless V2T_VOICE_WAKE_WORD names another. Plain
+# Vietnamese words, which the ASR engines write reliably; a made-up name ("ViVi") was not.
+DEFAULT_WAKE_WORD = "trợ lý ơi"
+# the wake word is at most this many ASR words
 _MAX_WAKE_WORDS = 4
 
 
@@ -161,13 +164,19 @@ def _find_wake(keys: list[str], wake: str) -> tuple[int, int] | None:
     """First run of words that spell the wake word, however the ASR spaced it."""
     if not wake:
         return None
-    wake = wake.replace("y", "i")
+    wake = _wake_key(wake)
     for start in range(len(keys)):
         joined = ""
         for end in range(start, min(start + _MAX_WAKE_WORDS, len(keys))):
-            joined += keys[end].replace("y", "i")
+            joined += _wake_key(keys[end])
             if joined == wake:
                 return start, end + 1
             if not wake.startswith(joined):
                 break
     return None
+
+
+def _wake_key(key: str) -> str:
+    """A word of the wake word with the spellings the ASR mixes up made one: y/i, ch/tr."""
+    key = key.replace("y", "i")
+    return "tr" + key[2:] if key.startswith("ch") else key
