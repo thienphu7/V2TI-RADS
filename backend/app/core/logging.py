@@ -2,11 +2,14 @@
 
 import json
 import logging
+from datetime import UTC, datetime
 
 
 class _JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         payload = {
+            # first key, so lines sort and diff by time; milliseconds are enough to read latency
+            "ts": datetime.fromtimestamp(record.created, UTC).isoformat(timespec="milliseconds"),
             "level": record.levelname,
             "logger": record.name,
             "message": record.getMessage(),
