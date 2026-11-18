@@ -16,6 +16,7 @@ import { capitalize, sameValue, toast } from "../util.js";
 import DictationControl from "../workspace/DictationControl.jsx";
 import { BlockedDialog, FinalizeDialog, TemplateEditor } from "../workspace/Dialogs.jsx";
 import FindingsPanel, { FieldEditor, findingTabs, tabFor } from "../workspace/FindingsPanel.jsx";
+import { stepNoduleTab } from "../workspace/noduleStep.js";
 import ReportPanel from "../workspace/ReportPanel.jsx";
 import { RemindersPanel, TranscriptDock, TranscriptPanel, TranscriptPopup, TypeLine } from "../workspace/SidePanels.jsx";
 import "../workspace/workspace.css";
@@ -364,9 +365,7 @@ export default function Workspace({ id }) {
   const currentTab = tabs.some((t) => t.id === tab) ? tab : "gland";
   const assistant = wake.replace(/\s+ơi$/i, ""); // who answers: "Trợ lý"
   const stepNodule = (step) => {
-    const nods = tabs.filter((t) => /^nd+$/.test(t.id));
-    const i = nods.findIndex((t) => t.id === currentTab);
-    const target = i < 0 ? nods[step > 0 ? 0 : nods.length - 1] : nods[i + step];
+    const target = stepNoduleTab(tabs, currentTab, step);
     if (!target) return step > 0 ? "Không còn nốt tiếp theo" : "Không còn nốt trước";
     setTab(target.id);
     setPane("assist");
