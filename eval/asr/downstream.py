@@ -3,6 +3,7 @@
 Usage (project venv, it imports the backend):
   uv run --all-extras python eval/asr/downstream.py --work-dir <bench>/work-app-r2 \
       --out eval/results/asr-round2-app
+  uv run --all-extras python eval/asr/downstream.py --cases-asr --out <dir>   # round-1 asr field
 
 For every hyp/<model>.jsonl in the work dir, each recording's segments go through exactly
 what the app does with a finished dictation: one SegmentInput per decoded utterance,
@@ -51,22 +52,34 @@ def contract(segments: list[str]) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--work-dir", required=True)
+    group = ap.add_mutually_exclusive_group(required=True)
+    group.add_argument("--work-dir")
+    # round-1 transcripts kept in cases.jsonl (field "asr", one string per model, 20 s cuts)
+    group.add_argument("--cases-asr", action="store_true")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
-    work, out = Path(a.work_dir), Path(a.out)
+    out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     with open(CASES, encoding="utf-8") as f:
         cases = {j["id"]: j for j in map(json.loads, f)}
-    with open(work / "manifest.jsonl", encoding="utf-8") as f:
-        ids = [json.loads(line)["id"] for line in f]
+    if a.cases_asr:
+        ids = [i for i, c in cases.items() if c.get("asr")]
+    else:
+        with open(Path(a.work_dir) / "manifest.jsonl", encoding="utf-8") as f:
+            ids = [json.loads(line)["id"] for line in f]
 
     runs: dict[str, dict[str, list[str]]] = {
         "script": {i: [ln for ln in cases[i]["input"].splitlines() if ln.strip()] for i in ids}
     }
-    for p in sorted((work / "hyp").glob("*.jsonl")):
-        with open(p, encoding="utf-8") as f:
-            runs[p.stem] = {j["id"]: j.get("segments") or [j["hyp"]] for j in map(json.loads, f)}
+    if a.cases_asr:
+        for model in sorted({m for i in ids for m in cases[i]["asr"]}):
+            runs[model] = {i: [cases[i]["asr"][model]] for i in ids if model in cases[i]["asr"]}
+    else:
+        for p in sorted((Path(a.work_dir) / "hyp").glob("*.jsonl")):
+            with open(p, encoding="utf-8") as f:
+                runs[p.stem] = {
+                    j["id"]: j.get("segments") or [j["hyp"]] for j in map(json.loads, f)
+                }
 
     summary, per_case = [], []
     for name, hyps in runs.items():

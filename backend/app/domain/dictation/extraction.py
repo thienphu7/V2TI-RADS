@@ -98,6 +98,7 @@ class _Stream:
     def __init__(self, segments: Sequence[SegmentInput]) -> None:
         self.segments = list(segments)
         self.numbers: list[float] = []
+        self.approx: set[int] = set()  # numbers read through a guess (text.Token.approx)
         parts: list[str] = []
         self.starts: list[int] = []
         pos = 0
@@ -109,6 +110,8 @@ class _Stream:
                 if tok.value is None:
                     words.append(tok.text)
                 else:
+                    if tok.approx:
+                        self.approx.add(len(self.numbers))
                     words.append(f"#{len(self.numbers)}")
                     self.numbers.append(tok.value)
             text = " ".join(words)
@@ -142,13 +145,19 @@ class _Stream:
         return span.strip(" ,")
 
 
-def _match_events(text: str, extra_rules: Sequence[CompiledRule] = ()) -> list[_Event]:
+def _is_level(stream: _Stream, match: re.Match[str]) -> bool:
+    """Every number a TI-RADS phrase captured is a whole level 1-5 ("tê 4.2" is "KT 4.2")."""
+    values = [stream.number(ref) for ref in match.groups() if ref]
+    return all(v.is_integer() and 1 <= v <= 5 for v in values)
+
+
+def _match_events(stream: _Stream, extra_rules: Sequence[CompiledRule] = ()) -> list[_Event]:
     # extra (voice profile) rules come last: on an equal span the standard rule wins (stable sort)
     found = [
         _Event(m.start(), m.end(), rule, m)
         for rule, pattern in [*COMPILED, *extra_rules]
-        for m in pattern.finditer(text)
-        if m.end() > m.start()
+        for m in pattern.finditer(stream.text)
+        if m.end() > m.start() and (rule.kind != EventKind.TIRADS or _is_level(stream, m))
     ]
     found.sort(key=lambda e: (e.start, -(e.end - e.start)))
     events: list[_Event] = []
@@ -185,7 +194,7 @@ class _Machine:
         self.fresh_location = False  # a lobe / segment was named since the last nodule
 
     # -- helpers ---------------------------------------------------------------
-    def evidence(self, ev: _Event, label: str) -> Evidence:
+    def evidence(self, ev: _Event, label: str, approx: bool = False) -> Evidence:
         seg = self.s.segment_at(ev.start)
         phrase = self.s.render(ev.start, ev.end)
         return Evidence(
@@ -194,12 +203,14 @@ class _Machine:
             phrase=phrase,
             rule=ev.rule.id,
             rule_label=f"“{phrase}” → {label}",
-            fuzzy=ev.rule.fuzzy,
+            fuzzy=ev.rule.fuzzy or approx,
             at=seg.at,
         )
 
-    def suggest(self, ev: _Event, value: FieldValue, label: str) -> Suggestion:
-        return Suggestion(value=value, evidence=self.evidence(ev, label))
+    def suggest(
+        self, ev: _Event, value: FieldValue, label: str, approx: bool = False
+    ) -> Suggestion:
+        return Suggestion(value=value, evidence=self.evidence(ev, label, approx))
 
     def close_nodule(self) -> None:
         if self.cur is not None:
@@ -488,9 +499,11 @@ class _Machine:
         keyword = ev.match.group(1)
         values: list[float] = []
         is_cm = False
+        approx = False  # a dimension read through a guess: the size is shown as approximate
         for tok in (ev.match.group(2) or "").split():
             if tok.startswith("#"):
                 values.append(self.s.number(tok))
+                approx = approx or int(tok[1:]) in self.s.approx
             elif tok in _UNIT_CM:
                 is_cm = True
         if is_cm:
@@ -502,7 +515,7 @@ class _Machine:
             dims = values[:1] if keyword == "đường kính" else values[:3]
             size = _dims(dims)
             label = " x ".join(format_number(v) for v in dims) + " mm"
-            self.cur.values["size"] = self.suggest(ev, size, label)
+            self.cur.values["size"] = self.suggest(ev, size, label, approx)
         elif self.lobe in ("right", "left") and len(values) >= 2:
             # a lobe is always given in two or three dimensions; a lone number after "thùy
             # trái" is something else ("thùy trái 1 phần 3", a misheard segment)
@@ -510,10 +523,10 @@ class _Machine:
             if path in self.out and keyword is None:
                 return
             label = " x ".join(format_number(v) for v in values[:3]) + " mm"
-            self.out[path] = self.suggest(ev, _dims(values[:3]), label)
+            self.out[path] = self.suggest(ev, _dims(values[:3]), label, approx)
         elif self.lobe == "isthmus" and values:
             self.out["gland.isthmus_thickness_mm"] = self.suggest(
-                ev, values[0], f"{format_number(values[0])} mm"
+                ev, values[0], f"{format_number(values[0])} mm", approx
             )
 
     def on_gland_texture(self, ev: _Event) -> None:
@@ -803,7 +816,7 @@ def extract(
             tried after the standard lexicon.
     """
     stream = _Stream(segments)
-    events = _match_events(stream.text, extra_rules)
+    events = _match_events(stream, extra_rules)
     body = {stream.segment_index(ev.start) for ev in events if ev.rule.kind in _BODY_KINDS}
     machine = _Machine(stream, body)
     for ev in events:
