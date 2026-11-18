@@ -340,6 +340,86 @@ def test_nodule_word_that_says_another_starts_one(lines: tuple[str, ...]) -> Non
     assert result.nodule_ids == [1, 2]
 
 
+# Two nodules read in one utterance (the ASR gives no punctuation): the "nhân" after the first
+# size is the next nodule's word, not a size separator, and the count "có hai nhân" followed by
+# "nhân số 1" / "nhân thứ nhất" names the first nodule instead of leaving an empty one.
+@pytest.mark.parametrize(
+    "line",
+    [
+        "thùy trái có hai nhân nhân thứ nhất đặc giảm âm 10 nhân 8 nhân 6 nhân thứ hai nang 5 mm",
+        "thùy trái có hai nhân, nhân thứ nhất đặc giảm âm 10 nhân 8 nhân 6, nhân thứ hai nang 5 mm",
+        "thùy trái có hai nhân nhân số 1 đặc giảm âm 10 nhân 8 nhân 6 "
+        "nhân số 2 dạng nang đường kính 5 mm",
+        "thùy trái có 2 nhân nhân số một đặc giảm âm 10 nhân 8 nhân 6 nhân số hai nang 5 mm",
+    ],
+)
+def test_two_nodules_in_one_utterance_stay_apart(line: str) -> None:
+    result = extract([SegmentInput(id="s0", text=line)])
+    v = {k: s.value for k, s in result.suggestions.items()}
+    assert result.nodule_ids == [1, 2]
+    assert v["nodules.1.lobe"] == v["nodules.2.lobe"] == "left"
+    assert v["nodules.1.composition"] == "solid"
+    assert v["nodules.1.echogenicity"] == "hypoechoic"
+    assert v["nodules.1.size"] == {"length_mm": 10, "width_mm": 8, "ap_mm": 6}
+    assert v["nodules.2.composition"] == "cystic"
+    assert v["nodules.2.size"] == {"length_mm": 5, "width_mm": None, "ap_mm": None}
+    assert "nodules.2.echogenicity" not in v
+
+
+# Controls: "nhân" between numbers is still "x", also as the last word before a unit.
+@pytest.mark.parametrize(
+    ("line", "size"),
+    [
+        ("thùy phải có nhân đặc 12 nhân 10 nhân 8 mm", (12, 10, 8)),
+        ("thùy phải có nhân đặc kích thước 12 nhân 10 mm", (12, 10, None)),
+        ("thùy phải có nhân đặc 12 nhân 10 nhân 8 nhân này giảm âm", (12, 10, 8)),
+    ],
+)
+def test_nhan_between_numbers_is_still_a_size_separator(
+    line: str, size: tuple[float, float, float | None]
+) -> None:
+    result = extract([SegmentInput(id="s0", text=line)])
+    v = {k: s.value for k, s in result.suggestions.items()}
+    assert result.nodule_ids == [1]
+    assert v["nodules.1.size"] == dict(zip(("length_mm", "width_mm", "ap_mm"), size, strict=True))
+
+
+# "nhân số 1" said again after the next nodule was placed is not that next nodule: the features
+# read for nodule 1 never land on the nodule at the lower third (wrong nodule, maybe wrong lobe).
+@pytest.mark.parametrize(
+    "lines",
+    [
+        (
+            "thùy phải có hai nhân nhân số 1 ở một phần ba trên nhân số 2 ở một phần ba dưới "
+            "nhân số 1 đặc giảm âm kích thước 10 nhân 8 nhân 6 mm "
+            "nhân số 2 dạng nang kích thước 5 mm",
+        ),
+        (
+            "thùy phải có hai nhân.",
+            "nhân số 1 ở một phần ba trên, nhân số 2 ở một phần ba dưới.",
+            "nhân số 1 đặc giảm âm kích thước 10 nhân 8 nhân 6 mm.",
+            "nhân số 2 dạng nang kích thước 5 mm.",
+        ),
+        (
+            "thùy phải một phần ba trên có một nhân.",
+            "thùy trái một phần ba dưới có một nhân.",
+            "nhân số 1 đặc giảm âm kích thước 10 nhân 8 nhân 6 mm.",
+            "nhân số 2 dạng nang kích thước 5 mm.",
+        ),
+    ],
+)
+def test_first_ordinal_said_again_does_not_land_on_the_next_nodule(lines: tuple[str, ...]) -> None:
+    result = extract([SegmentInput(id=f"s{i}", text=t) for i, t in enumerate(lines)])
+    v = {k: s.value for k, s in result.suggestions.items()}
+    lower = [n for n in result.nodule_ids if v.get(f"nodules.{n}.segment") == "lower"]
+    assert len(lower) == 1
+    assert v.get(f"nodules.{lower[0]}.composition") != "solid"
+    assert f"nodules.{lower[0]}.echogenicity" not in v
+    assert v.get(f"nodules.{lower[0]}.size") != {"length_mm": 10, "width_mm": 8, "ap_mm": 6}
+    # what was read is still in the report, for the physician to place
+    assert any(v.get(f"nodules.{n}.composition") == "solid" for n in result.nodule_ids)
+
+
 def test_naming_a_nodule_keeps_its_identity() -> None:
     """The nodule opened by "giảm âm" keeps its first evidence, so overrides stay attached."""
     result = extract(

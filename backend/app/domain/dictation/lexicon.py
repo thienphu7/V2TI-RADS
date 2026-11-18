@@ -63,7 +63,8 @@ class Rule:
     fuzzy: bool = False
 
 
-_UNIT = r"(?:nhân(?! khác)|x|và|mm|cm|ml|mi li mét|mi li|xen ti mét|phân)"
+# "nhân" between numbers is "x"; "nhân khác" / "nhân thứ 2" / "nhân số 2" is the next nodule
+_UNIT = r"(?:nhân(?! khác| thứ | số )|x|và|mm|cm|ml|mi li mét|mi li|xen ti mét|phân)"
 
 
 def _r(kind: EventKind, value: str | None, pattern: str, fuzzy: bool = False) -> Rule:
@@ -102,7 +103,7 @@ RULES: list[Rule] = [
     ),
     # nodule start; "nốt tăng âm" inside a nodule is an echogenic focus, not a new nodule
     _r(K.NODULE, None, rf"(?:có|thấy|xuất hiện) (?:{N} )?(nhân|nốt|khối|nang)(?! tăng âm)"),
-    _r(K.NODULE, None, rf"(nhân|nốt) (?:thứ|số) {N}"),
+    _r(K.NODULE, None, rf"(nhân|nốt) (?:thứ|số) (?:{N}|nhất)"),
     _r(K.NODULE, None, r"(nhân|nốt|khối) khác"),  # "một nhân khác": always another nodule
     _r(
         K.NODULE,
