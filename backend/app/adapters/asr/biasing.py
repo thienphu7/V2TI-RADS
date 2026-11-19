@@ -7,6 +7,9 @@ The fast engine's current model, gipformer1.5-68M, was re-tuned (scores 0.5-4): 
 WER goes from 13.4% to 11.2% and term errors from 24.4% to 19.1%, with numbers and TI-RADS
 values level (eval/results/2026-11-15-asr-benchmark-round2.md). From 2.5 up, TI-RADS values
 and numbers start to slip. The benchmark imports these lists, so what is measured is what runs.
+"nang" and "sát eo" were added after a bug-or-gap check of gipformer's term errors
+(2026-11-19, 38 held-out recordings, in-sample): "nang" heard right 12 -> 18 of 22, "sát eo"
+4 -> 7 of 13, term errors 19.1% -> 18.5%, numbers, TI-RADS values, extra terms and noise level.
 
 Both lists hold vocabulary only: no numbers and no negated phrases ("không có vi vôi hóa"),
 so a biased model cannot copy a finding the physician did not dictate.
@@ -31,7 +34,7 @@ GLOSSARY_PROMPT = (
 # Phrases the Zipformer beam search gets a bonus for while it is spelling them out.
 HOTWORDS = [
     "thùy phải", "thùy trái", "eo tuyến", "nhu mô",
-    "nhân đặc", "hỗn hợp", "bọt biển", "tổ chức đặc",
+    "nhân đặc", "hỗn hợp", "bọt biển", "tổ chức đặc", "nang", "sát eo",
     "giảm âm", "rất giảm âm", "đồng âm", "tăng âm", "trống âm",
     "bờ đều", "đa cung", "tua gai", "giới hạn rõ",
     "trục song song", "vuông góc", "bề mặt da",
