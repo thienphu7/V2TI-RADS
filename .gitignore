@@ -40,6 +40,7 @@ eval/results/**/per_case.csv
 eval/results/**/downstream_*.csv
 eval/results/**/predictions/
 eval/results/**/archive/
+eval/results/fullstack/
 eval/**/work/
 
 # OS / IDE
