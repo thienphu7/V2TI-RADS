@@ -38,8 +38,8 @@ export default function App() {
   if (hash === "#/" || hash === "") return <Landing />;
   // a protected page keeps its address while signed out, so signing in lands on it
   if (!session.user) return <Auth key={hash} mode={hash === "#/signup" ? "signup" : "login"} />;
-  if (session.consentPending) return <Consent user={session.user} gate />;
-  if (hash === "#/privacy") return <Consent user={session.user} />;
+  if (session.consentPending) return <Consent gate />;
+  if (hash === "#/privacy") return <Consent />;
 
   const preview = hash.match(/^#\/cases\/([\w-]+)\/preview(\/history)?$/);
   if (preview) return <Preview key={hash} id={preview[1]} fromHistory={Boolean(preview[2])} />;
