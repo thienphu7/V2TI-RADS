@@ -43,11 +43,9 @@ export const api = {
   report: (id) => request("GET", `/reports/${id}`),
   createReport: (body) => request("POST", "/reports", body),
   updateReport: (id, body) => request("PATCH", `/reports/${id}`, body),
-  // typed and corrected lines are read with the physician's voice profile, like dictation
+  // a restored line is read with the physician's voice profile, like dictation
   addSegment: (id, text) => withProfile((profile_id) =>
     request("POST", `/reports/${id}/transcript-segments`, { text, profile_id })),
-  editSegment: (id, segId, text) => withProfile((profile_id) =>
-    request("PATCH", `/reports/${id}/transcript-segments/${segId}`, { text, profile_id })),
   deleteSegment: (id, segId) => request("DELETE", `/reports/${id}/transcript-segments/${segId}`),
   // noduleAnchor: the anchor of the nodule shown under this path, so a stale screen cannot
   // edit another nodule after renumbering (409 NODULE_MOVED)

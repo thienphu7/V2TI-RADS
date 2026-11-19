@@ -124,7 +124,6 @@ function SectionEditor({ sec, initial, onSave, onCancel, full, focusLine = null 
       <div className="section-head">
         <h3>{full ? `Đang sửa ${sec.title}` : `${sec.title}:`}</h3>
         <div className="acts">
-          <span className="muted small">Ctrl+Enter lưu · Esc hủy</span>
           <button className="btn ghost" onClick={onCancel}>Hủy</button>
           <button className="btn primary" onClick={() => onSave(text)}>Lưu</button>
         </div>

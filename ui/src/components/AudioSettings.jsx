@@ -183,7 +183,7 @@ function AudioSettingsDialog({ busy, enroll, onClose }) {
 
 /** Toolbar button that opens the audio settings; the shortcut is the second way in. */
 export function AudioSettingsButton({ onOpen }) {
-  const label = `Cài đặt âm thanh (${SETTINGS_SHORTCUT.label})`;
+  const label = "Cài đặt âm thanh";
   return (
     <button type="button" className="btn ghost icon-btn" onClick={onOpen} title={label} aria-label={label}>
       <Icon name="mic" />
