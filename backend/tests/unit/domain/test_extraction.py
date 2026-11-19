@@ -551,13 +551,21 @@ def test_a_partial_line_that_differs_or_follows_a_size_is_another_nodule(
     "heard",
     ["tirap", "tiras", "tirace", "tigras", "tiger", "tinas", "ts", "tw", "tắt", "t", "tê đát",
      "tia rách", "tia tát", "tỷ đắt", "tuy đát", "thi đáp", "tim rách", "tim f", "iraq",
-     "tri rét", "tư đáp"],
+     "tri rét", "tư đáp",
+     # gipformer1.5-68M on the held-out recordings (2026-11-19)
+     "tidat", "tiros", "tia"],
 )  # fmt: skip
 def test_asr_spellings_of_tirads_give_the_dictated_level(heard: str) -> None:
     result = extract([SegmentInput("a", f"thùy phải có nhân đặc giảm âm bờ đều {heard} bốn")])
     tirads = result.suggestions["nodules.1.physician_tirads"]
     assert tirads.value == "TR4"
     assert tirads.evidence.fuzzy
+
+
+def test_a_tirads_spelling_before_a_level_is_not_read_as_a_size() -> None:
+    v = run("có nhân đặc giảm âm tidat bốn")
+    assert v["nodules.1.physician_tirads"] == "TR4"
+    assert "nodules.1.size" not in v
 
 
 def test_a_misheard_correction_word_keeps_the_corrected_level() -> None:
