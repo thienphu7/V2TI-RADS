@@ -1,6 +1,6 @@
 // Finalize confirmation, blocking errors, and the template editor.
 import { useState } from "react";
-import { Modal } from "../components/common.jsx";
+import { Icon, Modal } from "../components/common.jsx";
 
 export function FinalizeDialog({ report, onClose }) {
   const warnings = report.issues.filter((i) => i.severity === "warning");
@@ -18,6 +18,34 @@ export function FinalizeDialog({ report, onClose }) {
         <div><b>Còn {warnings.length} cảnh báo:</b>
           {warnings.map((w, i) => <div key={i} className="rem warning"><i />{w.message}</div>)}</div>
       ) : <div>Không còn cảnh báo.</div>}
+    </Modal>
+  );
+}
+
+/**
+ * Warning before a nodule leaves the report. Shows the nodule as the doctor knows it (name,
+ * TI-RADS, location, size) so the right one goes; "Hủy" comes first and holds the focus, so Enter
+ * or Esc never deletes by accident. Undo is offered by the toast after the delete.
+ */
+export function DeleteNoduleDialog({ facts, onClose }) {
+  const noun = facts.nonMass ? "vùng" : "nốt";
+  const tr = facts.tr ? `tr${facts.tr.replace(/\D/g, "")}` : "none";
+  return (
+    <Modal className="alert-dlg" onClose={onClose}
+      footer={<><button className="btn" value="cancel">Hủy</button>
+        <button className="btn danger-solid" value="ok">Xóa {noun}</button></>}>
+      <span className="alert-icon" aria-hidden="true"><Icon name="trash" size={20} /></span>
+      <div className="alert-text">
+        <h2>Xóa {facts.name}?</h2>
+        <p>{noun === "nốt" ? "Nốt" : "Vùng"} sẽ bị bỏ khỏi báo cáo. Lời đọc vẫn giữ nguyên.</p>
+      </div>
+      <div className="alert-item">
+        <div className="alert-item-head">
+          <b>{facts.name.charAt(0).toUpperCase() + facts.name.slice(1)}</b>
+          {facts.tr && <span className={`cl-tr ${tr}`}>{facts.tr}</span>}
+        </div>
+        <div className="alert-item-meta">{facts.meta || "Chưa có vị trí và kích thước"}</div>
+      </div>
     </Modal>
   );
 }

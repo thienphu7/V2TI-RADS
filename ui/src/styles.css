@@ -624,6 +624,30 @@ dialog::backdrop { background: rgba(15, 20, 30, .35); }
 .pv-bar .btn { min-height: 38px; }
 @media (prefers-reduced-motion: reduce) { .drawer, .drawer-backdrop { animation: none; } }
 
+/* warning dialog before something is deleted (workspace/Dialogs.jsx DeleteNoduleDialog) */
+dialog.alert-dlg { width: min(400px, 92vw); border: 0; border-radius: 18px;
+  box-shadow: 0 30px 70px -24px rgba(15, 23, 42, .45), 0 0 0 1px color-mix(in srgb, var(--line) 70%, transparent); }
+dialog.alert-dlg:focus, dialog.alert-dlg:focus-visible { outline: none; }
+dialog.alert-dlg[open] { animation: alert-in .18s cubic-bezier(.2, .8, .2, 1); }
+dialog.alert-dlg::backdrop { background: rgba(15, 20, 30, .38); backdrop-filter: blur(3px); }
+@keyframes alert-in { from { opacity: 0; transform: translateY(8px) scale(.97); } }
+.alert-dlg .dlg-body { padding: 24px 24px 4px; gap: 0; overflow: visible; max-height: none; }
+.alert-icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+  background: var(--err-soft); color: var(--err); margin-bottom: 16px; }
+.alert-text h2 { margin: 0 0 6px; font: 700 19px/1.3 var(--font-display, inherit); letter-spacing: -.01em; color: var(--ink); }
+.alert-text p { margin: 0; font-size: 14.5px; line-height: 1.5; color: var(--muted); }
+.alert-item { margin-top: 18px; padding: 12px 14px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); display: grid; gap: 4px; }
+.alert-item-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.alert-item-head b { font-size: 15px; color: var(--ink); }
+.alert-item-head .cl-tr { font-size: 12.5px; padding: 2px 9px; }
+.alert-item-meta { font-size: 14px; color: var(--muted); }
+.alert-dlg .dlg-foot { border-top: 0; padding: 20px 24px 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.alert-dlg .dlg-foot .btn { min-height: 44px; justify-content: center; font-weight: 600; border-radius: 11px; }
+.btn.danger-solid { background: var(--err); border-color: var(--err); color: #fff; }
+:root[data-theme="dark"] .btn.danger-solid { color: #1a0605; }
+.btn.danger-solid:hover:not(:disabled) { background: color-mix(in srgb, var(--err) 86%, #000); border-color: transparent; filter: none; }
+@media (prefers-reduced-motion: reduce) { dialog.alert-dlg[open] { animation: none; } }
+
 /* audio settings dialog */
 .aud-test { display: flex; align-items: center; gap: 12px; }
 .aud-meter { flex: 1; height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }

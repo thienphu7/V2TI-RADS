@@ -18,6 +18,7 @@ const paths = {
   send: "M4 12 20 4l-4 16-4-7-8-1Z",
   copy: "M9 9h10v12H9zM5 15V3h10",
   tick: "M5 12l5 5L20 7",
+  trash: "M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3",
   lock: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
   arrow: "M7 17 17 7M8 7h9v9",
   print: "M7 9V3h10v6M7 18H4v-8h16v8h-3M7 14h10v7H7z",
@@ -76,7 +77,8 @@ export function ThemeToggle() {
 }
 
 /** Native <dialog>; onClose receives the value of the button that closed it. */
-export function Modal({ title, children, footer, onClose, wide = false }) {
+/** A modal dialog; without a title the body starts at the top (alerts lay out their own heading). */
+export function Modal({ title, children, footer, onClose, wide = false, className = "" }) {
   const ref = useRef(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -88,9 +90,9 @@ export function Modal({ title, children, footer, onClose, wide = false }) {
     return () => dlg.removeEventListener("close", handle);
   }, []);
   return (
-    <dialog ref={ref} className={wide ? "wide" : ""}>
+    <dialog ref={ref} className={[wide && "wide", className].filter(Boolean).join(" ")}>
       <form method="dialog">
-        <div className="dlg-head">{title}</div>
+        {title && <div className="dlg-head">{title}</div>}
         <div className="dlg-body">{children}</div>
         <div className="dlg-foot">{footer}</div>
       </form>
