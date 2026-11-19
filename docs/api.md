@@ -18,7 +18,9 @@ same provenance plus `default` for normal phrases the physician has not confirme
 `evidence.source` is `rules` or `slm`. `slm` in the case view gives the SLM state for the
 current transcript: `off`, `idle`, `queued`, `running`, `ready` (with `filled`, the number of
 findings it added) or `error` (`error_code`: `SLM_UNAVAILABLE`, `SLM_MODEL_MISSING`,
-`SLM_TIMEOUT`, `SLM_INVALID_OUTPUT`), plus `model` and `request_version`. Clients poll
+`SLM_TIMEOUT`, `SLM_INVALID_OUTPUT`), plus `model` and `request_version`. The SLM reads the
+transcript once, when the case's dictation session ends (`queued` until then); a change made
+outside dictation is read `V2T_SLM_DEBOUNCE_S` after the last such change. Clients poll
 `GET /reports/{id}` while it is `queued` or `running`. Each finished run is logged as the
 event `slm_extracted`.
 

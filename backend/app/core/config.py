@@ -26,7 +26,8 @@ class Settings(BaseSettings):
     slm_base_url: str = "http://localhost:11434"
     slm_model: str = "qwen3.5:4b"
     slm_timeout_s: float = 180.0
-    # wait this long after the last transcript change before asking the SLM
+    # the SLM reads a dictation once, when its session ends; a transcript change made outside
+    # dictation is read this long after the last such change
     slm_debounce_s: float = 1.5
     prompt_extraction_version: str = "v2"
     # ACR TI-RADS knowledge (points, vocabulary, constraints); see docs/ontology.md

@@ -309,7 +309,7 @@ class SlmState(StrEnum):
 
     OFF = "off"  # no SLM configured; findings come from the rules only
     IDLE = "idle"  # nothing to read yet (empty transcript)
-    QUEUED = "queued"  # waiting for dictation to pause
+    QUEUED = "queued"  # waiting for dictation to end, or for its turn
     RUNNING = "running"
     READY = "ready"  # its answer is merged into the findings
     ERROR = "error"
