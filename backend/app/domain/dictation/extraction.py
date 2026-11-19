@@ -35,6 +35,8 @@ _HYPO_WORDS = {"rất giảm âm", "giảm âm"}
 _VASCULARITY = {"bình thường": "normal", "tăng": "increased", "tăng mạnh": "markedly_increased"}
 _SEGMENTS = {"trên": "upper", "giữa": "middle", "dưới": "lower"}
 _SIDES = {"phải": "right", "trái": "left"}
+# values a nodule carries from its location alone, before any feature is dictated
+_LOCATION_KEYS = {"lobe", "segment", "detail"}
 # A later segment containing these is new findings, not more conclusion text.
 _BODY_KINDS = {
     EventKind.FOCI,
@@ -90,6 +92,8 @@ class _Nodule:
     named: bool = False
     # opened by words that say it is another nodule ("nhân thứ 2", "một nhân khác", "thêm")
     said_another: bool = False
+    # opened by a count of several ("có hai nhân") and not named since: "nhân số 1" names it
+    counted: bool = False
 
 
 class _Stream:
@@ -373,10 +377,17 @@ class _Machine:
                 if self.cur is None:
                     self.cur = self.nodules.pop()
                 current.named = True
+                current.counted = False
                 return current
         nodule = self.new_nodule(ev, named=True)
         nodule.said_another = self._says_another(ev)
+        nodule.counted = self._counts_several(ev)
         return nodule
+
+    def _counts_several(self, ev: _Event) -> bool:
+        """Whether the nodule word comes with a count of two or more: "có hai nhân"."""
+        m = re.match(r"(?:có|thấy|xuất hiện) (#\d+) ", ev.match.group(0))
+        return m is not None and self.s.number(m.group(1)) >= 2
 
     def _says_another(self, ev: _Event) -> bool:
         """Whether the nodule word itself says another nodule: an ordinal, "khác", "thêm"."""
@@ -385,6 +396,11 @@ class _Machine:
             re.search(r"\b(?:thứ|số|khác)\b", ev.match.group(0))
             or re.search(r"\bthêm(?: #\d+)?\s*$", before)
         )
+
+    def _names_first(self, ev: _Event) -> bool:
+        """Whether the nodule word is the first ordinal: "nhân thứ nhất", "nhân số 1"."""
+        m = re.search(r"\b(?:thứ|số) (nhất|#\d+)$", ev.match.group(0))
+        return m is not None and (m.group(1) == "nhất" or self.s.number(m.group(1)) == 1)
 
     def _is_another_nodule(self, ev: _Event, current: _Nodule) -> bool:
         """Whether a nodule word, with no new location, starts a nodule other than current.
@@ -397,6 +413,10 @@ class _Machine:
         said = ev.match.group(0)
         # the rest of the phrase: up to the next nodule word or the end of the utterance
         after = re.split(r"\||\b(?:nhân|nốt|khối)\b", self.s.text[ev.end : ev.end + 60])[0]
+        if self._names_first(ev) and current.counted and set(current.values) <= _LOCATION_KEYS:
+            # "có hai nhân, nhân số 1 ...": the count opened the first nodule. Only that one:
+            # "nhân số 1" said again later is not the nodule being described.
+            return False
         if self._says_another(ev):
             return True
         if not current.named:
