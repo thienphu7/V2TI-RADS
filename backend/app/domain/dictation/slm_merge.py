@@ -1,11 +1,11 @@
 """Merge an SLM extraction into the rule-based suggestions.
 
 The rules read the transcript instantly and with exact evidence; the SLM reads the whole
-dictation once it ends and is better at noisy ASR text. With ``slm_first`` (the app's way) the
-SLM's value wins wherever it gave one and the rules fill what it left empty; without it the SLM
-only fills gaps. A physician's choice is never touched (overrides are applied after this merge).
-The SLM may add a nodule only when it reads more nodules of a kind than the rules did, so a
-nodule is never duplicated; a nodule only the rules heard is kept.
+dictation once it ends and is better at noisy ASR text, and at counting nodules. With
+``slm_first`` (the app's way) the SLM decides the nodules and most values, the rules keep a
+nodule's features and size when they read them, and fill what the SLM left empty; without it
+the SLM only fills gaps, adding a nodule only when it reads more of a kind than the rules did. A
+physician's choice is never touched (overrides are applied after this merge).
 """
 
 from collections.abc import Callable, Mapping
@@ -25,6 +25,12 @@ _VALUE_KEYS = (
     "definition",
     "echogenic_foci",
     "physician_tirads",
+)
+# nodule values the rules keep when both read one: on ASR text the rules read these more
+# often right (eval/results/2026-11-19-merge-policy.md); the SLM still fills them when empty
+RULES_FIRST = frozenset(
+    f"nodule.{k}"
+    for k in ("composition", "echogenicity", "shape", "margin", "echogenic_foci", "size")
 )
 # sizes within this many mm in total are taken as the same nodule
 _SAME_SIZE_MM = 3.0
@@ -196,9 +202,11 @@ def merge_slm(
 ) -> tuple[ExtractionResult, int]:
     """Rule suggestions merged with the SLM's answer, and how many values the SLM set.
 
-    ``slm_first`` (the app's way): the SLM's findings replace the rules', nodules included; the
-    rules only fill values it left empty. A nodule both read keeps the rules' anchor, so a
-    physician's choice on it stays with it. Otherwise the SLM only fills the rules' gaps.
+    ``slm_first`` (the app's way): the SLM decides which nodules there are and their order, and
+    its values replace the rules', except a nodule's features and size (``RULES_FIRST``), where a
+    rule value is kept; the rules fill whatever it left empty. A nodule both read keeps the
+    rules' anchor, so a physician's choice on it stays with it. Otherwise the SLM only fills the
+    rules' gaps.
     """
     out: dict[str, Suggestion] = {} if slm_first else dict(rules.suggestions)
     filled = 0
@@ -220,7 +228,7 @@ def merge_slm(
             return
         rule = rules.suggestions.get(rule_path or path)
         # the same value keeps the rules' evidence, which quotes the words heard
-        if rule is not None and rule.value == value:
+        if rule is not None and (rule.value == value or key in RULES_FIRST):
             out[path] = rule
         else:
             out[path] = Suggestion(value=value, evidence=evidence(_label(key, value)))

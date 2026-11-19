@@ -48,12 +48,15 @@ def contradicting_answer() -> TiradsExtraction:
     )
 
 
-def test_slm_answer_wins_and_the_rules_fill_its_gaps() -> None:
+def test_rules_keep_nodule_features_and_the_slm_fills_the_rest() -> None:
     r = rules(ONE_NODULE)
     merged, filled = merge_slm(r, contradicting_answer(), SRC)
     s = merged.suggestions
-    assert s["nodules.1.composition"].value == "cystic"
-    assert s["nodules.1.composition"].evidence.source == "slm"
+    # on a nodule's features the rules win when both read one (RULES_FIRST)
+    assert s["nodules.1.composition"].value == "solid"
+    assert s["nodules.1.composition"].evidence.source == "rules"
+    assert s["nodules.1.margin"].value == "irregular"
+    assert s["nodules.1.margin"].evidence.source == "slm"
     # a value both read keeps the rules' evidence, which quotes the words heard
     assert s["nodules.1.size"].evidence.source == "rules"
     # the SLM left echogenicity empty: the rules fill it
@@ -100,11 +103,7 @@ def test_same_count_with_a_misread_size_pairs_in_order_without_duplicates() -> N
     merged, _ = merge_slm(r, slm, SRC)
     assert merged.nodule_ids == [1]
     assert merged.nodule_anchors == r.nodule_anchors
-    assert merged.suggestions["nodules.1.size"].value == {
-        "length_mm": 21,
-        "width_mm": 11,
-        "ap_mm": 9,
-    }
+    assert merged.suggestions["nodules.1.size"].evidence.source == "rules"
     assert merged.suggestions["nodules.1.margin"].value == "lobulated"
     kept, _ = merge_slm(r, slm, SRC, slm_first=False)
     assert kept.suggestions["nodules.1.size"].evidence.source == "rules"
