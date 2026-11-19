@@ -47,4 +47,4 @@ export async function listMics() {
   return all.filter((d) => d.kind === "audioinput" && d.deviceId && d.deviceId !== "default" && d.deviceId !== "communications");
 }
 
-export const MIC_HINT = `Nhấn ${SETTINGS_SHORTCUT.label} để chọn micro khác.`;
+export const MIC_HINT = "Chọn micro khác trong Cài đặt âm thanh.";

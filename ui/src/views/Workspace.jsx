@@ -17,7 +17,7 @@ import DictationControl from "../workspace/DictationControl.jsx";
 import { BlockedDialog, FinalizeDialog, TemplateEditor } from "../workspace/Dialogs.jsx";
 import FindingsPanel, { FieldEditor, findingTabs, tabFor } from "../workspace/FindingsPanel.jsx";
 import ReportPanel from "../workspace/ReportPanel.jsx";
-import { RemindersPanel, TranscriptDock, TranscriptPanel, TranscriptPopup, TypeLine } from "../workspace/SidePanels.jsx";
+import { RemindersPanel } from "../workspace/SidePanels.jsx";
 import "../workspace/workspace.css";
 
 const AUTO_FOLLOW_MS = 15000;
@@ -36,7 +36,6 @@ export default function Workspace({ id }) {
   const [dialog, setDialog] = useState(null);
   const [switchNote, setSwitchNote] = useState(null); // automatic move to the nodule template
   const [pane, setPane] = useState("assist"); // which pane shows on tablets / phones
-  const [txOpen, setTxOpen] = useState(false); // full transcript window
   const [leftPct, setLeftPct] = useState(() => {
     return Number(readPref("v2t-assist-pct")) || 60;
   });
@@ -449,7 +448,6 @@ export default function Workspace({ id }) {
             onTab={(t) => { setTab(t); lastTabClick.current = Date.now(); }}
             reminders={<RemindersPanel checklist={report.checklist} readonly={readonly} onFocus={focusField}
               onConfirm={(kind) => act(() => api.confirm(id, kind))} />} />
-          <TranscriptDock transcript={report.transcript} partial={partial} onOpen={() => setTxOpen(true)} />
         </section>
         <div className="col-splitter" role="separator" aria-orientation="vertical" tabIndex={0}
           aria-label="Kéo để đổi độ rộng" title="Kéo để đổi độ rộng, bấm đúp để đặt lại"
@@ -466,14 +464,6 @@ export default function Workspace({ id }) {
               )} />
         </section>
       </div>
-      {txOpen && (
-        <TranscriptPopup onClose={() => setTxOpen(false)}>
-          <TranscriptPanel transcript={report.transcript} partial={partial} readonly={readonly}
-            onEdit={(segId, text) => act(() => api.editSegment(id, segId, text))}
-            onDelete={(segId) => act(() => api.deleteSegment(id, segId))} />
-          {!readonly && <TypeLine onSend={(text) => act(() => api.addSegment(id, text))} />}
-        </TranscriptPopup>
-      )}
       {dialog?.kind === "finalize" && (
         <FinalizeDialog report={report} onClose={async (v) => {
           setDialog(null);

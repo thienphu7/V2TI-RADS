@@ -114,9 +114,7 @@ export default function CaseList() {
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
             strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
           <input ref={searchRef} type="search" placeholder="Tìm theo PID" aria-label="Tìm theo PID" inputMode="numeric"
-            value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onSearchKey} />
-          <kbd title="Nhấn / để tìm nhanh">/</kbd>
-        </label>
+            value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onSearchKey} />        </label>
         <div className="cl-tabs" role="group" aria-label="Lọc theo trạng thái">
           {FILTERS.map(([v, l]) => (
             <button key={v} aria-pressed={filter === v} onClick={() => setFilter(v)}>
