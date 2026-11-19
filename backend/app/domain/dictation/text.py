@@ -292,6 +292,17 @@ def format_number(value: float) -> str:
     return text or "0"
 
 
+def with_digits(text: str) -> str:
+    """A dictated line as the rules read it: canonical words, spoken numbers as digits.
+
+    "thùy phải kích thước mười một nhân năm tám" -> "thùy phải kích thước 11 nhân 58".
+    """
+    return " ".join(
+        format_number(t.value) if t.value is not None else t.text.replace("_", " ")
+        for t in tokenize(text)
+    )
+
+
 # -- numbers split by an utterance boundary ---------------------------------------------------
 # The VAD cuts a long run of speech at 12 s, which can fall inside a size: "mười một chấm ba
 # nhân mười | chấm ba nhân chín chấm hai". The two halves are read as one when the boundary is

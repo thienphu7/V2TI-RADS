@@ -34,6 +34,11 @@ from tests.helpers import utterance
 ASR_LINE = (
     "tùy phải 1/3 giữa có nhân đặc giảm âm trục song song phôi hóa thô kích thước 12 nhân 11 nhân 9"
 )
+# the same line as the SLM reads it: the app's number reader, as the rules read it
+ASR_LINE_READ = (
+    "tùy phải 1 phần 3 giữa có nhân đặc giảm âm trục song song phôi hóa thô kích thước 12 nhân 11 "
+    "nhân 9"
+)
 SLM_ANSWER = TiradsExtraction(
     nodules=[
         Nodule(
@@ -99,9 +104,26 @@ def test_slm_fills_findings_the_rules_missed(api, fake) -> None:
     assert view["slm"]["request_version"] == extraction_request(get_ontology()).version
     # the rule engine scores the merged findings; the SLM never sets a level
     assert view["nodules"][0]["assessment"]["tr_status"] == "complete"
-    assert fake.calls[0][-1]["content"].endswith(ASR_LINE)
+    assert fake.calls[0][-1]["content"].endswith(ASR_LINE_READ)
     kinds = [e["kind"] for e in api.get(f"/api/v1/reports/{rid}/events").json()]
     assert "slm_extracted" in kinds
+
+
+# Sizes spoken as words are ambiguous for the SLM ("năm tám" = 58 or 5 and 8); the rules read
+# them with the app's number reader, and the SLM now gets the same reading. Measured on 38
+# held-out gipformer transcripts (2026-11-19): rules + SLM 10 -> 12 of 38 cases without a
+# critical error, with the stricter nodule matching of slm_merge.
+def test_the_slm_reads_spoken_numbers_as_digits(api, fake) -> None:
+    rid = new_case(api)
+    for line in ("thùy phải kích thước mười một nhân mười bảy nhân năm tám", "TI-RADS bốn"):
+        api.post(f"/api/v1/reports/{rid}/transcript-segments", json={"text": line})
+    view = wait_slm(api, rid)
+    assert fake.calls[-1][-1]["content"].endswith(
+        "thùy phải kích thước 11 nhân 17 nhân 58\ntirads 4"
+    )
+    # the answer stays tied to the transcript as dictated: it is used, not queued again
+    assert view["slm"]["state"] == "ready"
+    assert view["transcript"][0]["text"].startswith("thùy phải kích thước mười một")
 
 
 def test_slm_reads_the_dictation_once_when_it_ends(store, fake) -> None:
@@ -140,7 +162,7 @@ def test_slm_reads_the_dictation_once_when_it_ends(store, fake) -> None:
         view = wait_slm(c, rid)
     assert view["slm"]["state"] == "ready"
     assert len(fake.calls) == 1
-    assert fake.calls[0][-1]["content"].endswith(f"{ASR_LINE}\n{ASR_LINE}")
+    assert fake.calls[0][-1]["content"].endswith(f"{ASR_LINE_READ}\n{ASR_LINE_READ}")
 
 
 def test_physician_choice_beats_the_slm(api) -> None:

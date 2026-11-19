@@ -93,7 +93,7 @@ from app.schemas.reports import (
 from app.schemas.templates import ReportTemplate, TemplateKind, TemplateWrite
 from app.schemas.voice_profiles import VoiceProfileRef
 from app.services.interfaces import Extractor, ReportStore
-from app.services.slm import SlmRunner, transcript_hash, transcript_text
+from app.services.slm import SlmRunner, slm_input, transcript_hash
 from app.services.voice_profiles import VoiceProfileService
 
 EDITABLE_SECTIONS = ("technique", "description", "conclusion")
@@ -1167,7 +1167,7 @@ class ReportService:
         if digest is None or (record is not None and record.transcript_hash == digest):
             return
         if self._slm.state_of(report.id, digest) is None:
-            self._slm.submit(report.id, digest, transcript_text(lines), delay_s)
+            self._slm.submit(report.id, digest, slm_input(lines), delay_s)
 
     def store_slm_result(self, report_id: str, record: SlmRecord) -> None:
         """Keep an SLM answer with its case, unless the transcript changed while it ran."""
