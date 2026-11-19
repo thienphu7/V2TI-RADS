@@ -164,9 +164,14 @@ def _has_finding(item: _Item) -> bool:
 
 
 def _like_lobe(item: _Item, lobe_dims: Mapping[str, tuple[float, ...]]) -> bool:
-    """Two or more of its measurements are the lobe's own: a lobe size read as a nodule."""
-    lobe = lobe_dims.get(item.lobe or "", ())
-    rest = list(lobe)
+    """A lobe size read as a nodule: two or more of the lobe's own measurements, unplaced.
+
+    Unplaced means no third of the lobe and no dictated level. A real nodule that shares two
+    sizes with its lobe by chance keeps its place or level and is kept.
+    """
+    if item.values.get("segment") or item.values.get("physician_tirads"):
+        return False
+    rest = list(lobe_dims.get(item.lobe or "", ()))
     shared = 0
     for d in item.dims:
         hit = next((x for x in rest if abs(x - d) < 0.05), None)
@@ -176,22 +181,38 @@ def _like_lobe(item: _Item, lobe_dims: Mapping[str, tuple[float, ...]]) -> bool:
     return shared >= 2
 
 
+# what tells two lesions of the same lobe and size apart
+_DISTINCT_KEYS = ("segment", *_VALUE_KEYS)
+
+
+def _same_lesion(a: _Item, b: _Item) -> bool:
+    """Same kind, lobe and size, and no place or finding that differs between the two."""
+    if a.non_mass is not b.non_mass or a.lobe != b.lobe or not a.dims or a.dims != b.dims:
+        return False
+    for key in _DISTINCT_KEYS:
+        x, y = a.values.get(key), b.values.get(key)
+        if x not in (None, []) and y not in (None, []) and x != y:
+            return False
+    return True
+
+
 def _addable(
     slm: list[_Item], pairs: Mapping[int, int], lobe_dims: Mapping[str, tuple[float, ...]]
 ) -> list[int]:
-    """Unpaired SLM items that may become new nodules, in reading order, each lesion once."""
-    seen = {(slm[i].non_mass, slm[i].lobe, slm[i].dims) for i in pairs if slm[i].dims}
+    """Unpaired SLM items that may become new nodules, in reading order, each lesion once.
+
+    An item counts as listed already only against items that are nodules: one paired with a
+    rule nodule or one accepted here; an item turned away never hides a later valid one.
+    """
+    kept = [slm[i] for i in pairs]
     out: list[int] = []
     for i, item in enumerate(slm):
-        if i in pairs:
+        if i in pairs or not _has_finding(item) or _like_lobe(item, lobe_dims):
             continue
-        key = (item.non_mass, item.lobe, item.dims)
-        if item.dims and key in seen:
+        if any(_same_lesion(item, k) for k in kept):
             continue  # the same lesion listed twice
-        if item.dims:
-            seen.add(key)
-        if _has_finding(item) and not _like_lobe(item, lobe_dims):
-            out.append(i)
+        kept.append(item)
+        out.append(i)
     return out
 
 

@@ -11,6 +11,7 @@ from app.schemas.extraction import (
     MarginField,
     Nodule,
     NoduleSize,
+    PhysicianTiradsField,
     TiradsExtraction,
 )
 
@@ -129,6 +130,52 @@ def test_the_same_lesion_listed_twice_by_the_slm_is_added_once() -> None:
     )
     merged, _ = merge_slm(rules("nhu mô giảm âm không đồng nhất"), slm, SRC)
     assert merged.nodule_ids == [1]
+
+
+# Two real nodules can share a lobe and a size; place and findings tell them apart.
+def test_two_nodules_in_one_lobe_with_the_same_size_are_both_added() -> None:
+    slm = TiradsExtraction(
+        nodules=[
+            Nodule(nodule_id=1, location=Location(lobe="right", segment="upper"),
+                   size=NoduleSize(length_mm=7, width_mm=6, ap_mm=5),
+                   composition=CompositionField(value="solid")),
+            Nodule(nodule_id=2, location=Location(lobe="right", segment="lower"),
+                   size=NoduleSize(length_mm=7, width_mm=6, ap_mm=5),
+                   composition=CompositionField(value="cystic")),
+        ]
+    )  # fmt: skip
+    merged, _ = merge_slm(rules("nhu mô giảm âm không đồng nhất"), slm, SRC)
+    assert merged.nodule_ids == [1, 2]
+    assert merged.suggestions["nodules.2.segment"].value == "lower"
+
+
+def test_an_item_that_is_not_added_does_not_hide_a_valid_one() -> None:
+    slm = TiradsExtraction(
+        nodules=[
+            nodule(1, "right", (7, 6, 5)),  # no finding: not a nodule to add
+            nodule(2, "right", (7, 6, 5), composition=CompositionField(value="solid")),
+        ]
+    )
+    merged, _ = merge_slm(rules("nhu mô giảm âm không đồng nhất"), slm, SRC)
+    assert merged.nodule_ids == [1]
+    assert merged.suggestions["nodules.1.composition"].value == "solid"
+
+
+# Control: a real nodule may by chance share two measurements with its lobe; its place in the
+# lobe and its dictated level show it is a nodule, not the lobe size.
+def test_a_placed_nodule_sharing_two_sizes_with_its_lobe_is_added() -> None:
+    slm = TiradsExtraction(
+        gland=Gland(right_lobe=LobeSize(length_mm=54, width_mm=13, ap_mm=18)),
+        nodules=[
+            Nodule(nodule_id=1, location=Location(lobe="right", segment="lower"),
+                   size=NoduleSize(length_mm=10, width_mm=13, ap_mm=18),
+                   composition=CompositionField(value="solid"),
+                   physician_tirads=PhysicianTiradsField(value="TR4")),
+        ],
+    )  # fmt: skip
+    merged, _ = merge_slm(rules("nhu mô giảm âm không đồng nhất"), slm, SRC)
+    assert merged.nodule_ids == [1]
+    assert merged.suggestions["nodules.1.physician_tirads"].value == "TR4"
 
 
 # Control: nodules with findings that the rules missed are still added, one per lesion.
