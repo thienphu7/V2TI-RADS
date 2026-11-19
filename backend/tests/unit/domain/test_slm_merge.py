@@ -90,6 +90,59 @@ def test_slm_never_adds_nodules_when_it_reads_fewer() -> None:
     assert merged.nodule_ids == [1, 2]
 
 
+# The SLM only adds what the rules missed, and an added nodule must be a finding the physician
+# dictated. Seen on gipformer transcripts (held-out, 2026-11-19): the lobe volume after a lobe
+# size ("thùy phải 11 nhân 17 nhân 6, 5.9") read as a right-lobe nodule with no finding, a
+# "nodule" carrying the lobe's own measurements, and the same lesion listed twice.
+LEFT_NODULE = "thùy trái 1/3 giữa có nhân đặc giảm âm kích thước 25 nhân 17 nhân 26"
+
+
+def test_an_slm_item_with_no_finding_is_not_added_as_a_nodule() -> None:
+    slm = TiradsExtraction(
+        nodules=[
+            Nodule(nodule_id=1, location=Location(lobe="right"),
+                   size=NoduleSize(length_mm=5.9, width_mm=4.9)),
+            nodule(2, "left", (25, 17, 26), composition=CompositionField(value="solid")),
+        ]
+    )  # fmt: skip
+    merged, _ = merge_slm(rules(LEFT_NODULE), slm, SRC)
+    assert merged.nodule_ids == [1]
+
+
+def test_an_slm_nodule_measured_like_its_lobe_is_not_added() -> None:
+    slm = TiradsExtraction(
+        gland=Gland(right_lobe=LobeSize(length_mm=54, width_mm=13, ap_mm=18)),
+        nodules=[
+            nodule(1, "right", (6.6, 13, 18), composition=CompositionField(value="cystic")),
+            nodule(2, "left", (25, 17, 26), composition=CompositionField(value="solid")),
+        ],
+    )
+    merged, _ = merge_slm(rules(LEFT_NODULE), slm, SRC)
+    assert merged.nodule_ids == [1]
+    assert merged.suggestions["gland.right_lobe"].evidence.source == "slm"  # the lobe still fills
+
+
+def test_the_same_lesion_listed_twice_by_the_slm_is_added_once() -> None:
+    twin = {"composition": CompositionField(value="solid")}
+    slm = TiradsExtraction(
+        nodules=[nodule(1, "right", (7, 6, 5), **twin), nodule(2, "right", (7, 6, 5), **twin)]
+    )
+    merged, _ = merge_slm(rules("nhu mô giảm âm không đồng nhất"), slm, SRC)
+    assert merged.nodule_ids == [1]
+
+
+# Control: nodules with findings that the rules missed are still added, one per lesion.
+def test_slm_adds_every_distinct_nodule_with_a_finding_when_the_rules_read_none() -> None:
+    slm = TiradsExtraction(
+        nodules=[
+            nodule(1, "right", (1.9, 1.5, 1.2), composition=CompositionField(value="cystic")),
+            nodule(2, "left", (8, 6, 5), composition=CompositionField(value="solid")),
+        ]
+    )
+    merged, _ = merge_slm(rules("nhu mô giảm âm không đồng nhất"), slm, SRC)
+    assert merged.nodule_ids == [1, 2]
+
+
 def test_gland_and_lymph_gaps_are_filled() -> None:
     r = rules("thùy phải có nhân đặc giảm âm")
     slm = TiradsExtraction(

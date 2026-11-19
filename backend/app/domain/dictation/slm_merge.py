@@ -3,7 +3,9 @@
 The rules read the transcript instantly and with exact evidence; the SLM reads it later and is
 better at noisy ASR text. So a value the rules found is never replaced, and a physician's choice
 is never touched (overrides are applied after this merge). The SLM may add a nodule only when it
-reads more nodules of a kind than the rules did, so a nodule is never duplicated.
+reads more nodules of a kind than the rules did, so a nodule is never duplicated; and only one
+that carries a finding, is not measured like its lobe (a lobe size or volume misread as a
+nodule) and is not the same lesion listed twice.
 """
 
 from collections.abc import Mapping
@@ -154,8 +156,55 @@ def _pair(
     return out
 
 
-def match_nodules(rules: Mapping[int, _Item], slm: list[_Item]) -> tuple[dict[int, int], list[int]]:
-    """SLM item index -> rule nodule id, and the SLM items to add as new nodules."""
+def _has_finding(item: _Item) -> bool:
+    """A nodule the SLM adds must carry a finding, not only a place and a size."""
+    if item.non_mass:
+        return True  # its kind is the finding
+    return any(item.values.get(k) not in (None, []) for k in _VALUE_KEYS)
+
+
+def _like_lobe(item: _Item, lobe_dims: Mapping[str, tuple[float, ...]]) -> bool:
+    """Two or more of its measurements are the lobe's own: a lobe size read as a nodule."""
+    lobe = lobe_dims.get(item.lobe or "", ())
+    rest = list(lobe)
+    shared = 0
+    for d in item.dims:
+        hit = next((x for x in rest if abs(x - d) < 0.05), None)
+        if hit is not None:
+            rest.remove(hit)
+            shared += 1
+    return shared >= 2
+
+
+def _addable(
+    slm: list[_Item], pairs: Mapping[int, int], lobe_dims: Mapping[str, tuple[float, ...]]
+) -> list[int]:
+    """Unpaired SLM items that may become new nodules, in reading order, each lesion once."""
+    seen = {(slm[i].non_mass, slm[i].lobe, slm[i].dims) for i in pairs if slm[i].dims}
+    out: list[int] = []
+    for i, item in enumerate(slm):
+        if i in pairs:
+            continue
+        key = (item.non_mass, item.lobe, item.dims)
+        if item.dims and key in seen:
+            continue  # the same lesion listed twice
+        if item.dims:
+            seen.add(key)
+        if _has_finding(item) and not _like_lobe(item, lobe_dims):
+            out.append(i)
+    return out
+
+
+def match_nodules(
+    rules: Mapping[int, _Item],
+    slm: list[_Item],
+    lobe_dims: Mapping[str, tuple[float, ...]] | None = None,
+) -> tuple[dict[int, int], list[int]]:
+    """SLM item index -> rule nodule id, and the SLM items to add as new nodules.
+
+    ``lobe_dims`` holds each lobe's measured size (sorted), so a lobe size the SLM misread as a
+    nodule is not added.
+    """
     pairs: dict[int, int] = {}
     taken: set[int] = set()
     for non_mass in (False, True):
@@ -180,11 +229,12 @@ def match_nodules(rules: Mapping[int, _Item], slm: list[_Item]) -> tuple[dict[in
         pairs.update(_pair(unsided, left_r, taken))
         pairs.update(_pair(sided, [(rid, r) for rid, r in left_r if r.lobe is None], taken))
     new: list[int] = []
+    addable = _addable(slm, pairs, lobe_dims or {})
     for non_mass in (False, True):
         extra = sum(it.non_mass is non_mass for it in slm) - sum(
             it.non_mass is non_mass for it in rules.values()
         )
-        left = [i for i, it in enumerate(slm) if it.non_mass is non_mass and i not in pairs]
+        left = [i for i in addable if slm[i].non_mass is non_mass]
         new.extend(left[: max(0, extra)])
     return pairs, sorted(new)
 
@@ -219,7 +269,12 @@ def merge_slm(
         put(path, key, value)
 
     slm = _slm_items(ex)
-    pairs, new = match_nodules(_rule_items(rules), slm)
+    lobe_dims: dict[str, tuple[float, ...]] = {}
+    for side in ("right", "left"):  # the lobe sizes as merged: the rules', else the SLM's
+        lobe = out.get(f"gland.{side}_lobe")
+        if lobe is not None and (dims := _sorted_dims(lobe.value)):
+            lobe_dims[side] = dims
+    pairs, new = match_nodules(_rule_items(rules), slm, lobe_dims)
     ids = list(rules.nodule_ids)
     nodule_evidence = dict(rules.nodule_evidence)
     anchors = dict(rules.nodule_anchors)
