@@ -568,6 +568,21 @@ def test_a_tirads_spelling_before_a_level_is_not_read_as_a_size() -> None:
     assert "nodules.1.size" not in v
 
 
+# Controls for "tia" next to a number: only a whole level 1-5 is a TI-RADS level; a decimal or a
+# size list after it stays a size. "tia" is never dictated in the 180 reading scripts.
+@pytest.mark.parametrize(
+    "line", ["có nhân đặc tia 4.2 nhân 3", "có nhân đặc tia bốn chấm hai nhân ba"]
+)
+def test_tia_before_a_decimal_size_is_a_size(line: str) -> None:
+    v = run(line)
+    assert "nodules.1.physician_tirads" not in v
+    assert v["nodules.1.size"] == {"length_mm": 4.2, "width_mm": 3.0, "ap_mm": None}
+
+
+def test_tia_without_a_number_sets_nothing() -> None:
+    assert "nodules.1.physician_tirads" not in run("có nhân đặc tia sáng")
+
+
 def test_a_misheard_correction_word_keeps_the_corrected_level() -> None:
     assert run("có nhân đặc giảm âm tirap ba á bốn")["nodules.1.physician_tirads"] == "TR4"
 
