@@ -1,10 +1,11 @@
-"""Background SLM extraction: one job at a time, after dictation pauses.
+"""Background SLM extraction: one job at a time, once the physician stops dictating.
 
-The SLM takes seconds, the rules milliseconds, so the case view never waits for it. Every
-transcript change asks for a run; requests for the same case collapse into one that starts
-``debounce_s`` after the last change. Only one model call runs at a time, because the SLM shares
-the GPU with PhoWhisper. A finished run is handed to ``on_result``, which stores it with the case
-only if the transcript has not changed meanwhile.
+The SLM takes seconds, the rules milliseconds, so the case view never waits for it. The case
+service asks for one run when a dictation session ends, and a run ``debounce_s`` after a
+transcript change made outside dictation; requests for the same case collapse into one. Only
+one model call runs at a time, because the SLM shares the GPU with PhoWhisper. A finished run
+is handed to ``on_result``, which stores it with the case only if the transcript has not
+changed meanwhile.
 """
 
 import asyncio
@@ -92,19 +93,27 @@ class SlmRunner:
         job = self._pending.get(report_id)
         return SlmState.QUEUED if job and job.transcript_hash == digest else None
 
-    def submit(self, report_id: str, digest: str, text: str) -> None:
-        """Ask for a run of this transcript (replaces an older pending one for the case)."""
+    def submit(self, report_id: str, digest: str, text: str, delay_s: float | None = None) -> None:
+        """Ask for a run of this transcript (replaces an older pending one for the case).
+
+        It starts ``delay_s`` from now, or ``debounce_s`` when not given.
+        """
         try:
             loop = asyncio.get_running_loop()
         except RuntimeError:  # called outside the event loop (e.g. a plain unit test)
             logger.debug("no event loop; SLM run for %s skipped", report_id)
             return
-        self._pending[report_id] = _Job(digest, text, time.monotonic() + self._debounce_s)
+        delay = self._debounce_s if delay_s is None else delay_s
+        self._pending[report_id] = _Job(digest, text, time.monotonic() + delay)
         if self._worker is None or self._worker.done():
             self._wake = asyncio.Event()
             self._worker = loop.create_task(self._work(), name="slm-worker")
         assert self._wake is not None
         self._wake.set()
+
+    def discard(self, report_id: str) -> None:
+        """Drop a pending run for the case; one already running finishes and is judged then."""
+        self._pending.pop(report_id, None)
 
     async def _work(self) -> None:
         assert self._wake is not None

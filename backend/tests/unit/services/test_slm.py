@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
+from app.adapters.asr.fake import FakeAsrEngine
 from app.adapters.slm.fake import FakeSlmClient
 from app.adapters.slm.ollama import OllamaClient
 from app.adapters.storage.tables import report_events
@@ -17,6 +18,7 @@ from app.core.errors import SlmModelMissingError, SlmUnavailableError
 from app.main import create_app
 from app.ontology import get_ontology
 from app.ontology.prompt import extraction_request
+from app.schemas.asr import EngineMode
 from app.schemas.extraction import (
     EchogenicFociField,
     Location,
@@ -25,7 +27,9 @@ from app.schemas.extraction import (
     NoduleSize,
     TiradsExtraction,
 )
+from app.services.asr_engines import AsrEngineManager, EngineSlot
 from app.services.seed import PATIENTS
+from tests.helpers import utterance
 
 ASR_LINE = (
     "tùy phải 1/3 giữa có nhân đặc giảm âm trục song song phôi hóa thô kích thước 12 nhân 11 nhân 9"
@@ -98,6 +102,45 @@ def test_slm_fills_findings_the_rules_missed(api, fake) -> None:
     assert fake.calls[0][-1]["content"].endswith(ASR_LINE)
     kinds = [e["kind"] for e in api.get(f"/api/v1/reports/{rid}/events").json()]
     assert "slm_extracted" in kinds
+
+
+def test_slm_reads_the_dictation_once_when_it_ends(store, fake) -> None:
+    engines = AsrEngineManager(
+        [EngineSlot(EngineMode.FAST, "Fake", "fake", "CPU", lambda: FakeAsrEngine(ASR_LINE))],
+        EngineMode.FAST,
+    )
+    settings = Settings(
+        auth_required=False,
+        seed_demo=False,
+        ui_dir="__none__",
+        slm_backend="off",
+        slm_debounce_s=0,
+    )
+    app = create_app(settings=settings, store=store, engines=engines, slm_client=fake)
+    with TestClient(app) as c:
+        rid = new_case(c)
+        with c.websocket_connect(f"/api/v1/reports/{rid}/dictation") as ws:
+            assert ws.receive_json()["state"] == "listening"
+            for _ in range(2):
+                ws.send_bytes(utterance(1.2))
+                ws.send_text('{"type": "pause"}')
+                while ws.receive_json().get("state") != "paused":
+                    pass
+                ws.send_text('{"type": "resume"}')
+                assert ws.receive_json()["state"] == "listening"
+            time.sleep(0.1)
+            view = c.get(f"/api/v1/reports/{rid}").json()
+            assert len(view["transcript"]) == 2
+            # nothing is read while the physician is still dictating
+            assert view["slm"]["state"] == "queued"
+            assert fake.calls == []
+            ws.send_text('{"type": "stop"}')
+            while ws.receive_json().get("state") != "stopped":
+                pass
+        view = wait_slm(c, rid)
+    assert view["slm"]["state"] == "ready"
+    assert len(fake.calls) == 1
+    assert fake.calls[0][-1]["content"].endswith(f"{ASR_LINE}\n{ASR_LINE}")
 
 
 def test_physician_choice_beats_the_slm(api) -> None:

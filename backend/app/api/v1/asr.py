@@ -183,6 +183,8 @@ async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None
         has_speech=vad.has_speech,
         speech_prob=vad.speech_prob() if vad.speech_prob else None,
     )
+    # the SLM reads the dictation once, after the session ends (see ReportService)
+    service.begin_dictation(report_id)
     await send(listening_state())
     try:
         while True:
@@ -209,6 +211,9 @@ async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None
     except WebSocketDisconnect:
         pass
     finally:
-        await session.close()
+        try:
+            await session.close()
+        finally:
+            service.end_dictation(report_id)
         with contextlib.suppress(RuntimeError):
             await websocket.close()

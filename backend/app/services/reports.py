@@ -9,6 +9,7 @@ reminders and the printed report can never disagree.
 import json
 import logging
 import uuid
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -369,6 +370,8 @@ class ReportService:
         self._now = clock
         self._voices = voices
         self._slm: SlmRunner | None = None
+        # open dictation sessions per case; the SLM waits until the last one ends
+        self._dictating: Counter[str] = Counter()
 
     def use_slm(self, runner: SlmRunner | None) -> None:
         """Let an SLM fill the findings the rules leave empty (None turns it off)."""
@@ -1133,9 +1136,30 @@ class ReportService:
         return out
 
     # -- SLM ---------------------------------------------------------------------
-    def _request_slm(self, report: StoredReport) -> None:
-        """Queue an SLM run when this draft's transcript has no answer yet."""
+    def begin_dictation(self, report_id: str) -> None:
+        """A dictation session opened on the case: hold the SLM until it ends."""
+        self._dictating[report_id] += 1
+        if self._slm is not None:
+            self._slm.discard(report_id)
+
+    def end_dictation(self, report_id: str) -> None:
+        """A dictation session closed: once none is left, read the whole dictation now."""
+        self._dictating[report_id] -= 1
+        if self._dictating[report_id] > 0:
+            return
+        del self._dictating[report_id]
+        report = self._store.get_report(report_id)
+        if report is not None:
+            self._request_slm(report, delay_s=0.0)
+
+    def _request_slm(self, report: StoredReport, delay_s: float | None = None) -> None:
+        """Queue an SLM run when this draft's transcript has no answer yet.
+
+        Never while the case is being dictated: the SLM reads the dictation once, at its end.
+        """
         if self._slm is None or report.status is not ReportStatus.DRAFT:
+            return
+        if self._dictating[report.id] > 0:
             return
         lines = [s.text for s in report.state.transcript]
         digest = transcript_hash(lines)
@@ -1143,7 +1167,7 @@ class ReportService:
         if digest is None or (record is not None and record.transcript_hash == digest):
             return
         if self._slm.state_of(report.id, digest) is None:
-            self._slm.submit(report.id, digest, transcript_text(lines))
+            self._slm.submit(report.id, digest, transcript_text(lines), delay_s)
 
     def store_slm_result(self, report_id: str, record: SlmRecord) -> None:
         """Keep an SLM answer with its case, unless the transcript changed while it ran."""
