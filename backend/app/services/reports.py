@@ -71,6 +71,7 @@ from app.schemas.extraction import TiradsExtraction
 from app.schemas.findings import FieldState, FieldStatus, FieldValue, Override
 from app.schemas.reports import (
     ConfirmationKind,
+    FrozenExtraction,
     NoduleView,
     Order,
     OverrideWrite,
@@ -350,6 +351,24 @@ class _Findings:
     assessments: dict[int, NoduleAssessment]
 
 
+def _freeze(extraction: ExtractionResult) -> FrozenExtraction:
+    return FrozenExtraction(
+        suggestions=dict(extraction.suggestions),
+        nodule_ids=list(extraction.nodule_ids),
+        nodule_evidence=dict(extraction.nodule_evidence),
+        nodule_anchors=dict(extraction.nodule_anchors),
+    )
+
+
+def _thaw(frozen: FrozenExtraction) -> ExtractionResult:
+    return ExtractionResult(
+        suggestions=dict(frozen.suggestions),
+        nodule_ids=list(frozen.nodule_ids),
+        nodule_evidence=dict(frozen.nodule_evidence),
+        nodule_anchors=dict(frozen.nodule_anchors),
+    )
+
+
 class ReportService:
     """Case management and the derivation pipeline."""
 
@@ -460,6 +479,27 @@ class ReportService:
                 AUDIT["template_frozen"].format(template=current.name),
                 {"template_id": current.id},
             )
+            frozen += 1
+        return frozen
+
+    def freeze_legacy_finalized_extractions(self) -> int:
+        """Keep reports finalized before extractions were kept from changing any further.
+
+        Their extraction is the one today's rules produce, which may already differ from what
+        was read when they were signed; the event says so. Safe to run on every start: reports
+        that already have one are skipped.
+
+        Returns:
+            How many reports received a frozen extraction.
+        """
+        frozen = 0
+        for report in self._store.list_reports():
+            if report.status is not ReportStatus.FINALIZED or report.state.finalized_extraction:
+                continue
+            extraction, _, _ = self._derive(report)
+            report.state.finalized_extraction = _freeze(extraction)
+            self._store.save_report(report)
+            self._store.add_event(report.id, "extraction_frozen", AUDIT["extraction_frozen"])
             frozen += 1
         return frozen
 
@@ -903,6 +943,7 @@ class ReportService:
         report.state.confirmed_defaults = sorted(
             {*report.state.confirmed_defaults, *view.report.defaults_in_use}
         )
+        report.state.finalized_extraction = _freeze(extraction)
         report.status = ReportStatus.FINALIZED
         report.finalized_at = ts
         warnings = sum(1 for i in view.issues if i.severity is Severity.WARNING)
@@ -913,6 +954,7 @@ class ReportService:
         report = self._load(report_id)
         report.status = ReportStatus.DRAFT
         report.finalized_at = None
+        report.state.finalized_extraction = None  # the draft is read with the current rules
         report.printed_at = None  # the printed copy no longer matches once edited
         return self._save(report, "reopened", AUDIT["reopened"])
 
@@ -1076,7 +1118,20 @@ class ReportService:
     def _derive(
         self, report: StoredReport
     ) -> tuple[ExtractionResult, SlmStatus, ResolvedOverrides]:
-        """Extraction of the current transcript and the physician values that apply to it."""
+        """Extraction of the current transcript and the physician values that apply to it.
+
+        A finalized report uses the extraction kept when it was signed, so a later lexicon,
+        extraction or SLM-merge change never alters it; the SLM status is still reported.
+        """
+        frozen = report.state.finalized_extraction
+        if report.status is ReportStatus.FINALIZED and frozen is not None:
+            extraction = _thaw(frozen)
+            _, slm_status = self._with_slm(report, extraction)  # status only; merge discarded
+            return (
+                extraction,
+                slm_status,
+                resolve_overrides(report.state.overrides, extraction.nodule_anchors),
+            )
         segments = [
             SegmentInput(id=s.id, text=s.text, at=s.started_at.isoformat())
             for s in report.state.transcript
