@@ -44,13 +44,21 @@ _TONE_FIX = {
 # tone already sits on the second vowel in both styles ("toàn", "ngoài", "khuỷu" stay as they are).
 _OLD_TONE = re.compile("(?:" + "|".join(_TONE_FIX) + r")(?![^\W\d_])")
 
+# ASR slips inside a size, repaired by _repair_slips and marked approximate: "nhân" heard as one
+# of _TIMES_HEARD ("nhầm" is not one: it is the correction word in "tirads 2 nhầm 3"), a filler
+# before the decimal, "điểm" for "chấm". JOIN_MARK is the "x" rejoin_split_numbers puts between
+# the dimensions of one size cut by an utterance boundary.
+_TIMES_HEARD = {"nhưng", "ích", "ngày", "nghìn"}
+_FILLERS = {"ờ", "ơ", "ừm", "ờm", "hờ"}
+JOIN_MARK = "_x_"
+
 # Orthographic variants that mean the same thing; ASR confusions are handled in the lexicon
 # instead, so the explanation can say a match was approximate.
 _REWRITES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\bacr\s*-?\s*(?=ti)"), " "),
     (re.compile(r"\bti[\s\-]*r(?:ads?|át|at)(?![^\W\d_])"), " tirads "),
     (re.compile(r"\bt\s?([1-5])\b"), r" tirads \1 "),
-    (re.compile(r"\bk\s*t\b"), " kích thước "),
+    (re.compile(r"\bk\s*t\b|\b(?:ka|ca) tê\b"), " kích thước "),  # "KT" read out
     (re.compile(r"(\d)\s*/\s*(\d)"), r"\1 phần \2"),
     (re.compile(r"(?<=\d)\s*[x\u00d7*]\s*(?=\d)"), " nhân "),
     (re.compile(r"(\d),(\d)"), r"\1.\2"),
@@ -72,10 +80,15 @@ _PUNCT = re.compile(r"(?<!\d)\.|\.(?!\d)|[^\w\s.]")
 
 @dataclass(frozen=True)
 class Token:
-    """A canonical word, or a number when ``value`` is set."""
+    """A canonical word, or a number when ``value`` is set.
+
+    ``approx`` marks a number read through a guess (an ASR slip repaired, two digits read as
+    tens, a size joined across utterances), so the evidence can say the match was approximate.
+    """
 
     text: str
     value: float | None = None
+    approx: bool = False
 
 
 def clean_text(text: str) -> str:
@@ -90,21 +103,91 @@ def tokenize(text: str) -> list[Token]:
     for pattern, repl in _REWRITES:
         s = pattern.sub(repl, s)
     # "hai_bên" / "hai_thùy" stay one word so "hai" is not read as a number
-    return _convert_numbers(_PUNCT.sub(" ", s).split())
+    words, repaired = _repair_slips(_PUNCT.sub(" ", s).split())
+    return _convert_numbers(words, repaired)
 
 
-def _convert_numbers(words: list[str]) -> list[Token]:
+def _repair_slips(words: list[str]) -> tuple[list[str], set[int]]:
+    """Words with ASR slips inside sizes repaired, and the positions of the repaired words."""
+    out: list[str] = []
+    repaired: set[int] = set()
+    for i, w in enumerate(words):
+        prev = out[-1] if out else ""
+        nxt = words[i + 1] if i + 1 < len(words) else ""
+        if w == JOIN_MARK or (w in _TIMES_HEARD and _is_number_word(prev) and _is_number_word(nxt)):
+            repaired.add(len(out))
+            out.append("nhân")
+        elif w in _FILLERS and _is_number_word(prev) and nxt in _DECIMAL:
+            repaired.add(len(out) - 1)  # the filler is dropped; the number around it is a guess
+        elif w == "điểm" and _is_number_word(prev) and _is_number_word(nxt):
+            repaired.add(len(out))
+            out.append("chấm")
+        else:
+            out.append(w)
+    return out, repaired
+
+
+def _convert_numbers(words: list[str], repaired: set[int]) -> list[Token]:
     out: list[Token] = []
+    pairs: list[tuple[int, float, float]] = []  # "hai chín chấm bốn": 29.4, or 2 and 9.4
     i = 0
     while i < len(words):
+        start = i
+        pair = _read_pair_before_decimal(words, i)
+        if pair is not None:
+            joined, first, second, i = pair
+            pairs.append((len(out), first, second))
+            out.append(Token("#", joined, approx=True))
+            continue
         parsed = _read_number(words, i)
         if parsed is None:
             out.append(Token(words[i]))
             i += 1
             continue
         value, i = parsed
-        out.append(Token("#", value))
+        # a repaired "nhân" marks the number after it; a repaired word inside marks its own
+        approx = bool(repaired & {start - 1, *range(start, i)})
+        out.append(Token("#", value, approx=approx))
+    for at, first, second in reversed(pairs):
+        if not _in_large_size(out, at):
+            out[at : at + 1] = [Token("#", first), Token("#", second)]
     return out
+
+
+def _read_pair_before_decimal(words: list[str], i: int) -> tuple[float, float, float, int] | None:
+    """Read "hai chín chấm bốn" as 29.4, keeping the other reading (2 and 9.4) beside it."""
+    if not (
+        i + 3 < len(words)
+        and words[i] in ("hai", "ba")
+        and words[i + 1] in _STARTERS
+        and words[i + 2] in _DECIMAL
+        and words[i + 3] in DIGIT_WORDS
+    ):
+        return None
+    tens = DIGIT_WORDS[words[i]] * 10 + DIGIT_WORDS[words[i + 1]]
+    frac = _read_fraction(words, i + 3, tens)
+    second = _read_number(words, i + 1)
+    if frac is None or second is None:
+        return None
+    return float(f"{tens}.{frac[0]}"), float(DIGIT_WORDS[words[i]]), second[0], frac[1]
+
+
+# words that may sit between the dimensions of one size
+_SIZE_GLUE = {"nhân", "x", "và", "mm", "cm"}
+
+
+def _in_large_size(tokens: list[Token], at: int) -> bool:
+    """Whether another dimension of the size around ``tokens[at]`` is 10 mm or more."""
+    for step in (-1, 1):
+        k = at + step
+        while 0 <= k < len(tokens) and (
+            tokens[k].value is not None or tokens[k].text in _SIZE_GLUE
+        ):
+            value = tokens[k].value
+            if value is not None and value >= 10:
+                return True
+            k += step
+    return False
 
 
 def _is_digit_token(word: str) -> bool:
@@ -217,7 +300,7 @@ def format_number(value: float) -> str:
 # numbers are left apart even when one looks unfinished: the VAD cuts at the quietest frame,
 # which is usually a real pause, and "năm mươi | ba phẩy bảy" is a size of 50 and a volume
 # of 3.7 far more often than 53.7 (both such joins on the benchmark were wrong).
-_OPERATORS = {"chấm", "phẩy", "nhân", "x"}
+_OPERATORS = {"chấm", "phẩy", "nhân", "x", *_TIMES_HEARD}
 _NUMBER_WORDS = set(DIGIT_WORDS) | {"mười", "mươi", "trăm", "linh", "lẻ"}
 
 
@@ -287,17 +370,47 @@ def rejoin_split_numbers(texts: list[str]) -> list[str]:
     """
     out = list(texts)
     words = [_words(t) for t in texts]
+    last = 0  # the line before, skipping lines emptied by an earlier move
     for k in range(1, len(out)):
-        prev, cur = words[k - 1], words[k]
-        if not _continues(prev, cur):
-            continue
-        n = _leading_number_run(cur, after_operator=_bare(prev[-1]) in _DECIMAL)
-        if n == 0:
-            continue
-        prev.extend(cur[:n])
-        words[k] = cur[n:]
-        out[k - 1], out[k] = " ".join(prev), " ".join(words[k])
+        prev, cur = words[last], words[k]
+        # a number cut in two joins as it is; dimensions of one size join with "x" between
+        glue: list[str] | None = None
+        if _continues(prev, cur):
+            glue = []
+        elif _continues_size(prev, cur):
+            glue = [JOIN_MARK]
+        n = 0
+        if glue is not None:
+            n = _leading_number_run(cur, after_operator=_bare(prev[-1]) in _DECIMAL)
+        if glue is not None and n:
+            prev.extend([*glue, *cur[:n]])
+            words[k] = cur[n:]
+            out[last], out[k] = " ".join(prev), " ".join(words[k])
+        if words[k]:
+            last = k
     return out
+
+
+_SIZE_OPENER = re.compile(r"(?:kích thước|đường kính|\bkt)\b")
+
+
+def _continues_size(prev: list[str], cur: list[str]) -> bool:
+    """A size of one or two numbers whose other dimensions start the next line.
+
+    "kích thước 4.7 | 4.2 3.8 ..." continues; "kích thước năm mươi | ba phẩy bảy" (a size and
+    a volume) does not: the next line must bring two numbers or more.
+    """
+    openers = list(_SIZE_OPENER.finditer(" ".join(prev)))
+    if not openers or not cur:
+        return False
+    tail = [t for t in tokenize(" ".join(prev)[openers[-1].end() :]) if t.text not in _SIZE_GLUE]
+    head = tokenize(" ".join(cur[: _leading_number_run(cur, after_operator=False)]))
+    return (
+        bool(tail)
+        and all(t.value is not None for t in tail)
+        and len(tail) <= 2
+        and sum(t.value is not None for t in head) >= 2
+    )
 
 
 _TONE_MARKS = {"̀": 2, "́": 3, "̃": 4, "̉": 5, "̣": 6}

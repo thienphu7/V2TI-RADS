@@ -91,3 +91,24 @@ def test_a_digit_before_a_tens_number_is_not_paired() -> None:
 )
 def test_the_word_nhan_ends_a_line_without_a_number_before_it(lines, expected) -> None:
     assert rejoin_split_numbers(lines) == expected
+
+
+# "hai chín chấm bốn" is 29.4 when another dimension of the size is 10 or more; with only small
+# dimensions it stays two numbers ("KT ba hai chấm tám hai chấm chín" = 3 x 2.8 x 2.9).
+@pytest.mark.parametrize(
+    ("spoken", "expected"),
+    [
+        ("kích thước hai chín chấm bốn nhân mười một nhân chín", [29.4, 11, 9]),
+        ("bảy nhân hai sáu chấm một nhân mười", [7, 26.1, 10]),
+        ("hai chín chấm bốn hai ba chấm tám mười chín chấm chín", [29.4, 23.8, 19.9]),
+        ("kích thước ba hai chấm tám hai chấm chín", [3, 2.8, 2.9]),
+        ("BỐN CHẤM HAI HAI PHẨY BẢY NĂM CHẤM HAI", [4.2, 2.7, 5.2]),
+    ],
+)
+def test_two_digits_before_a_decimal_are_tens_in_a_large_size(spoken, expected) -> None:
+    assert values(spoken) == pytest.approx(expected)
+
+
+def test_a_filler_before_the_decimal_and_diem_as_the_decimal() -> None:
+    assert values("chín hờ chấm hai") == [9.2]
+    assert values("mười lăm điểm chín") == [15.9]

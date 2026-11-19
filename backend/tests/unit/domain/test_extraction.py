@@ -463,3 +463,119 @@ def test_a_partial_line_that_differs_or_follows_a_size_is_another_nodule(
 ) -> None:
     result = extract([SegmentInput(id=f"s{i}", text=t) for i, t in enumerate(lines)])
     assert result.nodule_ids == [1, 2]
+
+
+# ASR spellings of "TI-RADS" seen in the benchmark transcripts (PhoWhisper-large, Zipformer-30M
+# with and without hotwords); each is followed by the spoken level.
+@pytest.mark.parametrize(
+    "heard",
+    ["tirap", "tiras", "tirace", "tigras", "tiger", "tinas", "ts", "tw", "tắt", "t", "tê đát",
+     "tia rách", "tia tát", "tỷ đắt", "tuy đát", "thi đáp", "tim rách", "tim f", "iraq",
+     "tri rét", "tư đáp"],
+)  # fmt: skip
+def test_asr_spellings_of_tirads_give_the_dictated_level(heard: str) -> None:
+    result = extract([SegmentInput("a", f"thùy phải có nhân đặc giảm âm bờ đều {heard} bốn")])
+    tirads = result.suggestions["nodules.1.physician_tirads"]
+    assert tirads.value == "TR4"
+    assert tirads.evidence.fuzzy
+
+
+def test_a_misheard_correction_word_keeps_the_corrected_level() -> None:
+    assert run("có nhân đặc giảm âm tirap ba á bốn")["nodules.1.physician_tirads"] == "TR4"
+
+
+# "KT" (kích thước) read out as "ka tê" or misheard as "tấm t": a size, never a TI-RADS level.
+@pytest.mark.parametrize(
+    ("line", "size"),
+    [
+        ("có nhân đặc ka tê bốn chấm hai nhân ba", {"length_mm": 4.2, "width_mm": 3.0}),
+        ("có nhân đặc ka tê bốn nhân ba", {"length_mm": 4.0, "width_mm": 3.0}),
+        ("có nhân đặc ca tê sáu chấm hai nhân năm", {"length_mm": 6.2, "width_mm": 5.0}),
+        ("có nhân đặc tấm t ba chấm chín nhân hai", {"length_mm": 3.9, "width_mm": 2.0}),
+    ],
+)
+def test_kt_heard_as_letters_is_a_size_not_a_tirads(line: str, size: dict[str, float]) -> None:
+    v = run(line)
+    assert "nodules.1.physician_tirads" not in v
+    assert v["nodules.1.size"] == {**size, "ap_mm": None}
+
+
+# Controls: exact spellings stay exact; the fuzzy words without a level after them, or with a
+# number that cannot be a level, set nothing.
+def test_exact_tirads_spellings_are_not_fuzzy() -> None:
+    for line in ("có nhân đặc tirads 4", "có nhân đặc TI-RADS 4", "có nhân đặc T4"):
+        result = extract([SegmentInput("a", line)])
+        assert result.suggestions["nodules.1.physician_tirads"].value == "TR4"
+        assert not result.suggestions["nodules.1.physician_tirads"].evidence.fuzzy
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["có nhân đặc tuy rất nhỏ", "có nhân đặc thì rất khó đánh giá", "có nhân đặc tim mạch",
+     "có nhân đặc thì đã 3 năm", "có nhân đặc tuy đã 2 lần sinh thiết"],
+)  # fmt: skip
+def test_ordinary_words_without_a_level_set_no_tirads(line: str) -> None:
+    assert "nodules.1.physician_tirads" not in run(line)
+
+
+# A size cut by the VAD: the second line carries the rest of the dimensions.
+@pytest.mark.parametrize(
+    ("lines", "size"),
+    [
+        (("có nhân đặc kích thước bốn chấm bảy",
+          "bốn chấm hai ba chấm tám và không chấm không bốn"),
+         {"length_mm": 4.7, "width_mm": 4.2, "ap_mm": 3.8}),
+        (("có nhân đặc kích thước mười ba", "chấm năm", "nhân mười một nhân chín"),
+         {"length_mm": 13.5, "width_mm": 11.0, "ap_mm": 9.0}),
+        (("có nhân đặc kích thước hai mươi ba chấm bảy",
+          "nhưng ba mươi lăm chấm sáu nhân mười"),
+         {"length_mm": 23.7, "width_mm": 35.6, "ap_mm": 10.0}),
+    ],
+)  # fmt: skip
+def test_a_size_cut_between_dimensions_is_one_size(lines: tuple[str, ...], size) -> None:
+    assert run(*lines)["nodules.1.size"] == size
+
+
+def test_a_spoken_correction_between_levels_is_not_a_times() -> None:
+    assert run("có nhân đặc tirads hai nhầm ba")["nodules.1.physician_tirads"] == "TR3"
+
+
+@pytest.mark.parametrize("heard", ["nhưng", "ích", "ngày", "nghìn"])
+def test_misheard_times_between_numbers_is_times(heard: str) -> None:
+    v = run(f"có nhân đặc kích thước mười hai {heard} chín {heard} tám")
+    assert v["nodules.1.size"] == {"length_mm": 12.0, "width_mm": 9.0, "ap_mm": 8.0}
+
+
+def test_a_decimal_after_tirads_is_not_a_level() -> None:
+    v = run("có nhân đặc kích thước mười nhân tám nhân sáu tirads 4.5")
+    assert "nodules.1.physician_tirads" not in v
+    assert v["nodules.1.size"] == {"length_mm": 10.0, "width_mm": 8.0, "ap_mm": 6.0}
+
+
+def test_a_lobe_size_cut_between_dimensions_is_one_size() -> None:
+    v = run("thùy phải kích thước mười lăm mười sáu", "ba tám bốn chấm hai")
+    assert v["gland.right_lobe"] == {"length_mm": 15.0, "width_mm": 16.0, "ap_mm": 38.0}
+
+
+def test_a_new_nodule_after_a_size_is_not_joined_to_it() -> None:
+    v = run("có nhân đặc kích thước mười hai nhân chín", "hai nhân đặc khác ở thùy trái")
+    assert v["nodules.1.size"] == {"length_mm": 12.0, "width_mm": 9.0, "ap_mm": None}
+
+
+# A size read through a guess is shown as approximate; a size dictated plainly is not.
+@pytest.mark.parametrize(
+    ("lines", "approx"),
+    [
+        (("có nhân đặc kích thước mười hai ích chín ích tám",), True),
+        (("có nhân đặc kích thước chín hờ chấm hai nhân sáu",), True),
+        (("có nhân đặc kích thước mười lăm điểm chín nhân mười",), True),
+        (("có nhân đặc kích thước hai chín chấm bốn nhân mười một nhân chín",), True),
+        (("có nhân đặc kích thước bốn chấm bảy", "bốn chấm hai ba chấm tám"), True),
+        (("có nhân đặc kích thước mười hai nhân chín nhân tám",), False),
+        (("có nhân đặc kích thước ba hai chấm tám hai chấm chín",), False),
+        (("có nhân đặc kích thước mười một", "chấm ba nhân mười"), False),
+    ],
+)
+def test_a_guessed_size_is_marked_approximate(lines: tuple[str, ...], approx: bool) -> None:
+    result = extract([SegmentInput(id=f"s{i}", text=t) for i, t in enumerate(lines)])
+    assert result.suggestions["nodules.1.size"].evidence.fuzzy is approx

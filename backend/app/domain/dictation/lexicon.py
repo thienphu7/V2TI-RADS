@@ -65,6 +65,21 @@ class Rule:
 
 _UNIT = r"(?:nhân(?! khác)|x|và|mm|cm|ml|mi li mét|mi li|xen ti mét|phân)"
 
+# How ASR models write "TI-RADS" before the level (round-1 benchmark transcripts and the
+# held-out recordings, 2026-11-17). They only count when a level 1-5 follows (extraction.py).
+_TR_HEARD = [
+    r"(?:tê|tây|t|tri áp|iraq|tiger|triad|krat|thilat)",
+    # one word: "tirap", "tiras", "tirace", "tigras", "pirat", "tyrat", "tinas"
+    r"(?:t|th|p)[iy]g?r[aáeé]\w{0,3}|t[iy]n?as",
+    # two words: "tia rách", "tê đát", "tỷ đắt", "thi đáp", "tim rách", "tuy lát", "tri rét"
+    r"(?:t[iíýỷỳ]|tia|thi|thì|tuy|tim|tin|tiêu|tri|tê|tư|tỉ)"
+    r" (?:r[aáạắ]\w*|rét|đ[aáắấ]\w*|t[aáé]t|lát|rất|thắt|thát)",
+    # Zipformer letter artefacts: "ts", "tw", "tắt", "tim f"
+    r"(?:tắt|ts|tw|tp|twp|ths|tim(?: [fh]| st)?|thi [fh])",
+]
+# the correction word between two levels ("3 à 4"); ASR also writes it "a" or "á"
+_TR_FIX = r"(?:à|a|á|hay)"
+
 
 def _r(kind: EventKind, value: str | None, pattern: str, fuzzy: bool = False) -> Rule:
     return Rule(
@@ -136,12 +151,10 @@ RULES: list[Rule] = [
     _r(K.FOCI_UNSPECIFIED, None, r"(?:có )?vôi hóa(?! (?:thô|lớn|cục|viền|vỏ|ngoại vi|vành|vòng))"),
     # TI-RADS stated by the physician; "3 à 4" keeps the correction
     _r(K.TIRADS, None, rf"tirads ({N})(?: (?:à|hay|hoặc|nhầm|à không) ({N}))?"),
-    _r(
-        K.TIRADS,
-        None,
-        rf"(?:tê|tây|thi rát|ty rát|tia rát|thirat|tri áp) ({N})(?: (?:à|hay) ({N}))?",
-        fuzzy=True,
-    ),
+    *[
+        _r(K.TIRADS, None, rf"(?:{heard}) ({N})(?: {_TR_FIX} ({N}))?", fuzzy=True)
+        for heard in _TR_HEARD
+    ],
     # sizes: up to five numbers with separators and units
     _r(
         K.NUMBERS,
