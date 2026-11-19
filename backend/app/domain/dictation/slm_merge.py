@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from app.domain.dictation.extraction import ExtractionResult
+from app.domain.dictation.text import tokenize
 from app.messages.vi import FIELD_LABELS, OPTION_LABELS
 from app.schemas.extraction import NoduleSize, TiradsExtraction
 from app.schemas.findings import Evidence, FieldValue, Suggestion
@@ -156,6 +157,23 @@ def _pair(
     return out
 
 
+def _read_after(lobe: Suggestion) -> tuple[float, ...]:
+    """The number read right after the lobe's sizes in the same phrase, if any.
+
+    It is part of the lobe's line ("thùy phải 21 nhân 10 nhân 43 4.7"), not a nodule; an SLM
+    that copies it into a nodule size has read the lobe line as a nodule (SYN-128). Nothing is
+    computed from it.
+    """
+    if not isinstance(lobe.value, dict):
+        return ()
+    sizes = [float(v) for v in lobe.value.values() if isinstance(v, int | float)]
+    read = [t.value for t in tokenize(lobe.evidence.quote) if t.value is not None]
+    for i in range(len(read) - len(sizes)):
+        if sizes and read[i : i + len(sizes)] == sizes:
+            return (read[i + len(sizes)],)
+    return ()
+
+
 def _has_finding(item: _Item) -> bool:
     """A nodule the SLM adds must carry a finding, not only a place and a size."""
     if item.non_mass:
@@ -164,7 +182,7 @@ def _has_finding(item: _Item) -> bool:
 
 
 def _like_lobe(item: _Item, lobe_dims: Mapping[str, tuple[float, ...]]) -> bool:
-    """A lobe size read as a nodule: two or more of the lobe's own measurements, unplaced.
+    """A lobe size read as a nodule: two or more of the lobe's own numbers, unplaced.
 
     Unplaced means no third of the lobe and no dictated level. A real nodule that shares two
     sizes with its lobe by chance keeps its place or level and is kept.
@@ -294,7 +312,7 @@ def merge_slm(
     for side in ("right", "left"):  # the lobe sizes as merged: the rules', else the SLM's
         lobe = out.get(f"gland.{side}_lobe")
         if lobe is not None and (dims := _sorted_dims(lobe.value)):
-            lobe_dims[side] = dims
+            lobe_dims[side] = (*dims, *_read_after(lobe))
     pairs, new = match_nodules(_rule_items(rules), slm, lobe_dims)
     ids = list(rules.nodule_ids)
     nodule_evidence = dict(rules.nodule_evidence)
