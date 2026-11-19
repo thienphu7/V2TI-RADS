@@ -321,7 +321,7 @@ class SlmStatus(BaseModel):
     state: SlmState = SlmState.OFF
     model: str | None = None
     request_version: str | None = None
-    filled: int = 0  # findings filled by the SLM that the rules had left empty
+    filled: int = 0  # findings the SLM set (the rules fill the rest)
     error_code: str | None = None
     finished_at: datetime | None = None
     duration_s: float | None = None

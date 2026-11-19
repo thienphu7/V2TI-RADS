@@ -374,7 +374,7 @@ class ReportService:
         self._dictating: Counter[str] = Counter()
 
     def use_slm(self, runner: SlmRunner | None) -> None:
-        """Let an SLM fill the findings the rules leave empty (None turns it off)."""
+        """Let an SLM fill the findings after dictation, the rules its gaps (None: off)."""
         self._slm = runner
 
     # -- templates -------------------------------------------------------------
