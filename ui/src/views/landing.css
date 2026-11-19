@@ -21,7 +21,7 @@
 .c-grad { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 /* nav */
-.c-nav { display: flex; align-items: center; gap: 16px; padding: 8px 8px 8px 10px; border-radius: 999px; max-width: 1240px;
+.c-nav { position: relative; z-index: 20; display: flex; align-items: center; gap: 16px; padding: 8px 8px 8px 10px; border-radius: 999px; max-width: 1240px;
   margin: 0 auto; background: var(--glass); border: 1px solid var(--pink-100);
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 8px 30px -18px rgba(216, 57, 149, .45); }
 .c-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink);
