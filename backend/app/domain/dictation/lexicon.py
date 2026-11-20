@@ -69,9 +69,10 @@ _UNIT = r"(?:nhân(?! khác| thứ | số )|x|và|mm|cm|ml|mi li mét|mi li|xen 
 # How ASR models write "TI-RADS" before the level (round-1 benchmark transcripts and the
 # held-out recordings, 2026-11-17). They only count when a level 1-5 follows (extraction.py).
 _TR_HEARD = [
-    r"(?:tê|tây|t|tri áp|iraq|tiger|triad|krat|thilat)",
-    # one word: "tirap", "tiras", "tirace", "tigras", "pirat", "tyrat", "tinas"
-    r"(?:t|th|p)[iy]g?r[aáeé]\w{0,3}|t[iy]n?as",
+    r"(?:tê|tây|t|tia|tri áp|iraq|tiger|triad|krat|thilat)",
+    # one word: "tirap", "tiras", "tirace", "tigras", "pirat", "tyrat", "tinas", and from
+    # gipformer1.5 (held-out, 2026-11-19) "tidat", "tiros"
+    r"(?:t|th|p)[iy]g?r[aáeé]\w{0,3}|t[iy]n?as|t[iy]d[aá]t|t[iy]r[oô]s",
     # two words: "tia rách", "tê đát", "tỷ đắt", "thi đáp", "tim rách", "tuy lát", "tri rét"
     r"(?:t[iíýỷỳ]|tia|thi|thì|tuy|tim|tin|tiêu|tri|tê|tư|tỉ)"
     r" (?:r[aáạắ]\w*|rét|đ[aáắấ]\w*|t[aáé]t|lát|rất|thắt|thát)",

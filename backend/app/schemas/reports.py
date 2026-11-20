@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.schemas.assessment import Issue, NoduleAssessment, ReportDocument
 from app.schemas.extraction import TiradsExtraction
-from app.schemas.findings import FieldState, FieldValue, Override
+from app.schemas.findings import Evidence, FieldState, FieldValue, Override, Suggestion
 from app.schemas.templates import ReportTemplate
 from app.schemas.voice_profiles import VoiceProfileRef
 
@@ -154,6 +154,15 @@ class TemplateSwitch(BaseModel):
     at: datetime
 
 
+class FrozenExtraction(BaseModel):
+    """The extraction a report was signed with: suggestions, nodules and their identities."""
+
+    suggestions: dict[str, Suggestion] = {}
+    nodule_ids: list[int] = []
+    nodule_evidence: dict[int, Evidence] = {}
+    nodule_anchors: dict[int, str] = {}
+
+
 class ReportState(BaseModel):
     """Everything the physician produced for one case; derived data is recomputed."""
 
@@ -185,6 +194,11 @@ class ReportState(BaseModel):
     # the voice profile version the transcript is read with; a draft moves to the profile's
     # latest version when dictation continues with it, a finalized report keeps this one
     voice_profile: VoiceProfileRef | None = None
+    # the extraction as it was when the report was finalized (rules and SLM merged): a
+    # finalized report is rebuilt from it, so later changes to the lexicon, the extraction code
+    # or the SLM merge never change what was signed. Cleared on reopening. None = a draft, or a
+    # report finalized before this field existed.
+    finalized_extraction: FrozenExtraction | None = None
 
 
 class StoredReport(BaseModel):
@@ -321,7 +335,7 @@ class SlmStatus(BaseModel):
     state: SlmState = SlmState.OFF
     model: str | None = None
     request_version: str | None = None
-    filled: int = 0  # findings filled by the SLM that the rules had left empty
+    filled: int = 0  # findings the SLM set (the rules fill the rest)
     error_code: str | None = None
     finished_at: datetime | None = None
     duration_s: float | None = None

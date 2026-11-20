@@ -31,9 +31,11 @@ def nodule(nid: int, lobe: str, dims: tuple[float, float, float], **fields) -> N
     )
 
 
-def test_slm_fills_only_what_the_rules_left_empty() -> None:
-    r = rules("thùy phải 1/3 giữa có nhân đặc giảm âm kích thước 12 nhân 11 nhân 9")
-    slm = TiradsExtraction(
+ONE_NODULE = "thùy phải 1/3 giữa có nhân đặc giảm âm kích thước 12 nhân 11 nhân 9"
+
+
+def contradicting_answer() -> TiradsExtraction:
+    return TiradsExtraction(
         nodules=[
             nodule(
                 1,
@@ -45,7 +47,31 @@ def test_slm_fills_only_what_the_rules_left_empty() -> None:
             )
         ]
     )
-    merged, filled = merge_slm(r, slm, SRC)
+
+
+def test_rules_keep_nodule_features_and_the_slm_fills_the_rest() -> None:
+    r = rules(ONE_NODULE)
+    merged, filled = merge_slm(r, contradicting_answer(), SRC)
+    s = merged.suggestions
+    # on a nodule's features the rules win when both read one (RULES_FIRST)
+    assert s["nodules.1.composition"].value == "solid"
+    assert s["nodules.1.composition"].evidence.source == "rules"
+    assert s["nodules.1.margin"].value == "irregular"
+    assert s["nodules.1.margin"].evidence.source == "slm"
+    # a value both read keeps the rules' evidence, which quotes the words heard
+    assert s["nodules.1.size"].evidence.source == "rules"
+    # the SLM left echogenicity empty: the rules fill it
+    assert s["nodules.1.echogenicity"].value == "hypoechoic"
+    assert s["nodules.1.echogenicity"].evidence.source == "rules"
+    assert filled == 5  # lobe, size, composition, margin, foci
+    assert merged.nodule_ids == [1]
+    # the nodule keeps the rules' identity, so a physician's choice on it stays with it
+    assert merged.nodule_anchors == r.nodule_anchors
+
+
+def test_gaps_only_mode_never_replaces_a_rule_value() -> None:
+    r = rules(ONE_NODULE)
+    merged, filled = merge_slm(r, contradicting_answer(), SRC, slm_first=False)
     s = merged.suggestions
     assert s["nodules.1.composition"].value == "solid"  # rule value kept
     assert s["nodules.1.composition"].evidence.source == "rules"
@@ -77,18 +103,28 @@ def test_same_count_with_a_misread_size_pairs_in_order_without_duplicates() -> N
     )
     merged, _ = merge_slm(r, slm, SRC)
     assert merged.nodule_ids == [1]
+    assert merged.nodule_anchors == r.nodule_anchors
     assert merged.suggestions["nodules.1.size"].evidence.source == "rules"
     assert merged.suggestions["nodules.1.margin"].value == "lobulated"
+    kept, _ = merge_slm(r, slm, SRC, slm_first=False)
+    assert kept.suggestions["nodules.1.size"].evidence.source == "rules"
 
 
-def test_slm_never_adds_nodules_when_it_reads_fewer() -> None:
+def test_the_slm_nodule_count_wins() -> None:
     r = rules(
         "thùy phải có nhân đặc giảm âm kích thước 12 nhân 11 nhân 9",
         "thùy trái có nhân đặc đồng âm kích thước 5 nhân 4 nhân 4",
     )
-    slm = TiradsExtraction(nodules=[nodule(1, "isthmus", (30, 30, 30))])
+    slm = TiradsExtraction(
+        nodules=[nodule(1, "isthmus", (30, 30, 30), composition=CompositionField(value="cystic"))]
+    )
     merged, _ = merge_slm(r, slm, SRC)
-    assert merged.nodule_ids == [1, 2]
+    assert merged.nodule_ids == [1]
+    assert merged.suggestions["nodules.1.lobe"].value == "isthmus"
+    assert not [p for p in merged.suggestions if p.startswith("nodules.2.")]
+    # filling gaps only, the SLM never removes or adds nodules when it reads fewer
+    kept, _ = merge_slm(r, slm, SRC, slm_first=False)
+    assert kept.nodule_ids == [1, 2]
 
 
 # The SLM only adds what the rules missed, and an added nodule must be a finding the physician
@@ -201,6 +237,8 @@ def test_a_lobe_size_and_volume_read_as_an_unplaced_nodule_is_not_added() -> Non
     merged, _ = merge_slm(rules(*SYN_128), slm, SRC)
     assert merged.nodule_ids == [1]
     assert merged.suggestions["nodules.1.lobe"].value == "left"
+    gaps_only, _ = merge_slm(rules(*SYN_128), slm, SRC, slm_first=False)
+    assert gaps_only.nodule_ids == [1]
 
 
 # Controls: a nodule the physician did dictate, without a third, that the rules missed (words
