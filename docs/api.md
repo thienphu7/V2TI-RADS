@@ -9,8 +9,9 @@ decisions, and everything derived from them.
 Only physician input is stored: transcript segments (ASR, typed or seed), overrides (the
 physician's value for a field), hand-edited sections and confirmed default phrases. Every
 read rebuilds the rest: rule-based extraction (suggestions with evidence); once the SLM has
-answered for the current transcript, it decides the nodules and most values; the rules keep a
-nodule's features and size when they read them and fill what it left empty → merge with
+answered for the current transcript, it decides the nodules and most values (a nodule the
+rules did not read only when it carries a finding and is neither its lobe's size nor a repeat);
+the rules keep a nodule's features and size when they read them and fill what it left empty → merge with
 overrides → ACR TI-RADS scoring → report rendering → completeness checks. Each field in
 `fields` has a `status`: `confirmed`, `suggested` (from dictation, not yet confirmed),
 `missing` (never mentioned) or `unknown` (marked not determinable). Report spans carry the
