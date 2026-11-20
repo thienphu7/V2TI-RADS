@@ -35,6 +35,8 @@ _HYPO_WORDS = {"rất giảm âm", "giảm âm"}
 _VASCULARITY = {"bình thường": "normal", "tăng": "increased", "tăng mạnh": "markedly_increased"}
 _SEGMENTS = {"trên": "upper", "giữa": "middle", "dưới": "lower"}
 _SIDES = {"phải": "right", "trái": "left"}
+# "không có vi vôi hóa" / "không thấy nốt tăng âm": rules out punctate foci only
+_NO_MICRO = re.compile(r"\bvi \w+ hóa\b|\b(?:nốt|chấm) tăng âm\b")
 # values a nodule carries from its location alone, before any feature is dictated
 _LOCATION_KEYS = {"lobe", "segment", "detail"}
 # A later segment containing these is new findings, not more conclusion text.
@@ -197,6 +199,9 @@ class _Machine:
         self._span_event: _Event | None = None
         self.lobe_suggestion: Suggestion | None = None
         self.fresh_location = False  # a lobe / segment was named since the last nodule
+        # the lymph nodes were the last thing described: a feature with no nodule named since
+        # belongs to them, not to the last nodule
+        self.after_lymph = False
 
     # -- helpers ---------------------------------------------------------------
     def evidence(self, ev: _Event, label: str, approx: bool = False) -> Evidence:
@@ -233,6 +238,7 @@ class _Machine:
         nodule.values.update(self.pending)
         self.pending = {}
         self.fresh_location = False
+        self.after_lymph = False
         self.cur = nodule
         return nodule
 
@@ -322,6 +328,7 @@ class _Machine:
         self.lobe_suggestion = self.suggest(ev, value, label)
         self.pending = {}
         self.fresh_location = True
+        self.after_lymph = False
 
     def on_segment(self, ev: _Event) -> None:
         if self.mode != "body":
@@ -341,6 +348,7 @@ class _Machine:
             self.close_nodule()
             self.pending["segment"] = sug
             self.fresh_location = True
+            self.after_lymph = False
 
     def on_detail(self, ev: _Event) -> None:
         text = ev.match.group(1)
@@ -379,6 +387,7 @@ class _Machine:
                     self.cur = self.nodules.pop()
                 current.named = True
                 current.counted = False
+                self.after_lymph = False
                 return current
         nodule = self.new_nodule(ev, named=True)
         nodule.said_another = self._says_another(ev)
@@ -436,7 +445,8 @@ class _Machine:
         nodule (ASR often drops those words); otherwise it adds to the last nodule, e.g. a line
         dictated after the conclusion.
         """
-        if self.mode == "lymph":
+        if self.mode == "lymph" or (self.cur is None and self.after_lymph):
+            # "... tưới máu rốn hạch bình thường, không thấy vi vôi hóa": still the lymph nodes
             return None
         if self.cur is None:
             if self.nodules and not self.fresh_location:
@@ -493,6 +503,18 @@ class _Machine:
             if previous is not None and isinstance(previous.value, list)
             else []
         )
+        # "không có vi vôi hóa. Có một nốt vôi hóa thô": "no micro-calcification" only rules out
+        # punctate foci, so another focus named with it is kept and the "none" is dropped. A
+        # plain "không vôi hóa" with a calcification is a real contradiction, left for the checks.
+        if value == "none" and _NO_MICRO.search(ev.match.group(0)) and set(items) - {"none"}:
+            return
+        if (
+            value not in ("none", "punctate_echogenic_foci")
+            and previous is not None
+            and "none" in items
+            and _NO_MICRO.search(previous.evidence.phrase)
+        ):
+            items = [v for v in items if v != "none"]
         if value not in items:
             items.append(value)
         label = ", ".join(_option_label("nodule.echogenic_foci", v) for v in items)
@@ -608,12 +630,14 @@ class _Machine:
             return  # "có một hạch", "rốn hạch" continue the current description
         self.start_mode("lymph", ev, ev.start)
         self.lymph_side = side
+        self.after_lymph = True
 
     def on_lymph_normal(self, ev: _Event) -> None:
         # "hạch cổ trái không thấy hạch bệnh lý": the side was named just before
         current = self.lymph_side if self.mode == "lymph" else None
         self.end_mode(ev.start)
         self.close_nodule()
+        self.after_lymph = True
         self.set_lymph_normal(ev, current)
 
     def set_lymph_normal(self, ev: _Event, current_side: str | None = None) -> None:

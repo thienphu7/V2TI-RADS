@@ -132,6 +132,23 @@ function Evidence({ fs, def, readonly, onRevert }) {
   );
 }
 
+/** The rules and the AI read this field differently: neither wins silently, the physician picks. */
+function Disagreement({ fs, def, readonly, h }) {
+  if (fs.status !== "suggested" || fs.alternative === null || fs.alternative === undefined) return null;
+  const shownBy = fs.evidence?.source === "slm" ? "AI" : "Bộ quy tắc";
+  const otherBy = shownBy === "AI" ? "bộ quy tắc" : "AI";
+  return (
+    <div className="disagree" role="note">
+      <Icon name="alert" size={14} />
+      <span>{shownBy} đọc <b>{optionLabel(def, fs.value)}</b>, {otherBy} đọc <b>{optionLabel(def, fs.alternative)}</b>.</span>
+      {!readonly && <>
+        <button className="link small" onClick={() => h.setValue(fs.path, fs.value)}>Giữ {optionLabel(def, fs.value)}</button>
+        <button className="link small" onClick={() => h.setValue(fs.path, fs.alternative)}>Chọn {optionLabel(def, fs.alternative)}</button>
+      </>}
+    </div>
+  );
+}
+
 function DraftInput({ value, onCommit, className = "", ...rest }) {
   const [v, setV] = useState(value);
   useEffect(() => setV(value), [value]);
@@ -193,6 +210,7 @@ function AttrRow({ path, def, fs, points, need, readonly, h }) {
         {cat && <span className="pts">{points === null || points === undefined ? "—" : `+${points}`}</span>}</div>
       {control}
       <Evidence fs={fs} def={def} readonly={readonly} onRevert={h.revert} />
+      <Disagreement fs={fs} def={def} readonly={readonly} h={h} />
     </div>
   );
 }

@@ -289,3 +289,44 @@ def test_gland_and_lymph_gaps_are_filled() -> None:
     }
     assert merged.suggestions["lymph.right.status"].value == "suspicious"
     assert filled == 2
+
+
+def test_a_feature_read_differently_is_kept_with_the_other_reading() -> None:
+    from app.domain.findings.fields import merge
+    from app.domain.tirads.validation import disagreement_issues
+
+    r = rules(ONE_NODULE)
+    merged, _ = merge_slm(r, contradicting_answer(), SRC)
+    composition = merged.suggestions["nodules.1.composition"]
+    # the rules' value stays, and the SLM's is offered beside it instead of being dropped
+    assert composition.value == "solid"
+    assert composition.alternative == "cystic"
+    # one source alone, or both agreeing, asks nothing
+    assert merged.suggestions["nodules.1.margin"].alternative is None
+    assert merged.suggestions["nodules.1.echogenicity"].alternative is None
+    fields, _ = merge(merged, {})
+    issues = disagreement_issues(fields, "nodules.1.", "Nốt 1: ")
+    assert [i.field for i in issues] == ["nodules.1.composition"]
+    assert "Nốt 1: " in issues[0].message
+
+
+def test_lobe_dimensions_in_another_order_are_the_same_reading() -> None:
+    r = rules("thùy phải kích thước 18 nhân 16 nhân 45")
+    slm = TiradsExtraction(gland=Gland(right_lobe=LobeSize(length_mm=45, width_mm=18, ap_mm=16)))
+    merged, _ = merge_slm(r, slm, SRC)
+    lobe = merged.suggestions["gland.right_lobe"]
+    # the order the physician dictated is kept, and nothing is flagged
+    assert lobe.value == {"length_mm": 18.0, "width_mm": 16.0, "ap_mm": 45.0}
+    assert lobe.evidence.source == "rules"
+    assert lobe.alternative is None
+
+
+def test_a_physician_choice_clears_the_disagreement() -> None:
+    from app.domain.findings.fields import merge
+    from app.schemas.findings import Override
+
+    r = rules(ONE_NODULE)
+    merged, _ = merge_slm(r, contradicting_answer(), SRC)
+    ov = {"nodules.1.composition": Override(value="cystic", at="2026-11-20T00:00:00Z")}
+    fields, _ = merge(merged, ov)
+    assert fields["nodules.1.composition"].alternative is None

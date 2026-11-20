@@ -32,11 +32,11 @@ from app.services.seed import PATIENTS
 from tests.helpers import utterance
 
 ASR_LINE = (
-    "tùy phải 1/3 giữa có nhân đặc giảm âm trục song song phôi hóa thô kích thước 12 nhân 11 nhân 9"
+    "tùy phải 1/3 giữa có nhân đặc giảm âm trục song song đốm vôi thô kích thước 12 nhân 11 nhân 9"
 )
 # the same line as the SLM reads it: the app's number reader, as the rules read it
 ASR_LINE_READ = (
-    "tùy phải 1 phần 3 giữa có nhân đặc giảm âm trục song song phôi hóa thô kích thước 12 nhân 11 "
+    "tùy phải 1 phần 3 giữa có nhân đặc giảm âm trục song song đốm vôi thô kích thước 12 nhân 11 "
     "nhân 9"
 )
 SLM_ANSWER = TiradsExtraction(

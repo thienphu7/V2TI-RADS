@@ -367,7 +367,11 @@ fields:
         gloss: rộng hơn cao
         report: trục lớn song song với bề mặt da
         say: [trục lớn song song bề mặt da, trục song song]
-        patterns: ['trục(?: lớn)? song song(?: với)?(?: bề mặt da| mặt da)?|rộng hơn cao']
+        patterns:
+          - 'trục(?: lớn)? song song(?: với)?(?: bề mặt da| mặt da)?|rộng hơn cao'
+          # "chiều cao nhỏ hơn chiều rộng", "tỷ lệ D trên R nhỏ hơn 1" (real case, 2026-11-20)
+          - 'chiều cao nhỏ hơn chiều rộng|chiều rộng lớn hơn chiều cao'
+          - 't[ỷỉ] lệ (?:d trên r|cao trên rộng|chiều cao trên chiều rộng|ap trên t) nhỏ hơn #\d+'
         asr: ['(?:trụ|chụp)(?: lớn)? song song(?: với)?(?: bề mặt da)?']
       taller_than_wide:
         label: Cao hơn rộng
@@ -376,7 +380,10 @@ fields:
         gloss: cao hơn rộng
         report: trục lớn vuông góc với bề mặt da
         say: [trục lớn vuông góc bề mặt da, trục vuông góc]
-        patterns: ['trục(?: lớn)? vuông góc(?: với)?(?: bề mặt da| mặt da)?|cao hơn rộng']
+        patterns:
+          - 'trục(?: lớn)? vuông góc(?: với)?(?: bề mặt da| mặt da)?|cao hơn rộng'
+          - 'chiều cao lớn hơn chiều rộng|chiều rộng nhỏ hơn chiều cao'
+          - 't[ỷỉ] lệ (?:d trên r|cao trên rộng|chiều cao trên chiều rộng|ap trên t) lớn hơn #\d+'
 
   nodule.margin:
     label: bờ
@@ -493,7 +500,7 @@ fields:
         say: [không vôi hóa, không có vi vôi hóa]
         patterns:
           - 'không (?:có |thấy )?(?:vi )?vôi hóa|không (?:có |thấy )?(?:nốt|chấm) tăng âm'
-        asr: ['không (?:có |thấy )?vi (?:vô|mô|voi|vui) hóa']
+        asr: ['không (?:có |thấy )?vi (?:vô|mô|voi|vui|phôi) hóa']
       large_comet_tail:
         label: Đuôi sao chổi lớn
         acr: Large comet-tail artifacts
@@ -516,6 +523,8 @@ fields:
         report: có vôi hóa thô
         say: [vôi hóa thô]
         patterns: ['vôi hóa (?:thô|lớn|cục)']
+        # gipformer writes "vôi hóa" as "phôi hóa" (real case, 2026-11-20)
+        asr: ['phôi hóa (?:thô|lớn|cục)']
       peripheral_calcifications:
         label: Vôi hóa viền
         acr: Peripheral (rim) calcifications
@@ -535,7 +544,7 @@ fields:
           - >-
             vi vôi hóa|(?:các )?(?:nốt|chấm) tăng âm(?: (?:lấm tấm|nhỏ|dạng chấm|vi thể))?|tăng
             âm (?:lấm tấm|dạng chấm)
-        asr: ['vi (?:vô|mô|voi|vui) hóa']
+        asr: ['vi (?:vô|mô|voi|vui|phôi) hóa']
 
   nodule.foci_unspecified:
     label: Vôi hóa chưa rõ loại
