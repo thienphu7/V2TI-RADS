@@ -11,6 +11,7 @@ from app.schemas.extraction import (
     MarginField,
     Nodule,
     NoduleSize,
+    PhysicianTiradsField,
     TiradsExtraction,
 )
 
@@ -114,7 +115,9 @@ def test_the_slm_nodule_count_wins() -> None:
         "thùy phải có nhân đặc giảm âm kích thước 12 nhân 11 nhân 9",
         "thùy trái có nhân đặc đồng âm kích thước 5 nhân 4 nhân 4",
     )
-    slm = TiradsExtraction(nodules=[nodule(1, "isthmus", (30, 30, 30))])
+    slm = TiradsExtraction(
+        nodules=[nodule(1, "isthmus", (30, 30, 30), composition=CompositionField(value="cystic"))]
+    )
     merged, _ = merge_slm(r, slm, SRC)
     assert merged.nodule_ids == [1]
     assert merged.suggestions["nodules.1.lobe"].value == "isthmus"
@@ -122,6 +125,154 @@ def test_the_slm_nodule_count_wins() -> None:
     # filling gaps only, the SLM never removes or adds nodules when it reads fewer
     kept, _ = merge_slm(r, slm, SRC, slm_first=False)
     assert kept.nodule_ids == [1, 2]
+
+
+# The SLM only adds what the rules missed, and an added nodule must be a finding the physician
+# dictated. Seen on gipformer transcripts (held-out, 2026-11-19): the lobe volume after a lobe
+# size ("thùy phải 11 nhân 17 nhân 6, 5.9") read as a right-lobe nodule with no finding, a
+# "nodule" carrying the lobe's own measurements, and the same lesion listed twice.
+LEFT_NODULE = "thùy trái 1/3 giữa có nhân đặc giảm âm kích thước 25 nhân 17 nhân 26"
+
+
+def test_an_slm_item_with_no_finding_is_not_added_as_a_nodule() -> None:
+    slm = TiradsExtraction(
+        nodules=[
+            Nodule(nodule_id=1, location=Location(lobe="right"),
+                   size=NoduleSize(length_mm=5.9, width_mm=4.9)),
+            nodule(2, "left", (25, 17, 26), composition=CompositionField(value="solid")),
+        ]
+    )  # fmt: skip
+    merged, _ = merge_slm(rules(LEFT_NODULE), slm, SRC)
+    assert merged.nodule_ids == [1]
+
+
+def test_an_slm_nodule_measured_like_its_lobe_is_not_added() -> None:
+    slm = TiradsExtraction(
+        gland=Gland(right_lobe=LobeSize(length_mm=54, width_mm=13, ap_mm=18)),
+        nodules=[
+            nodule(1, "right", (6.6, 13, 18), composition=CompositionField(value="cystic")),
+            nodule(2, "left", (25, 17, 26), composition=CompositionField(value="solid")),
+        ],
+    )
+    merged, _ = merge_slm(rules(LEFT_NODULE), slm, SRC)
+    assert merged.nodule_ids == [1]
+    assert merged.suggestions["gland.right_lobe"].evidence.source == "slm"  # the lobe still fills
+
+
+def test_the_same_lesion_listed_twice_by_the_slm_is_added_once() -> None:
+    twin = {"composition": CompositionField(value="solid")}
+    slm = TiradsExtraction(
+        nodules=[nodule(1, "right", (7, 6, 5), **twin), nodule(2, "right", (7, 6, 5), **twin)]
+    )
+    merged, _ = merge_slm(rules("nhu mô giảm âm không đồng nhất"), slm, SRC)
+    assert merged.nodule_ids == [1]
+
+
+# Two real nodules can share a lobe and a size; place and findings tell them apart.
+def test_two_nodules_in_one_lobe_with_the_same_size_are_both_added() -> None:
+    slm = TiradsExtraction(
+        nodules=[
+            Nodule(nodule_id=1, location=Location(lobe="right", segment="upper"),
+                   size=NoduleSize(length_mm=7, width_mm=6, ap_mm=5),
+                   composition=CompositionField(value="solid")),
+            Nodule(nodule_id=2, location=Location(lobe="right", segment="lower"),
+                   size=NoduleSize(length_mm=7, width_mm=6, ap_mm=5),
+                   composition=CompositionField(value="cystic")),
+        ]
+    )  # fmt: skip
+    merged, _ = merge_slm(rules("nhu mô giảm âm không đồng nhất"), slm, SRC)
+    assert merged.nodule_ids == [1, 2]
+    assert merged.suggestions["nodules.2.segment"].value == "lower"
+
+
+def test_an_item_that_is_not_added_does_not_hide_a_valid_one() -> None:
+    slm = TiradsExtraction(
+        nodules=[
+            nodule(1, "right", (7, 6, 5)),  # no finding: not a nodule to add
+            nodule(2, "right", (7, 6, 5), composition=CompositionField(value="solid")),
+        ]
+    )
+    merged, _ = merge_slm(rules("nhu mô giảm âm không đồng nhất"), slm, SRC)
+    assert merged.nodule_ids == [1]
+    assert merged.suggestions["nodules.1.composition"].value == "solid"
+
+
+# Control: a real nodule may by chance share two measurements with its lobe; its place in the
+# lobe and its dictated level show it is a nodule, not the lobe size.
+def test_a_placed_nodule_sharing_two_sizes_with_its_lobe_is_added() -> None:
+    slm = TiradsExtraction(
+        gland=Gland(right_lobe=LobeSize(length_mm=54, width_mm=13, ap_mm=18)),
+        nodules=[
+            Nodule(nodule_id=1, location=Location(lobe="right", segment="lower"),
+                   size=NoduleSize(length_mm=10, width_mm=13, ap_mm=18),
+                   composition=CompositionField(value="solid"),
+                   physician_tirads=PhysicianTiradsField(value="TR4")),
+        ],
+    )  # fmt: skip
+    merged, _ = merge_slm(rules("nhu mô giảm âm không đồng nhất"), slm, SRC)
+    assert merged.nodule_ids == [1]
+    assert merged.suggestions["nodules.1.physician_tirads"].value == "TR4"
+
+
+# SYN-128 (held-out, gipformer): the SLM read the right lobe's size line, "21 x 10 x 43, volume
+# 4.7", as a solid right-lobe nodule of 4.7 x 10 x 3.9 with no third and no level. Nothing in
+# the dictation describes a right-lobe nodule. The lobe's volume counts as one of its numbers.
+SYN_128 = [
+    "thùy phải 21 nhân 10 nhân 43 4.7 thùy trái kích thước 12 nhân 10 nhân 54 3.4",
+    "thùy trái 1/3 dưới có nhân hỗn hợp chủ yếu tổ chức đặc giảm âm bờ đều "
+    "kích thước 13.6 nhân 10.1 nhân 14.8 tirads 4",
+]
+
+
+def test_a_lobe_size_and_volume_read_as_an_unplaced_nodule_is_not_added() -> None:
+    slm = TiradsExtraction(
+        nodules=[
+            nodule(1, "right", (4.7, 10, 3.9), composition=CompositionField(value="solid")),
+            Nodule(nodule_id=2, location=Location(lobe="left", segment="lower"),
+                   size=NoduleSize(length_mm=14.8, width_mm=13.6, ap_mm=10.1),
+                   composition=CompositionField(value="mixed_cystic_solid"),
+                   physician_tirads=PhysicianTiradsField(value="TR4")),
+        ]
+    )  # fmt: skip
+    merged, _ = merge_slm(rules(*SYN_128), slm, SRC)
+    assert merged.nodule_ids == [1]
+    assert merged.suggestions["nodules.1.lobe"].value == "left"
+    gaps_only, _ = merge_slm(rules(*SYN_128), slm, SRC, slm_first=False)
+    assert gaps_only.nodule_ids == [1]
+
+
+# Controls: a nodule the physician did dictate, without a third, that the rules missed (words
+# misheard), is still added; one of its sizes may equal a lobe number by chance.
+LOBE_LINE = "thùy phải 45 nhân 15 nhân 14 5.2"
+
+
+def test_an_unplaced_nodule_with_its_own_size_is_added() -> None:
+    slm = TiradsExtraction(
+        nodules=[nodule(1, "right", (6, 5, 4), composition=CompositionField(value="solid"))]
+    )
+    merged, _ = merge_slm(rules(LOBE_LINE), slm, SRC)
+    assert merged.nodule_ids == [1]
+    assert merged.suggestions["nodules.1.size"].value == {"length_mm": 6, "width_mm": 5, "ap_mm": 4}
+
+
+def test_an_unplaced_nodule_sharing_one_number_with_its_lobe_is_added() -> None:
+    slm = TiradsExtraction(
+        nodules=[nodule(1, "right", (5.2, 4, 3), composition=CompositionField(value="cystic"))]
+    )
+    merged, _ = merge_slm(rules(LOBE_LINE), slm, SRC)
+    assert merged.nodule_ids == [1]
+
+
+# Control: nodules with findings that the rules missed are still added, one per lesion.
+def test_slm_adds_every_distinct_nodule_with_a_finding_when_the_rules_read_none() -> None:
+    slm = TiradsExtraction(
+        nodules=[
+            nodule(1, "right", (1.9, 1.5, 1.2), composition=CompositionField(value="cystic")),
+            nodule(2, "left", (8, 6, 5), composition=CompositionField(value="solid")),
+        ]
+    )
+    merged, _ = merge_slm(rules("nhu mô giảm âm không đồng nhất"), slm, SRC)
+    assert merged.nodule_ids == [1, 2]
 
 
 def test_gland_and_lymph_gaps_are_filled() -> None:

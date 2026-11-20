@@ -20,6 +20,7 @@ from datetime import UTC, datetime
 from pydantic import ValidationError
 
 from app.core.errors import AppError
+from app.domain.dictation.text import with_digits
 from app.ontology.prompt import ExtractionRequest
 from app.schemas.extraction import TiradsExtraction
 from app.schemas.reports import SlmRecord, SlmState
@@ -35,8 +36,19 @@ def transcript_hash(lines: Sequence[str]) -> str | None:
 
 
 def transcript_text(lines: Sequence[str]) -> str:
-    """Transcript lines as the SLM receives them (one dictated line per text line)."""
+    """Transcript lines as dictated, one per text line: the identity of an SLM answer."""
     return "\n".join(line.strip() for line in lines if line.strip())
+
+
+def slm_input(lines: Sequence[str]) -> str:
+    """Transcript lines as the SLM reads them: through the app's number reader, like the rules.
+
+    Spoken sizes are ambiguous as words ("năm tám" = 58, or 5 and 8) and the few-shot inputs
+    are written with digits. The answer stays identified by ``transcript_hash`` of the lines
+    as dictated, so a stored answer keeps matching its transcript.
+    """
+    read = (with_digits(line) for line in lines if line.strip())
+    return "\n".join(line for line in read if line)
 
 
 def _describe_invalid_answer(err: ValidationError) -> str:
