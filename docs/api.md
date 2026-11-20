@@ -8,8 +8,9 @@ decisions, and everything derived from them.
 
 Only physician input is stored: transcript segments (ASR, typed or seed), overrides (the
 physician's value for a field), hand-edited sections and confirmed default phrases. Every
-read rebuilds the rest: rule-based extraction (suggestions with evidence), plus the stored SLM
-answer for the current transcript where the rules found nothing → merge with
+read rebuilds the rest: rule-based extraction (suggestions with evidence); once the SLM has
+answered for the current transcript, it decides the nodules and most values; the rules keep a
+nodule's features and size when they read them and fill what it left empty → merge with
 overrides → ACR TI-RADS scoring → report rendering → completeness checks. Each field in
 `fields` has a `status`: `confirmed`, `suggested` (from dictation, not yet confirmed),
 `missing` (never mentioned) or `unknown` (marked not determinable). Report spans carry the
@@ -17,7 +18,7 @@ same provenance plus `default` for normal phrases the physician has not confirme
 
 `evidence.source` is `rules` or `slm`. `slm` in the case view gives the SLM state for the
 current transcript: `off`, `idle`, `queued`, `running`, `ready` (with `filled`, the number of
-findings it added) or `error` (`error_code`: `SLM_UNAVAILABLE`, `SLM_MODEL_MISSING`,
+findings it set) or `error` (`error_code`: `SLM_UNAVAILABLE`, `SLM_MODEL_MISSING`,
 `SLM_TIMEOUT`, `SLM_INVALID_OUTPUT`), plus `model` and `request_version`. The SLM reads the
 transcript once, when the case's dictation session ends (`queued` until then); a change made
 outside dictation is read `V2T_SLM_DEBOUNCE_S` after the last such change. Clients poll

@@ -1,12 +1,14 @@
-"""Merge an SLM extraction into the rule-based suggestions: the SLM only fills gaps.
+"""Merge an SLM extraction into the rule-based suggestions.
 
-The rules read the transcript instantly and with exact evidence; the SLM reads it later and is
-better at noisy ASR text. So a value the rules found is never replaced, and a physician's choice
-is never touched (overrides are applied after this merge). The SLM may add a nodule only when it
-reads more nodules of a kind than the rules did, so a nodule is never duplicated.
+The rules read the transcript instantly and with exact evidence; the SLM reads the whole
+dictation once it ends and is better at noisy ASR text, and at counting nodules. With
+``slm_first`` (the app's way) the SLM decides the nodules and most values, the rules keep a
+nodule's features and size when they read them, and fill what the SLM left empty; without it
+the SLM only fills gaps, adding a nodule only when it reads more of a kind than the rules did. A
+physician's choice is never touched (overrides are applied after this merge).
 """
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
 from app.domain.dictation.extraction import ExtractionResult
@@ -23,6 +25,12 @@ _VALUE_KEYS = (
     "definition",
     "echogenic_foci",
     "physician_tirads",
+)
+# nodule values the rules keep when both read one: on ASR text the rules read these more
+# often right (eval/results/2026-11-19-merge-policy.md); the SLM still fills them when empty
+RULES_FIRST = frozenset(
+    f"nodule.{k}"
+    for k in ("composition", "echogenicity", "shape", "margin", "echogenic_foci", "size")
 )
 # sizes within this many mm in total are taken as the same nodule
 _SAME_SIZE_MM = 3.0
@@ -190,10 +198,17 @@ def match_nodules(rules: Mapping[int, _Item], slm: list[_Item]) -> tuple[dict[in
 
 
 def merge_slm(
-    rules: ExtractionResult, ex: TiradsExtraction, source: SlmSource
+    rules: ExtractionResult, ex: TiradsExtraction, source: SlmSource, *, slm_first: bool = True
 ) -> tuple[ExtractionResult, int]:
-    """Rule suggestions with the SLM's values added where the rules found none; and how many."""
-    out = dict(rules.suggestions)
+    """Rule suggestions merged with the SLM's answer, and how many values the SLM set.
+
+    ``slm_first`` (the app's way): the SLM decides which nodules there are and their order, and
+    its values replace the rules', except a nodule's features and size (``RULES_FIRST``), where a
+    rule value is kept; the rules fill whatever it left empty. A nodule both read keeps the
+    rules' anchor, so a physician's choice on it stays with it. Otherwise the SLM only fills the
+    rules' gaps.
+    """
+    out: dict[str, Suggestion] = {} if slm_first else dict(rules.suggestions)
     filled = 0
 
     def evidence(label: str) -> Evidence:
@@ -207,29 +222,39 @@ def merge_slm(
             source="slm",
         )
 
-    def put(path: str, key: str, value: FieldValue) -> None:
+    def put(path: str, key: str, value: FieldValue, rule_path: str | None = None) -> None:
         nonlocal filled
         if value is None or value == [] or path in out:
             return
-        out[path] = Suggestion(value=value, evidence=evidence(_label(key, value)))
+        rule = rules.suggestions.get(rule_path or path)
+        # the same value keeps the rules' evidence, which quotes the words heard
+        if rule is not None and (rule.value == value or key in RULES_FIRST):
+            out[path] = rule
+        else:
+            out[path] = Suggestion(value=value, evidence=evidence(_label(key, value)))
         filled += 1
 
     for path, value in _slm_flat(ex).items():
         key = path if path.startswith("gland.") or path == "impression" else _lymph_key(path)
         put(path, key, value)
 
+    def new_nodule(i: int) -> tuple[str, Evidence]:
+        # an SLM answer belongs to one exact transcript (it is dropped once the transcript
+        # changes), so its own position in that answer is a sufficient identity
+        return f"slm:{source.segment_id}:{i}", evidence(FIELD_LABELS["nodule.kind"])
+
     slm = _slm_items(ex)
     pairs, new = match_nodules(_rule_items(rules), slm)
+    if slm_first:
+        return _slm_first(rules, slm, pairs, out, put, new_nodule), filled
+
     ids = list(rules.nodule_ids)
     nodule_evidence = dict(rules.nodule_evidence)
     anchors = dict(rules.nodule_anchors)
     for i in new:
         nid = max(ids, default=0) + 1
         ids.append(nid)
-        nodule_evidence[nid] = evidence(FIELD_LABELS["nodule.kind"])
-        # an SLM answer belongs to one exact transcript (it is dropped once the transcript
-        # changes), so its own position in that answer is a sufficient identity
-        anchors[nid] = f"slm:{source.segment_id}:{i}"
+        anchors[nid], nodule_evidence[nid] = new_nodule(i)
         pairs[i] = nid
     for i, nid in sorted(pairs.items(), key=lambda p: p[1]):
         for key, value in slm[i].values.items():
@@ -237,6 +262,46 @@ def merge_slm(
     return ExtractionResult(
         suggestions=out, nodule_ids=ids, nodule_evidence=nodule_evidence, nodule_anchors=anchors
     ), filled
+
+
+def _slm_first(
+    rules: ExtractionResult,
+    slm: list[_Item],
+    pairs: dict[int, int],
+    out: dict[str, Suggestion],
+    put: Callable[[str, str, FieldValue, str | None], None],
+    new_nodule: Callable[[int], tuple[str, Evidence]],
+) -> ExtractionResult:
+    """The SLM's nodules in its own order; a pair keeps the rules' anchor and fills gaps."""
+    ids: list[int] = []
+    nodule_evidence: dict[int, Evidence] = {}
+    anchors: dict[int, str] = {}
+    for i, item in enumerate(slm):
+        nid = i + 1
+        ids.append(nid)
+        rid = pairs.get(i)
+        for key, value in item.values.items():
+            rule_path = f"nodules.{rid}.{key}" if rid is not None else None
+            put(f"nodules.{nid}.{key}", f"nodule.{key}", value, rule_path)
+        if rid is None or rid not in rules.nodule_anchors:
+            anchors[nid], nodule_evidence[nid] = new_nodule(i)
+        else:
+            anchors[nid], nodule_evidence[nid] = (
+                rules.nodule_anchors[rid],
+                rules.nodule_evidence.get(rid) or new_nodule(i)[1],
+            )
+        if rid is None:
+            continue
+        prefix = f"nodules.{rid}."
+        for path, sug in rules.suggestions.items():
+            if path.startswith(prefix):
+                out.setdefault(f"nodules.{nid}.{path[len(prefix) :]}", sug)
+    for path, sug in rules.suggestions.items():
+        if not path.startswith("nodules."):
+            out.setdefault(path, sug)
+    return ExtractionResult(
+        suggestions=out, nodule_ids=ids, nodule_evidence=nodule_evidence, nodule_anchors=anchors
+    )
 
 
 def _lymph_key(path: str) -> str:
