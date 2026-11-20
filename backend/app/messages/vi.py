@@ -94,6 +94,10 @@ AUDIT: dict[str, str] = {
         "Cố định mẫu báo cáo “{template}” theo phiên bản hiện có "
         "(báo cáo hoàn tất trước khi lưu bản sao mẫu)"
     ),
+    "extraction_frozen": (
+        "Cố định kết quả đọc transcript theo quy tắc hiện có "
+        "(báo cáo hoàn tất trước khi lưu bản sao kết quả đọc)"
+    ),
     "segment_added": "Thêm câu từ {source}: “{text}”",
     "source_asr": "giọng nói",
     "source_typed": "nhập tay",
