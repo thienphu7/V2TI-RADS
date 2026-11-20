@@ -551,13 +551,36 @@ def test_a_partial_line_that_differs_or_follows_a_size_is_another_nodule(
     "heard",
     ["tirap", "tiras", "tirace", "tigras", "tiger", "tinas", "ts", "tw", "tắt", "t", "tê đát",
      "tia rách", "tia tát", "tỷ đắt", "tuy đát", "thi đáp", "tim rách", "tim f", "iraq",
-     "tri rét", "tư đáp"],
+     "tri rét", "tư đáp",
+     # gipformer1.5-68M on the held-out recordings (2026-11-19)
+     "tidat", "tiros", "tia"],
 )  # fmt: skip
 def test_asr_spellings_of_tirads_give_the_dictated_level(heard: str) -> None:
     result = extract([SegmentInput("a", f"thùy phải có nhân đặc giảm âm bờ đều {heard} bốn")])
     tirads = result.suggestions["nodules.1.physician_tirads"]
     assert tirads.value == "TR4"
     assert tirads.evidence.fuzzy
+
+
+def test_a_tirads_spelling_before_a_level_is_not_read_as_a_size() -> None:
+    v = run("có nhân đặc giảm âm tidat bốn")
+    assert v["nodules.1.physician_tirads"] == "TR4"
+    assert "nodules.1.size" not in v
+
+
+# Controls for "tia" next to a number: only a whole level 1-5 is a TI-RADS level; a decimal or a
+# size list after it stays a size. "tia" is never dictated in the 180 reading scripts.
+@pytest.mark.parametrize(
+    "line", ["có nhân đặc tia 4.2 nhân 3", "có nhân đặc tia bốn chấm hai nhân ba"]
+)
+def test_tia_before_a_decimal_size_is_a_size(line: str) -> None:
+    v = run(line)
+    assert "nodules.1.physician_tirads" not in v
+    assert v["nodules.1.size"] == {"length_mm": 4.2, "width_mm": 3.0, "ap_mm": None}
+
+
+def test_tia_without_a_number_sets_nothing() -> None:
+    assert "nodules.1.physician_tirads" not in run("có nhân đặc tia sáng")
 
 
 def test_a_misheard_correction_word_keeps_the_corrected_level() -> None:
