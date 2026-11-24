@@ -39,6 +39,16 @@ fields:
   gland.left_lobe:
     label: Kích thước thùy trái
     kind: dims
+  # volumes are read as the physician dictates them (the ultrasound machine computes them);
+  # the app never computes a volume
+  gland.right_lobe_volume:
+    label: Thể tích thùy phải
+    kind: number
+    description: Thể tích thùy phải (ml) bác sĩ đọc từ máy siêu âm.
+  gland.left_lobe_volume:
+    label: Thể tích thùy trái
+    kind: number
+    description: Thể tích thùy trái (ml) bác sĩ đọc từ máy siêu âm.
 
   gland.isthmus_thickness_mm:
     label: Bề dày eo
@@ -193,6 +203,11 @@ fields:
   nodule.size:
     label: Kích thước
     kind: dims
+
+  nodule.volume:
+    label: Thể tích
+    kind: number
+    description: Thể tích nốt (ml) bác sĩ đọc từ máy siêu âm.
 
   nodule.composition:
     label: thành phần

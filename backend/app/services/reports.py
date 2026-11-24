@@ -64,7 +64,7 @@ from app.domain.tirads.validation import (
     nodule_label,
     orphaned_override_issue,
 )
-from app.messages.vi import AUDIT, FIELD_LABELS, OPTION_LABELS
+from app.messages.vi import AUDIT, FIELD_LABELS, OPTION_LABELS, PATH_LABELS
 from app.ontology import get_ontology
 from app.schemas.assessment import Issue, NoduleAssessment, Severity, TrStatus
 from app.schemas.extraction import TiradsExtraction
@@ -244,7 +244,7 @@ def _describe_value(path: str, value: FieldValue) -> str:
 def _field_title(path: str, label_of: dict[int, str]) -> str:
     parts = path.split(".")
     spec = spec_for(path)
-    label = FIELD_LABELS.get(spec.key, path) if spec else path
+    label = PATH_LABELS.get(path) or (FIELD_LABELS.get(spec.key, path) if spec else path)
     if parts[0] == "nodules":
         return f"{label_of.get(int(parts[1]), nodule_label(int(parts[1])))} – {label}"  # noqa: RUF001
     return label
@@ -944,6 +944,7 @@ class ReportService:
             {*report.state.confirmed_defaults, *view.report.defaults_in_use}
         )
         report.state.finalized_extraction = _freeze(extraction)
+        report.state.volumes_dictated = True
         report.status = ReportStatus.FINALIZED
         report.finalized_at = ts
         warnings = sum(1 for i in view.issues if i.severity is Severity.WARNING)
@@ -1040,6 +1041,8 @@ class ReportService:
                 assessments=assessments,
                 section_edits=state.section_edits,
                 confirmed_defaults=state.confirmed_defaults,
+                computed_volumes=report.status is ReportStatus.FINALIZED
+                and not state.volumes_dictated,
             )
         )
         nodules: list[NoduleView] = []

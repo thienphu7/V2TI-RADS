@@ -6,12 +6,14 @@ import { Icon } from "../components/common.jsx";
 import { readPref, writePref } from "../prefs.js";
 import { capitalize, fmtClock, fmtNum, isCommitEnter } from "../util.js";
 
-const NODULE_ROWS = ["lobe", "segment", "detail", "size", "composition", "predominant", "echogenicity",
+const NODULE_ROWS = ["lobe", "segment", "detail", "size", "volume", "composition", "predominant", "echogenicity",
   "shape", "margin", "definition", "echogenic_foci", "other_description", "kind"];
 // A non-mass lesion is read in full (location, size, definition, margin) but never scored.
 const NON_MASS_ROWS = ["kind", "lobe", "segment", "detail", "size", "margin", "definition"];
-const GLAND_ROWS = ["gland.right_lobe", "gland.left_lobe", "gland.echotexture", "gland.vascularity",
-  "gland.isthmus_thickness_mm"];
+const GLAND_ROWS = ["gland.right_lobe", "gland.right_lobe_volume", "gland.left_lobe", "gland.left_lobe_volume",
+  "gland.echotexture", "gland.vascularity", "gland.isthmus_thickness_mm"];
+// volumes are read from the ultrasound machine in ml; every other number is in mm
+const unitOf = (path) => (/volume$/.test(path) ? "ml" : "mm");
 
 export function tabFor(path) {
   if (!path) return null;
@@ -176,7 +178,7 @@ function AttrRow({ path, def, fs, points, need, readonly, h }) {
     );
   } else if (def.kind === "number") {
     control = <div className="dims"><DraftInput type="number" step="0.1" min="0" disabled={readonly}
-      value={fmtNum(fs.value)} onCommit={(t) => h.setValue(path, t === "" ? null : Number(t))} /> <span className="muted small">mm</span></div>;
+      value={fmtNum(fs.value)} onCommit={(t) => h.setValue(path, t === "" ? null : Number(t))} /> <span className="muted small">{unitOf(path)}</span></div>;
   } else if (def.kind === "flag") {
     const on = fs.value === true || fs.value === "normal";
     control = <div className="chips"><button className={`chip ${on ? (fs.status === "suggested" ? "on-suggested" : "on-confirmed") : ""}`}
@@ -404,12 +406,22 @@ export default function FindingsPanel({ report, defs, templates, tab, onTab, rea
       const a = n.assessment;
       const comp = f[`nodules.${nid}.composition`]?.value;
       const rows = n.non_mass ? NON_MASS_ROWS : NODULE_ROWS.filter((k) => k !== "predominant" || comp === "mixed_cystic_solid");
+      const name = n.non_mass ? `Vùng không tạo khối ${n.index}` : `Nốt ${n.index}`;
       content = (
         <>
+          {/* a nodule the system heard but the physician did not mean is deleted from here */}
+          <div className="fx-nhead">
+            <h2 className="fx-title">{name}</h2>
+            {!readonly && (
+              <button type="button" className="fx-del" onClick={() => h.removeNodule(nid)}
+                title={`Xóa ${name.toLowerCase()} khỏi báo cáo (lời đọc giữ nguyên)`}>
+                <Icon name="trash" size={16} />{n.non_mass ? "Xóa vùng" : "Xóa nốt"}
+              </button>
+            )}
+          </div>
           {n.non_mass ? (
             <div className="score lv0 score-nonmass">
-              <div className="score-rec"><b>Vùng không tạo khối</b><span>Không chấm TI-RADS cho vùng này.</span>
-                {!readonly && <button className="link danger small" onClick={() => h.removeNodule(nid)}>Xóa vùng này</button>}</div>
+              <div className="score-rec"><b>Vùng không tạo khối</b><span>Không chấm TI-RADS cho vùng này.</span></div>
             </div>
           ) : (
             <Scoreboard n={n} defs={defs} readonly={readonly} onJump={jump}
@@ -427,9 +439,6 @@ export default function FindingsPanel({ report, defs, templates, tab, onTab, rea
             const def = defs.fields[`nodule.${k}`];
             return row(path, def, { points: def?.acr_category ? a.points[def.acr_category] : undefined });
           })}
-          {!readonly && !n.non_mass && (
-            <div className="fx-remove"><button onClick={() => h.removeNodule(nid)}>Xóa nốt này</button></div>
-          )}
         </>
       );
     }

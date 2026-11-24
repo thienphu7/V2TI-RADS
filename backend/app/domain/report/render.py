@@ -112,10 +112,22 @@ class ReportContext:
     assessments: Mapping[int, NoduleAssessment]
     section_edits: Mapping[str, str] = field(default_factory=dict)
     confirmed_defaults: Collection[str] = ()
+    # a report signed before volumes were dictated prints the volume the app computed then
+    computed_volumes: bool = False
+
+
+def volume_path(size_path: str) -> str:
+    """Where the dictated volume of a lobe or nodule size is kept."""
+    if size_path.endswith(".size"):
+        return size_path.removesuffix(".size") + ".volume"
+    return f"{size_path}_volume"
 
 
 def lobe_volume_ml(dims: Mapping[str, float | None]) -> float | None:
-    """Ellipsoid volume (L x W x AP x 0.524) in ml, as printed next to lobe and nodule sizes."""
+    """Ellipsoid volume (L x W x AP x 0.524) in ml.
+
+    Printed only on reports signed before volumes were dictated (``computed_volumes``).
+    """
     values = [dims.get(k) for k in ("length_mm", "width_mm", "ap_mm")]
     if any(v is None for v in values):
         return None
@@ -237,10 +249,18 @@ class _Builder:
             return [self.missing(path, label)]
         text = " x ".join(format_number(d) for d in dims) + " mm"
         v = self.value(path)
-        vol = lobe_volume_ml(v) if with_volume and isinstance(v, dict) else None
-        if vol is not None and vol >= 0.005:  # "~ 0.00 ml" says nothing; leave it out
-            text += f" ~ {vol:.2f} ml" if vol < 1 else f" ~ {vol:.1f} ml"
-        return [self.span(path, text)]
+        if self.ctx.computed_volumes:
+            vol = lobe_volume_ml(v) if with_volume and isinstance(v, dict) else None
+            if vol is not None and vol >= 0.005:  # "~ 0.00 ml" says nothing; leave it out
+                text += f" ~ {vol:.2f} ml" if vol < 1 else f" ~ {vol:.1f} ml"
+            return [self.span(path, text)]
+        # the volume is printed only as the physician dictated it from the machine
+        vpath = volume_path(path)
+        ml = self.value(vpath)
+        if not isinstance(ml, int | float) or isinstance(ml, bool):
+            return [self.span(path, text)]
+        volume = self.span(vpath, f"{format_number(ml)} ml")
+        return [self.span(path, text), self.text(" ~ "), volume]
 
     def parenchyma(self) -> list[ReportSpan]:
         texture = self.value("gland.echotexture")

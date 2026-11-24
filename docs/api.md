@@ -87,6 +87,12 @@ Field paths: `gland.right_lobe`, `gland.echotexture`, `nodules.{id}.echogenicity
 `POST /reports/{id}/nodules` adds one (`PUT nodules.{id}._added` with `true` is still accepted
 from older clients and does the same, ignoring the id it was sent).
 
+Volumes (`gland.right_lobe_volume`, `gland.left_lobe_volume`, `nodules.{id}.volume`, in ml) are
+read as the physician dictates them, from the ultrasound machine: "thể tích 4.7 ml", or a
+decimal (or a number said in ml) read right after three sizes. The app never computes a volume.
+A report finalized before dictated volumes (`volumes_dictated` false in its stored state) keeps
+printing the volume computed from its sizes, as it was signed.
+
 ### Nodule ids and physician values
 
 Dictated nodules are numbered 1, 2, … in dictation order and renumbered on every read, so

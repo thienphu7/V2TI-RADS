@@ -66,7 +66,7 @@ def test_identical_nodules_form_one_sentence_and_one_conclusion_line(rules) -> N
     assert (
         "Nhu mô có các nhân hỗn hợp, chủ yếu là phần tổ chức đặc đồng âm, bờ đều, giới hạn rõ, "
         "trục lớn song song với bề mặt da, bên trong không có vi vôi hóa, "
-        "kích thước ~ 13.8 x 12.7 x 7.1 mm ~ 0.65 ml; ~ 7.4 x 4.4 mm (ACR-TIRADS 2)."
+        "kích thước ~ 13.8 x 12.7 x 7.1 mm; ~ 7.4 x 4.4 mm (ACR-TIRADS 2)."
     ) in desc
     concl = section_text(doc, "conclusion").splitlines()
     assert concl[0] == "Hình ảnh nhân giảm âm thùy phải tuyến giáp (ACR-TIRADS 4)."
