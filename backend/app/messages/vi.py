@@ -50,6 +50,14 @@ _ONTOLOGY = get_ontology()
 
 # Vocabulary comes from the ontology (data/ontology/tirads.yaml); edit it there.
 FIELD_LABELS: dict[str, str] = _ONTOLOGY.field_labels()
+# one ontology field read on each side: the side is part of what the physician sees
+PATH_LABELS: dict[str, str] = {
+    "lymph.right.status": "Hạch cổ phải",
+    "lymph.right.description": "Mô tả hạch cổ phải",
+    "lymph.left.status": "Hạch cổ trái",
+    "lymph.left.description": "Mô tả hạch cổ trái",
+    "lymph.unsided.description": "Mô tả hạch (chưa rõ bên)",
+}
 OPTION_LABELS: dict[str, dict[str, str]] = _ONTOLOGY.option_labels()
 # ACR TI-RADS lexicon terms shown next to each choice in the explanation widget.
 ACR_TERMS: dict[str, dict[str, str]] = _ONTOLOGY.acr_terms()

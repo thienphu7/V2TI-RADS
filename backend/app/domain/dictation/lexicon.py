@@ -41,6 +41,7 @@ class EventKind(StrEnum):
     IGNORE = "ignore"
     TIRADS = "tirads"
     NUMBERS = "numbers"
+    VOLUME = "volume"
     VASCULARITY = "vascularity"
     MOBILITY = "mobility"
     LYMPH = "lymph"
@@ -157,6 +158,8 @@ RULES: list[Rule] = [
         _r(K.TIRADS, None, rf"(?:{heard}) ({N})(?: {_TR_FIX} ({N}))?", fuzzy=True)
         for heard in _TR_HEARD
     ],
+    # a volume the physician reads from the machine ("thể tích 4.7 ml"); never computed
+    _r(K.VOLUME, None, rf"thể tích ({N})(?: (?:ml|mi li lít))?"),
     # sizes: up to five numbers with separators and units
     _r(
         K.NUMBERS,

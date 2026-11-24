@@ -176,10 +176,12 @@
 .score-cats button.miss { border: 1.5px dashed var(--brand-pink); background: var(--pink-soft); }
 .score-cats button.miss .cat-label { color: var(--brand-pink); }
 .score-cats button.miss .cat-pts { background: none; color: var(--brand-pink); }
-.fx-remove { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
-.fx-remove button { border: 1px solid var(--line); background: var(--panel); color: var(--err); border-radius: 10px; padding: 7px 14px;
-  font-weight: 600; font-size: 14px; }
-.fx-remove button:hover { background: var(--err-soft); border-color: color-mix(in srgb, var(--err) 40%, transparent); }
+.fx-nhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.fx-nhead .fx-title { margin: 0; }
+.fx-del { display: inline-flex; align-items: center; gap: 6px; flex: none; border: 1px solid var(--line); background: var(--panel);
+  color: var(--err); border-radius: 999px; padding: 6px 12px; font-weight: 600; font-size: 13.5px; cursor: pointer;
+  transition: background .15s, border-color .15s; }
+.fx-del:hover, .fx-del:focus-visible { background: var(--err-soft); border-color: color-mix(in srgb, var(--err) 40%, transparent); }
 .score-nonmass { padding: 12px 22px; }
 .score-rec { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 13.5px; color: var(--text); }
 .score-rec b { font: 600 15px/1.3 var(--font-display); color: var(--ink); }

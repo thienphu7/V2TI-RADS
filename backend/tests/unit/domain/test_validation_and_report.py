@@ -12,7 +12,7 @@ from app.services.seed import PATIENTS
 TEMPLATES = load_builtin_templates("data/templates")
 
 
-def build(lines: list[str], rules, overrides=None, confirmed=()):
+def build(lines: list[str], rules, overrides=None, confirmed=(), computed_volumes=False):
     ex = extract([SegmentInput(f"s{i}", t) for i, t in enumerate(lines)])
     fields, ids = merge(ex, overrides or {})
     assessments = {nid: _assess(fields, nid, rules) for nid in ids}
@@ -25,6 +25,7 @@ def build(lines: list[str], rules, overrides=None, confirmed=()):
             nodule_ids=ids,
             assessments=assessments,
             confirmed_defaults=confirmed,
+            computed_volumes=computed_volumes,
         )
     )
     return fields, ids, assessments, doc
@@ -140,8 +141,7 @@ def test_report_follows_reference_wording(rules) -> None:
     desc = section_text(doc, "description")
     assert (
         "Nhu mô 1/3 giữa có nhân đặc tăng âm, bờ đều, giới hạn rõ, trục lớn song song với bề mặt "
-        "da, bên trong có vôi hóa thô, kích thước ~ 11.3 x 10.3 x 9.2 mm ~ 0.56 ml "
-        "(ACR-TIRADS 4)."
+        "da, bên trong có vôi hóa thô, kích thước ~ 11.3 x 10.3 x 9.2 mm (ACR-TIRADS 4)."
     ) in desc
     concl = section_text(doc, "conclusion")
     assert "Hình ảnh nhân tăng âm thùy trái tuyến giáp (ACR-TIRADS 4)." in concl
@@ -153,8 +153,39 @@ def test_incomplete_nodule_does_not_print_a_level(rules) -> None:
     assert "(ACR-TIRADS: chưa đủ dữ liệu)" in section_text(doc, "conclusion")
 
 
-def test_lobe_volume_uses_ellipsoid_formula(rules) -> None:
-    _, _, _, doc = build(["thùy phải kích thước 11 nhân 11 nhân 58"], rules)
+def test_volume_is_never_computed(rules) -> None:
+    fields, _, _, doc = build(["thùy phải kích thước 11 nhân 11 nhân 58"], rules)
+    assert "11 x 11 x 58 mm." in section_text(doc, "description")
+    assert " ml" not in section_text(doc, "description")
+    assert fields["gland.right_lobe_volume"].status is FieldStatus.MISSING
+
+
+def test_dictated_volumes_are_read_and_printed(rules) -> None:
+    fields, ids, _, doc = build(
+        [
+            "thùy phải kích thước 21 nhân 10 nhân 43 4.7",
+            "thùy trái kích thước 15 nhân 14 nhân 45 thể tích 4 phẩy 9 ml",
+            "thùy trái 1 phần 3 giữa có nhân đặc tăng âm kích thước 12 nhân 11 nhân 9 thể tích 0.6",
+        ],
+        rules,
+    )
+    assert fields["gland.right_lobe"].value == {"length_mm": 21, "width_mm": 10, "ap_mm": 43}
+    assert fields["gland.right_lobe_volume"].value == 4.7
+    assert fields["gland.left_lobe_volume"].value == 4.9
+    assert fields[f"nodules.{ids[0]}.volume"].value == 0.6
+    desc = section_text(doc, "description")
+    assert "21 x 10 x 43 mm ~ 4.7 ml" in desc
+    assert "15 x 14 x 45 mm ~ 4.9 ml" in desc
+    assert "12 x 11 x 9 mm ~ 0.6 ml" in desc
+
+
+def test_a_whole_fourth_number_is_not_a_volume(rules) -> None:
+    fields, ids, _, _ = build(["có nhân đặc kích thước 12 nhân 11 nhân 9 nhân 4"], rules)
+    assert fields[f"nodules.{ids[0]}.volume"].value is None
+
+
+def test_reports_signed_before_keep_the_computed_volume(rules) -> None:
+    _, _, _, doc = build(["thùy phải kích thước 11 nhân 11 nhân 58"], rules, computed_volumes=True)
     assert "11 x 11 x 58 mm ~ 3.7 ml" in section_text(doc, "description")
 
 

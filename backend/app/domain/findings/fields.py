@@ -41,6 +41,8 @@ GLAND_FIELDS = {
     for key in (
         "gland.right_lobe",
         "gland.left_lobe",
+        "gland.right_lobe_volume",
+        "gland.left_lobe_volume",
         "gland.isthmus_thickness_mm",
         "gland.echotexture",
         "gland.vascularity",
@@ -55,6 +57,7 @@ NODULE_FIELDS = {
         "segment",
         "detail",
         "size",
+        "volume",
         "composition",
         "predominant",
         "echogenicity",

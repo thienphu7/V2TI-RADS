@@ -44,6 +44,7 @@ _BODY_KINDS = {
     EventKind.MARGIN,
     EventKind.BOUNDARY,
     EventKind.NUMBERS,
+    EventKind.VOLUME,
     EventKind.LYMPH_NORMAL,
     EventKind.VASCULARITY,
     EventKind.MOBILITY,
@@ -529,6 +530,13 @@ class _Machine:
         if is_cm:
             values = [v * 10 for v in values]
         values = _drop_misheard_times(values, ev.match.group(2) or "")
+        # a fourth number read right after three sizes is the volume from the machine
+        # ("21 nhân 10 nhân 43 4.7"), when it is a decimal or said in ml
+        heard_ml = "ml" in (ev.match.group(2) or "").split()
+        fourth = len(values) == 4 and (heard_ml or not values[3].is_integer())
+        if keyword != "đường kính" and fourth:
+            self.put_volume(ev, values[3], approx)
+            values = values[:3]
         if self.cur is not None:
             if "size" in self.cur.values and keyword is None:
                 return
@@ -548,6 +556,20 @@ class _Machine:
             self.out["gland.isthmus_thickness_mm"] = self.suggest(
                 ev, values[0], f"{format_number(values[0])} mm", approx
             )
+
+    def on_volume(self, ev: _Event) -> None:
+        if self.mode == "body":
+            self.put_volume(ev, self.s.number(ev.match.group(1)), False)
+
+    def put_volume(self, ev: _Event, ml: float, approx: bool) -> None:
+        """The dictated volume of the current nodule, else of the current lobe."""
+        if not 0 < ml < 1000:
+            return
+        label = f"{format_number(ml)} ml"
+        if self.cur is not None:
+            self.cur.values["volume"] = self.suggest(ev, ml, label, approx)
+        elif self.lobe in ("right", "left"):
+            self.out[f"gland.{self.lobe}_lobe_volume"] = self.suggest(ev, ml, label, approx)
 
     def on_gland_texture(self, ev: _Event) -> None:
         self.close_nodule()

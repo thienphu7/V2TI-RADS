@@ -199,6 +199,9 @@ class ReportState(BaseModel):
     # or the SLM merge never change what was signed. Cleared on reopening. None = a draft, or a
     # report finalized before this field existed.
     finalized_extraction: FrozenExtraction | None = None
+    # signed with dictated volumes; a report finalized before (False) keeps printing the volume
+    # the app computed from the sizes, as it was signed
+    volumes_dictated: bool = False
 
 
 class StoredReport(BaseModel):

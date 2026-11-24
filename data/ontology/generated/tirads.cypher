@@ -8,6 +8,8 @@ MERGE (n:TrLevel {level: "TR4"}) SET n += {name: "Moderately suspicious", min_po
 MERGE (n:TrLevel {level: "TR5"}) SET n += {name: "Highly suspicious", min_points: 7, fna_min_mm: 10.0, follow_up_min_mm: 5.0, follow_up_schedule: "hằng năm trong 5 năm"};
 MERGE (n:Field {key: "gland.right_lobe"}) SET n += {label: "Kích thước thùy phải", kind: "dims"};
 MERGE (n:Field {key: "gland.left_lobe"}) SET n += {label: "Kích thước thùy trái", kind: "dims"};
+MERGE (n:Field {key: "gland.right_lobe_volume"}) SET n += {label: "Thể tích thùy phải", kind: "number"};
+MERGE (n:Field {key: "gland.left_lobe_volume"}) SET n += {label: "Thể tích thùy trái", kind: "number"};
 MERGE (n:Field {key: "gland.isthmus_thickness_mm"}) SET n += {label: "Bề dày eo", kind: "number"};
 MERGE (n:Field {key: "gland.echotexture"}) SET n += {label: "Nhu mô", kind: "choice"};
 MERGE (n:Value {id: "gland.echotexture=homogeneous"}) SET n += {value: "homogeneous", label: "Đồng nhất"};
@@ -85,6 +87,7 @@ MERGE (n:Term {text: "rải rác"});
 MATCH (a:Term {text: "rải rác"}), (b:Value {id: "nodule.segment=scattered"}) MERGE (a)-[:MEANS]->(b);
 MERGE (n:Field {key: "nodule.detail"}) SET n += {label: "Liên quan", kind: "text"};
 MERGE (n:Field {key: "nodule.size"}) SET n += {label: "Kích thước", kind: "dims"};
+MERGE (n:Field {key: "nodule.volume"}) SET n += {label: "Thể tích", kind: "number"};
 MERGE (n:Field {key: "nodule.composition"}) SET n += {label: "thành phần", kind: "choice", acr: "composition"};
 MATCH (a:Standard {name: "ACR-TIRADS-2017/1.2"}), (b:Field {key: "nodule.composition"}) MERGE (a)-[:SCORES]->(b);
 MERGE (n:Value {id: "nodule.composition=cystic"}) SET n += {value: "cystic", label: "Nang", acr_term: "Cystic or almost completely cystic", points: 0};

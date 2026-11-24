@@ -13,7 +13,7 @@ from app.core.errors import (
 )
 from app.domain.findings.fields import GLAND_FIELDS, NODULE_FIELDS, OTHER_FIELDS
 from app.domain.report.render import DEFAULT_LABELS, DEFAULT_PHRASES
-from app.messages.vi import ACR_REFERENCE, ACR_TERMS, FIELD_LABELS, OPTION_LABELS
+from app.messages.vi import ACR_REFERENCE, ACR_TERMS, FIELD_LABELS, OPTION_LABELS, PATH_LABELS
 from app.ontology import get_ontology
 from app.schemas.reports import (
     Patient,
@@ -129,7 +129,7 @@ async def list_field_definitions(request: Request) -> dict[str, Any]:
             "key": spec.key,
             "kind": spec.kind.value,
             "acr_category": cat,
-            "label": FIELD_LABELS.get(spec.key, key),
+            "label": PATH_LABELS.get(key) or FIELD_LABELS.get(spec.key, key),
             "options": options,
         }
     return {
