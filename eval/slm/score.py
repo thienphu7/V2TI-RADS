@@ -14,6 +14,21 @@ fields (eval: field), the lymph impressions that call for FNA (fna: true), the r
 the constraints. `constraint_ok` is the share of predicted nodules that break no ACR constraint
 the gold nodule does not also break (a model that invents a contradiction loses here).
 
+Invented and missing values. Every value a report would show is a slot: the gland (lobe sizes,
+isthmus, echotexture, vascularity), each nodule (the scored fields, size, dictated TI-RADS) and
+each side's lymph impression. A slot the physician did not dictate is null in the gold. Nodules
+are matched in every lobe the gold or the answer names, the isthmus included:
+
+  unsupported      filled where the gold is null (said by nobody), over all filled slots
+  wrong            filled with another value than the gold, over all filled slots
+  omitted          left empty where the gold has a value, over all gold values
+  slot_precision   right values over filled slots; slot_recall: right values over gold values
+  phantom_nodules  answer nodules no gold nodule matches (their values count as unsupported)
+  dropped_nodules  gold nodules no answer nodule matches (their values count as omitted)
+
+unsupported, wrong, omitted, phantom and dropped are error rates (lower is better). Free-text
+fields and non-mass lesions are not slots.
+
 Usage:
   uv run python eval/slm/score.py            # all files in eval/results/slm/predictions
 """
@@ -50,6 +65,12 @@ FIELDS = tuple(k.split(".", 1)[1] for k in ONTOLOGY.eval_fields("field") if k.st
 LYMPH_FNA = ONTOLOGY.flagged("lymph.status", "fna")
 CONSTRAINT_FIELDS = sorted({f for c in ONTOLOGY.constraints for f in (*c.if_, *c.forbid)})
 TOL = 0.051
+NODULE_SLOTS = (*FIELDS, "size", "physician_tirads")
+GLAND_SLOTS = ("right_lobe", "left_lobe", "isthmus_thickness_mm", "echotexture", "vascularity")
+SIZE_SLOTS = frozenset({"size", "right_lobe", "left_lobe"})
+# error rates: lower is better (every other score is higher-is-better)
+ERROR_RATES = ("unsupported", "wrong", "omitted", "phantom_nodules", "dropped_nodules")
+SLOT_SCORES = (*ERROR_RATES, "slot_precision", "slot_recall")
 
 
 def dims(d: dict | None) -> tuple[float, ...]:
@@ -78,6 +99,11 @@ def val(n: dict, field: str):
 
 def match(gold: list[dict], pred: list[dict]) -> list[tuple[dict, dict | None]]:
     """Greedy one-to-one match by size distance (then by reading order)."""
+    return _match(gold, pred)[0]
+
+
+def _match(gold: list[dict], pred: list[dict]) -> tuple[list[tuple[dict, dict | None]], list[dict]]:
+    """``match``, plus the answer nodules left without a gold nodule."""
     free = list(range(len(pred)))
     pairs = []
     for gi, g in enumerate(gold):
@@ -94,7 +120,109 @@ def match(gold: list[dict], pred: list[dict]) -> list[tuple[dict, dict | None]]:
             pairs.append((g, pred[best]))
         else:
             pairs.append((g, None))
-    return pairs
+    return pairs, [pred[i] for i in free]
+
+
+def _lobe(n: dict) -> object:
+    return (n.get("location") or {}).get("lobe")
+
+
+def _by_lobe(gold: list[dict], pred: list[dict]) -> list[tuple[list[dict], list[dict]]]:
+    """Gold and answer nodules of each lobe either names (unknown lobes included)."""
+    lobes = sorted({_lobe(n) for n in gold} | {_lobe(n) for n in pred}, key=str)
+    return [
+        ([n for n in gold if _lobe(n) == lb], [n for n in pred if _lobe(n) == lb]) for lb in lobes
+    ]
+
+
+def _answer_nodules(pred: object) -> list[dict]:
+    nodules = pred.get("nodules") if isinstance(pred, dict) else None
+    return [n for n in nodules or [] if isinstance(n, dict)]
+
+
+def found_nodules(gold: dict, raw: str) -> set[int]:
+    """Ids of the gold nodules the answer lists in the same lobe with the same size."""
+    try:
+        pnods = _answer_nodules(json.loads(raw))
+    except ValueError:
+        return set()
+    found = set()
+    for g, p in _by_lobe(gold["nodules"], pnods):
+        for gn, pn in _match(g, p)[0]:
+            if pn is not None and same_dims(dims(gn["size"]), dims(pn.get("size"))):
+                found.add(gn["nodule_id"])
+    return found
+
+
+def _filled(v: object) -> object:
+    """A slot value, or None when nothing was given (an empty list or size counts as nothing)."""
+    return None if v is None or v == () or v == [] else v
+
+
+def _nodule_slot(n: dict | None, slot: str) -> object:
+    if n is None:
+        return None
+    return _filled(dims(n.get("size")) if slot == "size" else val(n, slot))
+
+
+def _gland_slot(gland: dict, slot: str) -> object:
+    return _filled(dims(gland.get(slot)) if slot in SIZE_SLOTS else gland.get(slot))
+
+
+def _same_value(slot: str, g: object, p: object) -> bool:
+    if slot in SIZE_SLOTS:
+        return same_dims(g, p)  # type: ignore[arg-type]
+    if isinstance(g, int | float) and isinstance(p, int | float):
+        return abs(g - p) <= TOL
+    return g == p
+
+
+def _tally(r: dict[str, list[int]], slot: str, g: object, p: object) -> None:
+    """Count one slot: right, wrong, unsupported (filled, gold null) or omitted (empty)."""
+    if p is not None:
+        for key in ("unsupported", "wrong", "slot_precision"):
+            r[key][1] += 1
+    if g is not None:
+        for key in ("omitted", "slot_recall"):
+            r[key][1] += 1
+    if g is not None and p is not None:
+        if _same_value(slot, g, p):
+            r["slot_precision"][0] += 1
+            r["slot_recall"][0] += 1
+        else:
+            r["wrong"][0] += 1
+    elif p is not None:
+        r["unsupported"][0] += 1
+    elif g is not None:
+        r["omitted"][0] += 1
+
+
+def score_slots(gold: dict, pred: dict) -> dict[str, list[int]]:
+    """Invented, wrong and missing values of one answer (see the module docstring)."""
+    r: dict[str, list[int]] = {k: [0, 0] for k in SLOT_SCORES}
+    gland = pred.get("gland") if isinstance(pred.get("gland"), dict) else {}
+    for slot in GLAND_SLOTS:
+        _tally(r, slot, _gland_slot(gold["gland"], slot), _gland_slot(gland, slot))
+    pnods = _answer_nodules(pred)
+    r["phantom_nodules"][1] = len(pnods)
+    r["dropped_nodules"][1] = len(gold["nodules"])
+    for g, p in _by_lobe(gold["nodules"], pnods):
+        pairs, phantoms = _match(g, p)
+        r["phantom_nodules"][0] += len(phantoms)
+        r["dropped_nodules"][0] += sum(pn is None for _, pn in pairs)
+        for gn, pn in [*pairs, *((None, x) for x in phantoms)]:
+            for slot in NODULE_SLOTS:
+                _tally(r, slot, _nodule_slot(gn, slot), _nodule_slot(pn, slot))
+    lymph = pred.get("lymph_nodes") if isinstance(pred.get("lymph_nodes"), dict) else {}
+    for side in ("right", "left"):
+        p_side = lymph.get(side) if isinstance(lymph.get(side), dict) else {}
+        _tally(
+            r,
+            "lymph",
+            _filled(gold["lymph_nodes"][side]["impression"]),
+            _filled(p_side.get("impression")),
+        )
+    return r
 
 
 def e2e_level(n: dict) -> str | None:
@@ -189,6 +317,9 @@ def score_case(gold: dict, raw: str) -> tuple[dict, list[str]]:
         r["lymph_fna"][0] += ok
         if not ok:
             crit.append(f"hạch {side} cần FNA: gold {g_imp} / pred {p_imp}")
+    for k, (a, b) in score_slots(gold, pred).items():
+        r[k][0] += a
+        r[k][1] += b
     return r, crit
 
 
@@ -275,6 +406,7 @@ def main() -> None:
             "lymph_impression",
             "echotexture",
             *("nodule_" + f for f in FIELDS),
+            *SLOT_SCORES,
         ):
             a, b = tot.get(k, [0, 0])
             row[k] = round(a / b, 4) if b else ""
@@ -316,6 +448,8 @@ def main() -> None:
         "physician_tirads",
         "e2e_tr",
         "constraint_ok",
+        "unsupported",
+        "omitted",
         "latency_p50_s",
         "vram_mb",
     )
