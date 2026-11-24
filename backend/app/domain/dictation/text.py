@@ -130,6 +130,7 @@ def _repair_slips(words: list[str]) -> tuple[list[str], set[int]]:
 def _convert_numbers(words: list[str], repaired: set[int]) -> list[Token]:
     out: list[Token] = []
     pairs: list[tuple[int, float, float]] = []  # "hai chín chấm bốn": 29.4, or 2 and 9.4
+    tens_volume: list[tuple[int, float, float]] = []  # "năm mươi ba chấm bảy": 53.7, or 50 and 3.7
     i = 0
     while i < len(words):
         start = i
@@ -145,13 +146,70 @@ def _convert_numbers(words: list[str], repaired: set[int]) -> list[Token]:
             i += 1
             continue
         value, i = parsed
+        if _is_tens_unit_decimal(words, start):
+            tens = float(DIGIT_WORDS[words[start]] * 10)
+            tens_volume.append((len(out), tens, round(value - tens, 3)))
         # a repaired "nhân" marks the number after it; a repaired word inside marks its own
         approx = bool(repaired & {start - 1, *range(start, i)})
         out.append(Token("#", value, approx=approx))
-    for at, first, second in reversed(pairs):
-        if not _in_large_size(out, at):
-            out[at : at + 1] = [Token("#", first), Token("#", second)]
+    splits = [
+        (at, Token("#", a), Token("#", b)) for at, a, b in pairs if not _in_large_size(out, at)
+    ]
+    splits += [
+        (at, Token("#", a, approx=True), Token("#", b, approx=True))
+        for at, a, b in tens_volume
+        if _ends_lobe_size(out, at)
+    ]
+    for at, head, tail in sorted(splits, key=lambda s: s[0], reverse=True):
+        out[at : at + 1] = [head, tail]
     return out
+
+
+def _is_tens_unit_decimal(words: list[str], i: int) -> bool:
+    """Whether a number is read as "X mươi Y chấm Z" (X of 2 or more)."""
+    return (
+        i + 3 < len(words)
+        and words[i] in _STARTERS
+        and DIGIT_WORDS[words[i]] >= 2
+        and words[i + 1] == "mươi"
+        and words[i + 2] in _AFTER_TENS
+        and words[i + 3] in _DECIMAL
+    )
+
+
+# the lobe a size belongs to ("thì / thủy / tùy phải" are ASR spellings of "thùy phải"); a word
+# that opens a lesion between the lobe and the size makes it the lesion's size
+_LOBE_WORDS = {"thùy", "thủy", "tùy", "thì"}
+_LESION_WORDS = {"nhân", "nốt", "nang", "khối", "tổn", "hạch"}
+
+
+def _ends_lobe_size(tokens: list[Token], at: int) -> bool:
+    """Whether ``tokens[at]`` is the last number of a lobe size of at least three numbers.
+
+    Decision D2 (owner, 2026-11-24): there "năm mươi ba chấm bảy" is the lobe length 50 and the
+    volume 3.7 (dictated "13 nhân 11 nhân 50 3 phẩy 7"): no dictated lobe size has a decimal.
+    """
+    nxt = tokens[at + 1] if at + 1 < len(tokens) else None
+    if nxt is not None and (nxt.value is not None or nxt.text in ("nhân", "x")):
+        return False
+    k, before = at - 1, 0
+    while k >= 0 and (tokens[k].value is not None or tokens[k].text in _SIZE_GLUE):
+        before += tokens[k].value is not None
+        k -= 1
+    if before < 2:
+        return False
+    for j in range(k, 0, -1):
+        if tokens[j].text in _LESION_WORDS:
+            return False
+        if tokens[j].text in ("phải", "trái") and tokens[j - 1].text in _LOBE_WORDS:
+            # "nốt thùy phải kích thước ...": a lesion named before the lobe, back to the last size
+            m = j - 2
+            while m >= 0 and tokens[m].value is None:
+                if tokens[m].text in _LESION_WORDS:
+                    return False
+                m -= 1
+            return True
+    return False
 
 
 def _read_pair_before_decimal(words: list[str], i: int) -> tuple[float, float, float, int] | None:
@@ -370,6 +428,8 @@ def _continues(prev: list[str], cur: list[str]) -> bool:
         return False
     if first in ("mươi", "trăm", "linh", "lẻ"):
         return True  # these never start a number: "bốn | mươi lăm" is 45
+    if last in ("mười", "mươi") and first in _AFTER_TENS and nxt in ("nhân", "x", *_TIMES_HEARD):
+        return True  # "kích thước mười | tám nhân mười sáu" is 18 x 16, not 10 and 8 x 16
     return first in _OPERATORS and _is_number_word(nxt)
 
 
