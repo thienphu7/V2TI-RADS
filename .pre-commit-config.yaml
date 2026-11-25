@@ -1,4 +1,6 @@
 repos:
+  # Python hooks run through `python -m`: Windows Smart App Control blocks the unsigned
+  # .exe launchers pip writes for them (WinError 4551); python.exe itself is signed.
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.6.9
     hooks:
@@ -9,12 +11,18 @@ repos:
     rev: 0.7.1
     hooks:
       - id: nbstripout
+        entry: python -m nbstripout
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v4.6.0
     hooks:
       - id: end-of-file-fixer
+        entry: python -m pre_commit_hooks.end_of_file_fixer
       - id: trailing-whitespace
+        entry: python -m pre_commit_hooks.trailing_whitespace_fixer
       - id: check-json
+        entry: python -m pre_commit_hooks.check_json
       - id: check-yaml
+        entry: python -m pre_commit_hooks.check_yaml
       - id: check-added-large-files
+        entry: python -m pre_commit_hooks.check_added_large_files
         args: [--maxkb=1024]
