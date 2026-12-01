@@ -112,3 +112,79 @@ def test_two_digits_before_a_decimal_are_tens_in_a_large_size(spoken, expected) 
 def test_a_filler_before_the_decimal_and_diem_as_the_decimal() -> None:
     assert values("chín hờ chấm hai") == [9.2]
     assert values("mười lăm điểm chín") == [15.9]
+
+
+# D2 (owner, 2026-11-24): in a lobe sentence, "X mươi" + "Y chấm Z" after two dimensions is the
+# lobe length X0 followed by the volume Y.Z ("13 nhân 11 nhân 50 3 phẩy 7" read out), never a
+# lobe of 53.7 mm: no dictated lobe size has a decimal. Both numbers are marked approximate.
+@pytest.mark.parametrize(
+    ("spoken", "expected"),
+    [
+        ("thùy trái kích thước mười ba nhân mười một nhân năm mươi ba chấm bảy", [13, 11, 50, 3.7]),
+        ("thùy phải mười tám nhân mười sáu nhân bốn mươi lăm phẩy hai", [18, 16, 40, 5.2]),
+        ("thì phải kích thước mười một nhân mười nhân năm mươi ba chấm tám", [11, 10, 50, 3.8]),
+        (
+            "thùy phải kích thước mười một nhân mười một nhân năm mươi tám ba chấm bảy "
+            "thùy trái mười ba nhân mười một nhân năm mươi ba chấm bảy",
+            [11, 11, 58, 3.7, 13, 11, 50, 3.7],
+        ),
+    ],
+)
+def test_lobe_size_with_tens_then_volume_reads_whole_mm(spoken, expected) -> None:
+    assert values(spoken) == pytest.approx(expected)
+    split = [t for t in tokenize(spoken) if t.value in (50, 40, 3.7, 3.8, 5.2) and t.approx]
+    assert split, "the guessed split is marked approximate"
+
+
+@pytest.mark.parametrize(
+    ("spoken", "expected"),
+    [
+        # a nodule keeps its decimal size, in its own sentence or after the lobe
+        ("có nhân đặc kích thước mười nhân tám nhân hai mươi ba chấm năm", [10, 8, 23.5]),
+        (
+            "thùy phải một phần ba dưới có nhân đặc "
+            "kích thước mười nhân tám nhân hai mươi ba chấm năm",
+            [1, 3, 10, 8, 23.5],
+        ),
+        ("nang thùy trái đường kính hai mươi ba chấm năm", [23.5]),
+        ("nốt thùy phải kích thước mười nhân tám nhân hai mươi ba chấm năm", [10, 8, 23.5]),
+        # fewer than two dimensions before it: not the volume after a lobe size
+        ("thùy trái kích thước mười ba nhân năm mươi ba chấm bảy", [13, 53.7]),
+        # more dimensions after it: not the last number of the size
+        (
+            "thùy trái kích thước mười ba nhân mười một nhân năm mươi ba chấm bảy nhân hai",
+            [13, 11, 53.7, 2],
+        ),
+    ],
+)
+def test_decimal_sizes_outside_the_lobe_volume_case_are_kept(spoken, expected) -> None:
+    assert values(spoken) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    ("lines", "expected"),
+    [
+        (
+            ["thùy phải kích thước mười", "tám nhân mười sáu nhân bốn mươi lăm"],
+            ["thùy phải kích thước mười tám nhân mười sáu nhân bốn mươi lăm", ""],
+        ),
+        (
+            ["kích thước hai mươi", "ba nhân mười một nhân chín"],
+            ["kích thước hai mươi ba nhân mười một nhân chín", ""],
+        ),
+    ],
+)
+def test_tens_cut_from_its_unit_before_a_dimension_are_rejoined(lines, expected) -> None:
+    assert rejoin_split_numbers(lines) == expected
+
+
+def test_lobe_length_and_volume_both_reach_the_report() -> None:
+    """D2 with the dictated volume (PR #75): 50 mm goes to the lobe, 3.7 to its volume."""
+    from app.domain.dictation.extraction import SegmentInput, extract
+
+    text = "thùy trái kích thước mười ba nhân mười một nhân năm mươi ba chấm bảy"
+    found = extract([SegmentInput(id="s0", text=text)]).suggestions
+    lobe, volume = found["gland.left_lobe"], found["gland.left_lobe_volume"]
+    assert sorted(v for v in lobe.value.values() if v is not None) == [11, 13, 50]
+    assert volume.value == pytest.approx(3.7)
+    assert lobe.evidence.fuzzy and volume.evidence.fuzzy  # both come from the guessed split
