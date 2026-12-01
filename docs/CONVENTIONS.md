@@ -61,7 +61,8 @@ voice2tirads/
 │  └─ templates/                # report templates
 ├─ eval/                        # evaluation scripts and results/
 ├─ notebooks/                   # experiments; never imported by app/
-├─ docs/                        # CONVENTIONS.md, api.md, workflow.md, adr/
+├─ docs/                        # CONVENTIONS.md, api.md, workflow.md, adr/; assets/ and contribution-data/ for the README
+├─ scripts/                     # repository scripts that are not part of the app (generate_contributions.py)
 ├─ docker/  docker-compose.yml
 ├─ pyproject.toml  uv.lock  alembic.ini  .pre-commit-config.yaml
 └─ .env.example  Makefile  README.md

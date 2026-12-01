@@ -1,0 +1,1062 @@
+{
+ "generated_from": {
+  "rev": "1690044197b31c0d03af575370dbe2e2440e759d",
+  "sha": "1690044197b31c0d03af575370dbe2e2440e759d",
+  "commit_date": "2026-11-24T14:50:18+07:00"
+ },
+ "period": {
+  "first_day": "2026-11-02",
+  "last_day": "2026-11-24"
+ },
+ "days": [
+  "2026-11-02",
+  "2026-11-03",
+  "2026-11-04",
+  "2026-11-05",
+  "2026-11-06",
+  "2026-11-07",
+  "2026-11-08",
+  "2026-11-09",
+  "2026-11-10",
+  "2026-11-11",
+  "2026-11-12",
+  "2026-11-13",
+  "2026-11-14",
+  "2026-11-15",
+  "2026-11-16",
+  "2026-11-17",
+  "2026-11-18",
+  "2026-11-19",
+  "2026-11-20",
+  "2026-11-21",
+  "2026-11-22",
+  "2026-11-23",
+  "2026-11-24"
+ ],
+ "totals": {
+  "non_merge_commits": 120,
+  "merge_commits": 92,
+  "bot_commits": 1,
+  "lines_substantive": 41754,
+  "lines_excluded": 7591,
+  "files_touched": 340,
+  "prs": 78,
+  "prs_landed": 72,
+  "coauthor_trailers": {
+   "Claude Opus 5.5 <noreply@anthropic.com>": 79,
+   "Claude Fable 5.2 <noreply@anthropic.com>": 16
+  },
+  "commits_with_coauthor_trailer": 95
+ },
+ "members": {
+  "phu": {
+   "name": "Lê Hoàng Thiên Phú",
+   "logins": [
+    "thienphu7"
+   ],
+   "author_names": [
+    "Hoang Thien Phu Le",
+    "thienphu7"
+   ],
+   "commits": 75,
+   "lines_added": 29909,
+   "lines_deleted": 2854,
+   "median_commit_lines": 139,
+   "largest_commit_lines": 7258,
+   "files_touched": 318,
+   "active_days": 11,
+   "first_commit": "2026-11-02",
+   "last_commit": "2026-11-24",
+   "commits_with_tests": 31,
+   "prs_opened": 48,
+   "prs_landed": 46,
+   "prs_open": 0,
+   "prs_closed_unmerged": 1,
+   "reviews_given": 17,
+   "approvals_given": 17,
+   "prs_merged_by": 39,
+   "daily_commits": {
+    "2026-11-02": 5,
+    "2026-11-03": 0,
+    "2026-11-04": 4,
+    "2026-11-05": 10,
+    "2026-11-06": 0,
+    "2026-11-07": 6,
+    "2026-11-08": 0,
+    "2026-11-09": 4,
+    "2026-11-10": 12,
+    "2026-11-11": 5,
+    "2026-11-12": 8,
+    "2026-11-13": 0,
+    "2026-11-14": 0,
+    "2026-11-15": 0,
+    "2026-11-16": 13,
+    "2026-11-17": 0,
+    "2026-11-18": 0,
+    "2026-11-19": 7,
+    "2026-11-20": 0,
+    "2026-11-21": 0,
+    "2026-11-22": 0,
+    "2026-11-23": 0,
+    "2026-11-24": 1
+   },
+   "layer_commits": {
+    "Web UI": 29,
+    "Evaluation": 18,
+    "Tests": 31,
+    "API & services": 26,
+    "Domain logic": 20,
+    "Ontology & data": 15,
+    "Documentation": 37,
+    "Infra & tooling": 22,
+    "Adapters & storage": 11,
+    "Intro film": 5
+   },
+   "layer_lines": {
+    "API & services": 5766,
+    "Domain logic": 3651,
+    "Tests": 4011,
+    "Ontology & data": 2144,
+    "Documentation": 1776,
+    "Evaluation": 5095,
+    "Web UI": 5387,
+    "Infra & tooling": 751,
+    "Adapters & storage": 1967,
+    "Intro film": 2215
+   },
+   "feature_commits": {
+    "workspace": 22,
+    "slm": 19,
+    "extraction": 20,
+    "tirads": 18,
+    "platform": 44,
+    "report": 23,
+    "landing": 9,
+    "asr": 23,
+    "patients": 7,
+    "auth": 4,
+    "voice_commands": 4,
+    "voice_profiles": 5,
+    "storage": 5,
+    "film": 5
+   },
+   "feature_lines": {
+    "report": 4435,
+    "extraction": 2852,
+    "platform": 3454,
+    "tirads": 3421,
+    "slm": 2765,
+    "workspace": 2598,
+    "landing": 383,
+    "asr": 5042,
+    "patients": 1094,
+    "auth": 1958,
+    "voice_commands": 449,
+    "voice_profiles": 426,
+    "storage": 1671,
+    "film": 2215
+   },
+   "categories": {
+    "Feature development": 32,
+    "Bug fixing": 11,
+    "Refactoring": 5,
+    "UI/UX improvement": 5,
+    "Research & evaluation": 7,
+    "Documentation": 7,
+    "Infrastructure & maintenance": 8
+   },
+   "commit_share": 62.5,
+   "line_share": 78.5
+  },
+  "cuong": {
+   "name": "Bùi Tiến Cường",
+   "logins": [
+    "cuongwork"
+   ],
+   "author_names": [
+    "Bui Tien Cuong",
+    "cuongwork"
+   ],
+   "commits": 33,
+   "lines_added": 5993,
+   "lines_deleted": 328,
+   "median_commit_lines": 83,
+   "largest_commit_lines": 1058,
+   "files_touched": 77,
+   "active_days": 9,
+   "first_commit": "2026-11-08",
+   "last_commit": "2026-11-20",
+   "commits_with_tests": 25,
+   "prs_opened": 23,
+   "prs_landed": 19,
+   "prs_open": 3,
+   "prs_closed_unmerged": 0,
+   "reviews_given": 14,
+   "approvals_given": 14,
+   "prs_merged_by": 9,
+   "daily_commits": {
+    "2026-11-02": 0,
+    "2026-11-03": 0,
+    "2026-11-04": 0,
+    "2026-11-05": 0,
+    "2026-11-06": 0,
+    "2026-11-07": 0,
+    "2026-11-08": 1,
+    "2026-11-09": 0,
+    "2026-11-10": 0,
+    "2026-11-11": 4,
+    "2026-11-12": 3,
+    "2026-11-13": 0,
+    "2026-11-14": 0,
+    "2026-11-15": 3,
+    "2026-11-16": 4,
+    "2026-11-17": 5,
+    "2026-11-18": 3,
+    "2026-11-19": 9,
+    "2026-11-20": 1,
+    "2026-11-21": 0,
+    "2026-11-22": 0,
+    "2026-11-23": 0,
+    "2026-11-24": 0
+   },
+   "layer_commits": {
+    "Documentation": 7,
+    "Domain logic": 12,
+    "Tests": 25,
+    "Evaluation": 3,
+    "API & services": 11,
+    "Adapters & storage": 3,
+    "Web UI": 8,
+    "Infra & tooling": 1
+   },
+   "layer_lines": {
+    "Documentation": 82,
+    "Domain logic": 1180,
+    "Tests": 2513,
+    "Evaluation": 352,
+    "API & services": 1125,
+    "Adapters & storage": 139,
+    "Web UI": 929,
+    "Infra & tooling": 1
+   },
+   "feature_commits": {
+    "platform": 10,
+    "slm": 8,
+    "asr": 8,
+    "report": 8,
+    "extraction": 11,
+    "workspace": 6,
+    "voice_commands": 1,
+    "voice_profiles": 4,
+    "patients": 2,
+    "storage": 1,
+    "landing": 1,
+    "tirads": 1
+   },
+   "feature_lines": {
+    "platform": 498,
+    "slm": 507,
+    "asr": 754,
+    "report": 1202,
+    "extraction": 1009,
+    "workspace": 121,
+    "voice_commands": 70,
+    "voice_profiles": 2000,
+    "patients": 18,
+    "storage": 131,
+    "landing": 1,
+    "tirads": 10
+   },
+   "categories": {
+    "Documentation": 1,
+    "Bug fixing": 21,
+    "Research & evaluation": 2,
+    "Testing": 2,
+    "Feature development": 6,
+    "UI/UX improvement": 1
+   },
+   "commit_share": 27.5,
+   "line_share": 15.1
+  },
+  "hoang": {
+   "name": "Nguyễn Hải Hoàng",
+   "logins": [
+    "hoang9605",
+    "hoang9605-2"
+   ],
+   "author_names": [
+    "hoang9605"
+   ],
+   "commits": 12,
+   "lines_added": 2199,
+   "lines_deleted": 471,
+   "median_commit_lines": 79,
+   "largest_commit_lines": 1277,
+   "files_touched": 36,
+   "active_days": 3,
+   "first_commit": "2026-11-07",
+   "last_commit": "2026-11-17",
+   "commits_with_tests": 2,
+   "prs_opened": 7,
+   "prs_landed": 7,
+   "prs_open": 0,
+   "prs_closed_unmerged": 0,
+   "reviews_given": 40,
+   "approvals_given": 40,
+   "prs_merged_by": 24,
+   "daily_commits": {
+    "2026-11-02": 0,
+    "2026-11-03": 0,
+    "2026-11-04": 0,
+    "2026-11-05": 0,
+    "2026-11-06": 0,
+    "2026-11-07": 1,
+    "2026-11-08": 0,
+    "2026-11-09": 6,
+    "2026-11-10": 0,
+    "2026-11-11": 0,
+    "2026-11-12": 0,
+    "2026-11-13": 0,
+    "2026-11-14": 0,
+    "2026-11-15": 0,
+    "2026-11-16": 0,
+    "2026-11-17": 5,
+    "2026-11-18": 0,
+    "2026-11-19": 0,
+    "2026-11-20": 0,
+    "2026-11-21": 0,
+    "2026-11-22": 0,
+    "2026-11-23": 0,
+    "2026-11-24": 0
+   },
+   "layer_commits": {
+    "Web UI": 10,
+    "API & services": 2,
+    "Domain logic": 2,
+    "Tests": 2,
+    "Documentation": 2,
+    "Ontology & data": 1
+   },
+   "layer_lines": {
+    "Web UI": 2481,
+    "Domain logic": 63,
+    "API & services": 41,
+    "Tests": 82,
+    "Documentation": 3
+   },
+   "feature_commits": {
+    "workspace": 8,
+    "report": 5,
+    "asr": 3,
+    "landing": 2,
+    "patients": 2,
+    "platform": 3,
+    "tirads": 1
+   },
+   "feature_lines": {
+    "workspace": 1574,
+    "report": 295,
+    "asr": 65,
+    "landing": 315,
+    "patients": 299,
+    "platform": 12,
+    "tirads": 110
+   },
+   "categories": {
+    "UI/UX improvement": 6,
+    "Feature development": 6
+   },
+   "commit_share": 10.0,
+   "line_share": 6.4
+  }
+ },
+ "review_edges": [
+  {
+   "reviewer": "cuong",
+   "author": "phu",
+   "approvals": 14
+  },
+  {
+   "reviewer": "hoang",
+   "author": "cuong",
+   "approvals": 9
+  },
+  {
+   "reviewer": "hoang",
+   "author": "phu",
+   "approvals": 31
+  },
+  {
+   "reviewer": "phu",
+   "author": "cuong",
+   "approvals": 10
+  },
+  {
+   "reviewer": "phu",
+   "author": "hoang",
+   "approvals": 7
+  }
+ ],
+ "features": {
+  "voice_commands": {
+   "label": "Voice commands (wake word)",
+   "lines": {
+    "phu": 449,
+    "cuong": 70,
+    "hoang": 0
+   },
+   "commits": {
+    "phu": 4,
+    "cuong": 1,
+    "hoang": 0
+   },
+   "roles": {
+    "phu": "Primary",
+    "cuong": "Supporting",
+    "hoang": "None"
+   },
+   "evidence": {
+    "phu": [
+     {
+      "sha": "f5b91d5",
+      "subject": "feat(dictation): add the voice command router",
+      "lines": 314
+     },
+     {
+      "sha": "24b9c6b",
+      "subject": "feat(dictation): change the wake word to \"Trợ lý ơi\"",
+      "lines": 78
+     }
+    ],
+    "cuong": [
+     {
+      "sha": "a4d37f7",
+      "subject": "fix(ui): let the next/previous nodule voice command find nodules",
+      "lines": 70
+     }
+    ],
+    "hoang": []
+   }
+  },
+  "voice_profiles": {
+   "label": "Voice profiles & enrollment reading",
+   "lines": {
+    "phu": 426,
+    "cuong": 2000,
+    "hoang": 0
+   },
+   "commits": {
+    "phu": 5,
+    "cuong": 4,
+    "hoang": 0
+   },
+   "roles": {
+    "phu": "Supporting",
+    "cuong": "Primary",
+    "hoang": "None"
+   },
+   "evidence": {
+    "phu": [
+     {
+      "sha": "66be31c",
+      "subject": "feat(auth): add sign-in and a recorded consent for voice data",
+      "lines": 205
+     },
+     {
+      "sha": "4e085b4",
+      "subject": "feat(ui): tie the voice profile to the account and its consent",
+      "lines": 119
+     }
+    ],
+    "cuong": [
+     {
+      "sha": "181c301",
+      "subject": "feat(voice): enrollment reading API that teaches a voice profile",
+      "lines": 944
+     },
+     {
+      "sha": "958cc7f",
+      "subject": "feat(ui): enrollment reading in the audio settings",
+      "lines": 511
+     }
+    ],
+    "hoang": []
+   }
+  },
+  "auth": {
+   "label": "Accounts & voice-data consent",
+   "lines": {
+    "phu": 1958,
+    "cuong": 0,
+    "hoang": 0
+   },
+   "commits": {
+    "phu": 4,
+    "cuong": 0,
+    "hoang": 0
+   },
+   "roles": {
+    "phu": "Primary",
+    "cuong": "None",
+    "hoang": "None"
+   },
+   "evidence": {
+    "phu": [
+     {
+      "sha": "66be31c",
+      "subject": "feat(auth): add sign-in and a recorded consent for voice data",
+      "lines": 1403
+     },
+     {
+      "sha": "3d0e531",
+      "subject": "feat(ui): redesign sign-in, sign-up, privacy and account menu",
+      "lines": 548
+     }
+    ],
+    "cuong": [],
+    "hoang": []
+   }
+  },
+  "slm": {
+   "label": "SLM (local LLM) extraction",
+   "lines": {
+    "phu": 2765,
+    "cuong": 507,
+    "hoang": 0
+   },
+   "commits": {
+    "phu": 19,
+    "cuong": 8,
+    "hoang": 0
+   },
+   "roles": {
+    "phu": "Primary",
+    "cuong": "Supporting",
+    "hoang": "None"
+   },
+   "evidence": {
+    "phu": [
+     {
+      "sha": "200eca8",
+      "subject": "feat(eval): add ontology-driven SLM extraction benchmark",
+      "lines": 1268
+     },
+     {
+      "sha": "889f3de",
+      "subject": "feat(slm): fill empty findings with a local SLM via Ollama",
+      "lines": 707
+     }
+    ],
+    "cuong": [
+     {
+      "sha": "4ac5ac5",
+      "subject": "fix(dictation): add only real lesions from the SLM as new nodules",
+      "lines": 118
+     },
+     {
+      "sha": "c6bded6",
+      "subject": "docs(eval): add SLM extraction benchmark results",
+      "lines": 114
+     }
+    ],
+    "hoang": []
+   }
+  },
+  "asr": {
+   "label": "Speech recognition & audio pipeline",
+   "lines": {
+    "phu": 5042,
+    "cuong": 754,
+    "hoang": 65
+   },
+   "commits": {
+    "phu": 23,
+    "cuong": 8,
+    "hoang": 3
+   },
+   "roles": {
+    "phu": "Primary",
+    "cuong": "Supporting",
+    "hoang": "Supporting"
+   },
+   "evidence": {
+    "phu": [
+     {
+      "sha": "f1f03b0",
+      "subject": "feat(asr): Silero VAD, TI-RADS vocabulary biasing and ASR-slip rules",
+      "lines": 1346
+     },
+     {
+      "sha": "2982b76",
+      "subject": "feat(eval): ASR benchmark round 2 with new Vietnamese models",
+      "lines": 965
+     }
+    ],
+    "cuong": [
+     {
+      "sha": "6aed744",
+      "subject": "feat(ui): add microphone input settings",
+      "lines": 285
+     },
+     {
+      "sha": "aeaa9d8",
+      "subject": "fix(audio): stop the mic resampler dropping samples at block edges",
+      "lines": 189
+     }
+    ],
+    "hoang": [
+     {
+      "sha": "3f83bc2",
+      "subject": "fix(ui): polish the microphone dropdown in audio settings",
+      "lines": 39
+     },
+     {
+      "sha": "15c945c",
+      "subject": "fix(ui): use the app's own dropdown for the microphone picker",
+      "lines": 19
+     }
+    ]
+   }
+  },
+  "extraction": {
+   "label": "Rule-based dictation extraction",
+   "lines": {
+    "phu": 2852,
+    "cuong": 1009,
+    "hoang": 0
+   },
+   "commits": {
+    "phu": 20,
+    "cuong": 11,
+    "hoang": 0
+   },
+   "roles": {
+    "phu": "Primary",
+    "cuong": "Supporting",
+    "hoang": "None"
+   },
+   "evidence": {
+    "phu": [
+     {
+      "sha": "4ef289f",
+      "subject": "feat(backend): add dictation extraction, scoring, checks and report API",
+      "lines": 1606
+     },
+     {
+      "sha": "f1f03b0",
+      "subject": "feat(asr): Silero VAD, TI-RADS vocabulary biasing and ASR-slip rules",
+      "lines": 397
+     }
+    ],
+    "cuong": [
+     {
+      "sha": "cc08f03",
+      "subject": "fix(dictation): read ASR spellings of TI-RADS and of sizes",
+      "lines": 344
+     },
+     {
+      "sha": "b5518bd",
+      "subject": "fix(extraction): fold a repeated sentence into the nodule it repeats",
+      "lines": 133
+     }
+    ],
+    "hoang": []
+   }
+  },
+  "tirads": {
+   "label": "ACR TI-RADS ontology, scoring & department rules",
+   "lines": {
+    "phu": 3421,
+    "cuong": 10,
+    "hoang": 110
+   },
+   "commits": {
+    "phu": 18,
+    "cuong": 1,
+    "hoang": 1
+   },
+   "roles": {
+    "phu": "Primary",
+    "cuong": "Minor",
+    "hoang": "Minor"
+   },
+   "evidence": {
+    "phu": [
+     {
+      "sha": "f4e637e",
+      "subject": "feat(ontology): add ACR TI-RADS ontology and generated artifacts",
+      "lines": 1648
+     },
+     {
+      "sha": "4ef289f",
+      "subject": "feat(backend): add dictation extraction, scoring, checks and report API",
+      "lines": 994
+     }
+    ],
+    "cuong": [
+     {
+      "sha": "7c0ae73",
+      "subject": "fix(reports): keep physician edits on the nodule they were made on",
+      "lines": 10
+     }
+    ],
+    "hoang": [
+     {
+      "sha": "26c5b14",
+      "subject": "feat(tirads): report the TI-RADS level the physician confirms",
+      "lines": 110
+     }
+    ]
+   }
+  },
+  "storage": {
+   "label": "PostgreSQL persistence & migrations",
+   "lines": {
+    "phu": 1671,
+    "cuong": 131,
+    "hoang": 0
+   },
+   "commits": {
+    "phu": 5,
+    "cuong": 1,
+    "hoang": 0
+   },
+   "roles": {
+    "phu": "Primary",
+    "cuong": "Minor",
+    "hoang": "None"
+   },
+   "evidence": {
+    "phu": [
+     {
+      "sha": "e370b0b",
+      "subject": "feat(storage): move persistence to PostgreSQL with Alembic and pgAdmin",
+      "lines": 976
+     },
+     {
+      "sha": "66be31c",
+      "subject": "feat(auth): add sign-in and a recorded consent for voice data",
+      "lines": 306
+     }
+    ],
+    "cuong": [
+     {
+      "sha": "c9201b3",
+      "subject": "feat(dictation): apply per-physician voice profile variants",
+      "lines": 131
+     }
+    ],
+    "hoang": []
+   }
+  },
+  "patients": {
+   "label": "Patients by PID, case list & study history",
+   "lines": {
+    "phu": 1094,
+    "cuong": 18,
+    "hoang": 299
+   },
+   "commits": {
+    "phu": 7,
+    "cuong": 2,
+    "hoang": 2
+   },
+   "roles": {
+    "phu": "Primary",
+    "cuong": "Minor",
+    "hoang": "Supporting"
+   },
+   "evidence": {
+    "phu": [
+     {
+      "sha": "5590fe1",
+      "subject": "feat(patients): start a new case from the patient's PID",
+      "lines": 629
+     },
+     {
+      "sha": "4ef289f",
+      "subject": "feat(backend): add dictation extraction, scoring, checks and report API",
+      "lines": 243
+     }
+    ],
+    "cuong": [
+     {
+      "sha": "958cc7f",
+      "subject": "feat(ui): enrollment reading in the audio settings",
+      "lines": 15
+     },
+     {
+      "sha": "6aed744",
+      "subject": "feat(ui): add microphone input settings",
+      "lines": 3
+     }
+    ],
+    "hoang": [
+     {
+      "sha": "c95de7f",
+      "subject": "feat(ui): PID-first case list, shared UI pieces and history detail window",
+      "lines": 295
+     },
+     {
+      "sha": "0acbaf2",
+      "subject": "fix(ui): drop the draft and ready counts under the case list title",
+      "lines": 4
+     }
+    ]
+   }
+  },
+  "report": {
+   "label": "Report templates, completion & A4 print",
+   "lines": {
+    "phu": 4435,
+    "cuong": 1202,
+    "hoang": 295
+   },
+   "commits": {
+    "phu": 23,
+    "cuong": 8,
+    "hoang": 5
+   },
+   "roles": {
+    "phu": "Primary",
+    "cuong": "Supporting",
+    "hoang": "Supporting"
+   },
+   "evidence": {
+    "phu": [
+     {
+      "sha": "4ef289f",
+      "subject": "feat(backend): add dictation extraction, scoring, checks and report API",
+      "lines": 2985
+     },
+     {
+      "sha": "cdb37d3",
+      "subject": "feat(ui): replace Streamlit with React reporting workspace",
+      "lines": 359
+     }
+    ],
+    "cuong": [
+     {
+      "sha": "7c0ae73",
+      "subject": "fix(reports): keep physician edits on the nodule they were made on",
+      "lines": 509
+     },
+     {
+      "sha": "97a0f56",
+      "subject": "fix(reports): preserve finalized report templates",
+      "lines": 485
+     }
+    ],
+    "hoang": [
+     {
+      "sha": "c160a0b",
+      "subject": "feat(ui): redesigned case workspace with TI-RADS scale and in-place report editing",
+      "lines": 156
+     },
+     {
+      "sha": "ecfb5f2",
+      "subject": "feat(reports): answer the history items for each case",
+      "lines": 44
+     }
+    ]
+   }
+  },
+  "workspace": {
+   "label": "Reporting workspace UI",
+   "lines": {
+    "phu": 2598,
+    "cuong": 121,
+    "hoang": 1574
+   },
+   "commits": {
+    "phu": 22,
+    "cuong": 6,
+    "hoang": 8
+   },
+   "roles": {
+    "phu": "Primary",
+    "cuong": "Supporting",
+    "hoang": "Supporting"
+   },
+   "evidence": {
+    "phu": [
+     {
+      "sha": "cdb37d3",
+      "subject": "feat(ui): replace Streamlit with React reporting workspace",
+      "lines": 1513
+     },
+     {
+      "sha": "48a941e",
+      "subject": "fix(ui): serve Be Vietnam Pro and Noto Serif from ui/public",
+      "lines": 236
+     }
+    ],
+    "cuong": [
+     {
+      "sha": "958cc7f",
+      "subject": "feat(ui): enrollment reading in the audio settings",
+      "lines": 64
+     },
+     {
+      "sha": "6aed744",
+      "subject": "feat(ui): add microphone input settings",
+      "lines": 17
+     }
+    ],
+    "hoang": [
+     {
+      "sha": "c160a0b",
+      "subject": "feat(ui): redesigned case workspace with TI-RADS scale and in-place report editing",
+      "lines": 1114
+     },
+     {
+      "sha": "c95de7f",
+      "subject": "feat(ui): PID-first case list, shared UI pieces and history detail window",
+      "lines": 227
+     }
+    ]
+   }
+  },
+  "landing": {
+   "label": "Landing page",
+   "lines": {
+    "phu": 383,
+    "cuong": 1,
+    "hoang": 315
+   },
+   "commits": {
+    "phu": 9,
+    "cuong": 1,
+    "hoang": 2
+   },
+   "roles": {
+    "phu": "Primary",
+    "cuong": "Minor",
+    "hoang": "Supporting"
+   },
+   "evidence": {
+    "phu": [
+     {
+      "sha": "3a813c9",
+      "subject": "feat(ui): calmer landing sections and a click-to-play intro film",
+      "lines": 166
+     },
+     {
+      "sha": "cdb37d3",
+      "subject": "feat(ui): replace Streamlit with React reporting workspace",
+      "lines": 93
+     }
+    ],
+    "cuong": [
+     {
+      "sha": "1d33952",
+      "subject": "fix(ui): remove duplicate landing case link",
+      "lines": 1
+     }
+    ],
+    "hoang": [
+     {
+      "sha": "67b15df",
+      "subject": "feat(ui): landing page for presenting the project",
+      "lines": 305
+     },
+     {
+      "sha": "fde7612",
+      "subject": "fix(ui): drop the voice badge above the landing page title",
+      "lines": 10
+     }
+    ]
+   }
+  },
+  "film": {
+   "label": "Intro film (narrated, rendered)",
+   "lines": {
+    "phu": 2215,
+    "cuong": 0,
+    "hoang": 0
+   },
+   "commits": {
+    "phu": 5,
+    "cuong": 0,
+    "hoang": 0
+   },
+   "roles": {
+    "phu": "Primary",
+    "cuong": "None",
+    "hoang": "None"
+   },
+   "evidence": {
+    "phu": [
+     {
+      "sha": "fbd2ef1",
+      "subject": "feat(video): rebuild the intro film around the real ultrasound-room workflow",
+      "lines": 1016
+     },
+     {
+      "sha": "e7dfb29",
+      "subject": "feat(video): add the landing-page intro film and its render script",
+      "lines": 776
+     }
+    ],
+    "cuong": [],
+    "hoang": []
+   }
+  },
+  "platform": {
+   "label": "Platform, CI, Docker & conventions",
+   "lines": {
+    "phu": 3454,
+    "cuong": 498,
+    "hoang": 12
+   },
+   "commits": {
+    "phu": 44,
+    "cuong": 10,
+    "hoang": 3
+   },
+   "roles": {
+    "phu": "Primary",
+    "cuong": "Supporting",
+    "hoang": "Supporting"
+   },
+   "evidence": {
+    "phu": [
+     {
+      "sha": "04c2c48",
+      "subject": "chore(infra): scaffold project structure",
+      "lines": 536
+     },
+     {
+      "sha": "4ef289f",
+      "subject": "feat(backend): add dictation extraction, scoring, checks and report API",
+      "lines": 443
+     }
+    ],
+    "cuong": [
+     {
+      "sha": "c9201b3",
+      "subject": "feat(dictation): apply per-physician voice profile variants",
+      "lines": 185
+     },
+     {
+      "sha": "7c0ae73",
+      "subject": "fix(reports): keep physician edits on the nodule they were made on",
+      "lines": 95
+     }
+    ],
+    "hoang": [
+     {
+      "sha": "26c5b14",
+      "subject": "feat(tirads): report the TI-RADS level the physician confirms",
+      "lines": 6
+     },
+     {
+      "sha": "c95de7f",
+      "subject": "feat(ui): PID-first case list, shared UI pieces and history detail window",
+      "lines": 4
+     }
+    ]
+   }
+  }
+ }
+}
