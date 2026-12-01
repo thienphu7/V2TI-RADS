@@ -14,6 +14,14 @@ benchmark's own `score_case`, so the fields and tolerances are the ones used the
 A `script` row runs the same steps on the reading script itself (one line = one segment):
 the extractor's ceiling with perfect ASR.
 
+Only cases of the test split are scored: few-shot cases helped build the prompt and the rules
+(SYN-129 is a prompt example), so they inflate a score. ``--include-fewshot`` scores them too,
+to reproduce reports made before 2026-11-24.
+
+Besides field accuracy, each row has the invented / missing value rates of `score_case`
+(unsupported, wrong, omitted, phantom and dropped nodules: lower is better; slot precision and
+recall: higher is better).
+
 Writes <out>/downstream_summary.csv (per model: field accuracy, cases without a critical
 error) and <out>/downstream_per_case.csv (per model and recording: critical errors).
 """
@@ -29,19 +37,29 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 sys.path.insert(0, str(ROOT / "eval" / "slm"))
 
-from score import score_case  # noqa: E402  (eval/slm/score.py)
+from score import SLOT_SCORES, score_case  # noqa: E402  (eval/slm/score.py)
 
 from app.domain.dictation.extraction import SegmentInput, extract  # noqa: E402
 from app.domain.findings.fields import merge  # noqa: E402
 from app.services.reports import to_contract  # noqa: E402
 
 CASES = ROOT / "eval/slm/data/cases.jsonl"
-# report fields named in the benchmark brief, in this order
+# report fields named in the benchmark brief, in this order, then the invented / missing rates
 FIELDS = [
     "nodule_composition", "nodule_echogenicity", "nodule_shape", "nodule_margin",
-    "nodule_echogenic_foci", "nodule_size", "lobe_size", "nodule_count", "physician_tirads",
-    "e2e_tr", "echotexture", "lymph_impression",
+    "nodule_echogenic_foci", "nodule_segment", "nodule_size", "lobe_size", "nodule_count",
+    "physician_tirads", "e2e_tr", "echotexture", "lymph_impression", *SLOT_SCORES,
 ]  # fmt: skip
+
+
+def split_ids(
+    cases: dict[str, dict], ids: list[str], include_fewshot: bool
+) -> tuple[list[str], list[str]]:
+    """(ids to score, few-shot ids left out), in the given order."""
+    if include_fewshot:
+        return list(ids), []
+    kept = [i for i in ids if cases[i]["split"] == "test"]
+    return kept, [i for i in ids if i not in kept]
 
 
 def contract(segments: list[str]) -> str:
@@ -57,6 +75,9 @@ def main() -> None:
     # round-1 transcripts kept in cases.jsonl (field "asr", one string per model, 20 s cuts)
     group.add_argument("--cases-asr", action="store_true")
     ap.add_argument("--out", required=True)
+    ap.add_argument(
+        "--include-fewshot", action="store_true", help="also score few-shot cases (old reports)"
+    )
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -67,6 +88,10 @@ def main() -> None:
     else:
         with open(Path(a.work_dir) / "manifest.jsonl", encoding="utf-8") as f:
             ids = [json.loads(line)["id"] for line in f]
+    ids, left_out = split_ids(cases, ids, a.include_fewshot)
+    if left_out:
+        print(f"{len(left_out)} few-shot cases not scored ({', '.join(left_out)}); "
+              "--include-fewshot scores them")  # fmt: skip
 
     runs: dict[str, dict[str, list[str]]] = {
         "script": {i: [ln for ln in cases[i]["input"].splitlines() if ln.strip()] for i in ids}

@@ -11,6 +11,10 @@ variant and each case it builds the findings four ways and scores them with the 
 
 Both merged policies go through the app's own ``merge_slm``, ``merge`` and ``to_contract``.
 
+Only test-split cases are scored (``--include-fewshot`` adds the few-shot cases, as reports
+before 2026-11-24 did). Each row also has the invented / missing value rates of `score_case`
+and ``dropped_rule``: nodules the rules alone read with the right size that the policy loses.
+
     uv run python eval/asr/merge_policy.py [--in eval/results/fullstack]
 """
 
@@ -47,7 +51,7 @@ POLICIES = ["rules", "llm", "rules+gaps", "llm+rules"]
 FIELDS = [
     "nodule_composition", "nodule_echogenicity", "nodule_shape", "nodule_margin",
     "nodule_echogenic_foci", "nodule_size", "lobe_size", "nodule_count", "physician_tirads",
-    "e2e_tr",
+    "e2e_tr", "unsupported", "omitted", "phantom_nodules", "dropped_nodules",
 ]  # fmt: skip
 
 
@@ -73,10 +77,16 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--in", dest="src", default=str(ROOT / "eval/results/fullstack"))
     ap.add_argument("--calls", default="calls__gipformer1.5-68m+hotwords1.5__qwen3.5_4b__itn.jsonl")
+    ap.add_argument("--include-fewshot", action="store_true", help="also score few-shot cases")
     a = ap.parse_args()
     src = Path(a.src)
     cases = {j["id"]: j for j in map(json.loads, CASES.read_text("utf-8").splitlines()) if j}
     texts = [json.loads(x) for x in (src / "transcripts.jsonl").read_text("utf-8").splitlines()]
+    if not a.include_fewshot:
+        left_out = sorted({t["id"] for t in texts if cases[t["id"]]["split"] != "test"})
+        texts = [t for t in texts if cases[t["id"]]["split"] == "test"]
+        if left_out:
+            print(f"{len(left_out)} few-shot cases not scored ({', '.join(left_out)})\n")
     llm: dict[tuple[str, str], str] = {}
     for line in (src / a.calls).read_text("utf-8").splitlines():
         try:
@@ -86,22 +96,29 @@ def main() -> None:
         llm[(j["variant"], j["id"])] = j.get("output") or ""
 
     variants = list(dict.fromkeys(t["variant"] for t in texts))
-    print("| Policy | Transcript | No critical error | " + " | ".join(FIELDS) + " |")
-    print("| --- " * (3 + len(FIELDS)) + "|")
+    print("| Policy | Transcript | No critical error | " + " | ".join(FIELDS) + " | dropped_rule |")
+    print("| --- " * (4 + len(FIELDS)) + "|")
     for policy in POLICIES:
         for v in variants:
             rows = [t for t in texts if t["variant"] == v]
             tot: dict[str, list[int]] = defaultdict(lambda: [0, 0])
-            clean = 0
+            clean = dropped_rule = 0
             for t in rows:
+                gold = cases[t["id"]]["gold"]
                 raw = build(policy, t["lines"], llm.get((v, t["id"])))
-                r, crit = slm_score.score_case(cases[t["id"]]["gold"], raw)
+                r, crit = slm_score.score_case(gold, raw)
                 for k, (ok, n) in r.items():
                     tot[k][0] += ok
                     tot[k][1] += n
                 clean += not crit
+                by_rules = slm_score.found_nodules(gold, build("rules", t["lines"], None))
+                dropped_rule += len(by_rules - slm_score.found_nodules(gold, raw))
             acc = [f"{tot[k][0] / tot[k][1]:.0%}" if tot[k][1] else "" for k in FIELDS]
-            print(f"| {policy} | {v} | {clean}/{len(rows)} | " + " | ".join(acc) + " |")
+            print(
+                f"| {policy} | {v} | {clean}/{len(rows)} | "
+                + " | ".join(acc)
+                + f" | {dropped_rule} |"
+            )
 
 
 if __name__ == "__main__":

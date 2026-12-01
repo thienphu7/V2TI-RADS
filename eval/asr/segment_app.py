@@ -1,9 +1,13 @@
-"""Cut the benchmark recordings the way the app does (DictationSession's energy VAD).
+"""Cut the benchmark recordings the way the app does (the app's own DictationSession).
 
 The main benchmark cuts with Silero VAD into segments of up to 20 s. The app cuts at every
-pause of ``end_silence_ms`` (0.8 s by default), so it decodes shorter pieces, often a single
-report line or half of one. Prompting and hotwords may behave differently on those, so the
-biasing experiment runs on both cuts.
+pause, so it decodes shorter pieces, often a single report line or half of one. Prompting and
+hotwords may behave differently on those, so the biasing experiment runs on both cuts.
+
+The app today cuts with Silero and a 1.0 s end silence (``--detector silero
+--end-silence-ms 1000``, core/config.py); the defaults below (energy, 0.8 s) are kept so the
+earlier reports reproduce. A recording that gives no utterance, or a failure inside the
+session, stops the run instead of yielding an empty cut.
 
 Two steps, because the recordings are .m4a (decoded in the benchmark venv) while the VAD lives
 in the backend (project venv):
@@ -78,7 +82,8 @@ async def _utterances(
     closed_at: dict[int, float] = {}
 
     class Capture:
-        async def transcribe(self, audio: bytes, sample_rate_hz: int) -> str:
+        # same signature as the app's engines: the session passes the previous line as context
+        async def transcribe(self, audio: bytes, sample_rate_hz: int, context: str = "") -> str:
             key = str(len(store))
             store[key] = (audio, 0.0)
             return key
@@ -92,12 +97,17 @@ async def _utterances(
     async def ignore(*_args: object) -> None:
         return None
 
+    errors: list[str] = []
+
+    async def on_error(code: str, message: str) -> None:
+        errors.append(f"{code}: {message}")
+
     engine = Capture()
     session = DictationSession(
         lambda: engine,
         on_partial=ignore,
         on_final=on_final,
-        on_error=ignore,
+        on_error=on_error,
         vad=VadConfig(end_silence_ms=end_silence_ms, detector=detector),
         has_speech=SileroSpeechGate().has_speech if gate else None,
         speech_prob=SileroStream() if detector == "silero" else None,
@@ -118,6 +128,9 @@ async def _utterances(
         await session.feed(pcm[i : i + step])
         await asyncio.sleep(0)
     await session.close()
+    if errors:
+        # the session swallows decoding errors to keep live dictation going; a cut must not
+        raise RuntimeError(f"the app's dictation session failed: {errors[0]}")
     return sorted(finals)
 
 
@@ -170,6 +183,11 @@ def cut(a: argparse.Namespace) -> None:
     for cid, rec in bench.items():
         pcm = add_noise(_read(raw / f"{cid}.wav"), a.noise, seed=cid)
         utts = asyncio.run(_utterances(pcm, a.end_silence_ms, a.detector, a.gate))
+        if not utts:
+            raise SystemExit(
+                f"{cid}: the app's VAD cut no utterance (detector {a.detector}, end silence "
+                f"{a.end_silence_ms} ms); check the recording before scoring anything"
+            )
         segs = []
         for k, (s, e, closed, audio) in enumerate(utts):
             p = out / "segments" / f"{cid}_{k:03d}.wav"
