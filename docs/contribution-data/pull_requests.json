@@ -1,0 +1,1686 @@
+[
+ {
+  "number": 1,
+  "title": "docs: add engineering conventions",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/1",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "main",
+  "head": "docs/engineering-conventions",
+  "created_at": "2026-11-02T09:54:29Z",
+  "merged_at": "2026-11-02T09:55:51Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "a8962ae37c760e23fc97d06a1177b334d456daa2",
+  "additions": 277,
+  "deletions": 0,
+  "changed_files": 1,
+  "reviews": []
+ },
+ {
+  "number": 2,
+  "title": "chore(infra): scaffold project structure",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/2",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "main",
+  "head": "chore/project-scaffold",
+  "created_at": "2026-11-02T09:54:41Z",
+  "merged_at": "2026-11-02T09:56:29Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "5edac17903236c7c897c2e74062e1a6cbcb3e68b",
+  "additions": 898,
+  "deletions": 0,
+  "changed_files": 55,
+  "reviews": []
+ },
+ {
+  "number": 3,
+  "title": "docs: update conventions for React UI and develop branch",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/3",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "docs/update-conventions",
+  "created_at": "2026-11-05T04:27:52Z",
+  "merged_at": "2026-11-05T06:29:02Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "b036a6d2143ad61eef89d24d47dbce4f8927840f",
+  "additions": 12,
+  "deletions": 13,
+  "changed_files": 1,
+  "reviews": [
+   {
+    "author": "thienphu7",
+    "state": "COMMENTED"
+   },
+   {
+    "author": "cuongwork",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 4,
+  "title": "feat(eval): add local ASR benchmark",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/4",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/asr-benchmark-runner",
+  "created_at": "2026-11-05T06:30:10Z",
+  "merged_at": "2026-11-05T06:44:26Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "d10c93568a5ab9430e6721e9d0a2b58a49e944b7",
+  "additions": 872,
+  "deletions": 0,
+  "changed_files": 9,
+  "reviews": [
+   {
+    "author": "cuongwork",
+    "state": "APPROVED"
+   },
+   {
+    "author": "cuongwork",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 5,
+  "title": "feat: thyroid reporting MVP with TI-RADS ontology",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/5",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/thyroid-reporting-mvp",
+  "created_at": "2026-11-05T06:46:35Z",
+  "merged_at": "2026-11-05T06:56:28Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "2edb412dfaaa35838415f3c83615eb61f91716ef",
+  "additions": 17186,
+  "deletions": 172,
+  "changed_files": 110,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 6,
+  "title": "feat(eval): add ontology-driven SLM extraction benchmark",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/6",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/llm-extraction-benchmark",
+  "created_at": "2026-11-05T06:58:41Z",
+  "merged_at": "2026-11-05T07:01:51Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "a146d4644286340bd5c478fc11a3798a5790163e",
+  "additions": 1268,
+  "deletions": 0,
+  "changed_files": 8,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 7,
+  "title": "chore: clean up develop after MVP merge",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/7",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "chore/develop-cleanup",
+  "created_at": "2026-11-05T07:14:09Z",
+  "merged_at": "2026-11-05T07:20:03Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "dc984d14d737266be1eeba71e45702057eae8a67",
+  "additions": 335,
+  "deletions": 108,
+  "changed_files": 11,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 8,
+  "title": "feat(slm): fill empty findings with a local SLM via Ollama",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/8",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/slm-extraction",
+  "created_at": "2026-11-07T04:41:18Z",
+  "merged_at": "2026-11-07T11:28:05Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "befbf661c2fa9c1ae2c6fa03810319d9a9ed5e67",
+  "additions": 1192,
+  "deletions": 41,
+  "changed_files": 24,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 9,
+  "title": "fix(asr): wait 800 ms of silence before closing an utterance",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/9",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "fix/vad-end-silence",
+  "created_at": "2026-11-07T04:42:02Z",
+  "merged_at": "2026-11-07T11:28:23Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "0fcd6300e168ac278cf7b6345239c0b4ce423f56",
+  "additions": 2,
+  "deletions": 1,
+  "changed_files": 1,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 10,
+  "title": "chore(infra): add make dev with code mounted into the container",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/10",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "chore/docker-dev-mode",
+  "created_at": "2026-11-07T04:42:35Z",
+  "merged_at": "2026-11-07T11:28:39Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "a7af2cde9a5bf7b7cfc9e8f0b46bf29c8defbc8d",
+  "additions": 37,
+  "deletions": 4,
+  "changed_files": 4,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 11,
+  "title": "feat(tirads): apply department FNA rules stricter than ACR",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/11",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/department-fna-rules",
+  "created_at": "2026-11-07T04:43:04Z",
+  "merged_at": "2026-11-07T11:28:52Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "21d75046254938bced9652af8c053927cd1c3def",
+  "additions": 323,
+  "deletions": 26,
+  "changed_files": 22,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 12,
+  "title": "chore(infra): share the host Ollama model folder with the ollama service",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/12",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "chore/ollama-shared-models",
+  "created_at": "2026-11-07T12:25:35Z",
+  "merged_at": "2026-11-07T12:33:04Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "3827d8386d4401063dbd419a4989b187e4042f23",
+  "additions": 15,
+  "deletions": 1,
+  "changed_files": 3,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 13,
+  "title": "docs(eval): add SLM extraction benchmark results",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/13",
+  "author": "cuongwork",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "docs/slm-benchmark-results",
+  "created_at": "2026-11-07T17:17:05Z",
+  "merged_at": "2026-11-08T11:54:26Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "dedaeca985e09dcdd907984b00baa948dc5bdd20",
+  "additions": 114,
+  "deletions": 0,
+  "changed_files": 1,
+  "reviews": [
+   {
+    "author": "thienphu7",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 14,
+  "title": "chore(slm): switch the default SLM to qwen3.5:4b",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/14",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "chore/slm-qwen35-4b",
+  "created_at": "2026-11-09T01:21:16Z",
+  "merged_at": "2026-11-09T02:03:10Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "d0408ac4b25e33ff680d1d0783d58e2ac8f637ae",
+  "additions": 9,
+  "deletions": 8,
+  "changed_files": 5,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 15,
+  "title": "feat(asr): Silero VAD, TI-RADS vocabulary biasing and ASR-slip rules",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/15",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/asr-silero-vad-biasing",
+  "created_at": "2026-11-09T01:28:37Z",
+  "merged_at": "2026-11-09T02:04:03Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "0a7ad647a6f4a867def9867bf12b3ed6e881946a",
+  "additions": 1709,
+  "deletions": 99,
+  "changed_files": 34,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 16,
+  "title": "feat(tirads): report the TI-RADS level the physician confirms",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/16",
+  "author": "hoang9605-2",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/physician-tr-level",
+  "created_at": "2026-11-09T07:06:56Z",
+  "merged_at": "2026-11-09T07:50:04Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "9a8efa81c9b8314086cc31c3c851bb1e5ff4863e",
+  "additions": 158,
+  "deletions": 6,
+  "changed_files": 9,
+  "reviews": [
+   {
+    "author": "thienphu7",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 17,
+  "title": "feat(reports): answer the history items for each case",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/17",
+  "author": "hoang9605-2",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/case-history-answers",
+  "created_at": "2026-11-09T07:07:00Z",
+  "merged_at": "2026-11-09T07:50:21Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "d468aaba2ae98a6fade5a78a4f90c3a20506513f",
+  "additions": 41,
+  "deletions": 5,
+  "changed_files": 5,
+  "reviews": [
+   {
+    "author": "thienphu7",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 18,
+  "title": "feat(ui): PID-first case list, shared UI pieces and history detail window",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/18",
+  "author": "hoang9605-2",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/ui-case-list",
+  "created_at": "2026-11-09T07:16:40Z",
+  "merged_at": "2026-11-09T07:50:38Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "d629fc3abf66e3f2d436064f074ab8d4bf97684b",
+  "additions": 677,
+  "deletions": 79,
+  "changed_files": 25,
+  "reviews": [
+   {
+    "author": "thienphu7",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 19,
+  "title": "feat(ui): landing page for presenting the project",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/19",
+  "author": "hoang9605-2",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/landing-page",
+  "created_at": "2026-11-09T07:16:43Z",
+  "merged_at": "2026-11-09T07:52:46Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "87afba1d7c51cd78705621f423d2a4ba7422aeb8",
+  "additions": 305,
+  "deletions": 4,
+  "changed_files": 5,
+  "reviews": [
+   {
+    "author": "thienphu7",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 20,
+  "title": "feat(ui): redesigned case workspace with TI-RADS scale and in-place report editing",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/20",
+  "author": "hoang9605-2",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/workspace-redesign",
+  "created_at": "2026-11-09T07:16:46Z",
+  "merged_at": "2026-11-09T07:53:24Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "61ce44ca6721483c7d411a3f679d264fd8e15fc5",
+  "additions": 1019,
+  "deletions": 258,
+  "changed_files": 9,
+  "reviews": [
+   {
+    "author": "thienphu7",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 21,
+  "title": "fix(ontology): read \"bề dày eo\" as the isthmus without \"tuyến\"",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/21",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "fix/isthmus-thickness-phrase",
+  "created_at": "2026-11-10T01:42:53Z",
+  "merged_at": "2026-11-10T01:51:18Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "f1eba4e6be31b53fe10dd30b997b7862b9ec3bc4",
+  "additions": 30,
+  "deletions": 6,
+  "changed_files": 4,
+  "reviews": [
+   {
+    "author": "cuongwork",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 22,
+  "title": "refactor: rename LLM to SLM in code, config, docs and eval",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/22",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "refactor/llm-to-slm",
+  "created_at": "2026-11-10T02:23:29Z",
+  "merged_at": "2026-11-10T02:39:32Z",
+  "merged_by": "cuongwork",
+  "merge_commit": "a1704cbd95a49b1cb1a499a54bfc599562e29611",
+  "additions": 187,
+  "deletions": 156,
+  "changed_files": 44,
+  "reviews": [
+   {
+    "author": "cuongwork",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 23,
+  "title": "feat(ui): colour reminders by severity and drop the AI fill count",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/23",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/reminders-severity-colors",
+  "created_at": "2026-11-10T02:23:33Z",
+  "merged_at": "2026-11-10T02:39:15Z",
+  "merged_by": "cuongwork",
+  "merge_commit": "9968777444396a730e0243a74a04203f8ad7d71b",
+  "additions": 21,
+  "deletions": 7,
+  "changed_files": 4,
+  "reviews": [
+   {
+    "author": "cuongwork",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 24,
+  "title": "feat(reports): switch a normal case to the nodule template on its first nodule",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/24",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/auto-switch-nodule-template",
+  "created_at": "2026-11-10T02:23:36Z",
+  "merged_at": "2026-11-10T02:38:48Z",
+  "merged_by": "cuongwork",
+  "merge_commit": "0d2f3b4d933518fd885a35f75180ff37be8d80a7",
+  "additions": 109,
+  "deletions": 0,
+  "changed_files": 6,
+  "reviews": [
+   {
+    "author": "cuongwork",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 25,
+  "title": "fix(extraction): ignore negated nodules and the word \"nhân\" before \"hai bên\"",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/25",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "fix/negated-nodule-phrases",
+  "created_at": "2026-11-10T02:41:15Z",
+  "merged_at": "2026-11-10T02:45:37Z",
+  "merged_by": "cuongwork",
+  "merge_commit": "df978078455fcd741cd571854ea2eab600da0129",
+  "additions": 57,
+  "deletions": 1,
+  "changed_files": 4,
+  "reviews": [
+   {
+    "author": "cuongwork",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 26,
+  "title": "fix(ui): remove the AI status line under the sections rail",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/26",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "fix/hide-slm-unavailable",
+  "created_at": "2026-11-10T14:52:59Z",
+  "merged_at": "2026-11-11T08:25:57Z",
+  "merged_by": "hoang9605-2",
+  "merge_commit": "37eac4c4de588cb34161f1cd6efbb324209e3da2",
+  "additions": 0,
+  "deletions": 34,
+  "changed_files": 3,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 27,
+  "title": "feat(ui): add an intro film to the landing page",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/27",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/landing-video",
+  "created_at": "2026-11-10T15:19:32Z",
+  "merged_at": "2026-11-11T08:26:30Z",
+  "merged_by": "hoang9605-2",
+  "merge_commit": "68b997049dfab3aa12aa1fd48d039b41659a4d8b",
+  "additions": 2556,
+  "deletions": 6,
+  "changed_files": 26,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 28,
+  "title": "fix(reports): preserve nodule edits across transcript changes",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/28",
+  "author": "cuongwork",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "fix/nodule-identity",
+  "created_at": "2026-11-11T06:47:34Z",
+  "merged_at": "2026-11-11T08:51:52Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "02d55b8742926926b1008f6a7989f5eec52aadf8",
+  "additions": 1098,
+  "deletions": 66,
+  "changed_files": 19,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 29,
+  "title": "fix(reports): preserve finalized report templates",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/29",
+  "author": "cuongwork",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "fix/finalized-template-snapshot",
+  "created_at": "2026-11-11T07:40:43Z",
+  "merged_at": "2026-11-11T08:26:56Z",
+  "merged_by": "hoang9605-2",
+  "merge_commit": "57df25e6066768a3825985d06e45b77e54ae1f60",
+  "additions": 457,
+  "deletions": 43,
+  "changed_files": 7,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 30,
+  "title": "feat(storage): move persistence to PostgreSQL with Alembic and pgAdmin",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/30",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/postgres",
+  "created_at": "2026-11-11T07:44:51Z",
+  "merged_at": "2026-11-11T08:53:20Z",
+  "merged_by": "cuongwork",
+  "merge_commit": "82f99344c02d382ed15364bd98ac697361e8ff9b",
+  "additions": 1322,
+  "deletions": 223,
+  "changed_files": 28,
+  "reviews": [
+   {
+    "author": "cuongwork",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 31,
+  "title": "refactor(messages): move inlined physician text into messages/vi.py",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/31",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "refactor/vi-messages-in-services",
+  "created_at": "2026-11-11T08:47:09Z",
+  "merged_at": "2026-11-11T09:05:09Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "b2d7206465562ce33c47077abd80064e99242f86",
+  "additions": 202,
+  "deletions": 58,
+  "changed_files": 7,
+  "reviews": [
+   {
+    "author": "cuongwork",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 32,
+  "title": "feat(dictation): department conventions for isthmus, ETE and comet tail",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/32",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/department-dictation-rules",
+  "created_at": "2026-11-12T02:57:53Z",
+  "merged_at": "2026-11-12T03:26:10Z",
+  "merged_by": "hoang9605-2",
+  "merge_commit": "9a11e69383dfbdf0716f464389245fafd48db204",
+  "additions": 437,
+  "deletions": 317,
+  "changed_files": 27,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 33,
+  "title": "fix(ui): remove duplicate landing case link",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/33",
+  "author": "cuongwork",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "fix/landing-case-navigation",
+  "created_at": "2026-11-12T03:16:14Z",
+  "merged_at": "2026-11-12T03:21:05Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "f01b5737f32c9ad8fa4cf4ff6ed5bb10e273ed86",
+  "additions": 0,
+  "deletions": 1,
+  "changed_files": 1,
+  "reviews": [
+   {
+    "author": "thienphu7",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 34,
+  "title": "feat(ui): calmer landing sections and a click-to-play intro film",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/34",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/landing-polish",
+  "created_at": "2026-11-12T03:21:05Z",
+  "merged_at": "2026-11-12T03:26:35Z",
+  "merged_by": "hoang9605-2",
+  "merge_commit": "27731eb082da285fe3252a214093cd0c9c823b89",
+  "additions": 77,
+  "deletions": 89,
+  "changed_files": 2,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 35,
+  "title": "docs(manual-tests): dictation scripts for the three report templates",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/35",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "docs/manual-test-scripts",
+  "created_at": "2026-11-12T03:24:13Z",
+  "merged_at": "2026-11-12T03:26:56Z",
+  "merged_by": "hoang9605-2",
+  "merge_commit": "edefd2e724abef70c3f1c10e8e8ec112f922fa13",
+  "additions": 104,
+  "deletions": 0,
+  "changed_files": 1,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 36,
+  "title": "feat(patients): start a new case from the patient's PID",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/36",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/pid-patient-intake",
+  "created_at": "2026-11-12T03:53:57Z",
+  "merged_at": "2026-11-12T16:03:50Z",
+  "merged_by": "hoang9605-2",
+  "merge_commit": "401c5d9f933cff1e0b1f729b4f0edce1db5ff4ea",
+  "additions": 802,
+  "deletions": 244,
+  "changed_files": 25,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 37,
+  "title": "fix(ui): align case status filters",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/37",
+  "author": "cuongwork",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "fix/case-filter-layout",
+  "created_at": "2026-11-12T08:17:36Z",
+  "merged_at": "2026-11-12T16:04:12Z",
+  "merged_by": "hoang9605-2",
+  "merge_commit": "47571deb1860092ad3a67820a50d6312de72eeec",
+  "additions": 7,
+  "deletions": 7,
+  "changed_files": 1,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 38,
+  "title": "feat(ui): add microphone input settings",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/38",
+  "author": "cuongwork",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/local-mic-picker",
+  "created_at": "2026-11-12T08:21:18Z",
+  "merged_at": "2026-11-12T16:08:45Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "cbde184313026b1486bf5c11d88f293689e53b6f",
+  "additions": 305,
+  "deletions": 18,
+  "changed_files": 6,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 39,
+  "title": "fix(extraction): a nodule word names the nodule being described",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/39",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "fix/nodule-word-joins-current",
+  "created_at": "2026-11-12T15:56:53Z",
+  "merged_at": "2026-11-12T16:05:14Z",
+  "merged_by": "hoang9605-2",
+  "merge_commit": "bf701acfe07df0e0b892fdb4c4540f14286ecc1e",
+  "additions": 104,
+  "deletions": 7,
+  "changed_files": 3,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 40,
+  "title": "fix(extraction): fold a repeated sentence into the nodule it repeats",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/40",
+  "author": "cuongwork",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "fix/repeated-sentence-duplicate-nodule",
+  "created_at": "2026-11-15T11:18:24Z",
+  "merged_at": "2026-11-16T01:53:55Z",
+  "merged_by": "hoang9605-2",
+  "merge_commit": "4b4e869d9be0b90f8d84251b7b3aef55039bef9d",
+  "additions": 193,
+  "deletions": 5,
+  "changed_files": 2,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 41,
+  "title": "feat(dictation): apply per-physician voice profile variants",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/41",
+  "author": "cuongwork",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/voice-profile-correction",
+  "created_at": "2026-11-15T16:14:37Z",
+  "merged_at": "2026-11-16T01:53:29Z",
+  "merged_by": "hoang9605-2",
+  "merge_commit": "f9bd01a0a3e3dd11f6f39b858b09127c533c260c",
+  "additions": 905,
+  "deletions": 28,
+  "changed_files": 22,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 42,
+  "title": "feat(voice): enrollment reading API that teaches a voice profile",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/42",
+  "author": "cuongwork",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/voice-enrollment-api",
+  "created_at": "2026-11-16T03:32:14Z",
+  "merged_at": "2026-11-16T07:09:11Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "ac7a00369a5a83dc8765bbde7d4c137788518058",
+  "additions": 1189,
+  "deletions": 100,
+  "changed_files": 22,
+  "reviews": [
+   {
+    "author": "thienphu7",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 43,
+  "title": "feat(ui): enrollment reading in the audio settings",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/43",
+  "author": "cuongwork",
+  "state": "MERGED",
+  "base": "feat/voice-enrollment-api",
+  "head": "feat/voice-enrollment-ui",
+  "created_at": "2026-11-16T03:33:01Z",
+  "merged_at": "2026-11-16T07:09:51Z",
+  "merged_by": "cuongwork",
+  "merge_commit": "f995b2768be82caa0685d237e7768a6079b6d015",
+  "additions": 635,
+  "deletions": 11,
+  "changed_files": 13,
+  "reviews": []
+ },
+ {
+  "number": 44,
+  "title": "feat(dictation): add the voice command router",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/44",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/voice-command-router",
+  "created_at": "2026-11-16T03:35:43Z",
+  "merged_at": "2026-11-16T03:40:18Z",
+  "merged_by": "hoang9605-2",
+  "merge_commit": "e3dd6a5ed8d4a314f6c749e0221cf182ce081100",
+  "additions": 315,
+  "deletions": 0,
+  "changed_files": 3,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 45,
+  "title": "feat(dictation): route voice commands in the dictation WebSocket",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/45",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "feat/voice-command-router",
+  "head": "feat/voice-command-dictation",
+  "created_at": "2026-11-16T03:35:46Z",
+  "merged_at": "2026-11-16T03:41:13Z",
+  "merged_by": "hoang9605-2",
+  "merge_commit": "e241480b0fa8040eb279fe1a56a4461438af9822",
+  "additions": 174,
+  "deletions": 10,
+  "changed_files": 8,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 46,
+  "title": "feat(ui): carry out voice commands in the workspace",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/46",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "feat/voice-command-dictation",
+  "head": "feat/voice-command-ui",
+  "created_at": "2026-11-16T03:35:49Z",
+  "merged_at": "2026-11-16T03:41:43Z",
+  "merged_by": "hoang9605-2",
+  "merge_commit": "5fc604949930547c37d8e9cb87eb9ce12e4ccdaf",
+  "additions": 203,
+  "deletions": 12,
+  "changed_files": 8,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 47,
+  "title": "feat(eval): ASR benchmark round 2 with new Vietnamese models",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/47",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/asr-benchmark-round2",
+  "created_at": "2026-11-16T03:48:02Z",
+  "merged_at": "2026-11-16T03:59:45Z",
+  "merged_by": "hoang9605-2",
+  "merge_commit": "46b6d4f338ef061a554bf8d08a1a775391435439",
+  "additions": 956,
+  "deletions": 10,
+  "changed_files": 10,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 48,
+  "title": "feat(asr): switch the fast engine to gipformer1.5-68M",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/48",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "feat/asr-benchmark-round2",
+  "head": "feat/asr-fast-engine-gipformer",
+  "created_at": "2026-11-16T03:48:05Z",
+  "merged_at": "2026-11-16T04:01:02Z",
+  "merged_by": "hoang9605-2",
+  "merge_commit": "497197a8f5efa48d01192657215bfed60484664a",
+  "additions": 131,
+  "deletions": 11,
+  "changed_files": 8,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 49,
+  "title": "feat(auth): add sign-in and a recorded consent for voice data",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/49",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/auth-voice-consent",
+  "created_at": "2026-11-16T03:51:47Z",
+  "merged_at": "2026-11-16T04:02:34Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "2330e50a7896ec393888f8de825370ea2606c81c",
+  "additions": 2261,
+  "deletions": 82,
+  "changed_files": 43,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 50,
+  "title": "refactor(dictation): tidy voice profile storage and docstrings",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/50",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "feat/auth-voice-consent",
+  "head": "refactor/voice-profile-cleanup",
+  "created_at": "2026-11-16T03:51:49Z",
+  "merged_at": "2026-11-16T04:02:54Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "7a60dfb38178f3de1f1c423d126fffa2b31c1403",
+  "additions": 75,
+  "deletions": 19,
+  "changed_files": 5,
+  "reviews": []
+ },
+ {
+  "number": 51,
+  "title": "refactor(dictation): tidy voice profile storage and docstrings",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/51",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/auth-voice-consent",
+  "created_at": "2026-11-16T04:24:35Z",
+  "merged_at": "2026-11-16T04:35:23Z",
+  "merged_by": "hoang9605-2",
+  "merge_commit": "3ce80d14a50a2c6e7e7a4936481e8df0be920a2b",
+  "additions": 75,
+  "deletions": 19,
+  "changed_files": 5,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 52,
+  "title": "feat(asr): switch the fast engine to gipformer1.5-68M",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/52",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/asr-benchmark-round2",
+  "created_at": "2026-11-16T04:24:38Z",
+  "merged_at": "2026-11-16T04:36:05Z",
+  "merged_by": "hoang9605-2",
+  "merge_commit": "3b6f8bc93b042038b4496a9f9a1832e958ceadd2",
+  "additions": 131,
+  "deletions": 11,
+  "changed_files": 8,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 53,
+  "title": "feat(dictation): voice commands in the dictation WebSocket and the workspace",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/53",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/voice-command-dictation",
+  "created_at": "2026-11-16T04:25:56Z",
+  "merged_at": "2026-11-16T07:08:22Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "3126abe94265165cba4f67c363878110e6aeb16c",
+  "additions": 377,
+  "deletions": 22,
+  "changed_files": 16,
+  "reviews": [
+   {
+    "author": "cuongwork",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 54,
+  "title": "fix(ui): land the enrollment reading in develop",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/54",
+  "author": "cuongwork",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "fix/land-voice-enrollment-ui",
+  "created_at": "2026-11-16T07:24:50Z",
+  "merged_at": "2026-11-16T08:29:37Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "a53f3f26f73bb33e0ecb116ee57ce818d874271f",
+  "additions": 636,
+  "deletions": 12,
+  "changed_files": 13,
+  "reviews": [
+   {
+    "author": "thienphu7",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 55,
+  "title": "fix(dictation): keep dictated text out of the voice command log",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/55",
+  "author": "cuongwork",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "fix/voice-command-log-no-text",
+  "created_at": "2026-11-16T07:26:22Z",
+  "merged_at": "2026-11-16T08:30:07Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "a3072526dcfc9b0c00532040cb0ef8be37a19a3b",
+  "additions": 17,
+  "deletions": 3,
+  "changed_files": 2,
+  "reviews": [
+   {
+    "author": "thienphu7",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 56,
+  "title": "feat(ui): enrollment reading in the audio settings",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/56",
+  "author": "thienphu7",
+  "state": "CLOSED",
+  "base": "develop",
+  "head": "feat/voice-enrollment-ui",
+  "created_at": "2026-11-16T08:13:54Z",
+  "merged_at": null,
+  "merged_by": null,
+  "merge_commit": null,
+  "additions": 636,
+  "deletions": 12,
+  "changed_files": 13,
+  "reviews": []
+ },
+ {
+  "number": 57,
+  "title": "refactor: one way each for browser prefs, API calls, notices and settings",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/57",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "refactor/unify-conventions",
+  "created_at": "2026-11-16T08:20:55Z",
+  "merged_at": "2026-11-16T08:37:35Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "6f24ded80d68e21bc85a8756f328c22dad17d0c9",
+  "additions": 115,
+  "deletions": 108,
+  "changed_files": 20,
+  "reviews": [
+   {
+    "author": "cuongwork",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 58,
+  "title": "feat(dictation): change the wake word to \"Trợ lý ơi\"",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/58",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/wake-word-tro-ly",
+  "created_at": "2026-11-16T13:15:28Z",
+  "merged_at": "2026-11-17T01:51:36Z",
+  "merged_by": "cuongwork",
+  "merge_commit": "20d47886d01a6e91a88859b182ea1c062e6b7f54",
+  "additions": 109,
+  "deletions": 83,
+  "changed_files": 11,
+  "reviews": [
+   {
+    "author": "cuongwork",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 59,
+  "title": "fix(audio): stop the mic resampler dropping samples at block edges",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/59",
+  "author": "cuongwork",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "fix/pcm-worklet-resampler",
+  "created_at": "2026-11-17T02:01:38Z",
+  "merged_at": "2026-11-17T07:29:23Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "418dbe11255e9c625847338118a1a46dd16925b9",
+  "additions": 181,
+  "deletions": 8,
+  "changed_files": 2,
+  "reviews": [
+   {
+    "author": "thienphu7",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 60,
+  "title": "fix(logging): timestamp log lines and keep SLM answer and Ollama error text out of errors",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/60",
+  "author": "cuongwork",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "fix/log-timestamp-and-slm-error-redaction",
+  "created_at": "2026-11-17T02:01:42Z",
+  "merged_at": "2026-11-17T07:29:54Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "ed2fddf64fc11edf135a96b4ce145f70963b0a79",
+  "additions": 93,
+  "deletions": 3,
+  "changed_files": 6,
+  "reviews": [
+   {
+    "author": "thienphu7",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 61,
+  "title": "fix(ui): microphone dropdown in audio settings",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/61",
+  "author": "hoang9605-2",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "fix/audio-settings-dropdown",
+  "created_at": "2026-11-17T08:12:25Z",
+  "merged_at": "2026-11-19T03:38:33Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "6eda33dd6ed020cd1707eaaad6c6ad014f96fa93",
+  "additions": 40,
+  "deletions": 8,
+  "changed_files": 2,
+  "reviews": [
+   {
+    "author": "thienphu7",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 62,
+  "title": "feat(ui): warning dialog and undo when deleting a nodule",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/62",
+  "author": "hoang9605-2",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/nodule-delete-warning",
+  "created_at": "2026-11-17T08:12:29Z",
+  "merged_at": "2026-11-19T03:39:36Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "9a302e9d5afda0672ee2eba92f2aae69a13f1d0f",
+  "additions": 109,
+  "deletions": 8,
+  "changed_files": 4,
+  "reviews": [
+   {
+    "author": "thienphu7",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 63,
+  "title": "fix(ui): let the next/previous nodule voice command find nodules",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/63",
+  "author": "cuongwork",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "fix/voice-nodule-step-regex",
+  "created_at": "2026-11-18T02:57:35Z",
+  "merged_at": "2026-11-19T03:40:04Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "502d1b9e18cf6135049b17dd6cde33be5d17a6be",
+  "additions": 72,
+  "deletions": 3,
+  "changed_files": 3,
+  "reviews": [
+   {
+    "author": "thienphu7",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 64,
+  "title": "fix(dictation): read ASR spellings of TI-RADS and of sizes",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/64",
+  "author": "cuongwork",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "fix/asr-spelling-tirads-and-sizes",
+  "created_at": "2026-11-18T03:00:33Z",
+  "merged_at": "2026-11-19T03:40:36Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "1955b55db81c280b3d88b89014511b2489f10d90",
+  "additions": 412,
+  "deletions": 41,
+  "changed_files": 7,
+  "reviews": [
+   {
+    "author": "thienphu7",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 65,
+  "title": "fix(dictation): keep two nodules apart when read in one utterance",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/65",
+  "author": "cuongwork",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "fix/split-nodules-in-one-utterance",
+  "created_at": "2026-11-18T03:00:37Z",
+  "merged_at": "2026-11-19T03:41:07Z",
+  "merged_by": "thienphu7",
+  "merge_commit": "08e94363a7ad75138b42291fdc241afb53f4df0f",
+  "additions": 103,
+  "deletions": 2,
+  "changed_files": 3,
+  "reviews": [
+   {
+    "author": "thienphu7",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 66,
+  "title": "feat(eval): oracle-repair study of ASR -> extraction",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/66",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "eval/fullstack-oracle",
+  "created_at": "2026-11-18T23:11:23Z",
+  "merged_at": "2026-11-19T03:43:36Z",
+  "merged_by": "hoang9605-2",
+  "merge_commit": "99292ae1e0c47b7c515de6f4b2e1abd092b9686f",
+  "additions": 387,
+  "deletions": 0,
+  "changed_files": 3,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 67,
+  "title": "feat(ui): redesign sign-in, sign-up, privacy and account menu",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/67",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/account-pages-redesign",
+  "created_at": "2026-11-19T01:53:49Z",
+  "merged_at": "2026-11-19T03:44:12Z",
+  "merged_by": "hoang9605-2",
+  "merge_commit": "38ed39b3a3192d16d360b1d6357f75eaf4e6930c",
+  "additions": 391,
+  "deletions": 167,
+  "changed_files": 6,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 68,
+  "title": "refactor(ui): drop the transcript dock and keyboard-shortcut hints",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/68",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "refactor/drop-transcript-dock-and-shortcut-hints",
+  "created_at": "2026-11-19T01:57:58Z",
+  "merged_at": "2026-11-19T03:44:52Z",
+  "merged_by": "hoang9605-2",
+  "merge_commit": "04537f55d5cd82fee72c78f80770512d02770ed7",
+  "additions": 7,
+  "deletions": 187,
+  "changed_files": 9,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 69,
+  "title": "feat(slm): read the dictation once, when the session ends",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/69",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/slm-after-dictation",
+  "created_at": "2026-11-19T02:03:01Z",
+  "merged_at": "2026-11-19T03:45:19Z",
+  "merged_by": "hoang9605-2",
+  "merge_commit": "b6f30f5fdab873fff4eee04d70da8d7f1e294ac4",
+  "additions": 101,
+  "deletions": 17,
+  "changed_files": 7,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 70,
+  "title": "feat(slm): let the LLM decide the nodules, the rules keep features and size",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/70",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/slm-first-extraction",
+  "created_at": "2026-11-19T02:14:57Z",
+  "merged_at": "2026-11-20T05:30:24Z",
+  "merged_by": "cuongwork",
+  "merge_commit": "9b3317e3adacbcb04c0e4b0125fc85a4cafd967b",
+  "additions": 282,
+  "deletions": 27,
+  "changed_files": 7,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 71,
+  "title": "fix(ui): keep the user menu above the landing hero",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/71",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "fix/user-menu-under-hero",
+  "created_at": "2026-11-19T08:13:07Z",
+  "merged_at": "2026-11-20T05:30:43Z",
+  "merged_by": "cuongwork",
+  "merge_commit": "6031078f458ddc5c8a499e5697e7563b232a3572",
+  "additions": 1,
+  "deletions": 1,
+  "changed_files": 1,
+  "reviews": [
+   {
+    "author": "cuongwork",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 72,
+  "title": "fix(reports): keep the extraction a finalized report was signed with",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/72",
+  "author": "cuongwork",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "fix/finalized-report-frozen-extraction",
+  "created_at": "2026-11-19T16:39:06Z",
+  "merged_at": "2026-11-20T12:45:35Z",
+  "merged_by": "hoang9605-2",
+  "merge_commit": "11f2a0637f7e84c11ac3b2fad1b4e0431b30369a",
+  "additions": 179,
+  "deletions": 2,
+  "changed_files": 5,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 73,
+  "title": "fix(dictation): read tia, tidat, tiros as TI-RADS; add two hotwords",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/73",
+  "author": "cuongwork",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "fix/asr-tirads-spellings-hotwords",
+  "created_at": "2026-11-19T16:39:32Z",
+  "merged_at": "2026-11-20T12:46:02Z",
+  "merged_by": "hoang9605-2",
+  "merge_commit": "d6db7899322a2168758df1e87f6feed749784270",
+  "additions": 161,
+  "deletions": 5,
+  "changed_files": 4,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 74,
+  "title": "fix(dictation): read digits in the SLM path and add only real SLM nodules",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/74",
+  "author": "cuongwork",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "fix/slm-nodule-matching",
+  "created_at": "2026-11-19T17:01:13Z",
+  "merged_at": "2026-11-20T13:01:24Z",
+  "merged_by": "cuongwork",
+  "merge_commit": "a70a69e220d9da1b1c0a366872e35f217f41f940",
+  "additions": 313,
+  "deletions": 15,
+  "changed_files": 7,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 75,
+  "title": "feat(findings): dictated volumes, side-named lymph fields, delete a n…",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/75",
+  "author": "thienphu7",
+  "state": "MERGED",
+  "base": "develop",
+  "head": "feat/dictated-volumes-and-nodule-delete",
+  "created_at": "2026-11-24T06:17:39Z",
+  "merged_at": "2026-11-24T07:50:19Z",
+  "merged_by": "hoang9605-2",
+  "merge_commit": "1690044197b31c0d03af575370dbe2e2440e759d",
+  "additions": 213,
+  "deletions": 30,
+  "changed_files": 18,
+  "reviews": [
+   {
+    "author": "hoang9605-2",
+    "state": "APPROVED"
+   }
+  ]
+ },
+ {
+  "number": 76,
+  "title": "chore(pre-commit): run Python hooks through python -m",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/76",
+  "author": "cuongwork",
+  "state": "OPEN",
+  "base": "develop",
+  "head": "chore/pre-commit-python-m",
+  "created_at": "2026-11-25T03:53:09Z",
+  "merged_at": null,
+  "merged_by": null,
+  "merge_commit": null,
+  "additions": 8,
+  "deletions": 0,
+  "changed_files": 1,
+  "reviews": []
+ },
+ {
+  "number": 77,
+  "title": "fix(eval): measure invented and missing values; stop empty app cuts",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/77",
+  "author": "cuongwork",
+  "state": "OPEN",
+  "base": "develop",
+  "head": "fix/eval-invented-missing-values",
+  "created_at": "2026-11-25T03:53:13Z",
+  "merged_at": null,
+  "merged_by": null,
+  "merge_commit": null,
+  "additions": 463,
+  "deletions": 17,
+  "changed_files": 6,
+  "reviews": []
+ },
+ {
+  "number": 78,
+  "title": "fix(dictation): read lobe \"X mươi Y chấm Z\" as length plus volume",
+  "url": "https://github.com/thienphu7/V2TI-RADS/pull/78",
+  "author": "cuongwork",
+  "state": "OPEN",
+  "base": "develop",
+  "head": "fix/lobe-size-tens-volume",
+  "created_at": "2026-11-25T03:53:22Z",
+  "merged_at": null,
+  "merged_by": null,
+  "merge_commit": null,
+  "additions": 147,
+  "deletions": 3,
+  "changed_files": 3,
+  "reviews": []
+ }
+]
