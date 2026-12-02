@@ -8,7 +8,7 @@ import { Dictation } from "../audio/dictation.js";
 import { getMic } from "../audio/micPrefs.js";
 import { syncProfile } from "../audio/voiceProfile.js";
 import { AudioSettingsButton, useAudioSettings } from "../components/AudioSettings.jsx";
-import { Icon, ThemeToggle } from "../components/common.jsx";
+import { Icon, Spinner, ThemeToggle } from "../components/common.jsx";
 import PatientHistory from "../components/PatientHistory.jsx";
 import PidChip from "../components/PidChip.jsx";
 import { readPref, writePref } from "../prefs.js";
@@ -18,6 +18,7 @@ import { BlockedDialog, DeleteNoduleDialog, FinalizeDialog, TemplateEditor, Wait
 import FindingsPanel, { FieldEditor, findingTabs, tabFor } from "../workspace/FindingsPanel.jsx";
 import { stepNoduleTab } from "../workspace/noduleStep.js";
 import ReportPanel from "../workspace/ReportPanel.jsx";
+import { slmBadge } from "../workspace/slmBadge.js";
 import { RemindersPanel } from "../workspace/SidePanels.jsx";
 import "../workspace/workspace.css";
 
@@ -468,6 +469,8 @@ export default function Workspace({ id }) {
   const p = report.patient;
   const openItems = report.checklist.filter((i) => !i.done).length; // same count as the reminders list
   const lastSeg = report.transcript[report.transcript.length - 1];
+  // whether the AI's reading is in, next to "Hoàn tất" (none once the report is final)
+  const aiBadge = readonly ? null : slmBadge(report.slm, dictState);
   const caption = partial || lastSeg?.text || "";
 
   return (
@@ -491,6 +494,11 @@ export default function Workspace({ id }) {
           <ThemeToggle />
           <button className="btn ghost" onClick={() => setDialog({ kind: "history" })} title="Các lần siêu âm trước của bệnh nhân">
             <Icon name="history" />Lịch sử</button>
+          {aiBadge && (
+            <span className={`wx-ai ${aiBadge.tone}`} title={aiBadge.title} role="status" aria-live="polite">
+              {aiBadge.busy ? <Spinner size={12} /> : <span className="wx-ai-dot" aria-hidden="true" />}{aiBadge.label}
+            </span>
+          )}
           <button className={`wx-finish ${readonly ? "view" : ""}`} onClick={() => (readonly ? navigate(`#/cases/${id}/preview`) : startFinalize())}>
             {readonly ? "Xem bản in" : "Hoàn tất"}
             {!readonly && openItems > 0 && <span className="wx-finish-n" title="Mục còn thiếu hoặc cần xác nhận">{openItems}</span>}

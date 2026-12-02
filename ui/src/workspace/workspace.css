@@ -40,6 +40,13 @@
   transition: filter .15s; }
 .wx-finish:hover { filter: brightness(1.15); }
 .wx-finish:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+/* AI (SLM) status next to finish: is the AI's reading in before signing? */
+.wx-ai { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 13px;
+  font-weight: 600; white-space: nowrap; border: 1px solid var(--line); color: var(--muted); }
+.wx-ai-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.wx-ai.busy { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+.wx-ai.ok { color: var(--ok); background: var(--ok-soft); border-color: transparent; }
+.wx-ai.err { color: var(--err); background: var(--err-soft); border-color: transparent; }
 /* the open-item count is a warning, so it takes the pink */
 .wx-finish-n { min-width: 22px; padding: 3px 7px; border-radius: 999px; background: var(--brand-pink); color: #fff;
   font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
