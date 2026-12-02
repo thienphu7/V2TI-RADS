@@ -61,6 +61,11 @@ The file is organized into three suites:
 Tuyến giáp nằm đúng vị trí, di động tốt theo nhịp nuốt. Thùy phải kích thước 15 nhân 14 nhân 42 mi li mét. Thùy trái kích thước 14 nhân 13 nhân 40 mi li mét. Bề dày eo tuyến giáp 3 phẩy 2 mi li mét. Nhu mô tuyến giáp hai thùy đồng nhất, không thấy nhân hay khối khu trú bất thường. Trên siêu âm Doppler màu tưới máu mô tuyến bình thường. Hạch cổ hai bên không thấy hạch bệnh lý. Kết luận: hình ảnh siêu âm tuyến giáp hiện tại bình thường.
 ```
 
+Expected clinical extraction:
+- **Gland:** Right `15 x 14 x 42 mm`, left `14 x 13 x 40 mm`, isthmus `3.2 mm`, `homogeneous`, `normal` vascularity, `mobility: true`.
+- **Nodule count = 0.**
+- **Lymph nodes:** Bilateral `normal`.
+
 ### K02 — Short: Simple cyst and spongiform nodule (TR1)
 
 - **Target terms:** `nang đơn thuần`, `trống âm`, `xảo ảnh đuôi sao chổi lớn`, `dạng bọt biển`, `29 phẩy 4 mi li mét`, `TI-RADS 1`.
@@ -68,6 +73,12 @@ Tuyến giáp nằm đúng vị trí, di động tốt theo nhịp nuốt. Thùy
 ```text
 Tuyến giáp hai thùy kích thước bình thường, nhu mô đồng nhất. Một phần ba dưới thùy phải có một nang đơn thuần, đường kính 29 phẩy 4 mi li mét, trống âm hoàn toàn, bên trong có vài chấm tăng âm kèm xảo ảnh đuôi sao chổi lớn, bờ đều, giới hạn rõ, phân loại TI-RADS 1. Một phần ba giữa thùy trái có một nhân dạng bọt biển, kích thước 12 phẩy 5 nhân 8 phẩy 3 mi li mét, trục lớn song song với bề mặt da, bờ đều, không có vi vôi hóa, phân loại TI-RADS 1. Không thấy hạch cổ bệnh lý hai bên.
 ```
+
+Expected clinical extraction:
+- **Gland:** Lobe sizes not dictated (null), `homogeneous`.
+- **Nodule 1 (right, lower):** `cystic`, `anechoic`, `29.4 mm`, `smooth`, `well_defined`, `large_comet_tail` → **TR1 (0 pts)**.
+- **Nodule 2 (left, middle):** `spongiform`, `12.5 x 8.3 mm`, `wider_than_tall`, `smooth`, `none` → **TR1 (0 pts)**; spongiform scores 0 and no other category is added.
+- **Lymph nodes:** Bilateral `normal`.
 
 ### K03 — Short: Mixed predominantly cystic nodule (TR2)
 
@@ -77,6 +88,11 @@ Tuyến giáp hai thùy kích thước bình thường, nhu mô đồng nhất. 
 Thùy phải tuyến giáp nhu mô đồng nhất. Tại một phần ba giữa thùy phải có một nhân hỗn hợp nang đặc, chủ yếu là phần nang, phần tổ chức đặc đồng âm với nhu mô tuyến, kích thước 16 phẩy 8 nhân 11 phẩy 2 nhân 14 phẩy 5 mi li mét. Trục lớn song song với bề mặt da, bờ đều, giới hạn rõ, có xảo ảnh đuôi sao chổi lớn, không có vi vôi hóa, phân loại TI-RADS 2. Thùy trái không thấy tổn thương khu trú. Bề dày eo tuyến 2 phẩy 8 mi li mét. Hạch cổ hai bên không thấy hạch bất thường.
 ```
 
+Expected clinical extraction:
+- **Gland:** Isthmus `2.8 mm`, `homogeneous` (right lobe only dictated).
+- **Nodule 1 (right, middle):** `mixed_cystic_solid`, `predominant: cystic`, `isoechoic`, `16.8 x 11.2 x 14.5 mm`, `wider_than_tall`, `smooth`, `well_defined`, `large_comet_tail` → **TR2 (2 pts)**.
+- **Lymph nodes:** Bilateral `normal`.
+
 ### K04 — Medium: Large isoechoic/hyperechoic solid nodule (TR3, FNA threshold)
 
 - **Target terms:** `tổ chức đặc`, `đồng âm`, `tăng âm`, `trục lớn song song với bề mặt da`, `bờ đều`, `ranh giới rõ`, `ACR TI-RADS 3`, `chọc hút tế bào kim nhỏ FNA`.
@@ -84,6 +100,11 @@ Thùy phải tuyến giáp nhu mô đồng nhất. Tại một phần ba giữa 
 ```text
 Tuyến giáp hai thùy kích thước hơi to, bề dày eo tuyến giáp 4 phẩy 1 mi li mét, nhu mô tuyến đồng nhất. Tại một phần ba dưới thùy trái có một nhân đặc, đồng âm, một số vùng hơi tăng âm so với nhu mô tuyến xung quanh. Kích thước nhân 28 phẩy 5 nhân 21 phẩy 4 nhân 17 phẩy 2 mi li mét. Nhân có trục lớn song song với bề mặt da, bờ đều, ranh giới rõ, không thấy vôi hóa hay nốt tăng âm bên trong. Doppler màu thấy tăng sinh mạch nhẹ quanh nhân. Phân loại ACR TI-RADS 3. Thùy phải không thấy nhân khu trú. Hạch cổ hai bên không thấy hạch bệnh lý. Kết luận: nhân đặc thùy trái tuyến giáp TI-RADS 3, kích thước lớn trên 25 mi li mét, đề nghị chọc hút tế bào kim nhỏ FNA.
 ```
+
+Expected clinical extraction:
+- **Gland:** Lobe sizes not dictated (null), isthmus `4.1 mm`, `homogeneous`. Gland vascularity not dictated (null): the Doppler sentence is about flow around the nodule, not the gland.
+- **Nodule 1 (left, lower):** `solid`, `isoechoic` (parts slightly hyperechoic, also 1 pt), `28.5 x 21.4 x 17.2 mm`, `wider_than_tall`, `smooth`, `well_defined`, `none` → **TR3 (3 pts)**, FNA (≥ 25 mm).
+- **Lymph nodes:** Bilateral `normal`.
 
 ### K05 — Medium: Hypoechoic isthmus nodule near capsule (TR4, department FNA rule F02)
 
@@ -93,6 +114,12 @@ Tuyến giáp hai thùy kích thước hơi to, bề dày eo tuyến giáp 4 ph�
 Tuyến giáp kích thước bình thường, nhu mô hai thùy hơi không đồng nhất. Tại vùng eo tuyến giáp lệch phải, vị trí sát vỏ bao phía trước, có một nhân đặc giảm âm, kích thước 9 phẩy 6 nhân 6 phẩy 4 nhân 8 phẩy 2 mi li mét. Trục lớn song song với bề mặt da, bờ đa cung, giới hạn không rõ, không thấy vi vôi hóa, không thấy xâm lấn ra ngoài tuyến giáp. Phân loại TI-RADS 4. Ngoài ra ở cực trên thùy phải có một nang nhỏ đường kính 4 phẩy 5 mi li mét, trống âm, bờ đều, TI-RADS 1. Hạch cổ hai bên chưa phát hiện hạch bệnh lý. Kết luận: nhân đặc giảm âm eo tuyến giáp sát vỏ bao phía trước, TI-RADS 4, cân nhắc chọc hút tế bào kim nhỏ.
 ```
 
+Expected clinical extraction:
+- **Gland:** `heterogeneous`.
+- **Nodule 1 (isthmus, right of midline, subcapsular anterior):** `solid`, `hypoechoic`, `9.6 x 6.4 x 8.2 mm`, `wider_than_tall`, margin `lobulated`, definition `ill_defined`, `none` → **TR4 (6 pts)**, FNA under department rule F02. "Không thấy xâm lấn ra ngoài tuyến giáp" is negated: margin is NOT `extrathyroidal_extension`.
+- **Nodule 2 (right, upper pole):** `cystic`, `anechoic`, `4.5 mm`, `smooth` → **TR1 (0 pts)**.
+- **Lymph nodes:** Bilateral `normal`.
+
 ### K06 — Medium: High-suspicion nodule with ETE and suspicious lymph nodes (TR5)
 
 - **Target terms:** `rất giảm âm`, `kém âm hơn cơ trước giáp`, `trục lớn vuông góc với bề mặt da`, `bờ không đều dạng tua gai`, `xâm lấn phá vỡ vỏ bao`, `nốt tăng âm lấm tấm không kèm đuôi sao chổi lớn`, `vi vôi hóa`, `TI-RADS 5`, `mất cấu trúc rốn hạch`, `nghi hạch di căn`.
@@ -101,6 +128,11 @@ Tuyến giáp kích thước bình thường, nhu mô hai thùy hơi không đ�
 Thùy phải kích thước 16 nhân 15 nhân 44 mi li mét, thùy trái 15 nhân 14 nhân 41 mi li mét, bề dày eo 3 phẩy 5 mi li mét. Một phần ba giữa thùy phải, sát bao giáp phía sau, có một nhân tổ chức đặc, rất giảm âm, kém âm hơn cả cơ trước giáp. Kích thước nhân 11 phẩy 2 nhân 13 phẩy 8 nhân 12 phẩy 4 mi li mét. Nhân có trục lớn vuông góc với bề mặt da, bờ không đều dạng tua gai, có dấu hiệu xâm lấn phá vỡ vỏ bao tuyến giáp phía sau. Bên trong nhân có nhiều nốt tăng âm lấm tấm không kèm đuôi sao chổi lớn, nghĩ tới vi vôi hóa. Phân loại TI-RADS 5. Vùng cổ phải nhóm ba và nhóm bốn có hai hạch giảm âm hình tròn, kích thước lớn nhất 10 phẩy 5 nhân 8 phẩy 2 mi li mét, mất cấu trúc rốn hạch, bên trong có chấm vi vôi hóa và tăng sinh mạch hỗn loạn, nghi hạch di căn. Vùng cổ trái không thấy hạch bệnh lý.
 ```
 
+Expected clinical extraction:
+- **Gland:** Right `16 x 15 x 44 mm`, left `15 x 14 x 41 mm`, isthmus `3.5 mm`.
+- **Nodule 1 (right, middle, subcapsular posterior):** `solid`, `very_hypoechoic`, `11.2 x 13.8 x 12.4 mm`, `taller_than_wide`, `extrathyroidal_extension`, `punctate_echogenic_foci` → **TR5 (14 pts)**, FNA.
+- **Lymph nodes:** Right `suspicious` (groups III–IV, two nodes, max `10.5 x 8.2 mm`, round, loss of hilum, punctate foci, chaotic vascularity); Left `normal`.
+
 ### K07 — Long: Chronic thyroiditis, non-mass lesions, and reactive/indeterminate nodes
 
 - **Target terms:** `nhu mô hai thùy giảm âm không đồng nhất`, `tăng tưới máu mạnh`, `dải giảm âm không tạo khối`, `vùng giảm âm không tạo khối`, `hạch viêm phản ứng`, `cần phân biệt hạch viêm và hạch bệnh lý`.
@@ -108,6 +140,13 @@ Thùy phải kích thước 16 nhân 15 nhân 44 mi li mét, thùy trái 15 nhâ
 ```text
 Tuyến giáp hai thùy to lan tỏa. Thùy phải kích thước 22 nhân 19 nhân 52 mi li mét. Thùy trái kích thước 21 nhân 18 nhân 50 mi li mét. Bề dày eo tuyến giáp 6 phẩy 8 mi li mét. Nhu mô hai thùy giảm âm không đồng nhất, có nhiều dải xơ tăng âm đan xen. Trên siêu âm Doppler màu thấy tăng tưới máu mạnh lan tỏa toàn bộ nhu mô tuyến. Tại một phần ba giữa thùy phải có một dải giảm âm không tạo khối, kích thước khoảng 12 nhân 4 mi li mét, bờ không rõ, giới hạn không rõ. Tại một phần ba dưới thùy trái có một vùng giảm âm không tạo khối, kích thước 15 nhân 9 mi li mét, bờ không rõ, không có vi vôi hóa. Không thấy nhân khu trú thực sự nào cần phân loại TI-RADS. Hạch cổ bên trái nhóm hai và nhóm ba có vài hạch hình bầu dục, kích thước lớn nhất 14 nhân 5 mi li mét, còn rõ cấu trúc rốn hạch, nghĩ tới hạch viêm phản ứng. Hạch cổ bên phải nhóm bốn có một hạch kích thước 9 nhân 7 mi li mét, rốn hạch không rõ, cần phân biệt hạch viêm và hạch bệnh lý. Kết luận: hình ảnh theo dõi viêm tuyến giáp mạn tính, kèm các vùng và dải giảm âm không tạo khối.
 ```
+
+Expected clinical extraction:
+- **Gland:** Right `22 x 19 x 52 mm`, left `21 x 18 x 50 mm`, isthmus `6.8 mm`, `hypo_heterogeneous`, `markedly_increased` vascularity.
+- **Non-mass lesion 1 (right, middle):** `hypoechoic_band`, `12 x 4 mm`, margin `ill_defined`, definition `ill_defined` — NOT in `nodules`, no TI-RADS.
+- **Non-mass lesion 2 (left, lower):** `hypoechoic_area`, `15 x 9 mm`, margin `ill_defined`, no microcalcification — NOT in `nodules`, no TI-RADS.
+- **Nodule count = 0.**
+- **Lymph nodes:** Left `reactive` (groups II–III, max `14 x 5 mm`, oval, preserved hilum); Right `indeterminate` (group IV, `9 x 7 mm`, hilum not clear).
 
 ### K08 — Long: Bilateral multinodular thyroid (4 nodules: TR1, TR3, TR4, TR5)
 
@@ -122,6 +161,15 @@ Nhân thứ tư ở một phần ba trên thùy trái, sát bao tuyến phía tr
 Hạch cổ hai bên không thấy hạch bệnh lý.
 ```
 
+Expected clinical extraction:
+- **Gland:** Isthmus `3.6 mm`, `heterogeneous`, `normal` vascularity.
+- **Nodule count = 4:**
+  - N1 (right, upper): `cystic`, `anechoic`, `7.5 x 5.2 mm`, `smooth`, `large_comet_tail` → **TR1 (0 pts)**.
+  - N2 (right, middle): `mixed_cystic_solid`, `predominant: solid`, `isoechoic`, `18.4 x 12.6 x 15.0 mm`, `wider_than_tall`, `smooth`, `well_defined`, `macrocalcifications` → **TR3 (3 pts)**, follow-up (≥ 15 mm).
+  - N3 (left, lower): `solid`, `hypoechoic`, `14.2 x 10.8 x 12.1 mm`, `wider_than_tall`, `smooth`, `well_defined`, `peripheral_calcifications` → **TR4 (6 pts)**, follow-up (≥ 10 mm, < 15 mm).
+  - N4 (left, upper, subcapsular anterior): `solid`, `hypoechoic`, `8.4 x 9.8 x 9.0 mm`, `taller_than_wide`, `irregular`, `macrocalcifications` + `punctate_echogenic_foci` → **TR5 (13 pts)**, FNA under department rule F01 (ACR alone: follow-up, < 10 mm).
+- **Lymph nodes:** Bilateral `normal`.
+
 ### K09 — Medium-long: Post-lobectomy follow-up with prior comparison
 
 - **Target terms:** `đã phẫu thuật cắt thùy phải`, `giường tuyến giáp`, `không còn mô giáp tồn dư`, `so với kết quả siêu âm lần trước`, `tăng kích thước`, `nhóm sáu`.
@@ -129,6 +177,13 @@ Hạch cổ hai bên không thấy hạch bệnh lý.
 ```text
 Bệnh nhân tiền sử đã phẫu thuật cắt thùy phải tuyến giáp. Kiểm tra giường tuyến giáp bên phải hiện tại không còn mô giáp tồn dư, không thấy khối tái phát bất thường tại giường tuyến giáp. Thùy trái còn lại kích thước 15 nhân 14 nhân 43 mi li mét, nhu mô đồng nhất, tưới máu bình thường. Tại một phần ba giữa thùy trái có một nhân đặc giảm âm, kích thước 13 phẩy 5 nhân 9 phẩy 4 nhân 11 phẩy 2 mi li mét, trục lớn song song với bề mặt da, bờ đều, giới hạn rõ, không có vi vôi hóa, phân loại TI-RADS 4. So với kết quả siêu âm lần trước cách đây 6 tháng, nhân thùy trái có xu hướng tăng nhẹ kích thước, lần trước đo được 11 nhân 8 mi li mét. Vùng cổ khoang trung tâm nhóm sáu và hạch cổ hai bên hiện chưa thấy hạch bệnh lý. Kết luận: sau cắt thùy phải tuyến giáp không thấy tổn thương tái phát tại giường tuyến giáp; nhân đặc thùy trái TI-RADS 4 tăng kích thước so với lần trước.
 ```
+
+Expected clinical extraction:
+- **Post-op:** `right_lobectomy`, right bed `remnant: none`, no recurrence.
+- **Gland (left lobe):** `15 x 14 x 43 mm`, `homogeneous`, `normal` vascularity.
+- **Nodule 1 (left, middle):** `solid`, `hypoechoic`, `13.5 x 9.4 x 11.2 mm`, `wider_than_tall`, `smooth`, `well_defined`, `none` → **TR4 (4 pts)**, follow-up (≥ 10 mm, < 15 mm).
+- **Comparison:** grown vs prior `11 x 8 mm` six months ago.
+- **Lymph nodes:** Bilateral and central group VI `normal`.
 
 ### K10 — Long: Spoken stress test (self-corrections, abbreviations, minimal pairs)
 
@@ -139,9 +194,18 @@ Tuyến giáp hai thùy kích thước bình thường, nhu mô không đồng n
 Thùy phải một phần ba giữa có một nhân không xác định thành phần do vôi hóa viền dày tạo bóng cản âm mạnh phía sau, không đánh giá được hồi âm bên trong. Ca tê 12 phẩy 4, à không, 14 phẩy 2 nhân 11 phẩy 6 nhân 12 phẩy 8 mi li mét. Trục lớn song song bề mặt da, bờ đều, phân loại TI-RADS 3, à nhầm, TI-RADS 4.
 Một nhân khác ở cực dưới thùy phải là nhân đặc giảm âm, KT 7 phẩy 8 nhân 6 phẩy 2 mi li mét, trục song song, bờ không đều, có vài nốt tăng âm lấm tấm không kèm đuôi sao chổi lớn, phân loại TI-RADS 5.
 Thùy trái rải rác hai đến ba nang keo nhỏ, nang lớn nhất ở một phần ba trên đường kính 5 phẩy 4 mi li mét, trống âm, bờ đều, bên trong có chấm tăng âm kèm đuôi sao chổi lớn, TI-RADS 1.
-Ngoài ra một phần ba dưới thùy trái có một nhân đặc đồng âm, kích thước 9 phẩy 5 nhân 7 phẩy 0 mi li mét, bờ đều, ranh giới rõ, không vôi hóa, TI-RADS 3.
+Ngoài ra một phần ba dưới thùy trái có một nhân đặc đồng âm, kích thước 9 phẩy 5 nhân 7 phẩy 0 mi li mét, trục lớn song song với bề mặt da, bờ đều, ranh giới rõ, không vôi hóa, TI-RADS 3.
 Tóm lại: thùy phải có nhân vôi hóa viền TI-RADS 4 và nhân giảm âm vi vôi hóa TI-RADS 5; thùy trái có nhân đồng âm TI-RADS 3 và các nang keo TI-RADS 1. Hạch cổ hai bên không thấy hạch bệnh lý.
 ```
+
+Expected clinical extraction:
+- **Gland:** Isthmus `3.0 mm`, `heterogeneous`.
+- **Nodule count = 4** (the "Tóm lại" recap must not create phantom nodules):
+  - N1 (right, middle): `indeterminate_calcification`, echogenicity `indeterminate`, `14.2 x 11.6 x 12.8 mm` (corrected from `12.4`), `wider_than_tall`, `smooth`, `peripheral_calcifications` → **TR4 (5 pts)**; dictated TR4 (corrected from TR3); follow-up (≥ 10 mm, < 15 mm).
+  - N2 (right, lower pole): `solid`, `hypoechoic`, `7.8 x 6.2 mm`, `wider_than_tall`, `irregular`, `punctate_echogenic_foci` → **TR5 (9 pts)**, FNA under department rule F01 (ACR alone: follow-up, ≥ 5 mm).
+  - N3 (left, upper): the largest of 2–3 colloid cysts, `cystic`, `anechoic`, `5.4 mm`, `smooth`, `large_comet_tail` → **TR1 (0 pts)**. The other, unmeasured cysts are not separate nodules.
+  - N4 (left, lower): `solid`, `isoechoic`, `9.5 x 7.0 mm`, `wider_than_tall`, `smooth`, `well_defined`, `none` → **TR3 (3 pts)**, no follow-up (< 15 mm).
+- **Lymph nodes:** Bilateral `normal`.
 
 ---
 
@@ -222,7 +286,7 @@ Rồi xong rồi chị lau cổ đi nhé. Của chị bên thùy phải và eo t
 Expected clinical extraction:
 - **Gland:** Isthmus `3.8 mm`, `heterogeneous`.
 - **Nodule 1 (right, middle, subcapsular posterior):** `solid`, `very_hypoechoic`, `11.2 x 13.6 x 12.4 mm`, `taller_than_wide`, `irregular` (no extrathyroidal extension), `punctate_echogenic_foci` → **TR5 (13 pts)**, FNA.
-- **Nodule 2 (isthmus, subcapsular anterior):** `solid`, `hypoechoic`, `8.6 x 5.4 x 7.2 mm`, `wider_than_tall`, `lobulated`, `ill_defined`, `none` → **TR4 (6 pts)**, FNA under department rule F02.
+- **Nodule 2 (isthmus, subcapsular anterior):** `solid`, `hypoechoic`, `8.6 x 5.4 x 7.2 mm`, `wider_than_tall`, margin `lobulated`, definition `ill_defined`, `none` → **TR4 (6 pts)**, FNA under department rule F02.
 - **Lymph nodes:** Right `suspicious` (group IV, `11 x 8.5 mm`, round, loss of hilum, punctate foci, hypervascular); Left `normal`.
 
 ### C03 — Post-lobectomy and chronic thyroiditis follow-up (patient interruption, non-mass lesion)
@@ -274,7 +338,7 @@ Tại một phần ba dưới thùy trái có một nhân đặc đồng âm, k�
 
 Hạch cổ hai bên không thấy hạch bệnh lý.
 
-Kết luận: Đa nhân hai thùy tuyến giáp. Nhân đặc thùy phải phân loại TI-RADS 4 kích thước trên 15 mi li mét, đề nghị chọc hút tế bào kim nhỏ FNA. Nhân đặc thùy trái TI-RADS 3, đề nghị theo dõi siêu âm định kỳ sau 1, 3 và 5 năm. Nang keo nhỏ thùy trái TI-RADS 1.
+Kết luận: Đa nhân hai thùy tuyến giáp. Nhân đặc thùy phải phân loại TI-RADS 4 kích thước trên 15 mi li mét, đề nghị chọc hút tế bào kim nhỏ FNA. Nhân đặc thùy trái TI-RADS 3, đề nghị theo dõi siêu âm định kỳ sau 1, 3 và 5 năm. Nang đơn thuần nhỏ thùy trái TI-RADS 1.
 ```
 
 Expected clinical extraction:
