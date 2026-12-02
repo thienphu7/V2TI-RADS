@@ -75,6 +75,16 @@ p50/p95 latency per utterance and mean seconds per recording. `downstream.py` ru
 rule-based extraction on each model's utterances and scores the report fields against the
 gold of the SLM benchmark (`eval/slm/data/cases.jsonl`).
 
+### Later single-model checks
+
+Entries with `round=3` in `models.py` were checked one at a time against the engines in use,
+on the same round-2 cuts. `sherpa-transducer` sources may be a subfolder (`<model>/offline/fp32`);
+`bpe.model` is then taken from the nearest parent folder, and the hotword list is written in
+the case of the model's `tokens.txt`.
+
+- VietNote-Zipformer-78M (`eval/results/2026-12-02-asr-vietnote.md`): worse than both engines;
+  CC BY-NC-SA 4.0.
+
 ## Biasing experiment (prompt / hotwords)
 
 `biasing.py` holds a Whisper `initial_prompt` glossary and a Zipformer hotword list.

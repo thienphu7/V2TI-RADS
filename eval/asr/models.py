@@ -129,4 +129,14 @@ MODELS += [
               compute_type="bfloat16", round=2, venv="torch"),
 ]  # fmt: skip
 
+# Added after round 2 (eval/results/2026-12-02-asr-vietnote.md): the offline exports of a
+# streaming model; the app decodes whole utterances, so the offline export is the fair one.
+MODELS += [
+    ModelSpec("vietnote-zipformer-78m", "sherpa-transducer", "vietnote-zipformer-78m/offline/fp32",
+              "78M", device="cpu", compute_type="fp32", round=3),
+    ModelSpec("vietnote-zipformer-78m-int8", "sherpa-transducer",
+              "vietnote-zipformer-78m/offline/int8", "78M", device="cpu", compute_type="int8",
+              round=3),
+]  # fmt: skip
+
 BY_NAME = {m.name: m for m in MODELS}
