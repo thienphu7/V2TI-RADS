@@ -1,6 +1,6 @@
 // Finalize confirmation, blocking errors, and the template editor.
 import { useState } from "react";
-import { Icon, Modal } from "../components/common.jsx";
+import { Icon, Modal, Spinner } from "../components/common.jsx";
 
 export function FinalizeDialog({ report, onClose }) {
   const warnings = report.issues.filter((i) => i.severity === "warning");
@@ -18,6 +18,24 @@ export function FinalizeDialog({ report, onClose }) {
         <div><b>Còn {warnings.length} cảnh báo:</b>
           {warnings.map((w, i) => <div key={i} className="rem warning"><i />{w.message}</div>)}</div>
       ) : <div>Không còn cảnh báo.</div>}
+    </Modal>
+  );
+}
+
+/** "Hoàn tất" while the AI is still reading: wait (the dialog moves on by itself), or sign without it. */
+export function WaitSlmDialog({ report, onClose }) {
+  const model = report.slm?.model;
+  return (
+    <Modal title="AI đang đọc lại lời đọc" onClose={onClose}
+      footer={<><button className="btn" value="cancel">Quay lại</button>
+        <button className="btn" value="skip">Hoàn tất không chờ AI</button></>}>
+      <div className="wait-slm"><Spinner size={18} />
+        <div>
+          <div>AI{model ? ` (${model})` : ""} đang đọc lại toàn bộ lời đọc để kiểm tra số nốt và các đặc điểm.
+            Thường mất 10–20 giây trên máy có GPU, lâu hơn trên máy chỉ có CPU.</div>
+          <div className="muted small">Khi xong, bước hoàn tất tự mở; chỗ nào AI đọc khác bộ quy tắc sẽ được đánh dấu để anh/chị chọn.</div>
+        </div>
+      </div>
     </Modal>
   );
 }

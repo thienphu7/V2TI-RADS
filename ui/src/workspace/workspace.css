@@ -367,3 +367,8 @@
 @media (prefers-reduced-motion: reduce) { .wake-frame.waiting, .wake-frame.done { animation: none; } }
 .wake-badge { margin-left: 8px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .02em;
   color: var(--brand-pink); background: var(--pink-soft); vertical-align: 1px; }
+
+/* "Kết thúc đọc": next to the microphone while a dictation session is open */
+.dictate .end-btn { display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap; }
+.wait-slm { display: flex; gap: 12px; align-items: flex-start; line-height: 1.5; }
+.wait-slm .small { margin-top: 6px; }

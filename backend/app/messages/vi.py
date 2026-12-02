@@ -127,6 +127,9 @@ AUDIT: dict[str, str] = {
     "reopened": "Mở lại báo cáo để chỉnh sửa",
     "printed": "In báo cáo",
     "slm_extracted": "AI {model} đọc lời bác sĩ: {result}",
+    "slm_discarded": (
+        "AI {model} đọc xong sau khi báo cáo đã hoàn tất ({result}); kết quả không được dùng"
+    ),
     "slm_error": "lỗi {code}",
     "slm_done": "xong sau {seconds:g} s",
 }
