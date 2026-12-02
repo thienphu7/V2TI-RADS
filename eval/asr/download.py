@@ -72,6 +72,12 @@ DOWNLOADS: dict[str, tuple[str, str, list[str]]] = {
         "da2d9ae0ac0a6a6faba20add61c2e980ccd85037",
         ["*.json", "*.txt", "*.safetensors", "README.md"],
     ),
+    # CC BY-NC-SA 4.0 from this revision on (Apache-2.0 before 2026-11-25); offline exports only
+    "vietnote-zipformer-78m": (
+        "Kaisye/VietNote-Zipformer-78M-Streaming",
+        "8227a1ce93f0412360b6994cdcc8c323a4f5ff19",
+        ["offline/*", "tokens.txt", "bpe.model", "README.md", "LICENSE", "NOTICE"],
+    ),
 }
 
 

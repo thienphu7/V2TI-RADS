@@ -145,12 +145,19 @@ def load(
 
         hot = {}
         if variant == "hotwords":
+            # a source may be a subfolder (<model>/offline/fp32); bpe.model can sit higher up
+            bpe = next(p / "bpe.model" for p in (d, *d.parents) if (p / "bpe.model").exists())
             (work / spec.name).mkdir(exist_ok=True)
+            hw = write_hotwords(work / spec.name)  # upper case, like the app's models' tokens
+            tok_file = d / "tokens.txt"
+            tok = tok_file.read_text(encoding="utf-8") if tok_file.exists() else ""
+            if sum(c.islower() for c in tok) > sum(c.isupper() for c in tok):
+                hw.write_text(hw.read_text(encoding="utf-8").lower(), encoding="utf-8")
             hot = {
-                "hotwords_file": str(write_hotwords(work / spec.name)),
+                "hotwords_file": str(hw),
                 "hotwords_score": score,
                 "modeling_unit": "bpe",
-                "bpe_vocab": str(write_bpe_vocab(d / "bpe.model", work / spec.name)),
+                "bpe_vocab": str(write_bpe_vocab(bpe, work / spec.name)),
             }
         rec = sherpa_onnx.OfflineRecognizer.from_transducer(
             encoder=pick("encoder"),
