@@ -3,8 +3,12 @@
 A case fails ("critical error") when any of these is wrong — each changes the clinical
 meaning of the report: invalid JSON, lobe size, nodule count per lobe, nodule size,
 physician TI-RADS, a lymph node that needs FNA (impression "indeterminate" or "suspicious")
-on either side. Nodules are matched within each lobe by size,
-so a model that lists nodules in another order is not penalised.
+on either side.
+
+Nodules are paired within each lobe by the least-cost assignment over reading order, segment and
+a relative size gap (see ``_match``): one misread size does not swap two nodules, and a model that
+lists nodules in another order is not penalised when their sizes or segments tell them apart.
+Size accuracy stays its own score (nodule_size) on the pairs this makes.
 
 End-to-end TR: predicted features run through the project's own ACR scoring
 (app.domain.tirads.scoring.assess) and the level is compared with the gold ACR level.
@@ -34,6 +38,8 @@ Usage:
 """
 
 import csv
+import functools
+import itertools
 import json
 import math
 import statistics
@@ -71,6 +77,14 @@ SIZE_SLOTS = frozenset({"size", "right_lobe", "left_lobe"})
 # error rates: lower is better (every other score is higher-is-better)
 ERROR_RATES = ("unsupported", "wrong", "omitted", "phantom_nodules", "dropped_nodules")
 SLOT_SCORES = (*ERROR_RATES, "slot_precision", "slot_recall")
+# nodule pairing costs (see _match); a wrong size costs at most 1, the same as one crossing
+CROSS_COST = 1.0  # two pairs in the opposite reading order
+SIZE_DIFF_COST = 0.3  # least cost of two sizes that differ beyond TOL
+SEGMENT_COST = 0.5  # both name a segment and they differ
+DIM_COST = 0.25  # per dimension one size has and the other lacks
+NO_SIZE_COST = 0.5  # one nodule has a size, the other none
+ORDER_TIE_COST = 0.01  # per step of reading-order distance, so equal pairings keep reading order
+MAX_EXACT_PAIRING = 12  # answer nodules per lobe the exact search handles
 
 
 def dims(d: dict | None) -> tuple[float, ...]:
@@ -97,30 +111,79 @@ def val(n: dict, field: str):
     return tuple(sorted(v)) if isinstance(v, list) else v
 
 
+def size_cost(a: tuple[float, ...], b: tuple[float, ...]) -> float:
+    """How unlike two sizes are, from 0 (same) to 1, so no single size can outweigh the rest.
+
+    Sizes that differ at all cost SIZE_DIFF_COST, plus the rest of the way to 1 in proportion to
+    the relative gap (sum of |differences| over sum of the larger values), so 3 vs 4 mm costs as
+    much as 30 vs 40 mm and two small nodules of near sizes are still told apart. A size read with
+    fewer dimensions is compared with the dimensions of the other it fits best, and each missing
+    dimension adds DIM_COST.
+    """
+    if not a or not b:
+        return 0.0 if a == b else NO_SIZE_COST
+    short, long_ = sorted((a, b), key=len)
+
+    def gap(x: tuple[float, ...], y: tuple[float, ...]) -> float:
+        if same_dims(x, y):
+            return 0.0
+        rel = sum(abs(p - q) for p, q in zip(x, y, strict=True)) / sum(map(max, x, y))
+        return SIZE_DIFF_COST + (1 - SIZE_DIFF_COST) * rel
+
+    best = min(gap(short, sub) for sub in itertools.combinations(long_, len(short)))
+    return min(1.0, best + DIM_COST * (len(long_) - len(short)))
+
+
+def pair_cost(g: dict, p: dict) -> float:
+    """Cost of calling answer nodule ``p`` the same nodule as gold nodule ``g``."""
+    cost = size_cost(dims(g.get("size")), dims(p.get("size")))
+    gs, ps = val(g, "segment"), val(p, "segment")
+    if gs is not None and ps is not None and gs != ps:
+        cost += SEGMENT_COST
+    return cost
+
+
 def match(gold: list[dict], pred: list[dict]) -> list[tuple[dict, dict | None]]:
-    """Greedy one-to-one match by size distance (then by reading order)."""
+    """Pair the gold and answer nodules of one lobe (see ``_match``)."""
     return _match(gold, pred)[0]
 
 
 def _match(gold: list[dict], pred: list[dict]) -> tuple[list[tuple[dict, dict | None]], list[dict]]:
-    """``match``, plus the answer nodules left without a gold nodule."""
-    free = list(range(len(pred)))
-    pairs = []
-    for gi, g in enumerate(gold):
-        gd = dims(g.get("size"))
+    """Pair the nodules of one lobe, plus the answer nodules left without a gold nodule.
 
-        def cost(pi: int, gd=gd, gi=gi) -> tuple[float, int]:
-            pd = dims(pred[pi].get("size"))
-            d = sum(abs(x - y) for x, y in zip(gd, pd, strict=False)) if len(gd) == len(pd) else 1e6
-            return d, abs(pi - gi)
+    Both lists are in reading order. As many pairs as possible are made, and among those the
+    pairing with the least total cost wins: ``pair_cost`` per pair plus CROSS_COST for every two
+    pairs that cross reading order. A wrong size costs at most 1, as much as one crossing, so a
+    misread size never swaps two nodules; a model that lists nodules in another order is still
+    paired right when their sizes or segments disagree with reading order by more than that.
+    """
+    n, m = len(gold), len(pred)
+    if m > MAX_EXACT_PAIRING:  # too many for the exact search; no real answer gets here
+        return [(g, pred[i] if i < m else None) for i, g in enumerate(gold)], pred[n:]
+    cost = [
+        [pair_cost(g, p) + ORDER_TIE_COST * abs(gi - pi) for pi, p in enumerate(pred)]
+        for gi, g in enumerate(gold)
+    ]
 
-        if free:
-            best = min(free, key=cost)
-            free.remove(best)
-            pairs.append((g, pred[best]))
-        else:
-            pairs.append((g, None))
-    return pairs, [pred[i] for i in free]
+    @functools.cache
+    def best(gi: int, used: int) -> tuple[float, tuple[int | None, ...]]:
+        """Least cost of pairing gold[gi:] with the answer nodules not in ``used``."""
+        if gi == n:
+            return 0.0, ()
+        options = []
+        if n - gi > m - used.bit_count():  # a gold nodule left unpaired still pairs all answers
+            c, rest = best(gi + 1, used)
+            options.append((c, (None, *rest)))
+        for pi in range(m):
+            if not used >> pi & 1:
+                crossings = (used >> (pi + 1)).bit_count()
+                c, rest = best(gi + 1, used | 1 << pi)
+                options.append((cost[gi][pi] + CROSS_COST * crossings + c, (pi, *rest)))
+        return min(options, key=lambda o: o[0])
+
+    picks = best(0, 0)[1]
+    pairs = [(g, None if pi is None else pred[pi]) for g, pi in zip(gold, picks, strict=True)]
+    return pairs, [p for pi, p in enumerate(pred) if pi not in picks]
 
 
 def _lobe(n: dict) -> object:
