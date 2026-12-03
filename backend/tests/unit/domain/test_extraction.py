@@ -717,6 +717,37 @@ def test_shape_from_height_and_width(line: str, shape: str | None) -> None:
     assert run(line).get("nodules.1.shape") == shape
 
 
+# Manual test 2026-12-02 (script K04): "không thấy vôi hóa hay nốt tăng âm bên trong" negates the
+# whole list, so the nodule has no echogenic focus (TR3), not "none" plus punctate foci (+3, TR4).
+@pytest.mark.parametrize(
+    "line",
+    [
+        "có nhân đặc đồng âm bờ đều không thấy vôi hóa hay nốt tăng âm bên trong",
+        "có nhân đặc đồng âm bờ đều không có vi vôi hóa hoặc nốt tăng âm",
+        "có nhân đặc đồng âm bờ đều không thấy nốt tăng âm hay vôi hóa",
+        "có nhân đặc đồng âm bờ đều không thấy phôi hóa hay nốt tăng âm bên trong",  # gipformer
+    ],
+)
+def test_a_negation_covers_the_whole_list_of_foci(line: str) -> None:
+    assert run(line)["nodules.1.echogenic_foci"] == ["none"]
+
+
+@pytest.mark.parametrize(
+    ("line", "foci"),
+    [
+        ("có nhân đặc đồng âm không thấy vôi hóa", ["none"]),
+        ("có nhân đặc đồng âm có nốt tăng âm lấm tấm", ["punctate_echogenic_foci"]),
+        (
+            "có nhân đặc đồng âm có vôi hóa thô và nốt tăng âm lấm tấm",
+            ["macrocalcifications", "punctate_echogenic_foci"],
+        ),
+        ("có nhân đặc đồng âm có nốt tăng âm không kèm đuôi sao chổi", ["punctate_echogenic_foci"]),
+    ],
+)
+def test_foci_outside_a_negated_list_read_as_before(line: str, foci: list[str]) -> None:
+    assert run(line)["nodules.1.echogenic_foci"] == foci
+
+
 @pytest.mark.parametrize("word", ["vôi hóa", "phôi hóa"])
 def test_a_calcification_dot_belongs_to_the_nodule(word: str) -> None:
     result = extract(

@@ -3,6 +3,7 @@ from app.domain.dictation.slm_merge import SlmSource, merge_slm
 from app.schemas.extraction import (
     CompositionField,
     EchogenicFociField,
+    EchogenicityField,
     Gland,
     LobeSize,
     Location,
@@ -12,6 +13,7 @@ from app.schemas.extraction import (
     Nodule,
     NoduleSize,
     PhysicianTiradsField,
+    ShapeField,
     TiradsExtraction,
 )
 
@@ -49,13 +51,16 @@ def contradicting_answer() -> TiradsExtraction:
     )
 
 
-def test_rules_keep_nodule_features_and_the_slm_fills_the_rest() -> None:
+# The SLM's reading of a nodule wins, its size and features included, except margin, shape and
+# echogenic foci (below). Decision, owner, 2026-12-02: on the 16 re-recorded manual-test cases
+# (PhoWhisper) the rules' features and sizes kept 2 fields right that the SLM read wrong, and
+# turned 10 right ones wrong (eval/results/2026-12-02-slm-wins-merge.md).
+def test_the_slm_reading_wins_and_the_rules_fill_what_it_left_empty() -> None:
     r = rules(ONE_NODULE)
     merged, filled = merge_slm(r, contradicting_answer(), SRC)
     s = merged.suggestions
-    # on a nodule's features the rules win when both read one (RULES_FIRST)
-    assert s["nodules.1.composition"].value == "solid"
-    assert s["nodules.1.composition"].evidence.source == "rules"
+    assert s["nodules.1.composition"].value == "cystic"
+    assert s["nodules.1.composition"].evidence.source == "slm"
     assert s["nodules.1.margin"].value == "irregular"
     assert s["nodules.1.margin"].evidence.source == "slm"
     # a value both read keeps the rules' evidence, which quotes the words heard
@@ -67,6 +72,53 @@ def test_rules_keep_nodule_features_and_the_slm_fills_the_rest() -> None:
     assert merged.nodule_ids == [1]
     # the nodule keeps the rules' identity, so a physician's choice on it stays with it
     assert merged.nodule_anchors == r.nodule_anchors
+
+
+# Margin and shape keep the rules' reading when both read one (decision, owner, 2026-12-02): the
+# SLM misses negations the rules know ("không thấy phá vỡ vỏ bao", "không cao hơn rộng"), and with
+# them the level of the physician-read case PHYS-001. The SLM's reading stays beside it to choose.
+def test_margin_and_shape_keep_the_rules_reading() -> None:
+    r = rules(
+        "thùy phải 1/3 giữa có nhân đặc giảm âm bờ đều chiều cao nhỏ hơn chiều rộng "
+        "kích thước 12 nhân 11 nhân 9"
+    )
+    slm = TiradsExtraction(
+        nodules=[
+            nodule(1, "right", (12, 11, 9),
+                   composition=CompositionField(value="cystic"),
+                   margin=MarginField(value="extrathyroidal_extension"),
+                   shape=ShapeField(value="taller_than_wide")),
+        ]
+    )  # fmt: skip
+    s = merge_slm(r, slm, SRC)[0].suggestions
+    assert s["nodules.1.margin"].value == "smooth"
+    assert s["nodules.1.margin"].evidence.source == "rules"
+    assert s["nodules.1.margin"].alternative == "extrathyroidal_extension"
+    assert s["nodules.1.shape"].value == "wider_than_tall"
+    assert s["nodules.1.shape"].alternative == "taller_than_wide"
+    # every other feature still takes the SLM's reading
+    assert s["nodules.1.composition"].value == "cystic"
+    assert s["nodules.1.composition"].alternative == "solid"
+
+
+# The SLM finds a focus inside a negated list ("không thấy vôi hóa hay nốt tăng âm") or in the
+# neighbouring nodule; letting it win the foci cost 4-5 nodules on each eval set for 1 gained on the
+# manual-test recordings (eval/results/2026-12-02-slm-wins-merge.md).
+def test_echogenic_foci_keep_the_rules_reading() -> None:
+    r = rules(
+        "thùy phải 1/3 giữa có nhân đặc đồng âm bờ đều "
+        "không thấy vôi hóa hay nốt tăng âm bên trong kích thước 12 nhân 11 nhân 9"
+    )
+    slm = TiradsExtraction(
+        nodules=[
+            nodule(1, "right", (12, 11, 9),
+                   echogenic_foci=EchogenicFociField(value=["punctate_echogenic_foci"])),
+        ]
+    )  # fmt: skip
+    s = merge_slm(r, slm, SRC)[0].suggestions
+    assert s["nodules.1.echogenic_foci"].value == ["none"]
+    assert s["nodules.1.echogenic_foci"].evidence.source == "rules"
+    assert s["nodules.1.echogenic_foci"].alternative == ["punctate_echogenic_foci"]
 
 
 def test_gaps_only_mode_never_replaces_a_rule_value() -> None:
@@ -104,7 +156,11 @@ def test_same_count_with_a_misread_size_pairs_in_order_without_duplicates() -> N
     merged, _ = merge_slm(r, slm, SRC)
     assert merged.nodule_ids == [1]
     assert merged.nodule_anchors == r.nodule_anchors
-    assert merged.suggestions["nodules.1.size"].evidence.source == "rules"
+    size = merged.suggestions["nodules.1.size"]
+    # the SLM's size is shown; the size the rules read stays beside it, for the physician to pick
+    assert size.value == {"length_mm": 21, "width_mm": 11, "ap_mm": 9}
+    assert size.evidence.source == "slm"
+    assert size.alternative == {"length_mm": 12, "width_mm": 11, "ap_mm": 9}
     assert merged.suggestions["nodules.1.margin"].value == "lobulated"
     kept, _ = merge_slm(r, slm, SRC, slm_first=False)
     assert kept.suggestions["nodules.1.size"].evidence.source == "rules"
@@ -294,13 +350,14 @@ def test_gland_and_lymph_gaps_are_filled() -> None:
 def test_a_feature_read_differently_is_kept_with_the_other_reading() -> None:
     from app.domain.findings.fields import merge
     from app.domain.tirads.validation import disagreement_issues
+    from app.messages.vi import OPTION_LABELS
 
     r = rules(ONE_NODULE)
     merged, _ = merge_slm(r, contradicting_answer(), SRC)
     composition = merged.suggestions["nodules.1.composition"]
-    # the rules' value stays, and the SLM's is offered beside it instead of being dropped
-    assert composition.value == "solid"
-    assert composition.alternative == "cystic"
+    # the SLM's value is shown, and the rules' is offered beside it instead of being dropped
+    assert composition.value == "cystic"
+    assert composition.alternative == "solid"
     # one source alone, or both agreeing, asks nothing
     assert merged.suggestions["nodules.1.margin"].alternative is None
     assert merged.suggestions["nodules.1.echogenicity"].alternative is None
@@ -308,6 +365,63 @@ def test_a_feature_read_differently_is_kept_with_the_other_reading() -> None:
     issues = disagreement_issues(fields, "nodules.1.", "Nốt 1: ")
     assert [i.field for i in issues] == ["nodules.1.composition"]
     assert "Nốt 1: " in issues[0].message
+    # each reading is named with the reader that made it
+    label = OPTION_LABELS["nodule.composition"]
+    assert f"bộ quy tắc đọc “{label['solid']}”, AI đọc “{label['cystic']}”" in issues[0].message
+
+
+# An SLM nodule that no rule nodule matches is the SLM's alone: nothing is taken from, or compared
+# with, the rule nodule that happens to have its number (found 2026-12-02: an isthmus cyst of
+# 5 x 4 x 3 mm came out with the 20 x 15 x 10 mm size of a left-lobe rule nodule).
+def test_an_unmatched_slm_nodule_takes_nothing_from_another_rule_nodule() -> None:
+    r = rules(
+        "thùy phải có nhân đặc giảm âm kích thước 12 nhân 11 nhân 9",
+        "thùy trái có nhân đặc đồng âm bờ đều kích thước 20 nhân 15 nhân 10",
+    )
+    slm = TiradsExtraction(
+        nodules=[
+            nodule(1, "right", (12, 11, 9), composition=CompositionField(value="solid")),
+            nodule(2, "isthmus", (5, 4, 3), composition=CompositionField(value="cystic"),
+                   echogenicity=EchogenicityField(value="anechoic")),
+        ]
+    )  # fmt: skip
+    merged, _ = merge_slm(r, slm, SRC)
+    assert merged.nodule_ids == [1, 2]
+    second = {p: s for p, s in merged.suggestions.items() if p.startswith("nodules.2.")}
+    assert second["nodules.2.lobe"].value == "isthmus"
+    assert second["nodules.2.size"].value == {"length_mm": 5, "width_mm": 4, "ap_mm": 3}
+    assert second["nodules.2.composition"].value == "cystic"
+    assert second["nodules.2.echogenicity"].value == "anechoic"
+    # no value, evidence or reading to choose from the left-lobe nodule
+    assert all(s.evidence.source == "slm" and s.alternative is None for s in second.values())
+    assert "nodules.2.margin" not in second
+
+
+# Control: nodules the SLM lists in another order are each compared with their own rule nodule.
+def test_each_slm_nodule_is_compared_with_its_own_rule_nodule() -> None:
+    r = rules(
+        "thùy phải có nhân đặc giảm âm kích thước 12 nhân 11 nhân 9",
+        "thùy trái có nhân đặc đồng âm kích thước 20 nhân 15 nhân 10",
+    )
+    slm = TiradsExtraction(
+        nodules=[
+            nodule(1, "left", (20, 15, 10),
+                   composition=CompositionField(value="mixed_cystic_solid")),
+            nodule(2, "right", (12, 11, 9), composition=CompositionField(value="solid")),
+        ]
+    )  # fmt: skip
+    merged, _ = merge_slm(r, slm, SRC)
+    s = merged.suggestions
+    assert [s["nodules.1.lobe"].value, s["nodules.2.lobe"].value] == ["left", "right"]
+    # left nodule: the SLM's reading shown, the rules' reading of the same nodule beside it
+    assert s["nodules.1.composition"].value == "mixed_cystic_solid"
+    assert s["nodules.1.composition"].alternative == "solid"
+    assert s["nodules.1.echogenicity"].value == "isoechoic"  # filled from its own rule nodule
+    # right nodule: both read solid, so the rules' evidence and nothing to choose
+    assert s["nodules.2.composition"].evidence.source == "rules"
+    assert s["nodules.2.composition"].alternative is None
+    assert s["nodules.2.echogenicity"].value == "hypoechoic"
+    assert merged.nodule_anchors[1] == r.nodule_anchors[2]
 
 
 def test_lobe_dimensions_in_another_order_are_the_same_reading() -> None:
@@ -327,6 +441,8 @@ def test_a_physician_choice_clears_the_disagreement() -> None:
 
     r = rules(ONE_NODULE)
     merged, _ = merge_slm(r, contradicting_answer(), SRC)
-    ov = {"nodules.1.composition": Override(value="cystic", at="2026-11-20T00:00:00Z")}
+    # the physician picks the rules' reading ("Chọn …")
+    ov = {"nodules.1.composition": Override(value="solid", at="2026-11-20T00:00:00Z")}
     fields, _ = merge(merged, ov)
+    assert fields["nodules.1.composition"].value == "solid"
     assert fields["nodules.1.composition"].alternative is None
