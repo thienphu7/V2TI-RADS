@@ -109,6 +109,21 @@ def test_two_digits_before_a_decimal_are_tens_in_a_large_size(spoken, expected) 
     assert values(spoken) == pytest.approx(expected)
 
 
+# Decision (owner, 2026-12-02): with no other dimension around it the pair is tens as well,
+# "đường kính hai chín phẩy bốn" is 29.4 (manual test: it was read as 2 and 9.4).
+@pytest.mark.parametrize(
+    ("spoken", "expected"),
+    [
+        ("nang đơn thuần đường kính hai chín phẩy bốn mm", [29.4]),
+        ("đường kính ba hai chấm tám", [32.8]),
+        ("kích thước hai sáu phẩy một mm bờ đều", [26.1]),
+    ],
+)
+def test_two_digits_alone_before_a_decimal_are_tens(spoken, expected) -> None:
+    assert values(spoken) == pytest.approx(expected)
+    assert all(t.approx for t in tokenize(spoken) if t.value is not None)  # still a guess
+
+
 def test_a_filler_before_the_decimal_and_diem_as_the_decimal() -> None:
     assert values("chín hờ chấm hai") == [9.2]
     assert values("mười lăm điểm chín") == [15.9]

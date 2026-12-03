@@ -153,7 +153,7 @@ def _convert_numbers(words: list[str], repaired: set[int]) -> list[Token]:
         approx = bool(repaired & {start - 1, *range(start, i)})
         out.append(Token("#", value, approx=approx))
     splits = [
-        (at, Token("#", a), Token("#", b)) for at, a, b in pairs if not _in_large_size(out, at)
+        (at, Token("#", a), Token("#", b)) for at, a, b in pairs if not _reads_as_tens(out, at)
     ]
     splits += [
         (at, Token("#", a, approx=True), Token("#", b, approx=True))
@@ -234,18 +234,30 @@ def _read_pair_before_decimal(words: list[str], i: int) -> tuple[float, float, f
 _SIZE_GLUE = {"nhân", "x", "và", "mm", "cm"}
 
 
-def _in_large_size(tokens: list[Token], at: int) -> bool:
-    """Whether another dimension of the size around ``tokens[at]`` is 10 mm or more."""
+def _reads_as_tens(tokens: list[Token], at: int) -> bool:
+    """Whether the pair read at ``tokens[at]`` ("hai chín chấm bốn") stays one number, 29.4.
+
+    It does when another dimension of the size is 10 mm or more, and when the size has no other
+    dimension (decision, owner, 2026-12-02: "đường kính hai chín phẩy bốn" is 29.4). Among small
+    dimensions it is two numbers: "KT ba hai chấm tám hai chấm chín" is 3 x 2.8 x 2.9.
+    """
+    others = _other_dimensions(tokens, at)
+    return not others or max(others) >= 10
+
+
+def _other_dimensions(tokens: list[Token], at: int) -> list[float]:
+    """The other numbers of the size around ``tokens[at]``."""
+    found: list[float] = []
     for step in (-1, 1):
         k = at + step
         while 0 <= k < len(tokens) and (
             tokens[k].value is not None or tokens[k].text in _SIZE_GLUE
         ):
             value = tokens[k].value
-            if value is not None and value >= 10:
-                return True
+            if value is not None:
+                found.append(value)
             k += step
-    return False
+    return found
 
 
 def _is_digit_token(word: str) -> bool:
