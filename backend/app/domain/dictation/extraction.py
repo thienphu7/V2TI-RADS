@@ -52,6 +52,12 @@ _BODY_KINDS = {
     EventKind.POSTOP,
     EventKind.POSTOP_REMNANT,
 }
+# a spoken self-correction between two sizes: "12.4 à không 14.2 nhân 11.6", "10.8 khoan nói
+# đúng bờ ngoài là 11.2 nhân 13.6" (manual test, 2026-12-02). A plain "không" is a negation.
+_SIZE_FIX = re.compile(
+    r"(?<![^\s|])(?:(?:à|a|á) (?:không|nhầm)|nhầm|nói lại|nói đúng|đo lại|sửa lại|xin lỗi)"
+    r"(?![^\s|])"
+)
 
 
 @dataclass(frozen=True)
@@ -194,6 +200,8 @@ class _Machine:
         self.mode_start = 0
         self.lymph_side: str | None = None
         self.impression: list[str] = []
+        # the phrase that set the current nodule's size, while nothing else was said after it
+        self.size_event: _Event | None = None
         self._span_event: _Event | None = None
         self.lobe_suggestion: Suggestion | None = None
         self.fresh_location = False  # a lobe / segment was named since the last nodule
@@ -293,6 +301,8 @@ class _Machine:
     # -- dispatch --------------------------------------------------------------
     def handle(self, ev: _Event) -> None:
         kind = ev.rule.kind
+        if kind is not EventKind.NUMBERS:
+            self.size_event = None  # a size is only corrected right after it was said
         if self.mode == "conclusion":
             seg = self.s.segment_index(ev.start)
             if seg != self.conclusion_segment and seg in self.body_segments:
@@ -518,6 +528,9 @@ class _Machine:
         if self.mode != "body":
             return
         keyword = ev.match.group(1)
+        span = (ev.match.group(2) or "").split()
+        if keyword is None and len(span) == 1 and self.s.number(span[0]) == 1:
+            return  # "một" alone is the article ("một số vùng", "một hạch"), not a 1 mm size
         values: list[float] = []
         is_cm = False
         approx = False  # a dimension read through a guess: the size is shown as approximate
@@ -538,12 +551,13 @@ class _Machine:
             self.put_volume(ev, values[3], approx)
             values = values[:3]
         if self.cur is not None:
-            if "size" in self.cur.values and keyword is None:
-                return
             dims = values[:1] if keyword == "đường kính" else values[:3]
+            if "size" in self.cur.values and keyword is None and not self.corrects_size(ev, dims):
+                return
             size = _dims(dims)
             label = " x ".join(format_number(v) for v in dims) + " mm"
             self.cur.values["size"] = self.suggest(ev, size, label, approx)
+            self.size_event = ev
         elif self.lobe in ("right", "left") and len(values) >= 2:
             # a lobe is always given in two or three dimensions; a lone number after "thùy
             # trái" is something else ("thùy trái 1 phần 3", a misheard segment)
@@ -556,6 +570,20 @@ class _Machine:
             self.out["gland.isthmus_thickness_mm"] = self.suggest(
                 ev, values[0], f"{format_number(values[0])} mm", approx
             )
+
+    def corrects_size(self, ev: _Event, dims: list[float]) -> bool:
+        """Whether a size restates the one just said after a self-correction word.
+
+        "kích thước 12.4 à không 14.2 nhân 11.6 nhân 12.8": the second size replaces the first.
+        Only when nothing else was matched between the two, and never with fewer dimensions than
+        the size it replaces ("12 x 9 x 8 à không 7" keeps 12 x 9 x 8 for the physician to fix).
+        """
+        last = self.size_event
+        if last is None or self.cur is None:
+            return False
+        before = self.cur.values["size"].value
+        said = sum(v is not None for v in before.values()) if isinstance(before, dict) else 0
+        return len(dims) >= said and bool(_SIZE_FIX.search(self.s.text[last.end : ev.start]))
 
     def on_volume(self, ev: _Event) -> None:
         if self.mode == "body":

@@ -84,6 +84,20 @@ _TR_HEARD = [
 _TR_FIX = r"(?:à|a|á|hay)"
 
 
+def _comet_tail_focus(focus: str, artifact: str) -> str:
+    """A focus with a large comet tail, which an utterance boundary may cut anywhere.
+
+    Decision (owner, 2026-12-02): in a cyst, "chấm tăng âm kèm (xảo ảnh) đuôi sao chổi (lớn)" is
+    the comet-tail artifact alone, neither punctate foci nor the echogenicity of the cyst
+    ("bên trong có chấm. | Tăng âm kèm đuôi sao chổi lớn" in the manual test).
+    """
+    cut = r"(?: \|)?"
+    return (
+        rf"(?:các )?(?:{focus}){cut} tăng âm(?: (?:lấm tấm|nhỏ|dạng chấm|vi thể))?{cut}"
+        rf" (?:có |kèm (?:theo )?|có kèm (?:theo )?)(?:{artifact} )?đuôi sao chổi(?: lớn)?"
+    )
+
+
 def _r(kind: EventKind, value: str | None, pattern: str, fuzzy: bool = False) -> Rule:
     return Rule(
         id=f"{kind}:{value}:{len(pattern)}", kind=kind, pattern=pattern, value=value, fuzzy=fuzzy
@@ -106,6 +120,9 @@ RULES: list[Rule] = [
     *_vocab(K.LOBE, "nodule.lobe"),
     _r(K.SEGMENT, None, rf"{N} phần {N} (trên|giữa|dưới)"),
     _r(K.SEGMENT, None, r"(?:cực|phần) (trên|dưới)"),
+    # a third whose place word was lost or misheard ("một phần ba giới") is never a size
+    # (decision, owner, 2026-12-02); with its place word the longer rule above wins
+    _r(K.IGNORE, None, rf"{N} phần {N}"),
     *_vocab(K.SEGMENT, "nodule.segment"),
     _r(K.DETAIL, None, r"(sát (?:eo|bao giáp|bao tuyến|vỏ bao)(?: phía (?:trước|sau))?)"),
     # non-mass lesion: described like a nodule but never given a TI-RADS level
@@ -151,6 +168,15 @@ RULES: list[Rule] = [
     # before it, which stays punctate (department convention, ADR 0007)
     _r(K.IGNORE, None, r"không (?:kèm |có )?(?:xảo ảnh )?đuôi sao chổi(?: lớn)?"),
     *_vocab(K.FOCI, "nodule.echogenic_foci"),
+    # after the vocabulary, so the phrase said in one piece keeps its exact rule; the ASR wrote
+    # "chấm" as "chấn động" and "xảo ảnh" as "xào ảnh" / "sảo ảnh" (manual test, 2026-12-02)
+    _r(K.FOCI, "large_comet_tail", _comet_tail_focus("nốt|chấm", "xảo ảnh")),
+    _r(
+        K.FOCI,
+        "large_comet_tail",
+        _comet_tail_focus("nốt|chấm|chấn động", "[xs][aàảáạã]o ảnh"),
+        fuzzy=True,
+    ),
     _r(K.FOCI_UNSPECIFIED, None, r"(?:có )?vôi hóa(?! (?:thô|lớn|cục|viền|vỏ|ngoại vi|vành|vòng))"),
     # TI-RADS stated by the physician; "3 à 4" keeps the correction
     _r(K.TIRADS, None, rf"tirads ({N})(?: (?:à|hay|hoặc|nhầm|à không) ({N}))?"),

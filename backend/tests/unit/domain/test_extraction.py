@@ -63,6 +63,55 @@ def test_later_correction_wins() -> None:
     assert v["nodules.1.physician_tirads"] == "TR4"
 
 
+# A size said again after a spoken self-correction replaces the size before it (manual test,
+# 2026-12-02: "12.4 à không 14.2 x 11.6 x 12.8" kept 12.4).
+@pytest.mark.parametrize(
+    ("lines", "size"),
+    [
+        (
+            ("có nhân đặc kích thước mười hai phẩy bốn à không mười bốn phẩy hai nhân mười một "
+             "phẩy sáu nhân mười hai phẩy tám mm",),
+            {"length_mm": 14.2, "width_mm": 11.6, "ap_mm": 12.8},
+        ),
+        (
+            ("có nhân đặc kích thước mười bảy nhân tám à không kéo hết mép này là mười tám phẩy "
+             "bốn nhân mười hai phẩy sáu",),
+            {"length_mm": 18.4, "width_mm": 12.6, "ap_mm": None},
+        ),
+        (
+            ("có nhân đặc mặt cắt ngang mười phẩy tám khoan nói đúng bờ ngoài là mười một phẩy "
+             "hai nhân mười ba phẩy sáu",),
+            {"length_mm": 11.2, "width_mm": 13.6, "ap_mm": None},
+        ),
+        (
+            ("có nang đường kính năm mm", "à nhầm sáu mm"),
+            {"length_mm": 6.0, "width_mm": None, "ap_mm": None},
+        ),
+    ],
+)  # fmt: skip
+def test_a_size_said_after_a_self_correction_replaces_it(lines, size) -> None:
+    assert run(*lines)["nodules.1.size"] == size
+
+
+# Controls: a later number with no correction word right before it is not the nodule's size, a
+# correction of another feature does not touch the size, and a correction that gives fewer
+# dimensions does not drop the ones it does not repeat.
+@pytest.mark.parametrize(
+    ("line", "size"),
+    [
+        ("có nhân đặc kích thước mười hai nhân chín mm cách bao giáp ba mm", [12.0, 9.0, None]),
+        ("có nhân đặc kích thước mười hai nhân chín mm không thay đổi so với ba tháng trước",
+         [12.0, 9.0, None]),
+        ("có nhân đặc kích thước mười hai nhân chín bờ đều à không bờ không đều cách da ba mm",
+         [12.0, 9.0, None]),
+        ("có nhân đặc kích thước mười hai nhân chín nhân tám à không bảy", [12.0, 9.0, 8.0]),
+    ],
+)  # fmt: skip
+def test_a_later_number_without_a_size_correction_keeps_the_size(line, size) -> None:
+    dims = dict(zip(("length_mm", "width_mm", "ap_mm"), size, strict=True))
+    assert run(line)["nodules.1.size"] == dims
+
+
 def test_asr_variants_match_with_fuzzy_flag() -> None:
     result = extract(
         [SegmentInput("a", "THỦY PHẢI MỘT PHẦN BA DƯỚI CÓ NHÂN ĐẶC ĐẤT GIẢM ÂM TÂY NĂM")]
@@ -134,6 +183,14 @@ def test_tens_then_a_cut_are_two_numbers() -> None:
     # "năm mươi" | "ba phẩy bảy": a size of 50 and a volume of 3.7, not 53.7
     v = run("thùy trái kích thước mười ba nhân mười một nhân năm mươi", "ba phẩy bảy")
     assert v["gland.left_lobe"] == {"length_mm": 13.0, "width_mm": 11.0, "ap_mm": 50.0}
+
+
+def test_a_diameter_read_as_two_digits_is_one_tens_number() -> None:
+    """Decision (owner, 2026-12-02): "đường kính hai chín phẩy bốn" is 29.4, shown approximate."""
+    result = extract([SegmentInput("a", "thùy phải có nang đường kính hai chín phẩy bốn mm")])
+    size = result.suggestions["nodules.1.size"]
+    assert size.value == {"length_mm": 29.4, "width_mm": None, "ap_mm": None}
+    assert size.evidence.fuzzy
 
 
 def test_digits_split_by_a_boundary_are_rejoined() -> None:
@@ -244,6 +301,39 @@ def test_no_large_comet_tail_alone_sets_no_focus() -> None:
     assert "nodules.1.echogenic_foci" not in run(
         "thùy phải có nhân đặc giảm âm, không kèm đuôi sao chổi lớn"
     )
+
+
+# Decision (owner, 2026-12-02): in a cyst, "chấm tăng âm kèm (xảo ảnh) đuôi sao chổi (lớn)" is
+# the comet-tail artifact alone: not punctate foci, and not the echogenicity of the cyst, also
+# when the ASR misspells the phrase or an utterance boundary cuts it (manual test).
+@pytest.mark.parametrize(
+    ("lines", "fuzzy"),
+    [
+        (("thùy phải có nang đơn thuần trống âm hoàn toàn bên trong có vài chấm tăng âm kèm "
+          "xào ảnh đuôi sao chổi lớn",), True),
+        (("thùy trái có nang đơn thuần trống âm bờ đều bên trong có chấm.",
+          "tăng âm kèm đuôi sao chổi lớn tirads 1"), False),
+        (("thùy phải có nang đơn thuần trống âm hoàn toàn bên trong có chấn động tăng âm.",
+          "kèm đuôi sao chổi lớn tirads 1"), True),
+    ],
+)  # fmt: skip
+def test_a_comet_tail_focus_in_a_cyst_is_the_artifact_alone(lines, fuzzy) -> None:
+    result = extract([SegmentInput(id=f"s{i}", text=t) for i, t in enumerate(lines)])
+    v = {k: s.value for k, s in result.suggestions.items()}
+    assert v["nodules.1.echogenic_foci"] == ["large_comet_tail"]
+    assert v["nodules.1.composition"] == "cystic"
+    assert v["nodules.1.echogenicity"] == "anechoic"
+    assert result.suggestions["nodules.1.echogenic_foci"].evidence.fuzzy is fuzzy
+
+
+# Controls: "tăng âm" of the nodule itself stays its echogenicity, and a negated comet tail
+# across a boundary leaves the focus punctate.
+def test_a_nodule_echogenicity_before_a_comet_tail_is_kept() -> None:
+    v = run("thùy phải có nhân đặc tăng âm.", "kèm đuôi sao chổi lớn")
+    assert v["nodules.1.echogenicity"] == "hyperechoic"
+    assert v["nodules.1.echogenic_foci"] == ["large_comet_tail"]
+    v = run("thùy phải có nhân đặc giảm âm có nốt tăng âm lấm tấm.", "không kèm đuôi sao chổi lớn")
+    assert v["nodules.1.echogenic_foci"] == ["punctate_echogenic_foci"]
 
 
 @pytest.mark.parametrize(
@@ -601,6 +691,71 @@ def test_kt_heard_as_letters_is_a_size_not_a_tirads(line: str, size: dict[str, f
     v = run(line)
     assert "nodules.1.physician_tirads" not in v
     assert v["nodules.1.size"] == {**size, "ap_mm": None}
+
+
+# "một" said on its own is the article ("một số vùng", "một hạch", "một xíu"), never a 1 mm size
+# that then hides the real one (manual test, 2026-12-02).
+@pytest.mark.parametrize(
+    ("lines", "size"),
+    [
+        (
+            ("thùy trái có nhân đặc đồng âm",
+             "một số vùng hơi tăng âm kích thước nhân hai mươi tám phẩy năm nhân hai mươi mốt "
+             "phẩy bốn nhân mười bảy phẩy hai mm"),
+            {"length_mm": 28.5, "width_mm": 21.4, "ap_mm": 17.2},
+        ),
+        (("thùy phải có nhân đặc giảm âm", "kèm theo một hạch bên cổ phải"), None),
+        (("thùy phải có nhân đặc giảm âm", "đợi một xíu nhé"), None),
+        (("thùy phải có nhân đặc giảm âm", "một nhân khác ở thùy trái"), None),
+    ],
+)  # fmt: skip
+def test_mot_alone_is_not_a_size(lines, size) -> None:
+    assert run(*lines).get("nodules.1.size") == size
+
+
+# Controls: with a unit or a keyword, or inside a larger number, "một" is still read.
+@pytest.mark.parametrize(
+    ("line", "size"),
+    [
+        ("có nang nhỏ đường kính một mm", {"length_mm": 1.0, "width_mm": None, "ap_mm": None}),
+        ("có nang đường kính một phẩy năm", {"length_mm": 1.5, "width_mm": None, "ap_mm": None}),
+        ("có nhân đặc kích thước mười một nhân chín", {"length_mm": 11.0, "width_mm": 9.0,
+                                                      "ap_mm": None}),
+    ],
+)  # fmt: skip
+def test_mot_with_a_unit_or_keyword_is_still_a_size(line, size) -> None:
+    assert run(line)["nodules.1.size"] == size
+
+
+# A third whose place word was lost or misheard ("một phần ba giới" for "dưới") is a place, never
+# a size: its last number hid the real size (manual test, 2026-12-02).
+@pytest.mark.parametrize(
+    ("lines", "size"),
+    [
+        (("thùy trái có nang trống âm", "một phần ba giới"), None),
+        (("thùy trái có nhân đặc đồng âm", "1/3 giới", "năm phẩy bốn mm"),
+         {"length_mm": 5.4, "width_mm": None, "ap_mm": None}),
+        (("thùy phải có nhân đặc giảm âm chiếm hai phần ba thùy",), None),
+    ],
+)  # fmt: skip
+def test_a_third_without_its_place_word_is_not_a_size(lines, size) -> None:
+    assert run(*lines).get("nodules.1.size") == size
+
+
+# Controls: a third with its place word still places the nodule, and the size after it is read.
+@pytest.mark.parametrize(
+    ("lines", "segment", "size"),
+    [
+        (("thùy trái một phần ba dưới có nhân đặc giảm âm kích thước mười hai nhân tám",), "lower",
+         {"length_mm": 12.0, "width_mm": 8.0, "ap_mm": None}),
+        (("thùy phải có nhân đặc giảm âm", "1/3 trên", "mười hai nhân tám mm"), "upper",
+         {"length_mm": 12.0, "width_mm": 8.0, "ap_mm": None}),
+    ],
+)  # fmt: skip
+def test_a_third_with_its_place_word_still_places_the_nodule(lines, segment, size) -> None:
+    v = run(*lines)
+    assert v["nodules.1.segment"] == segment
+    assert v["nodules.1.size"] == size
 
 
 # Controls: exact spellings stay exact; the fuzzy words without a level after them, or with a
