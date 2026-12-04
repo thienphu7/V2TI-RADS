@@ -240,3 +240,17 @@ def test_consent_is_per_user(client: TestClient) -> None:
     client.cookies.clear()
     client.post(f"{API}/auth/users", json=NEW_USER)
     assert client.get(f"{API}/consents/voice").json()["history"] == []
+
+
+def test_the_online_demo_shows_its_own_notice_banner_and_header(store) -> None:
+    feedback = "https://forms.gle/example"
+    demo = {"demo_mode": True, "feedback_url": feedback, "consent_notice": "cloud_demo"}
+    with _app_client(store, env="dev", **demo) as c:
+        # public, so the banner shows before sign-in
+        assert c.get(f"{API}/deployment").json() == {"demo": True, "feedback_url": feedback}
+        assert c.post(f"{API}/auth/users", json=NEW_USER).status_code == 201
+        notice = c.get(f"{API}/consents/voice").json()["notice"]
+        assert notice["sha256"] == build_voice_notice("", "cloud_demo").sha256
+        header = c.get(f"{API}/report-header").json()
+        assert "THỬ NGHIỆM" in header["hospital"] and "TIMES CITY" not in header["hospital"]
+        assert header["logo"] == "assets/v2t-logo.svg"

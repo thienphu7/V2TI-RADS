@@ -32,6 +32,7 @@ async function request(method, path, body, binary = false) {
 const enc = encodeURIComponent;
 
 export const api = {
+  deployment: () => request("GET", "/deployment"),
   authPolicy: () => request("GET", "/auth/policy"),
   session: () => request("GET", "/auth/session"),
   signIn: (body) => request("POST", "/auth/session", body),

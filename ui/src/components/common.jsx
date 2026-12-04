@@ -1,5 +1,6 @@
 // Shared small components: icons, theme toggle, modal dialog.
 import { useEffect, useRef, useState } from "react";
+import { useDeployment } from "../deployment.js";
 import { readPref, writePref } from "../prefs.js";
 
 const paths = {
@@ -54,13 +55,32 @@ export function AgentLogo({ size = 26 }) {
   );
 }
 
-/** The hospital logo (public/assets/logo.svg). The file has wide empty margins, so it is shown
- *  through a window cropped to the drawing; --logo-h sets the visible height. */
+/** The hospital logo (public/assets/logo.svg), or the product's own in the online demo, which
+ *  names no hospital (v2t-logo.svg, same frame). The files have wide empty margins, so they are
+ *  shown through a window cropped to the drawing; --logo-h sets the visible height. */
 export function Logo({ className = "" }) {
+  const { demo } = useDeployment();
   return (
     <span className={`logo-box ${className}`}>
-      <img src="/assets/logo.svg" alt="Vinmec" />
+      {demo ? <img src="/assets/v2t-logo.svg" alt="Voice2TI-RADS" />
+        : <img src="/assets/logo.svg" alt="Vinmec" />}
     </span>
+  );
+}
+
+/** Online demo only: fictional data only, and where to leave feedback. */
+export function DemoBanner() {
+  const { demo, feedback_url: feedbackUrl } = useDeployment();
+  if (!demo) return null;
+  return (
+    <div className="demo-banner" role="note">
+      <span><b>Bản thử nghiệm</b> – chỉ nhập dữ liệu giả lập, không nhập thông tin bệnh nhân thật.</span>
+      {feedbackUrl && (
+        <a className="demo-feedback" href={feedbackUrl} target="_blank" rel="noopener noreferrer">
+          Gửi góp ý
+        </a>
+      )}
+    </div>
   );
 }
 

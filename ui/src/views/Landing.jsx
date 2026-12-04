@@ -5,6 +5,7 @@ import { navigate } from "../App.jsx";
 import { useSession } from "../auth.js";
 import { Icon, Logo, ThemeToggle } from "../components/common.jsx";
 import NewCaseDialog from "../components/NewCaseDialog.jsx";
+import { useDeployment } from "../deployment.js";
 import UserMenu from "../components/UserMenu.jsx";
 import { fmtOrderTime, printStatus, toast } from "../util.js";
 import "./landing.css";
@@ -15,6 +16,10 @@ const FEATURES = [
   ["check", "Nhắc mục còn thiếu", "Những mục chưa đọc hoặc mâu thuẫn được đánh dấu để bác sĩ xem lại."],
   ["lock", "Dữ liệu ở lại trên máy", "Âm thanh, bản ghi và báo cáo không rời khỏi máy tính tại phòng siêu âm."],
 ];
+// the online demo is not on the hospital's machine: say where its data goes instead
+const DEMO_DATA_FEATURE = ["lock", "Bản thử nghiệm trực tuyến",
+  "Ở đây, máy chủ đám mây nhận dạng giọng nói và văn bản được gửi tới mô hình ngôn ngữ qua API. "
+  + "Bản triển khai tại bệnh viện chạy hoàn toàn nội bộ."];
 
 const STEPS = [
   ["Đọc kết quả", "Bấm micro và đọc trong lúc siêu âm."],
@@ -59,6 +64,7 @@ export default function Landing() {
   const [data, setData] = useState(null);
   const [creating, setCreating] = useState(false);
   const { user, consentPending } = useSession();
+  const { demo } = useDeployment();
   // the page is public; cases are read only for a signed-in user who has answered the consent screen
   const ready = Boolean(user) && !consentPending;
 
@@ -139,7 +145,7 @@ export default function Landing() {
       <section className="c-section" id="c-features">
         <h2>Thiết kế quanh <em className="c-em blue">lời đọc</em> của bác sĩ</h2>
         <div className="c-cards">
-          {FEATURES.map(([icon, title, text]) => (
+          {(demo ? [...FEATURES.slice(0, -1), DEMO_DATA_FEATURE] : FEATURES).map(([icon, title, text]) => (
             <article key={icon} className="c-card">
               <span className="c-card-icon"><Icon name={icon} size={22} /></span>
               <h3>{title}</h3>

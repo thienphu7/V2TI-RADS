@@ -2,11 +2,13 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
+import { useDeployment } from "../deployment.js";
 import { fmtDate, fmtOrderTime, genderLabel, toast } from "../util.js";
 
 export default function Preview({ id, fromHistory }) {
   const [data, setData] = useState(null);
   const [logoOk, setLogoOk] = useState(true);
+  const { demo } = useDeployment();
 
   // scale the A4 sheet down on narrow screens (print is unaffected)
   useEffect(() => {
@@ -60,7 +62,7 @@ export default function Preview({ id, fromHistory }) {
         {draft && <span className="muted small center">Bản nháp – chưa hoàn tất</span>}
       </div>
       <div className="pv-wrap">
-        <article className="sheet">
+        <article className={demo ? "sheet demo" : "sheet"}>
           <div className="sheet-head">
             <div className="logo">
               {logoOk ? <img src={header.logo} alt="Logo bệnh viện" onError={() => setLogoOk(false)} />

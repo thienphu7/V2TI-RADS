@@ -18,10 +18,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-asr = [
+# CPU-only engines (Zipformer, Silero VAD): the online demo image has no GPU
+asr-cpu = [
     "numpy>=1.26",
     "faster-whisper>=1.1",
     "sherpa-onnx>=1.10",
+]
+asr = [
+    "voice2tirads[asr-cpu]",
     # CUDA 12 / cuDNN 9 runtime for faster-whisper on GPU; newer cuBLAS has no Windows wheel
     "nvidia-cublas-cu12>=12.4,<12.9.3; sys_platform != 'darwin'",
     "nvidia-cudnn-cu12>=9,<10; sys_platform != 'darwin'",

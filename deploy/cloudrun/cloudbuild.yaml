@@ -1,0 +1,19 @@
+# Builds the CPU-only demo image (docker/api.Dockerfile, target cloud-demo) on Cloud Build,
+# so no local Docker is needed. Run by deploy.ps1:
+#   gcloud builds submit --config deploy/cloudrun/cloudbuild.yaml --substitutions _IMAGE=...
+steps:
+  - name: gcr.io/cloud-builders/docker
+    env: ["DOCKER_BUILDKIT=1"]
+    args:
+      - build
+      - -f
+      - docker/api.Dockerfile
+      - --target
+      - cloud-demo
+      - --build-arg
+      - ASR_EXTRA=asr-cpu
+      - -t
+      - ${_IMAGE}
+      - .
+images: ["${_IMAGE}"]
+timeout: 1800s
