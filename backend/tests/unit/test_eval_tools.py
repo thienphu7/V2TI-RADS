@@ -173,6 +173,78 @@ def test_found_nodules_lists_the_gold_nodules_read_with_their_size(score: Module
     assert found == {n["nodule_id"] for n in pred["nodules"]}
 
 
+def _nodule(nid: int, segment: str | None, *size: float) -> dict:
+    axes = dict(zip(("length_mm", "width_mm", "ap_mm"), size, strict=False))
+    return {"nodule_id": nid, "location": {"lobe": "right", "segment": segment}, "size": axes}
+
+
+def _paired_ids(pairs: list) -> list[int | None]:
+    """For each gold nodule, the id of the answer nodule paired with it."""
+    return [None if p is None else p["nodule_id"] for _, p in pairs]
+
+
+def test_a_misread_size_does_not_swap_two_nodules(score: ModuleType) -> None:
+    gold = [_nodule(1, "upper", 3.1, 4.2, 3.1), _nodule(2, "upper", 2.9, 3.0, 2.8)]
+    # nodule 1 read as 3.1 x 4.2 x 7.3: by size alone it is closer to gold 2 than to gold 1
+    pred = [_nodule(1, "upper", 3.1, 4.2, 7.3), _nodule(2, "upper", 2.9, 3.0, 2.8)]
+    assert _paired_ids(score.match(gold, pred)) == [1, 2]
+    r, crit = score.score_case(_case(gold), json.dumps(_case(pred)))
+    assert r["nodule_size"] == [1, 2]
+    assert "kích thước nốt 1" in crit and "kích thước nốt 2" not in crit
+
+
+def test_a_size_read_with_two_dimensions_pairs_with_its_three_dimension_gold(
+    score: ModuleType,
+) -> None:
+    gold = [_nodule(1, None, 3.6, 5.0, 5.0), _nodule(2, None, 9.3, 7.2, 7.0)]
+    pred = [_nodule(1, None, 3.6, 5.0), _nodule(2, None, 9.3, 7.2, 7.0)]
+    assert _paired_ids(score.match(gold, pred)) == [1, 2]
+    assert score.size_cost((3.6, 5.0), (3.6, 5.0, 5.0)) == score.DIM_COST
+
+
+def test_a_missed_nodule_leaves_its_own_gold_unpaired(score: ModuleType) -> None:
+    gold = [_nodule(1, "upper", 5, 4, 3), _nodule(2, "middle", 12, 10, 8)]
+    gold.append(_nodule(3, "lower", 25, 20, 15))
+    pred = [_nodule(1, "upper", 5, 4, 3), _nodule(3, "lower", 25, 20, 15)]
+    pairs, phantoms = score._match(gold, pred)
+    assert _paired_ids(pairs) == [1, None, 3] and phantoms == []
+
+
+def test_an_extra_nodule_is_left_out_of_the_pairs(score: ModuleType) -> None:
+    gold = [_nodule(1, "upper", 5, 4, 3), _nodule(3, "lower", 25, 20, 15)]
+    pred = [_nodule(1, "upper", 5, 4, 3), _nodule(2, "middle", 12, 10, 8)]
+    pred.append(_nodule(3, "lower", 25, 20, 15))
+    pairs, phantoms = score._match(gold, pred)
+    assert _paired_ids(pairs) == [1, 3] and [p["nodule_id"] for p in phantoms] == [2]
+
+
+def test_exact_sizes_outweigh_two_misread_segments_when_a_nodule_is_missed(
+    score: ModuleType,
+) -> None:
+    gold = [_nodule(1, "lower", 19.1, 22.3, 29.4), _nodule(2, "upper", 5.9, 6.6, 7.8)]
+    gold += [_nodule(3, "lower", 4.5, 6.7, 7.4), _nodule(4, "upper", 5.3)]
+    pred = [_nodule(1, "lower", 19.1, 22.3, 29.4), _nodule(2, "lower", 5.9, 6.6, 7.8)]
+    pred.append(_nodule(3, "upper", 4.5, 6.7, 7.4))
+    assert _paired_ids(score.match(gold, pred)) == [1, 2, 3, None]
+
+
+def test_nodules_listed_in_another_order_are_still_paired_by_size_and_segment(
+    score: ModuleType,
+) -> None:
+    gold = [_nodule(1, "upper", 5, 4, 3), _nodule(2, "lower", 25, 20, 15)]
+    pred = [gold[1], gold[0]]
+    assert _paired_ids(score.match(gold, pred)) == [1, 2]
+
+
+def _case(nodules: list[dict]) -> dict:
+    """A gold or answer extraction holding only these right-lobe nodules."""
+    gold = copy.deepcopy(_gold(1))
+    gold["nodules"] = copy.deepcopy(nodules)
+    for n in gold["nodules"]:
+        n["size"] = {"length_mm": None, "width_mm": None, "ap_mm": None, **n["size"]}
+    return gold
+
+
 # -- the app's cut of a recording -------------------------------------------------------------
 
 
