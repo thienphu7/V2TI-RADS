@@ -46,6 +46,49 @@ def _issue(code: str, severity: Severity, field: str | None, **kw: str) -> Issue
     return Issue(code=code, severity=severity, field=field, message=MSG[code].format(**kw))
 
 
+def _value_label(key: str, value: object) -> str:
+    options = OPTION_LABELS.get(key, {})
+    if isinstance(value, list):
+        return ", ".join(options.get(str(v), str(v)) for v in value)
+    if isinstance(value, dict):
+        return " x ".join(f"{v:g}" for v in value.values() if v is not None) + " mm"
+    if isinstance(value, float):
+        return f"{value:g} mm"
+    return options.get(str(value), str(value))
+
+
+def disagreement_issues(
+    fields: Mapping[str, FieldState], prefix: str, where: str = ""
+) -> list[Issue]:
+    """Fields under ``prefix`` that the rules and the SLM read differently, not yet chosen.
+
+    Neither reading wins silently: the physician picks one (ADR: rules + SLM disagreement).
+    """
+    issues: list[Issue] = []
+    for path, st in fields.items():
+        if not path.startswith(prefix) or st.status is not FieldStatus.SUGGESTED:
+            continue
+        if st.alternative is None or st.evidence is None:
+            continue
+        key = f"nodule.{path.split('.', 2)[2]}" if path.startswith("nodules.") else path
+        if path.startswith("lymph."):
+            key = f"lymph.{path.rsplit('.', 1)[1]}"
+        mine, other = _value_label(key, st.value), _value_label(key, st.alternative)
+        rules, slm = (other, mine) if st.evidence.source == "slm" else (mine, other)
+        issues.append(
+            _issue(
+                "SOURCES_DISAGREE",
+                Severity.WARNING,
+                path,
+                where=where,
+                feature=FIELD_LABELS.get(key, key),
+                rules=rules,
+                slm=slm,
+            )
+        )
+    return issues
+
+
 def orphaned_override_issue(path: str, feature: str, value: str) -> Issue:
     """Reminder that a physician value no longer applies because its nodule was not found.
 
@@ -108,6 +151,7 @@ def check_nodule(
                 _issue("MISSING_FEATURE", Severity.WARNING, p + cat, nodule=name, feature=label)
             )
     issues += _inference_issues(p, name, fields)
+    issues += disagreement_issues(fields, p, f"{name}: ")
     if assessment.defaulted_features:
         issues.append(
             _issue(
@@ -273,6 +317,8 @@ def check_report(facts: ReportFacts) -> list[Issue]:
                     side=SIDE_LABELS[side],
                 )
             )
+    for prefix in ("gland.", "lymph."):
+        issues += disagreement_issues(f, prefix)
     if facts.nodule_ids and value("impression") is None:
         issues.append(_issue("CONCLUSION_NOT_DICTATED", Severity.INFO, "impression"))
     if facts.template_is_normal and facts.nodule_ids:

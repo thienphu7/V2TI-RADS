@@ -96,7 +96,7 @@ def test_stated_tr_with_missing_features_is_only_a_warning(rules) -> None:
 
 
 def test_none_combined_with_calcification_is_an_error(rules) -> None:
-    fields, ids, a, _ = build(["có nhân đặc không có vi vôi hóa", "có vôi hóa thô"], rules)
+    fields, ids, a, _ = build(["có nhân đặc không vôi hóa", "có vôi hóa thô"], rules)
     assert any(
         i.code == "FOCI_NONE_COMBINED" and i.severity is Severity.ERROR
         for i in check_nodule(ids[0], 1, fields, a[ids[0]])

@@ -45,6 +45,9 @@ class Suggestion(BaseModel):
 
     value: FieldValue
     evidence: Evidence
+    # what the other reader (rules or SLM) read for the same field when the two disagree; the
+    # physician is asked to choose instead of one reading silently winning
+    alternative: FieldValue = None
 
 
 class Override(BaseModel):
@@ -73,3 +76,5 @@ class FieldState(BaseModel):
     suggestion: FieldValue = None
     evidence: Evidence | None = None
     overridden: bool = False
+    # the other reader's value while the physician has not chosen (see Suggestion.alternative)
+    alternative: FieldValue = None

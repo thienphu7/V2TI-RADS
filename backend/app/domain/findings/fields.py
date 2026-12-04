@@ -245,6 +245,7 @@ def merge(
                 status=FieldStatus.SUGGESTED,
                 suggestion=sug.value,
                 evidence=sug.evidence,
+                alternative=sug.alternative,
             )
         else:
             states[path] = FieldState(path=path, value=None, status=FieldStatus.MISSING)

@@ -5,6 +5,9 @@ from app.ontology import get_ontology
 MSG: dict[str, str] = {
     "MISSING_FEATURE": "{nodule}: chưa mô tả {feature}.",
     "SIZE_MISSING": "{nodule}: chưa có kích thước.",
+    "SOURCES_DISAGREE": (
+        "{where}{feature}: bộ quy tắc đọc “{rules}”, AI đọc “{slm}”; hãy chọn giá trị đúng."
+    ),
     "LOCATION_MISSING": "{nodule}: chưa rõ vị trí (thùy).",
     "TR_MISMATCH": (
         "{nodule}: TI-RADS bác sĩ đọc ({stated}) khác mức tính theo đặc điểm "

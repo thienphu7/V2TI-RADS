@@ -837,3 +837,60 @@ def test_a_new_nodule_after_a_size_is_not_joined_to_it() -> None:
 def test_a_guessed_size_is_marked_approximate(lines: tuple[str, ...], approx: bool) -> None:
     result = extract([SegmentInput(id=f"s{i}", text=t) for i, t in enumerate(lines)])
     assert result.suggestions["nodules.1.size"].evidence.fuzzy is approx
+
+
+# A real reading (2026-11-20): the right-lobe nodule is TR4 (solid 2, hypoechoic 2, coarse
+# calcification 1), not TR5 from a negated capsule break and a phantom calcification nodule.
+@pytest.mark.parametrize(
+    "line",
+    [
+        "có nhân đặc giảm âm bờ rõ đều chưa thấy phá vỡ vỏ bao",
+        "có nhân đặc giảm âm bờ rõ đều không thấy phá vỡ vỏ bao",
+        "có nhân đặc giảm âm bờ rõ đều không có dấu hiệu xâm lấn vỏ bao",
+    ],
+)
+def test_a_negated_capsule_break_is_not_extrathyroidal_extension(line: str) -> None:
+    assert run(line)["nodules.1.margin"] == "smooth"
+
+
+def test_a_stated_capsule_break_is_still_extrathyroidal_extension() -> None:
+    assert run("có nhân đặc giảm âm phá vỡ vỏ bao")["nodules.1.margin"] == (
+        "extrathyroidal_extension"
+    )
+
+
+@pytest.mark.parametrize(
+    ("line", "shape"),
+    [
+        ("có nhân đặc chiều cao nhỏ hơn chiều rộng", "wider_than_tall"),
+        ("có nhân đặc tỷ lệ d trên r nhỏ hơn một", "wider_than_tall"),
+        ("có nhân đặc tỷ lệ d trên r lớn hơn một", "taller_than_wide"),
+        ("có nhân đặc không cao hơn rộng", None),
+    ],
+)
+def test_shape_from_height_and_width(line: str, shape: str | None) -> None:
+    assert run(line).get("nodules.1.shape") == shape
+
+
+@pytest.mark.parametrize("word", ["vôi hóa", "phôi hóa"])
+def test_a_calcification_dot_belongs_to_the_nodule(word: str) -> None:
+    result = extract(
+        [
+            SegmentInput("a", "thùy phải có một nhân đặc giảm âm kích thước 12 nhân 10 nhân 14 mm"),
+            SegmentInput("b", f"bên trong không có vi vôi hóa có một nốt {word} thô 1.2 mm"),
+            SegmentInput("c", "phân loại tirads 4"),
+        ]
+    )
+    v = {k: s.value for k, s in result.suggestions.items()}
+    assert result.nodule_ids == [1]
+    assert v["nodules.1.echogenic_foci"] == ["macrocalcifications"]
+    assert v["nodules.1.size"] == {"length_mm": 12.0, "width_mm": 10.0, "ap_mm": 14.0}
+    assert v["nodules.1.physician_tirads"] == "TR4"
+
+
+def test_lymph_node_findings_stay_out_of_the_last_nodule() -> None:
+    v = run(
+        "thùy trái cực dưới có nang dạng bọt biển có đuôi sao chổi",
+        "hạch cổ hai bên dạng bầu dục tưới máu rốn hạch bình thường không thấy vi vôi hóa",
+    )
+    assert v["nodules.1.echogenic_foci"] == ["large_comet_tail"]

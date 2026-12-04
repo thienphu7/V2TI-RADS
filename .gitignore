@@ -58,3 +58,6 @@ ui/dist/
 
 # Local tooling
 .claude/
+
+# simulated cases read by a physician: only the encrypted copy is committed (eval/real/crypt.py)
+eval/real/cases.jsonl

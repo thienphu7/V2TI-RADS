@@ -135,8 +135,27 @@ RULES: list[Rule] = [
         r"(?:không|chưa) (?:thấy|có|phát hiện|ghi nhận)(?: các| bất kỳ)? (?:nhân|nốt|khối|nang)"
         r"(?: (?:khu trú|bất thường|nào|giáp))?",
     ),
-    # nodule start; "nốt tăng âm" inside a nodule is an echogenic focus, not a new nodule
-    _r(K.NODULE, None, rf"(?:có|thấy|xuất hiện) (?:{N} )?(nhân|nốt|khối|nang)(?! tăng âm)"),
+    # a negated feature names nothing: "chưa thấy phá vỡ vỏ bao", "không cao hơn rộng". Matched
+    # from "không" / "chưa", so it wins over the feature phrase inside it
+    _r(
+        K.IGNORE,
+        None,
+        r"(?:không|chưa)(?: (?:thấy|có|ghi nhận|phát hiện))?(?: dấu hiệu)?"
+        r" (?:xâm lấn(?: phá vỡ)?|phá vỡ)(?: ra)?(?: ngoài)?"
+        r" (?:vỏ bao|bao giáp|bao tuyến|tuyến giáp)",
+    ),
+    _r(
+        K.IGNORE,
+        None,
+        r"(?:không|chưa)(?: (?:thấy|có))? (?:trục(?: lớn)? vuông góc|cao hơn rộng)",
+    ),
+    # nodule start; "nốt tăng âm" / "nốt vôi hóa" inside a nodule is an echogenic focus, not a
+    # new nodule ("có một nốt vôi hóa thô 1.2 mm" describes the nodule being read)
+    _r(
+        K.NODULE,
+        None,
+        rf"(?:có|thấy|xuất hiện) (?:{N} )?(nhân|nốt|khối|nang)(?! (?:tăng âm|vôi hóa|phôi hóa))",
+    ),
     _r(K.NODULE, None, rf"(nhân|nốt) (?:thứ|số) (?:{N}|nhất)"),
     _r(K.NODULE, None, r"(nhân|nốt|khối) khác"),  # "một nhân khác": always another nodule
     _r(

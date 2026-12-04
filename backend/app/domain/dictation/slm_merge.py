@@ -71,6 +71,24 @@ def _sorted_dims(value: FieldValue) -> tuple[float, ...]:
     return tuple(sorted(float(v) for v in value.values() if isinstance(v, int | float)))
 
 
+def same_value(a: FieldValue, b: FieldValue) -> bool:
+    """Whether two readings agree: dimensions in any order, foci in any order."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        return sorted(v for v in a.values() if v is not None) == sorted(
+            v for v in b.values() if v is not None
+        )
+    if isinstance(a, list) and isinstance(b, list):
+        return set(a) == set(b)
+    return a == b
+
+
+def _other(key: str, value: FieldValue) -> FieldValue:
+    """The other reader's value, kept only where it can be chosen as is (not free text)."""
+    if isinstance(value, str) and key not in OPTION_LABELS:
+        return None
+    return value
+
+
 def _label(key: str, value: FieldValue) -> str:
     options = OPTION_LABELS.get(key, {})
     if isinstance(value, list):
@@ -318,11 +336,17 @@ def merge_slm(
         if value is None or value == [] or path in out:
             return
         rule = rules.suggestions.get(rule_path or path)
-        # the same value keeps the rules' evidence, which quotes the words heard
-        if rule is not None and (rule.value == value or key in RULES_FIRST):
+        # a value both read keeps the rules' evidence, which quotes the words heard (and the
+        # order the dimensions were dictated in)
+        if rule is not None and same_value(rule.value, value):
             out[path] = rule
+        elif rule is not None and key in RULES_FIRST:
+            out[path] = rule.model_copy(update={"alternative": _other(key, value)})
         else:
-            out[path] = Suggestion(value=value, evidence=evidence(_label(key, value)))
+            other = _other(key, rule.value) if rule is not None else None
+            out[path] = Suggestion(
+                value=value, evidence=evidence(_label(key, value)), alternative=other
+            )
         filled += 1
 
     for path, value in _slm_flat(ex).items():
