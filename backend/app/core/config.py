@@ -20,12 +20,18 @@ class Settings(BaseSettings):
     max_audio_seconds: int = 300
     # longest enrollment reading accepted (the full script is about 60 s)
     enrollment_max_audio_seconds: int = 120
-    # SLM that fills findings from the transcript: "ollama" or "off" ("fake" also means off).
+    # SLM that fills findings from the transcript: "ollama", "openai" (an OpenAI-compatible
+    # chat API such as Groq or Gemini, for machines without a GPU; the transcript leaves the
+    # machine) or "off" ("fake" also means off).
     # The model is the only thing to change once the benchmark picks one (eval/slm).
     slm_backend: str = "off"
     slm_base_url: str = "http://localhost:11434"
     slm_model: str = "qwen3.5:4b"
     slm_timeout_s: float = 180.0
+    # "openai" backend only: the API key (never logged) and, for reasoning models, the
+    # reasoning_effort to send ("none" turns thinking off; empty = not sent)
+    slm_api_key: str = ""
+    slm_reasoning_effort: str = ""
     # the SLM reads a dictation once, when its session ends; a transcript change made outside
     # dictation is read this long after the last such change
     slm_debounce_s: float = 1.5
@@ -49,6 +55,9 @@ class Settings(BaseSettings):
     ui_dir: str = "ui/dist"
     # Local ASR engines; empty paths mean the engine is reported as not installed.
     asr_default_engine: str = "fast"
+    # dictation modes offered in the UI, comma-separated: "fast,accurate", or "fast" alone where
+    # there is no GPU for PhoWhisper (the online demo): the other mode is then not shown at all
+    asr_modes: str = "fast,accurate"
     asr_preload: bool = True
     # keep both engines in memory so switching modes is instant
     asr_keep_loaded: bool = True
@@ -91,6 +100,14 @@ class Settings(BaseSettings):
     # Legal entity named as data controller in the consent notice; empty = the default in
     # messages/consent.py. Legal must confirm the name before production.
     data_controller: str = ""
+    # Consent notice text (messages/consent.py): "hospital", or "cloud_demo" for the online demo,
+    # whose data sits on cloud servers and whose transcripts go to the SLM API
+    consent_notice: str = "hospital"
+    # Online demo (deploy/cloudrun): a banner asks for fictional data only, and the printed report
+    # carries a neutral header (templates_dir/report_header.demo.json) and a watermark
+    demo_mode: bool = False
+    # page where demo testers leave feedback (e.g. a Google Form); empty hides the button
+    feedback_url: str = ""
 
 
 def legacy_slm_keys(env: Mapping[str, str], env_file: Path = Path(".env")) -> list[str]:
