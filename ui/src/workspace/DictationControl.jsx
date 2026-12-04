@@ -18,6 +18,7 @@ function modeNote(engine) {
 
 export default function DictationControl({
   dictState, level, engines, readonly, elapsed, error, switching, loadingFor, onToggle, onMode, caption, live, commands, wake,
+  onEnd, slm,
 }) {
   const active = engines?.engines.find((e) => e.mode === engines.active);
   const ready = active?.state === "ready";
@@ -40,7 +41,7 @@ export default function DictationControl({
     sub = `Nói “${wake}, tiếp tục ghi” hoặc bấm micro`;
   } else if (dictState === "paused") {
     status = `Tạm dừng · ${fmtDuration(elapsed)}`;
-    sub = "Bấm micro để đọc tiếp";
+    sub = "Bấm micro để đọc tiếp, hoặc Kết thúc đọc để AI đọc lại";
   } else if (dictState === "starting") {
     status = "Đang mở micro…";
     sub = "Trình duyệt có thể hỏi quyền dùng micro";
@@ -48,6 +49,9 @@ export default function DictationControl({
     const total = MODES[engines.active].loadSeconds;
     status = `Đang chuẩn bị chế độ ${label}…`;
     sub = switching ? "Micro sẽ tự bật lại khi xong" : `Khoảng ${Math.max(1, total - loadingFor)} giây`;
+  } else if (slm === "queued" || slm === "running") {
+    status = "AI đang đọc lại toàn bộ lời đọc…";
+    sub = "Kết quả sẽ tự cập nhật vào các mục";
   } else if (!ready) {
     status = "Chưa nhận được giọng nói";
     sub = active?.state === "unavailable" ? `Chế độ ${label} chưa được cài đặt trên máy này`
@@ -71,6 +75,12 @@ export default function DictationControl({
         {loading || dictState === "starting" ? <Spinner size={18} />
           : <Icon name={dictState === "listening" ? "pause" : "mic"} size={20} strokeWidth={2.2} />}
       </button>
+      {/* the one clear "I am done" signal: closes the session, so the AI reads the whole dictation once */}
+      {!readonly && dictState !== "off" && dictState !== "starting" && (
+        <button type="button" className="btn end-btn" onClick={onEnd} title="Kết thúc phiên đọc; AI đọc lại toàn bộ lời đọc">
+          <Icon name="stop" size={16} />Kết thúc đọc
+        </button>
+      )}
       <div className="dictate-text" aria-live="polite">
         <div className="dictate-status">{status}
           {/* voice commands act in this session: the wake word will be taken as one */}

@@ -30,6 +30,7 @@ const paths = {
   shield: "M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Zm-3 9 2 2 4-4",
   id: "M4 5h16v14H4zM8 10h.01M12 10h4M8 14h8",
   chevron: "M6 9l6 6 6-6",
+  stop: "M7 7h10v10H7z",
 };
 
 export function Icon({ name, size = 18, strokeWidth = 2, className = "" }) {

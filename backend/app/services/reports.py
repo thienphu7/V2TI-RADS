@@ -1228,19 +1228,36 @@ class ReportService:
             self._slm.submit(report.id, digest, slm_input(lines), delay_s)
 
     def store_slm_result(self, report_id: str, record: SlmRecord) -> None:
-        """Keep an SLM answer with its case, unless the transcript changed while it ran."""
+        """Keep an SLM answer with its case, unless the transcript changed while it ran.
+
+        An answer that arrives after the case was signed is not used (a finalized report never
+        changes), but the case history says so: the physician signed without the AI's reading.
+        """
         report = self._store.get_report(report_id)
-        if report is None or report.status is not ReportStatus.DRAFT:
+        if report is None:
             return
-        if transcript_hash([s.text for s in report.state.transcript]) != record.transcript_hash:
-            return
-        report.state.slm = record
-        self._store.save_report(report)
+        current = (
+            transcript_hash([s.text for s in report.state.transcript]) == record.transcript_hash
+        )
         result = (
             AUDIT["slm_error"].format(code=record.error_code)
             if record.error_code
             else AUDIT["slm_done"].format(seconds=record.duration_s)
         )
+        if report.status is not ReportStatus.DRAFT:
+            if current:
+                logger.info("SLM answer for %s arrived after finalization; not used", report.id)
+                self._store.add_event(
+                    report.id,
+                    "slm_discarded",
+                    AUDIT["slm_discarded"].format(model=record.model, result=result),
+                    {"request_version": record.request_version, "error": record.error_message},
+                )
+            return
+        if not current:
+            return
+        report.state.slm = record
+        self._store.save_report(report)
         self._store.add_event(
             report.id,
             "slm_extracted",

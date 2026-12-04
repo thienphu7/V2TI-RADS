@@ -8,16 +8,17 @@ import { Dictation } from "../audio/dictation.js";
 import { getMic } from "../audio/micPrefs.js";
 import { syncProfile } from "../audio/voiceProfile.js";
 import { AudioSettingsButton, useAudioSettings } from "../components/AudioSettings.jsx";
-import { Icon, ThemeToggle } from "../components/common.jsx";
+import { Icon, Spinner, ThemeToggle } from "../components/common.jsx";
 import PatientHistory from "../components/PatientHistory.jsx";
 import PidChip from "../components/PidChip.jsx";
 import { readPref, writePref } from "../prefs.js";
 import { capitalize, fmtNum, sameValue, toast } from "../util.js";
 import DictationControl from "../workspace/DictationControl.jsx";
-import { BlockedDialog, DeleteNoduleDialog, FinalizeDialog, TemplateEditor } from "../workspace/Dialogs.jsx";
+import { BlockedDialog, DeleteNoduleDialog, FinalizeDialog, TemplateEditor, WaitSlmDialog } from "../workspace/Dialogs.jsx";
 import FindingsPanel, { FieldEditor, findingTabs, tabFor } from "../workspace/FindingsPanel.jsx";
 import { stepNoduleTab } from "../workspace/noduleStep.js";
 import ReportPanel from "../workspace/ReportPanel.jsx";
+import { slmBadge } from "../workspace/slmBadge.js";
 import { RemindersPanel } from "../workspace/SidePanels.jsx";
 import "../workspace/workspace.css";
 
@@ -205,6 +206,12 @@ export default function Workspace({ id }) {
     return () => clearInterval(t);
   }, [id, slmState, applyReport]);
 
+  // the AI answered (or failed) while "Hoàn tất" waited for it: go on to the finalize step
+  useEffect(() => {
+    if (dialog?.kind !== "waitSlm" || slmState === "queued" || slmState === "running") return;
+    if (reportRef.current) openFinalize(reportRef.current);
+  }, [dialog, slmState]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // listening time and loading time counters
   useEffect(() => {
     if (dictState !== "listening") return undefined;
@@ -372,10 +379,27 @@ export default function Workspace({ id }) {
     return next;
   }
 
-  async function startFinalize() {
-    if (dictation.current.state !== "off") await dictation.current.stop();
-    const errors = report.issues.filter((i) => i.severity === "error");
+  // "Kết thúc đọc": close the session; the server then has the AI read the whole dictation once
+  async function endDictation() {
+    await dictation.current?.stop();
+    try {
+      const next = await api.report(id);
+      if (next?.fields) applyReport(next);
+    } catch { /* the polling picks it up */ }
+  }
+
+  function openFinalize(r) {
+    const errors = r.issues.filter((i) => i.severity === "error");
     setDialog(errors.length ? { kind: "blocked", errors } : { kind: "finalize" });
+  }
+
+  // a report is never signed before the AI has read the dictation: wait for it, or sign without it
+  async function startFinalize() {
+    if (dictation.current.state !== "off") await endDictation();
+    const current = reportRef.current || report;
+    const s = current.slm?.state;
+    if (s === "queued" || s === "running") setDialog({ kind: "waitSlm" });
+    else openFinalize(current);
   }
 
   async function closeTemplateEditor(choice, body) {
@@ -445,6 +469,8 @@ export default function Workspace({ id }) {
   const p = report.patient;
   const openItems = report.checklist.filter((i) => !i.done).length; // same count as the reminders list
   const lastSeg = report.transcript[report.transcript.length - 1];
+  // whether the AI's reading is in, next to "Hoàn tất" (none once the report is final)
+  const aiBadge = readonly ? null : slmBadge(report.slm, dictState);
   const caption = partial || lastSeg?.text || "";
 
   return (
@@ -461,12 +487,18 @@ export default function Workspace({ id }) {
         </div>
         <DictationControl dictState={dictState} level={level} engines={engines} readonly={readonly} elapsed={elapsed}
           error={micError} switching={resumeAfterLoad.current} loadingFor={loadingFor} onToggle={toggleMic} onMode={switchMode}
-          caption={caption} live={Boolean(partial)} commands={commands} wake={wake} />
+          caption={caption} live={Boolean(partial)} commands={commands} wake={wake}
+          onEnd={endDictation} slm={slmState} />
         <div className="wx-actions">
           <AudioSettingsButton onOpen={audioSettings.open} />
           <ThemeToggle />
           <button className="btn ghost" onClick={() => setDialog({ kind: "history" })} title="Các lần siêu âm trước của bệnh nhân">
             <Icon name="history" />Lịch sử</button>
+          {aiBadge && (
+            <span className={`wx-ai ${aiBadge.tone}`} title={aiBadge.title} role="status" aria-live="polite">
+              {aiBadge.busy ? <Spinner size={12} /> : <span className="wx-ai-dot" aria-hidden="true" />}{aiBadge.label}
+            </span>
+          )}
           <button className={`wx-finish ${readonly ? "view" : ""}`} onClick={() => (readonly ? navigate(`#/cases/${id}/preview`) : startFinalize())}>
             {readonly ? "Xem bản in" : "Hoàn tất"}
             {!readonly && openItems > 0 && <span className="wx-finish-n" title="Mục còn thiếu hoặc cần xác nhận">{openItems}</span>}
@@ -508,6 +540,12 @@ export default function Workspace({ id }) {
         <FinalizeDialog report={report} onClose={async (v) => {
           setDialog(null);
           if (v === "ok" && await act(() => api.finalize(id))) navigate(`#/cases/${id}/preview`);
+        }} />
+      )}
+      {dialog?.kind === "waitSlm" && (
+        <WaitSlmDialog report={report} onClose={(v) => {
+          if (v === "skip") openFinalize(reportRef.current || report);
+          else setDialog(null);
         }} />
       )}
       {dialog?.kind === "removeNodule" && (

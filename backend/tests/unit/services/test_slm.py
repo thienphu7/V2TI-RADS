@@ -1,5 +1,7 @@
+import asyncio
 import json
 import sys
+import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -186,6 +188,59 @@ def test_answer_for_an_old_transcript_is_not_used(api) -> None:
     assert wait_slm(api, rid)["fields"]["nodules.1.echogenic_foci"]["value"] == [
         "macrocalcifications"
     ]
+
+
+class GatedSlmClient(FakeSlmClient):
+    """Answers only once the test opens the gate, so the case can be finalized first."""
+
+    def __init__(self, response: str) -> None:
+        super().__init__(response)
+        self.gate = threading.Event()
+
+    async def complete_json(self, messages, schema, options) -> str:
+        while not self.gate.is_set():
+            await asyncio.sleep(0.01)
+        return await super().complete_json(messages, schema, options)
+
+
+@pytest.fixture
+def gated() -> GatedSlmClient:
+    return GatedSlmClient(SLM_ANSWER)
+
+
+@pytest.fixture
+def gated_api(store, gated) -> Iterator[TestClient]:
+    # built during setup so the app's logging setup runs before caplog attaches its handler
+    yield from make_client(store, gated)
+
+
+def test_answer_arriving_after_finalization_is_recorded_not_used(
+    gated_api, gated, store, caplog
+) -> None:
+    # 2026-12-02 manual test: 12 of 16 cases were finalized 1-9 s before the SLM answered and the
+    # answer vanished without a trace. The signed report must stay as signed, and the case history
+    # must say that the AI answered too late.
+    c = gated_api
+    with caplog.at_level("INFO", logger="app"):
+        rid = new_case(c)
+        view = c.post(f"/api/v1/reports/{rid}/transcript-segments", json={"text": ASR_LINE})
+        assert view.json()["slm"]["state"] in ("queued", "running")
+        assert c.post(f"/api/v1/reports/{rid}/finalization").json()["status"] == "finalized"
+        signed = c.get(f"/api/v1/reports/{rid}").json()
+        gated.gate.set()
+        for _ in range(200):
+            events = c.get(f"/api/v1/reports/{rid}/events").json()
+            if any(e["kind"] == "slm_discarded" for e in events):
+                break
+            time.sleep(0.02)
+        after = c.get(f"/api/v1/reports/{rid}").json()
+    late = [e for e in events if e["kind"] == "slm_discarded"]
+    assert len(late) == 1, [e["kind"] for e in events]
+    assert "hoàn tất" in late[0]["summary"]
+    assert after["fields"] == signed["fields"]
+    assert after["nodules"] == signed["nodules"]
+    assert store.get_report(rid).state.slm is None
+    assert any("after finalization" in r.getMessage() for r in caplog.records)
 
 
 def test_slm_failure_leaves_the_rules_working(store) -> None:
