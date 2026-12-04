@@ -1,0 +1,5 @@
+# Files `gcloud builds submit` leaves out of the upload (deploy/cloudrun); same as the Docker
+# build context
+.gcloudignore
+#!include:.dockerignore
+#!include:.gitignore

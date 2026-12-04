@@ -26,3 +26,10 @@ async def get_version(request: Request) -> dict[str, str]:
         "slm_model": settings.slm_model,
         "prompt_extraction": settings.prompt_extraction_version,
     }
+
+
+@router.get("/deployment")
+async def get_deployment(request: Request) -> dict[str, bool | str]:
+    """What kind of deployment this is, for the UI before sign-in (demo banner, feedback link)."""
+    settings = get_app_settings(request)
+    return {"demo": settings.demo_mode, "feedback_url": settings.feedback_url}

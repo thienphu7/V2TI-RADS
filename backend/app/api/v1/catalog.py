@@ -152,7 +152,9 @@ async def list_field_definitions(request: Request) -> dict[str, Any]:
 
 @router.get("/report-header")
 async def get_report_header(request: Request) -> dict[str, Any]:
-    """Hospital header printed on the report."""
-    path = Path(get_app_settings(request).templates_dir) / "report_header.json"
+    """Hospital header printed on the report (a neutral one in the online demo)."""
+    settings = get_app_settings(request)
+    name = "report_header.demo.json" if settings.demo_mode else "report_header.json"
+    path = Path(settings.templates_dir) / name
     header: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
     return {k: v for k, v in header.items() if not k.startswith("_")}

@@ -1,0 +1,13 @@
+{
+  "_note": "Header of the online demo (V2T_DEMO_MODE): no real hospital is named. Logo: ui/public/assets/v2t-logo.svg.",
+  "hospital": "VOICE2TI-RADS – BẢN THỬ NGHIỆM",
+  "department": "KHOA CHẨN ĐOÁN HÌNH ẢNH (GIẢ LẬP)",
+  "address": "Dữ liệu giả lập, không dùng cho chẩn đoán",
+  "tel": "",
+  "fax": "",
+  "hotline": "",
+  "emergency": "",
+  "logo": "assets/v2t-logo.svg",
+  "signer_title": "BÁC SĨ CHẨN ĐOÁN",
+  "typist_title": "THƯ KÝ"
+}

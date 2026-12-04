@@ -1,4 +1,4 @@
-"""Run SLMs through a local Ollama server on the extraction benchmark.
+"""Run SLMs through a local Ollama server, or an OpenAI-compatible API, on the benchmark.
 
 Same conditions for every model: Q4_K_M weights, same system prompt and few-shot turns,
 JSON-schema constrained decoding (Ollama `format`), temperature 0, fixed seed and context.
@@ -13,16 +13,26 @@ Usage:
   uv run --all-extras python eval/slm/run_benchmark.py --check --all     # preflight only
   uv run --all-extras python eval/slm/run_benchmark.py --models qwen3:4b --layer clean
   uv run --all-extras python eval/slm/run_benchmark.py --all --layer asr:phowhisper-large
+
+API models (no GPU; the app's V2T_SLM_BACKEND=openai sends the same request, built by
+app.adapters.slm.openai_compat.chat_body). The key is read from V2T_SLM_API_KEY, or the variable
+named by --key-env (environment or .env), and never written to a prediction file. The weights
+are the provider's, so the digest part of the file name is "api". --rpm keeps a free tier's
+requests-per-minute limit, and a 429 answer waits for Retry-After and tries again:
+  uv run --all-extras python eval/slm/run_benchmark.py --api https://api.groq.com/openai/v1 \
+      --models qwen/qwen3.8-27b --reasoning-effort none --rpm 1.4
 """
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
 
 import httpx
 import jsonschema
+from dotenv import dotenv_values
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from prompt import (
@@ -38,6 +48,7 @@ from prompt import (
     is_final,
 )
 
+from app.adapters.slm.openai_compat import answer_text, chat_body, provider_options
 from app.ontology import get_ontology
 from app.ontology.export import stale_files
 
@@ -141,6 +152,104 @@ def ask(client: httpx.Client, model: str, text: str) -> dict:
         return {"output": "", "error": f"{type(e).__name__}: {e}"[:500]}
 
 
+class ApiRunner:
+    """The same extraction asked of an OpenAI-compatible chat API."""
+
+    MAX_WAITS = 6
+
+    def __init__(self, client: httpx.Client, reasoning_effort: str, rpm: float) -> None:
+        self.client = client
+        self.reasoning_effort = reasoning_effort
+        self.gap_s = 60.0 / rpm if rpm > 0 else 0.0
+        self.last = 0.0
+        self.structured: dict[str, bool] = {}  # model -> the provider takes the JSON schema
+        self.options = provider_options(str(client.base_url), OPTIONS)  # Gemini takes no seed
+
+    def models(self) -> set[str]:
+        """Model ids the provider offers."""
+        r = self.client.get("/models")
+        r.raise_for_status()
+        ids = {m["id"] for m in r.json().get("data", [])}
+        return ids | {i.removeprefix("models/") for i in ids}  # Gemini lists "models/<id>"
+
+    def _post(self, body: dict) -> httpx.Response:
+        for _ in range(self.MAX_WAITS):
+            wait = self.last + self.gap_s - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
+            self.last = time.monotonic()
+            r = self.client.post("/chat/completions", json=body)
+            if r.status_code not in (429, 503):  # 503: the provider is overloaded for now
+                return r
+            retry = r.headers.get("retry-after", "")
+            pause = min(float(retry), 120.0) if retry.replace(".", "", 1).isdigit() else 20.0
+            print(f"  HTTP {r.status_code}, waiting {pause:.0f}s", flush=True)
+            time.sleep(pause)
+        raise OllamaDownError("still rate limited or overloaded; rerun later to resume")
+
+    def ask(self, model: str, text: str) -> dict:
+        """One extraction call; raises OllamaDownError when the API itself fails."""
+        messages = [
+            {"role": "system", "content": SYSTEM},
+            *FEW_SHOT,
+            {"role": "user", "content": f"Lời bác sĩ:\n{text}"},
+        ]
+        structured = self.structured.get(model, True)
+        try:
+            body = chat_body(
+                model, messages, SCHEMA, self.options, self.reasoning_effort, structured
+            )
+            r = self._post(body)
+            if r.status_code == 400 and structured:  # no schema output here: any JSON object
+                self.structured[model] = structured = False
+                body = chat_body(
+                    model, messages, SCHEMA, self.options, self.reasoning_effort, False
+                )
+                r = self._post(body)
+            if r.status_code >= 500:
+                raise OllamaDownError(f"HTTP {r.status_code}")
+            if r.status_code >= 400:
+                raise ModelNotRunError(f"HTTP {r.status_code}: {r.text[:300]}")
+            j = r.json()
+            usage = j.get("usage") or {}
+            return {
+                "output": answer_text(j),
+                "error": None,
+                "prompt_tokens": usage.get("prompt_tokens"),
+                "output_tokens": usage.get("completion_tokens"),
+                "schema_output": structured,
+            }
+        except httpx.TimeoutException as e:  # the model generated for too long: its own failure
+            return {"output": "", "error": f"ReadTimeout: {e}"[:500]}
+        except httpx.TransportError as e:
+            raise OllamaDownError(f"{type(e).__name__}: {e}") from e
+        except (KeyError, IndexError, TypeError, ValueError) as e:
+            return {"output": "", "error": f"{type(e).__name__}: {e}"[:500]}
+
+
+def run_api_model(api: ApiRunner, model: str, cases: list[dict], layer: str) -> None:
+    """Run one API model over the test cases of one layer (resumable)."""
+    out = prediction_file(model, layer, "api")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    done = finished_ids(out)
+    todo = [c for c in cases if c["id"] not in done and case_input(c, layer) is not None]
+    print(f"[{model}] {layer} {PROMPT_VERSION} (API): {len(done)} done, {len(todo)} to run")
+    host = api.client.base_url.host
+    with out.open("a", encoding="utf-8") as f:
+        for n, c in enumerate(todo, 1):
+            t0 = time.perf_counter()
+            rec = api.ask(model, case_input(c, layer) or "")
+            rec["latency_s"] = round(time.perf_counter() - t0, 2)
+            rec.update(
+                id=c["id"], model=model, layer=layer, prompt=PROMPT_VERSION, digest="api",
+                provider=host, reasoning_effort=api.reasoning_effort or None,
+            )  # fmt: skip
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            f.flush()
+            if n % 10 == 0 or n == len(todo):
+                print(f"  [{model}] {n}/{len(todo)} last {rec['latency_s']}s", flush=True)
+
+
 def run_model(client: httpx.Client, model: str, digest: str, cases: list[dict], layer: str) -> None:
     """Run one model over the test cases of one layer (resumable)."""
     out = prediction_file(model, layer, digest)
@@ -166,8 +275,10 @@ def run_model(client: httpx.Client, model: str, digest: str, cases: list[dict], 
     client.post("/api/generate", json={"model": model, "keep_alive": 0})  # free VRAM
 
 
-def preflight(models: list[str], client: httpx.Client | None) -> tuple[list[str], list[str]]:
-    """(problems that stop a run, notes) about generated files, gold, few-shot and Ollama."""
+def preflight(
+    models: list[str], client: httpx.Client | None, api: ApiRunner | None = None
+) -> tuple[list[str], list[str]]:
+    """(problems that stop a run, notes) about generated files, gold, few-shot and the server."""
     problems, notes = [], []
     stale = stale_files(get_ontology())
     if stale:
@@ -181,7 +292,16 @@ def preflight(models: list[str], client: httpx.Client | None) -> tuple[list[str]
     few = {c["id"] for c in CASES if c["split"] == "fewshot"}
     if not set(FEW_SHOT_IDS) <= few or len(FEW_SHOT_IDS) != 3:
         problems.append(f"few-shot pick {FEW_SHOT_IDS} is not 3 cases of the few-shot split")
-    if client is not None:
+    if api is not None:
+        try:
+            offered = api.models()
+        except (httpx.HTTPError, ValueError) as e:
+            problems.append(f"SLM API not reachable or key refused: {type(e).__name__}")
+        else:
+            missing = [m for m in models if m not in offered]
+            if missing:
+                problems.append("not offered by the API: " + " ".join(missing))
+    elif client is not None:
         try:
             pulled = pulled_models(client)
         except httpx.HTTPError as e:
@@ -208,6 +328,14 @@ def main() -> None:
     ap.add_argument("--limit", type=int, help="first N test cases only (smoke test)")
     ap.add_argument("--host", default="http://localhost:11434")
     ap.add_argument("--check", action="store_true", help="preflight only, run nothing")
+    ap.add_argument("--api", help="base URL of an OpenAI-compatible API (instead of Ollama)")
+    ap.add_argument("--reasoning-effort", default="", help="API only, e.g. none")
+    ap.add_argument("--rpm", type=float, default=0, help="API only: requests per minute at most")
+    ap.add_argument(
+        "--key-env",
+        default="V2T_SLM_API_KEY",
+        help="API only: variable (environment or .env) holding the key, e.g. V2T_GEMINI_API_KEY",
+    )
     a = ap.parse_args()
     models = a.models or (
         [m["tag"] for m in json.loads(MODELS.read_text("utf-8"))] if a.all else []
@@ -215,6 +343,9 @@ def main() -> None:
     if not models and not a.check:
         raise SystemExit("no models: pass --models or --all")
     test = expected_cases(a.layer)[: a.limit]
+    if a.api:
+        run_api(a, models, test)
+        return
     with httpx.Client(base_url=a.host, timeout=httpx.Timeout(900.0)) as client:
         problems, notes = preflight(models, client)
         for line in notes:
@@ -231,6 +362,30 @@ def main() -> None:
                 print(f"[{m}] skipped, Ollama could not run it: {e}. Rerun to resume.", flush=True)
             except OllamaDownError as e:
                 raise SystemExit(f"[{m}] stopped, Ollama failed: {e}. Rerun to resume.") from e
+
+
+def run_api(a: argparse.Namespace, models: list[str], test: list[dict]) -> None:
+    """The benchmark against an OpenAI-compatible API."""
+    key = os.environ.get(a.key_env) or dotenv_values(ROOT / ".env").get(a.key_env)
+    if not key:
+        raise SystemExit(f"set {a.key_env} (environment or .env) for --api")
+    headers = {"Authorization": f"Bearer {key}"}
+    with httpx.Client(base_url=a.api, headers=headers, timeout=httpx.Timeout(300.0)) as client:
+        api = ApiRunner(client, a.reasoning_effort, a.rpm)
+        problems, notes = preflight(models, None, api)
+        for line in notes:
+            print(f"note: {line}", flush=True)
+        for line in problems:
+            print(f"PROBLEM: {line}", flush=True)
+        if problems or a.check:
+            raise SystemExit(1 if problems else 0)
+        for m in models:
+            try:
+                run_api_model(api, m, test, a.layer)
+            except ModelNotRunError as e:
+                print(f"[{m}] skipped, the API refused it: {e}. Rerun to resume.", flush=True)
+            except OllamaDownError as e:
+                raise SystemExit(f"[{m}] stopped, the API failed: {e}. Rerun to resume.") from e
 
 
 if __name__ == "__main__":

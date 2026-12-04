@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.adapters.patients.local import LocalPatientDirectory
 from app.adapters.slm.ollama import OllamaClient
+from app.adapters.slm.openai_compat import OpenAICompatClient
 from app.adapters.storage import migrations
 from app.adapters.storage.sql import SqlStore
 from app.api.deps import require_user
@@ -56,9 +57,20 @@ def build_slm(
     if legacy:
         logger.warning("Ignored %s: rename them to V2T_SLM_* in .env", ", ".join(legacy))
     if client is None:
-        if settings.slm_backend != "ollama":
+        if settings.slm_backend == "ollama":
+            client = OllamaClient(settings.slm_base_url, settings.slm_model, settings.slm_timeout_s)
+        elif settings.slm_backend == "openai":
+            if not settings.slm_api_key:
+                raise ValueError("V2T_SLM_BACKEND=openai needs V2T_SLM_API_KEY")
+            client = OpenAICompatClient(
+                settings.slm_base_url,
+                settings.slm_model,
+                settings.slm_api_key,
+                settings.slm_timeout_s,
+                settings.slm_reasoning_effort,
+            )
+        else:
             return None
-        client = OllamaClient(settings.slm_base_url, settings.slm_model, settings.slm_timeout_s)
     request = extraction_request(get_ontology(), settings.prompt_extraction_version)
     logger.info("SLM %s, request %s", client.model, request.version)
     return SlmRunner(client, request, service.store_slm_result, settings.slm_debounce_s)

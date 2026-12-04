@@ -477,6 +477,19 @@ dialog::backdrop { background: rgba(15, 20, 30, .4); }
 .block-row input[type=text] { border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 9px; background: var(--panel); min-width: 0; }
 .block-row textarea { grid-column: 2 / -1; border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 9px; min-height: 52px; background: var(--panel); }
 
+/* ---------- online demo (V2T_DEMO_MODE) ---------- */
+.demo-banner { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap;
+  padding: 7px 14px; background: #fff4d6; color: #5c4400; border-bottom: 1px solid #f0d58a; font-size: 13.5px; }
+:root[data-theme="dark"] .demo-banner { background: #3a2f10; color: #f3dd9a; border-color: #5c4a17; }
+.demo-feedback { font-weight: 700; color: inherit; border: 1.5px solid currentColor; border-radius: 999px;
+  padding: 3px 12px; text-decoration: none; white-space: nowrap; }
+.demo-feedback:hover { background: rgba(0,0,0,.06); }
+.sheet.demo { position: relative; overflow: hidden; }
+.sheet.demo::before { content: "BẢN THỬ NGHIỆM – DỮ LIỆU GIẢ LẬP"; position: absolute; top: 45%; left: 50%;
+  transform: translate(-50%, -50%) rotate(-30deg); font: 700 30pt/1 Arial, sans-serif; color: rgba(0,0,0,.08);
+  white-space: nowrap; pointer-events: none; }
+@media print { .demo-banner { display: none; } }
+
 /* ---------- print preview ---------- */
 .pv-bar { position: sticky; top: 0; display: flex; gap: 8px; justify-content: center; padding: 10px; flex-wrap: wrap;
   background: var(--bg); border-bottom: 1px solid var(--line); z-index: 5; }

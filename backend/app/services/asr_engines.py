@@ -101,13 +101,19 @@ class AsrEngineManager:
                 return
             slot.engine, slot.state = engine, EngineState.READY
 
+    def _offered(self, mode: EngineMode) -> None:
+        if mode not in self._slots:
+            raise ModelNotReadyError(ASR_ENGINE["not_offered"], {"mode": mode.value})
+
     async def activate(self, mode: EngineMode) -> None:
         """Make ``mode`` the active engine, loading it if needed."""
+        self._offered(mode)
         self._active = mode
         await self._load(self._slots[mode])
 
     def activate_in_background(self, mode: EngineMode) -> None:
         """Switch at once; a model that is not loaded yet loads in the background."""
+        self._offered(mode)
         self._active = mode
         slot = self._slots[mode]
         if slot.state in (EngineState.IDLE, EngineState.ERROR):
@@ -233,5 +239,20 @@ def build_engine_manager(settings: Settings) -> AsrEngineManager:
         ),
         message=accurate_reason,
     )
+    offered = offered_modes(settings.asr_modes)
+    slots = [s for s in (fast, accurate) if s.mode in offered]
     default = EngineMode(settings.asr_default_engine)
-    return AsrEngineManager([fast, accurate], default, keep_loaded=settings.asr_keep_loaded)
+    if default not in offered:
+        default = slots[0].mode
+    return AsrEngineManager(slots, default, keep_loaded=settings.asr_keep_loaded)
+
+
+def offered_modes(value: str) -> set[EngineMode]:
+    """The modes named in V2T_ASR_MODES (at least one; unknown names are refused)."""
+    names = {part.strip() for part in value.split(",") if part.strip()}
+    if not names:
+        raise ValueError("V2T_ASR_MODES names no mode; use fast, accurate or both")
+    try:
+        return {EngineMode(n) for n in names}
+    except ValueError as err:
+        raise ValueError(f"V2T_ASR_MODES: {err}") from err

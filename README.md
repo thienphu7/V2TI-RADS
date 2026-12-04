@@ -30,7 +30,8 @@ Everything runs on the local machine: audio, transcripts and reports never leave
 </p>
 
 > [!NOTE]
-> There is no public deployment: the product is built to run on a hospital workstation, offline.
+> The product is built to run on a hospital workstation, offline. A separate online trial for
+> willing testers (fictional data, SLM by API, no GPU) is set up by [deploy/cloudrun](deploy/cloudrun/README.md).
 > The [video demo](#video-demo) and the [screenshots](#product-showcase) show the current `develop`
 > branch; [Getting started](#getting-started) runs it locally in a few minutes.
 
@@ -478,7 +479,9 @@ Dictation scripts with their expected results, one per template, are in
 | `V2T_ASR_ZIPFORMER_DIR`, `V2T_ASR_PHOWHISPER_DIR` | empty | Local ASR model folders (Nhanh / Tối ưu) |
 | `V2T_ASR_DEFAULT_ENGINE` | `fast` | Engine active at start-up |
 | `V2T_ASR_KEEP_LOADED` | `true` | Keep both engines in memory |
-| `V2T_SLM_BACKEND`, `V2T_SLM_MODEL` | `off`, `qwen3.5:4b` | Local SLM (`ollama` to enable) |
+| `V2T_ASR_MODES` | `fast,accurate` | Dictation modes offered (`fast` alone without a GPU) |
+| `V2T_SLM_BACKEND`, `V2T_SLM_MODEL` | `off`, `qwen3.5:4b` | SLM: `ollama` (local) or `openai` (OpenAI-compatible API, needs `V2T_SLM_API_KEY`) |
+| `V2T_DEMO_MODE`, `V2T_CONSENT_NOTICE` | `false`, `hospital` | Online demo: banner, neutral header, `cloud_demo` consent notice |
 | `V2T_DEPARTMENT_RULES` | `true` | Department FNA rules (`off` = pure ACR TI-RADS 2017) |
 | `V2T_VOICE_COMMANDS`, `V2T_VOICE_WAKE_WORD` | `true`, empty (= "trợ lý ơi") | Voice command routing and wake word |
 | `V2T_AUTH_REQUIRED`, `V2T_SIGNUP_CODE` | `true`, empty | Sign-in; department code for new accounts (empty: sign-up open only when `V2T_ENV=dev`) |
@@ -514,6 +517,8 @@ branches → pull request into `develop` (one approval, CI green, merge commit) 
 API image with `V2T_DATABASE_URL` pointing at a managed PostgreSQL and `make migrate` run against
 it. Before production: set `V2T_PATIENT_REGISTRATION=false`, a `V2T_SIGNUP_CODE`, real header
 data in `data/templates/report_header.json`, and `V2T_AUTH_COOKIE_SECURE=true` behind HTTPS.
+The online demo for testers (Cloud Run + Neon, CPU only) is in [deploy/cloudrun](deploy/cloudrun/README.md);
+it is not a hospital deployment.
 
 <details>
 <summary><b>Troubleshooting</b></summary>

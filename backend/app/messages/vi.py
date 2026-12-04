@@ -144,6 +144,7 @@ ASR_ENGINE: dict[str, str] = {
     "missing_package": "Chưa cài {package} (uv sync --extra asr)",
     "not_configured": "Chưa cấu hình {setting}",
     "model_not_found": "Không thấy {file} tại {path}",
+    "not_offered": "Chế độ này không có trên bản triển khai này",
 }
 
 # "Where this value came from" labels next to a suggested field (evidence.rule_label)

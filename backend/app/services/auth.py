@@ -61,7 +61,7 @@ class AuthService:
         self._signup_code = settings.signup_code
         self._is_signup_open = bool(settings.signup_code) or settings.env == "dev"
         self._scrypt_n = settings.auth_scrypt_n
-        self._notice = build_voice_notice(settings.data_controller)
+        self._notice = build_voice_notice(settings.data_controller, settings.consent_notice)
         # verified against for unknown usernames, so both failures take the same time
         self._decoy_hash = hash_password(secrets.token_urlsafe(16), self._scrypt_n)
         # failed sign-ins per username: (count, time of the last one); in memory, per process

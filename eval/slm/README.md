@@ -70,6 +70,34 @@ nào từng bị ghi lỗi hạ tầng thì sẽ được chạy lại. Chỉ qu
 mới tính là kết quả của model. Khi Ollama báo lỗi 5xx cho một model (ví dụ thiếu bộ nhớ), model đó
 bị bỏ qua và các model còn lại vẫn chạy.
 
+### Model qua API (bản demo trực tuyến, không GPU)
+
+`--api` gọi một API tương thích OpenAI (Groq, Gemini, ...) thay cho Ollama, với đúng request mà
+app gửi khi `V2T_SLM_BACKEND=openai` (`backend/app/adapters/slm/openai_compat.py`): cùng prompt,
+few-shot, JSON schema (`response_format` json_schema; provider nào từ chối thì lùi về json_object),
+`temperature=0`, `seed=0`; `num_predict` thành `max_tokens`. Key đọc từ `V2T_SLM_API_KEY`
+(biến môi trường hoặc `.env`), không ghi ra log hay file kết quả. Có key của nhiều provider thì
+đặt mỗi key một biến và chọn bằng `--key-env`, ví dụ:
+
+```bash
+uv run --all-extras python eval/slm/run_benchmark.py \
+  --api https://generativelanguage.googleapis.com/v1beta/openai --key-env V2T_GEMINI_API_KEY \
+  --models gemini-3.1-flash-lite --rpm 8 --layer clean
+```
+
+```bash
+uv run --all-extras python eval/slm/run_benchmark.py --api https://api.groq.com/openai/v1 \
+  --models qwen/qwen3.8-27b --reasoning-effort none --rpm 1.4 --check
+uv run --all-extras python eval/slm/run_benchmark.py --api https://api.groq.com/openai/v1 \
+  --models qwen/qwen3.8-27b --reasoning-effort none --rpm 1.4 --layer clean
+```
+
+`--rpm` giữ dưới giới hạn request/phút của gói miễn phí. Gặp 429 (hết hạn mức) hoặc 503
+(provider quá tải) thì chờ theo `Retry-After` (không có thì 20 s) rồi gửi lại. File kết quả có
+hậu tố `__api` và ghi provider, nên không lẫn với kết quả Ollama. Model qua API không lượng tử Q4
+và không chạy trên máy bệnh viện: kết quả chỉ để chọn model cho bản demo. Kết quả lần chạy
+2026-12-04/05: `eval/results/2026-12-04-slm-api-benchmark.md`.
+
 ## Điều kiện công bằng
 
 Mọi model: lượng tử mặc định của tag Ollama (Q4_K_M), cùng system prompt sinh từ ontology (bản
