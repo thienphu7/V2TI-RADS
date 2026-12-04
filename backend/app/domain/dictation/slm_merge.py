@@ -2,10 +2,13 @@
 
 The rules read the transcript instantly and with exact evidence; the SLM reads the whole
 dictation once it ends and is better at noisy ASR text, and at counting nodules. With
-``slm_first`` (the app's way) the SLM decides the nodules and most values, the rules keep a
-nodule's features and size when they read them, and fill what the SLM left empty; without it
-the SLM only fills gaps, adding a nodule only when it reads more of a kind than the rules did. A
-physician's choice is never touched (overrides are applied after this merge).
+``slm_first`` (the app's way) the SLM decides the nodules and their values, size and features
+included except a nodule's margin, shape and echogenic foci (``RULES_FIRST``), where a rule value
+is kept; the rules fill what it left empty. A value the two read differently keeps the other
+reading as the alternative, for the physician to choose (decision, owner, 2026-12-02:
+eval/results/2026-12-02-slm-wins-merge.md). Without it the SLM only fills gaps, adding a nodule
+only when it reads more of a kind than the rules did. A physician's choice is never touched
+(overrides are applied after this merge).
 
 Either way an SLM item that no rule nodule matches becomes a nodule only if it carries a
 finding, is not measured like its lobe (a lobe size or volume misread as a nodule) and is not
@@ -31,12 +34,11 @@ _VALUE_KEYS = (
     "echogenic_foci",
     "physician_tirads",
 )
-# nodule values the rules keep when both read one: on ASR text the rules read these more
-# often right (eval/results/2026-11-19-merge-policy.md); the SLM still fills them when empty
-RULES_FIRST = frozenset(
-    f"nodule.{k}"
-    for k in ("composition", "echogenicity", "shape", "margin", "echogenic_foci", "size")
-)
+# nodule values the rules keep when both read one: the SLM misses negations the rules know
+# ("không thấy phá vỡ vỏ bao", "không cao hơn rộng", "không thấy vôi hóa hay nốt tăng âm") and
+# moves foci between nodules, and with them the level; it still fills them when the rules read
+# nothing (eval/results/2026-12-02-slm-wins-merge.md)
+RULES_FIRST = frozenset({"nodule.margin", "nodule.shape", "nodule.echogenic_foci"})
 # sizes within this many mm in total are taken as the same nodule
 _SAME_SIZE_MM = 3.0
 
@@ -311,10 +313,12 @@ def merge_slm(
 ) -> tuple[ExtractionResult, int]:
     """Rule suggestions merged with the SLM's answer, and how many values the SLM set.
 
-    ``slm_first`` (the app's way): the SLM decides which nodules there are and their order, and
-    its values replace the rules', except a nodule's features and size (``RULES_FIRST``), where a
-    rule value is kept; the rules fill whatever it left empty. A nodule both read keeps the
-    rules' anchor, so a physician's choice on it stays with it. Otherwise the SLM only fills the
+    ``slm_first`` (the app's way): the SLM decides which nodules there are, their order and their
+    values, except a nodule's margin, shape and echogenic foci (``RULES_FIRST``), where a rule
+    value is kept; the rules fill whatever it left empty, and the reading not shown is kept as the
+    alternative. A
+    nodule both read keeps the rules' anchor, so a physician's choice on it stays with it; a
+    nodule only the SLM read is compared with no rule nodule. Otherwise the SLM only fills the
     rules' gaps.
     """
     out: dict[str, Suggestion] = {} if slm_first else dict(rules.suggestions)
@@ -331,11 +335,11 @@ def merge_slm(
             source="slm",
         )
 
-    def put(path: str, key: str, value: FieldValue, rule_path: str | None = None) -> None:
+    def put(path: str, key: str, value: FieldValue, rule: Suggestion | None) -> None:
+        """Set the SLM's value; ``rule`` is what the rules read for the same field, if anything."""
         nonlocal filled
         if value is None or value == [] or path in out:
             return
-        rule = rules.suggestions.get(rule_path or path)
         # a value both read keeps the rules' evidence, which quotes the words heard (and the
         # order the dimensions were dictated in)
         if rule is not None and same_value(rule.value, value):
@@ -351,7 +355,7 @@ def merge_slm(
 
     for path, value in _slm_flat(ex).items():
         key = path if path.startswith("gland.") or path == "impression" else _lymph_key(path)
-        put(path, key, value)
+        put(path, key, value, rules.suggestions.get(path))
 
     def new_nodule(i: int) -> tuple[str, Evidence]:
         # an SLM answer belongs to one exact transcript (it is dropped once the transcript
@@ -380,7 +384,8 @@ def merge_slm(
         pairs[i] = nid
     for i, nid in sorted(pairs.items(), key=lambda p: p[1]):
         for key, value in slm[i].values.items():
-            put(f"nodules.{nid}.{key}", f"nodule.{key}", value)
+            path = f"nodules.{nid}.{key}"  # a paired nodule keeps its rule id here
+            put(path, f"nodule.{key}", value, rules.suggestions.get(path))
     return ExtractionResult(
         suggestions=out, nodule_ids=ids, nodule_evidence=nodule_evidence, nodule_anchors=anchors
     ), filled
@@ -392,7 +397,7 @@ def _slm_first(
     pairs: dict[int, int],
     keep: set[int],
     out: dict[str, Suggestion],
-    put: Callable[[str, str, FieldValue, str | None], None],
+    put: Callable[[str, str, FieldValue, Suggestion | None], None],
     new_nodule: Callable[[int], tuple[str, Evidence]],
 ) -> ExtractionResult:
     """The SLM's nodules in ``keep``, in its order; a pair keeps the rules' anchor, fills gaps."""
@@ -406,8 +411,9 @@ def _slm_first(
         ids.append(nid)
         rid = pairs.get(i)
         for key, value in item.values.items():
-            rule_path = f"nodules.{rid}.{key}" if rid is not None else None
-            put(f"nodules.{nid}.{key}", f"nodule.{key}", value, rule_path)
+            # a nodule only the SLM read has no rule reading, whatever its number
+            rule = rules.suggestions.get(f"nodules.{rid}.{key}") if rid is not None else None
+            put(f"nodules.{nid}.{key}", f"nodule.{key}", value, rule)
         if rid is None or rid not in rules.nodule_anchors:
             anchors[nid], nodule_evidence[nid] = new_nodule(i)
         else:

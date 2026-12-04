@@ -104,6 +104,18 @@ def _r(kind: EventKind, value: str | None, pattern: str, fuzzy: bool = False) ->
     )
 
 
+# Echogenic foci a negation can list ("không thấy vôi hóa hay nốt tăng âm"): the ontology's "none"
+# phrases. Heard: gipformer writes "vôi hóa" as "phôi hóa"; "vi vôi hóa" as the ontology's ASR
+# forms.
+_FOCUS = r"(?:vi )?vôi hóa|(?:các )?(?:nốt|chấm) tăng âm(?: (?:lấm tấm|nhỏ|dạng chấm|vi thể))?"
+_FOCUS_HEARD = rf"{_FOCUS}|(?:vi )?phôi hóa|vi (?:vô|mô|voi|vui) hóa"
+
+
+def _negated_foci(items: str) -> str:
+    """A negation followed by a list of foci joined by "hay" / "hoặc" / "và"."""
+    return rf"không (?:có |thấy )?(?:{items})(?: (?:hay|hoặc|và) (?:{items}))+"
+
+
 def _vocab(kind: EventKind, field_key: str) -> list[Rule]:
     """Phrase rules of one ontology field: its patterns, then its ASR confusions (fuzzy)."""
     values = get_ontology().field(field_key).values
@@ -186,6 +198,11 @@ RULES: list[Rule] = [
     # "nốt tăng âm (lấm tấm) không kèm đuôi sao chổi lớn": the phrase only qualifies the focus
     # before it, which stays punctate (department convention, ADR 0007)
     _r(K.IGNORE, None, r"không (?:kèm |có )?(?:xảo ảnh )?đuôi sao chổi(?: lớn)?"),
+    # the negation covers the whole list: "không thấy vôi hóa hay nốt tăng âm bên trong" names no
+    # focus, not "none" plus punctate foci (manual test 2026-12-02, K04). Matched from "không", so
+    # it wins over the foci inside it
+    _r(K.FOCI, "none", _negated_foci(_FOCUS)),
+    _r(K.FOCI, "none", _negated_foci(_FOCUS_HEARD), fuzzy=True),
     *_vocab(K.FOCI, "nodule.echogenic_foci"),
     # after the vocabulary, so the phrase said in one piece keeps its exact rule; the ASR wrote
     # "chấm" as "chấn động" and "xảo ảnh" as "xào ảnh" / "sảo ảnh" (manual test, 2026-12-02)

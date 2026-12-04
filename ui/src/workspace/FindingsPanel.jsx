@@ -56,7 +56,7 @@ function Why({ fs, def, readonly, onRevert }) {
   const parts = [];
   const quote = ev && !ai && <><q>{shortQuote(ev.quote, ev.phrase)}</q> · {fmtClock(ev.at)}</>;
   const rule = ev && (ai
-    ? <span className="ai">{ev.rule_label}, AI đọc từ toàn bộ lời đọc (bộ quy tắc không nhận ra)</span>
+    ? <span className="ai">{ev.rule_label}, AI đọc từ toàn bộ lời đọc</span>
     : <>quy tắc {ev.rule_label}{ev.fuzzy && <span className="fz"> (khớp gần đúng, biến thể nhận diện thường gặp)</span>}</>);
   if (fs.status === "unknown") parts.push(<span className="ovr">Bác sĩ đánh dấu chưa xác định</span>);
   if (fs.overridden && fs.status !== "unknown") parts.push(<span className="ovr">Bác sĩ chọn: {optionLabel(def, fs.value)}</span>);
