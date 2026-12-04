@@ -40,3 +40,28 @@ def test_single_model_mode_unloads_the_other_engine() -> None:
         assert not fast.loaded and accurate.loaded
 
     asyncio.run(scenario())
+
+
+def test_only_the_offered_modes_are_shown() -> None:
+    from app.core.config import Settings
+    from app.services.asr_engines import build_engine_manager
+
+    both = build_engine_manager(Settings())
+    assert [e.mode for e in both.status().engines] == [EngineMode.FAST, EngineMode.ACCURATE]
+    demo = build_engine_manager(Settings(asr_modes="fast", asr_default_engine="accurate"))
+    assert [e.mode for e in demo.status().engines] == [EngineMode.FAST]
+    assert demo.default_mode is EngineMode.FAST
+
+
+def test_a_mode_not_offered_cannot_be_activated() -> None:
+    import pytest
+
+    from app.core.config import Settings
+    from app.core.errors import ModelNotReadyError
+    from app.services.asr_engines import build_engine_manager
+
+    demo = build_engine_manager(Settings(asr_modes="fast"))
+    with pytest.raises(ModelNotReadyError):
+        demo.activate_in_background(EngineMode.ACCURATE)
+    with pytest.raises(ValueError, match="V2T_ASR_MODES"):
+        build_engine_manager(Settings(asr_modes="slow"))
