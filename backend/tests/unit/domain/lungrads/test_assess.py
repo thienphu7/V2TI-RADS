@@ -560,6 +560,24 @@ def test_a2_air_content_segmental_airway_is_2() -> None:
     assert a.rules == [R.A2_AIR_CONTENT]
 
 
+def test_a2_air_content_does_not_apply_to_a_subsegmental_airway_nodule() -> None:
+    # ontology A2-AIR-CONTENT: segmental or more proximal only (note 11c)
+    growing = assess_nodule(
+        airway(SUBSEG, airway_contains_air=True, mean_diameter_mm=6, airway_evolution=GROW)
+    )
+    assert growing.category == C4A
+    assert growing.rules == [R.P3, R.N4A_SOLID_GROWING]
+    first_seen = assess_nodule(airway(SUBSEG, airway_contains_air=True, airway_evolution=BASE))
+    assert first_seen.category == C2
+    assert first_seen.rules == [R.A2_SUBSEGMENTAL]
+
+
+def test_air_content_without_the_airway_level_asks_for_the_level() -> None:
+    a = assess_nodule(airway(None, airway_contains_air=True, airway_evolution=STABLE))
+    assert a.category is None
+    assert a.missing == ["airway.nodule"]
+
+
 def test_i02_cavitary_nodule_without_attenuation_follows_solid_rules() -> None:
     a = assess_nodule(NoduleInput(cavitary=True, mean_diameter_mm=10, evolution=BASE))
     assert a.category == C4A

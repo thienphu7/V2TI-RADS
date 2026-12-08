@@ -423,8 +423,6 @@ def _ground_glass(x: _Lesion) -> Category | None:
 
 def _airway(x: _Lesion) -> Category | None:
     n = x.n
-    if n.airway_contains_air:
-        return x.take((Category.C2, RuleId.A2_AIR_CONTENT))
     if n.airway_nodule is None:
         x.missing.append("airway.nodule")
         return None
@@ -433,6 +431,10 @@ def _airway(x: _Lesion) -> Category | None:
         return None
     first_seen = x.evolution in (Evolution.BASELINE, Evolution.NEW)
     if n.airway_nodule is AirwayNodule.SEGMENTAL_OR_PROXIMAL:
+        if n.airway_contains_air:
+            # note 11c: air in a segmental or more proximal airway abnormality favours
+            # secretions; it is not a 4A / 4B airway nodule (`unless` of those rows)
+            return x.take((Category.C2, RuleId.A2_AIR_CONTENT))
         if first_seen:
             return x.take((Category.C4A, RuleId.A4A_SEGMENTAL))
         # persistent at follow-up (stable, smaller or growing): 4B, referral (note 11d)
