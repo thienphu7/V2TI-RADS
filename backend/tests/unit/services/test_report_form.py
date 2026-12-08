@@ -63,7 +63,7 @@ def test_the_service_uses_the_enabled_forms(store, rules, tmp_path: Path) -> Non
     pack.mkdir()
     (pack / "pack.yaml").write_text(
         'id: x-rads\nversion: "0.1"\ntitle: X\nclassification: X-RADS\n'
-        "standard: {name: X, year: 2026, source: test}\n",
+        'standard: {name: X, version: "2026"}\nmodality: US\n',
         encoding="utf-8",
     )
     forms = load_form_packs(tmp_path, ["x-rads"])

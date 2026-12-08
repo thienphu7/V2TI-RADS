@@ -36,13 +36,14 @@ class FormPackError(Exception):
 
 
 class Standard(BaseModel):
-    """The published standard a form follows."""
+    """The published standard a form follows (ADR 0012 §1)."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    name: str
-    year: int
-    source: str
+    name: str = Field(min_length=1)  # e.g. ACR Lung-RADS
+    version: str = Field(min_length=1)  # as the standard names it: 2017, v2022, v2.1
+    release: str | None = None  # publication month, e.g. 2022-11
+    reference: str | None = None  # where the standard is published (URL or citation)
 
 
 class FormPack(BaseModel):
@@ -55,7 +56,8 @@ class FormPack(BaseModel):
     title: str = Field(min_length=1)  # physician-facing name of the exam
     classification: str = Field(min_length=1)  # the category system, e.g. TI-RADS
     standard: Standard
-    locale: str = "vi"
+    modality: str = Field(min_length=1)  # imaging technique code, e.g. US, LDCT, MRI
+    locale: str = Field(default="vi-VN", pattern=r"^[a-z]{2,3}(-[A-Z]{2})?$")  # BCP 47 tag
 
 
 class FormRegistry:

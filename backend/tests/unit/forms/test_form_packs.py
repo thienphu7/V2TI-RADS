@@ -21,8 +21,8 @@ def write_pack(root: Path, form_id: str, folder: str | None = None, **extra: str
         "classification: X-RADS",
         "standard:",
         "  name: Synthetic",
-        "  year: 2026",
-        "  source: test",
+        '  version: "2026"',
+        "modality: US",
         *(f"{key}: {value}" for key, value in extra.items()),
     ]
     (directory / "pack.yaml").write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -34,9 +34,43 @@ def test_the_builtin_tirads_pack_describes_todays_form() -> None:
     assert pack.id == "tirads-acr-2017"
     assert pack.version == "1.0"
     assert pack.classification == "TI-RADS"
-    assert pack.standard.year == 2017
-    assert pack.locale == "vi"
+    assert pack.standard.name == "ACR TI-RADS"
+    assert pack.standard.version == "2017"
+    assert pack.modality == "US"
+    assert pack.locale == "vi-VN"
     assert forms.ids == ["tirads-acr-2017"]
+
+
+def test_every_pack_in_the_repository_loads() -> None:
+    # A pack that is not enabled yet must still be valid, so a broken one shows in CI, not on the
+    # day a deployment turns it on.
+    root = Path(__file__).resolve().parents[4] / FORMS_DIR
+    ids = sorted(d.name for d in root.iterdir() if (d / "pack.yaml").is_file())
+    assert {"tirads-acr-2017", "lungrads-2022"} <= set(ids)
+    forms = load_form_packs(FORMS_DIR, ids)
+    assert forms.ids == ids
+
+
+def test_the_lung_rads_pack_reads_as_written_in_pr_90() -> None:
+    lung = load_form_packs(FORMS_DIR, ["lungrads-2022"]).default
+    assert lung.classification == "Lung-RADS"
+    assert (lung.standard.name, lung.standard.version) == ("ACR Lung-RADS", "v2022")
+    assert lung.standard.release == "2022-11"
+    assert lung.standard.reference is not None
+    assert lung.modality == "LDCT"
+    assert lung.locale == "vi-VN"
+
+
+def test_an_unknown_key_in_a_pack_is_refused(tmp_path: Path) -> None:
+    write_pack(tmp_path, "a-rads", colour="red")
+    with pytest.raises(FormPackError, match="colour"):
+        load_form_packs(tmp_path, ["a-rads"])
+
+
+def test_a_pack_locale_is_a_language_tag(tmp_path: Path) -> None:
+    write_pack(tmp_path, "a-rads", locale="vietnamese")
+    with pytest.raises(FormPackError, match="locale"):
+        load_form_packs(tmp_path, ["a-rads"])
 
 
 def test_the_first_enabled_form_is_the_default(tmp_path: Path) -> None:

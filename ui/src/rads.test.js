@@ -15,7 +15,17 @@ test("a report without a system is TI-RADS", () => {
 
 test("a known id or report system is found", () => {
   assert.equal(radsOf("pirads").name, "PI-RADS");
-  assert.equal(radsOf({ form_id: "lungrads" }).name, "Lung-RADS");
+  assert.equal(radsOf({ form_id: "lungrads-2022" }).name, "Lung-RADS");
+  assert.equal(radsOf({ form_id: "tirads-acr-2017" }).id, "tirads");
+});
+
+test("a report's form id is the backend form pack id, not the short system id", () => {
+  // Reports store data/forms/<form_id> (ADR 0012): one id per standard version.
+  assert.deepEqual(radsOf("tirads").forms, ["tirads-acr-2017"]);
+  assert.deepEqual(radsOf("lungrads").forms, ["lungrads-2022"]);
+  assert.equal(radsOf({ form_id: "lungrads" }).id, DEFAULT_RADS);
+  const forms = RADS_SYSTEMS.flatMap((s) => s.forms);
+  assert.equal(new Set(forms).size, forms.length);
 });
 
 test("every system says what it is", () => {

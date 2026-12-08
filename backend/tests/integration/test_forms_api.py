@@ -12,6 +12,13 @@ def test_the_enabled_forms_are_listed_default_first(client) -> None:
             "version": "1.0",
             "title": "Siêu âm tuyến giáp",
             "classification": "TI-RADS",
+            "standard": {
+                "name": "ACR TI-RADS",
+                "version": "2017",
+                "release": None,
+                "reference": "ACR TI-RADS White Paper (Tessler et al., JACR 2017)",
+            },
+            "modality": "US",
             "default": True,
         }
     ]

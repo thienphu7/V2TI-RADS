@@ -328,6 +328,15 @@ class ReportEvent(BaseModel):
     summary: str
 
 
+class FormStandard(BaseModel):
+    """The published standard a form follows."""
+
+    name: str
+    version: str
+    release: str | None = None
+    reference: str | None = None
+
+
 class FormSummary(BaseModel):
     """A form (RADS system) this deployment offers."""
 
@@ -335,6 +344,8 @@ class FormSummary(BaseModel):
     version: str
     title: str
     classification: str
+    standard: FormStandard
+    modality: str
     default: bool
 
 

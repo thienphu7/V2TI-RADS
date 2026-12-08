@@ -75,6 +75,7 @@ from app.schemas.findings import FieldState, FieldStatus, FieldValue, Override
 from app.schemas.reports import (
     ConfirmationKind,
     FinalizedView,
+    FormStandard,
     FormSummary,
     FrozenExtraction,
     NoduleView,
@@ -432,6 +433,8 @@ class ReportService:
                 version=p.version,
                 title=p.title,
                 classification=p.classification,
+                standard=FormStandard(**p.standard.model_dump()),
+                modality=p.modality,
                 default=p.id == default,
             )
             for p in self._forms.packs()

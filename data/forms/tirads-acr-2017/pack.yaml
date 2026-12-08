@@ -11,6 +11,7 @@ title: Siêu âm tuyến giáp
 classification: TI-RADS
 standard:
   name: ACR TI-RADS
-  year: 2017
-  source: ACR TI-RADS White Paper (Tessler et al., JACR 2017)
-locale: vi
+  version: "2017"
+  reference: ACR TI-RADS White Paper (Tessler et al., JACR 2017)
+modality: US
+locale: vi-VN

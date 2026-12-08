@@ -487,7 +487,7 @@ export default function Workspace({ id }) {
   // whether the AI's reading is in, next to "Hoàn tất" (none once the report is final)
   const aiBadge = readonly ? null : slmBadge(report.slm);
   const caption = partial || lastSeg?.text || "";
-  const rads = radsOf(report); // TI-RADS until reports store their system
+  const rads = radsOf(report); // by form_id; reports made before forms existed are TI-RADS
 
   return (
     <div className="ws wsx" ref={root}>

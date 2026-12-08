@@ -1,23 +1,24 @@
 // The reporting systems the app knows. Only TI-RADS has rules, a template and a dictation model behind it
-// today; the others are shown as "in development" and no case can be opened for them. Reports carry no
-// system yet, so every report is TI-RADS until the backend stores one (form_id).
+// today; the others are shown as "in development" and no case can be opened for them. `forms` lists the
+// backend form packs of a system (data/forms/<form_id>, ADR 0012: one id per standard version); a report's
+// form_id is one of them. Reports made before forms existed carry none and are TI-RADS.
 
 export const RADS_SYSTEMS = [
   {
-    id: "tirads", name: "TI-RADS", standard: "ACR TI-RADS", version: "2017",
+    id: "tirads", forms: ["tirads-acr-2017"], name: "TI-RADS", standard: "ACR TI-RADS", version: "2017",
     modality: "Siêu âm", exam: "Tuyến giáp", live: true,
     scores: "Từng nốt: điểm 5 nhóm đặc điểm, mức TR1–TR5, chỉ định chọc hút hoặc theo dõi",
     example: "Nhân thùy phải, giảm âm…",
     order: "Siêu âm tuyến giáp và hạch vùng cổ", diagnosis: "VD: Theo dõi bướu nhân tuyến giáp",
   },
   {
-    id: "pirads", name: "PI-RADS", standard: "ACR–ESUR PI-RADS", version: "v2.1",
+    id: "pirads", forms: [], name: "PI-RADS", standard: "ACR–ESUR PI-RADS", version: "v2.1",
     modality: "MRI", exam: "Tuyến tiền liệt", live: false,
     scores: "Từng tổn thương: PI-RADS 1–5 theo vùng ngoại vi hoặc vùng chuyển tiếp",
     example: "Vùng ngoại vi trái, hạn chế khuếch tán…",
   },
   {
-    id: "lungrads", name: "Lung-RADS", standard: "ACR Lung-RADS", version: "v2022",
+    id: "lungrads", forms: ["lungrads-2022"], name: "Lung-RADS", standard: "ACR Lung-RADS", version: "v2022",
     modality: "CT liều thấp", exam: "Sàng lọc ung thư phổi", live: false,
     scores: "Cả lần chụp: mức 0–4X, so sánh với phim trước",
     example: "Nốt đặc thùy trên phổi phải, 7 mm…",
@@ -45,8 +46,10 @@ export const PLANNED_SYSTEMS = [
 
 export const DEFAULT_RADS = "tirads";
 
-/** The system of a report (TI-RADS until reports store one), or of an id. */
+/** The system of a report (by its form_id; TI-RADS when it has none), or of a system id. */
 export function radsOf(reportOrId) {
-  const id = typeof reportOrId === "string" ? reportOrId : reportOrId?.form_id;
-  return RADS_SYSTEMS.find((s) => s.id === id) || RADS_SYSTEMS.find((s) => s.id === DEFAULT_RADS);
+  const found = typeof reportOrId === "string"
+    ? RADS_SYSTEMS.find((s) => s.id === reportOrId)
+    : RADS_SYSTEMS.find((s) => s.forms.includes(reportOrId?.form_id));
+  return found || RADS_SYSTEMS.find((s) => s.id === DEFAULT_RADS);
 }
