@@ -1,4 +1,5 @@
-// Landing page (#/): product intro, thyroid visual, latest case, intro film, features, how it works, entry to the case list.
+// Landing page (#/): product intro, hero visual, latest case, the RADS systems, intro film, features, how it works,
+// entry to the case list.
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
@@ -12,17 +13,24 @@ import "./landing.css";
 
 const FEATURES = [
   ["mic", "Nói tự nhiên bằng tiếng Việt", "Bác sĩ đọc kết quả như vẫn đọc cho thư ký đánh máy, không cần nhớ mẫu câu."],
-  ["target", "Đúng cấu trúc ACR TI-RADS", "Thành phần, độ hồi âm, hình dạng, bờ, ổ hồi âm được điền vào đúng ô."],
+  ["target", "Đúng cấu trúc ACR *-RADS", "Đặc điểm của từng tổn thương được điền vào đúng ô theo từ vựng ACR; điểm và mức do luật tính."],
   ["check", "Nhắc mục còn thiếu", "Những mục chưa đọc hoặc mâu thuẫn được đánh dấu để bác sĩ xem lại."],
-  ["lock", "Dữ liệu ở lại trên máy", "Âm thanh, bản ghi và báo cáo không rời khỏi máy tính tại phòng siêu âm."],
+  ["lock", "Dữ liệu ở lại trên máy", "Âm thanh, bản ghi và báo cáo không rời khỏi máy tính của khoa."],
 ];
 // the online demo is not on the hospital's machine: say where its data goes instead
 const DEMO_DATA_FEATURE = ["lock", "Bản thử nghiệm trực tuyến",
   "Ở đây, máy chủ đám mây nhận dạng giọng nói và văn bản được gửi tới mô hình ngôn ngữ qua API. "
   + "Bản triển khai tại bệnh viện chạy hoàn toàn nội bộ."];
 
+// the reporting systems: one live, the others planned (no case can be opened for them yet)
+const SYSTEMS = [
+  ["TI-RADS", "ACR TI-RADS 2017", "Siêu âm tuyến giáp", true],
+  ["PI-RADS", "PI-RADS v2.1", "MRI tuyến tiền liệt", false],
+  ["Lung-RADS", "Lung-RADS v2022", "CT ngực liều thấp sàng lọc ung thư phổi", false],
+];
+
 const STEPS = [
-  ["Đọc kết quả", "Bấm micro và đọc trong lúc siêu âm."],
+  ["Đọc kết quả", "Bấm micro và đọc như khi đọc cho thư ký đánh máy."],
   ["Xem lại", "Kiểm tra các ô đã điền và mục được đánh dấu."],
   ["Xác nhận và in", "Xem trước bản in rồi in cho bệnh nhân."],
 ];
@@ -44,7 +52,7 @@ function IntroFilm() {
     <figure className={`c-film ${started ? "started" : ""}`}>
       <video ref={ref} controls={started} playsInline preload="none" width="1920" height="1080"
         poster="/media/voice2tirads-intro-poster.jpg" onClick={started ? undefined : play}
-        aria-label="Video giới thiệu Voice2TI-RADS, 86 giây, có lời đọc tiếng Việt">
+        aria-label="Video giới thiệu, ví dụ với TI-RADS, 86 giây, có lời đọc tiếng Việt">
         <source src="/media/voice2tirads-intro.mp4" type="video/mp4" />
         <source src="/media/voice2tirads-intro.webm" type="video/webm" />
         <track kind="captions" src="/media/voice2tirads-intro.vi.vtt" srcLang="vi" label="Tiếng Việt" />
@@ -88,9 +96,10 @@ export default function Landing() {
         <a className="c-brand" href="#/">
           <Logo className="c-logo" />
           <span className="c-divider" aria-hidden="true" />
-          Voice2TI-RADS
+          Voice2RADS
         </a>
         <div className="c-links">
+          <a href="#c-rads">Hệ RADS</a>
           <a href="#c-film">Giới thiệu</a>
           <a href="#c-features">Tính năng</a>
           <a href="#c-steps">Quy trình</a>
@@ -102,8 +111,8 @@ export default function Landing() {
 
       <header className="c-hero">
         <div className="c-copy">
-          <h1>Hệ thống báo cáo siêu âm tuyến giáp chuẩn <span className="c-grad">ACR TI-RADS</span></h1>
-          <p>Bác sĩ đọc kết quả, hệ thống điền mẫu báo cáo và tính điểm TI-RADS theo khuyến cáo ACR.
+          <h1>Hệ thống báo cáo chẩn đoán hình ảnh chuẩn <span className="c-grad">ACR *-RADS</span></h1>
+          <p>Bác sĩ đọc kết quả, hệ thống điền mẫu báo cáo và tính điểm theo khuyến cáo ACR.
             Bác sĩ xem lại, xác nhận rồi in.</p>
           <div className="c-ctas">
             <button className="c-btn pink" onClick={() => (ready ? setCreating(true) : navigate("#/cases"))} disabled={ready && !data}>
@@ -117,7 +126,7 @@ export default function Landing() {
           <div className="c-halo" aria-hidden="true" />
           <div className="c-arch">
             <img className="c-img-day" src="/assets/thyroid-blue.webp"
-              alt="Minh họa giải phẫu vùng cổ với tuyến giáp hình cánh bướm ôm trước khí quản" />
+              alt="Minh họa giải phẫu vùng cổ với tuyến giáp, hệ TI-RADS đang dùng" />
             {/* recolored night version (navy, blue anatomy, magenta gland) shown in dark theme */}
             <img className="c-img-night" src="/assets/thyroid-night.webp" alt="" />
           </div>
@@ -136,6 +145,20 @@ export default function Landing() {
           )}
         </div>
       </header>
+
+      <section className="c-section" id="c-rads">
+        <h2>Một cách đọc, <em className="c-em blue">nhiều hệ RADS</em></h2>
+        <div className="c-rads">
+          {SYSTEMS.map(([name, version, exam, live]) => (
+            <article key={name} className={`c-card c-system ${live ? "live" : ""}`}>
+              <span className={`c-status ${live ? "live" : ""}`}>{live ? "Đang dùng" : "Đang phát triển"}</span>
+              <h3>{name}</h3>
+              <p>{exam}</p>
+              <small>{version}</small>
+            </article>
+          ))}
+        </div>
+      </section>
 
       <section className="c-section" id="c-film">
         <h2>Một ca khám, từ <em className="c-em blue">lời đọc</em> đến <em className="c-em pink">bản in</em></h2>
@@ -165,7 +188,7 @@ export default function Landing() {
       </section>
 
       <footer className="c-foot">
-        <span>Voice2TI-RADS là công cụ hỗ trợ. Quyết định chẩn đoán thuộc về bác sĩ.</span>
+        <span>Voice2RADS là công cụ hỗ trợ. Quyết định chẩn đoán thuộc về bác sĩ.</span>
         <a href="#/cases">Danh sách hồ sơ →</a>
       </footer>
 

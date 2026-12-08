@@ -87,7 +87,7 @@ export default function CaseList() {
       <nav className="topnav">
         <a className="brand" href="#/">
           <Logo />
-          <span>Voice2TI-RADS</span>
+          <span>Voice2RADS</span>
         </a>
         <span className="spacer" />
         <AudioSettingsButton onOpen={audioSettings.open} />
@@ -97,7 +97,7 @@ export default function CaseList() {
       </nav>
 
       <div className="cl-head">
-        <h1>Hồ sơ siêu âm tuyến giáp</h1>
+        <h1>Hồ sơ chẩn đoán hình ảnh</h1>
         {!data && <p className="muted">Đang tải danh sách…</p>}
       </div>
 

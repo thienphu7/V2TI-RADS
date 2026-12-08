@@ -115,6 +115,17 @@
 .c-card h3 { font-size: 18px; margin: 0 0 8px; font-weight: 600; }
 .c-card p { margin: 0; font: 15px/1.6 var(--font); color: var(--soft-ink); }
 
+/* RADS systems: the live one carries the accent edge; planned ones stay quiet and are not clickable */
+.c-rads { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; max-width: 1040px; margin: 0 auto; }
+.c-system { display: grid; align-content: start; gap: 4px; }
+.c-system h3 { font: 600 24px/1.2 var(--font-display); margin: 10px 0 2px; }
+.c-system small { margin-top: 6px; font: 13px var(--font); color: var(--soft-ink); }
+.c-system.live { border-color: color-mix(in srgb, var(--blue) 45%, transparent); }
+.c-system:not(.live) { opacity: .82; }
+.c-status { justify-self: start; padding: 3px 12px; border-radius: 999px; font: 600 12px var(--font);
+  background: var(--pink-50); color: var(--pink); }
+.c-status.live { background: var(--blue-50); color: var(--blue); }
+
 /* steps: numbered rings on a thin line; the last ring (print) is the one pink moment */
 .c-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; position: relative; }
 .c-steps::before { content: ""; position: absolute; top: 28px; left: 16%; right: 16%; height: 1px; background: var(--hair); }
@@ -163,6 +174,8 @@
 :root[data-theme="dark"] .c-em.blue { color: #5cc3f2; }
 :root[data-theme="dark"] .c-em.pink { color: #f07dbd; }
 :root[data-theme="dark"] .c-tag.unprinted { color: #f07dbd !important; }
+:root[data-theme="dark"] .c-status { color: #f07dbd; }
+:root[data-theme="dark"] .c-status.live { color: #5cc3f2; }
 :root[data-theme="dark"] .c-links a:hover { color: #f07dbd; }
 
 @keyframes c-breathe { 0%, 100% { transform: scale(1); opacity: .35; } 50% { transform: scale(1.06); opacity: .5; } }
@@ -179,6 +192,7 @@
 }
 @media (max-width: 820px) {
   .c-hero { grid-template-columns: 1fr; }
+  .c-rads { grid-template-columns: 1fr; }
   .c-visual { width: min(100%, 400px); }
   .c-listen { left: -8px; }
   .c-latest { right: -8px; }
