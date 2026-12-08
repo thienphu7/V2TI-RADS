@@ -178,8 +178,19 @@ class Slm:
         return rec
 
 
-def draft(lines: list[str], slm_rec: dict | None, model: str) -> str:
-    """The contract JSON the app shows the physician for these lines and this SLM answer."""
+def draft(lines: list[str], slm_rec: dict | None, model: str, slm_only: bool = False) -> str:
+    """The contract JSON the app shows the physician for these lines and this SLM answer.
+
+    ``slm_only``: the SLM's answer alone, no rule-based extraction (an invalid answer = empty).
+    """
+    if slm_only:
+        raw = (slm_rec or {}).get("extraction") or '{"nodules": []}'
+        ex = (
+            TiradsExtraction.model_validate_json(raw)
+            if slm_rec and slm_rec.get("extraction")
+            else None
+        )
+        return json.dumps(ex.model_dump(mode="json"), ensure_ascii=False) if ex else raw
     segs = [SegmentInput(id=f"s{i}", text=t) for i, t in enumerate(lines)]
     rules = extract(segs)
     if slm_rec is not None and slm_rec.get("extraction"):
@@ -253,6 +264,9 @@ def main() -> None:
     ap.add_argument("--effort", default="", help="reasoning_effort for every SLM model")
     ap.add_argument("--out", required=True)
     ap.add_argument("--limit", type=int, help="first N cases only (smoke test)")
+    ap.add_argument(
+        "--slm-only", action="store_true", help="the SLM's answer alone, without the rules"
+    )
     a = ap.parse_args()
     work, out = Path(a.work_dir), Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -287,7 +301,7 @@ def main() -> None:
                     assert slm is not None
                     rec = slm.ask(model, slm_input(lines))
                     errors += rec.get("extraction") is None
-                contract = draft(lines, rec, model)
+                contract = draft(lines, rec, model, a.slm_only)
                 gold = cases[cid]["gold"]
                 n_edit, n_slots, n_filled = edits_of(gold, contract)
                 _, crit = score_case(gold, contract)
@@ -320,7 +334,7 @@ def main() -> None:
             lo, hi = boot_ci(edits)
             row = {
                 "asr": asr,
-                "slm": model,
+                "slm": model + (" (only)" if a.slm_only else ""),
                 "effort": a.effort if model != "none" else "",
                 "cases": len(edits),
                 "missing": len(missing),
@@ -345,7 +359,7 @@ def main() -> None:
             summary.append(row)
             print(json.dumps(row, ensure_ascii=False), flush=True)
 
-    tag = f"_{a.effort}" if a.effort else ""
+    tag = (f"_{a.effort}" if a.effort else "") + ("_slm_only" if a.slm_only else "")
     for name, rows_out in (("e2e_summary", summary), ("e2e_per_case", per_case)):
         path = out / f"{name}{tag}.csv"
         with open(path, "w", encoding="utf-8", newline="") as f:

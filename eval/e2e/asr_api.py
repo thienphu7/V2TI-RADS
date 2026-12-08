@@ -25,7 +25,8 @@ Pipelines, ``<provider>:<model>[+variant]``:
 Keys come from .env (V2T_GROQ_API_KEY, V2T_ELEVENLABS_API_KEY, V2T_DEEPGRAM_API_KEY,
 V2T_GEMINI_API_KEY) and are never written anywhere. Only synthetic recordings are sent: free
 tiers may keep the data. Resumable: recordings already in the hyp file are skipped. A quota or
-rate-limit answer that does not pass after a few waits stops that pipeline (status "partial").
+rate-limit answer, or a network error, is waited out a few times; one that does not pass stops
+that pipeline (status "partial").
 """
 
 import argparse
@@ -236,7 +237,7 @@ def run(pipeline: str, work: Path, raw: Path, env: dict, only_ids: set[str] | No
                     text, usage = call(audio)
                     secs = time.perf_counter() - t0
                     break
-                except QuotaError as e:
+                except (QuotaError, httpx.TransportError) as e:  # rate limit, or the network
                     pause = 20 * (attempt + 1)
                     print(f"  [{name}] {r['id']}: {e}, waiting {pause}s", flush=True)
                     time.sleep(pause)
@@ -253,6 +254,7 @@ def run(pipeline: str, work: Path, raw: Path, env: dict, only_ids: set[str] | No
                 "hyp": text,
                 "segments": [text],
                 "seg_s": [round(secs, 3)],
+                "attempts": attempt + 1,  # failed attempts are not in seg_s: see the report
                 "audio_s": r["duration"],
                 "usage": usage,
             }
