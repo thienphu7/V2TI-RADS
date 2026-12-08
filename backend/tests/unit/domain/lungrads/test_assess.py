@@ -101,7 +101,7 @@ def fired(result: ExamAssessment) -> set[RuleId]:
     return rules
 
 
-JUXTA = {
+JUXTA: dict[str, Any] = {
     "juxtapleural": Juxtapleural.PERIFISSURAL,
     "shape_2d": Shape2D.TRIANGULAR,
     "size": Dims(long_mm=9, short_mm=6),
@@ -710,16 +710,3 @@ def test_t43_exam_takes_the_highest_nodule() -> None:
 def test_e1_no_nodules_fires_only_without_nodules() -> None:
     assert assess_exam(exam()).rules == [R.E1_NO_NODULES]
     assert assess_exam(exam(solid(3, evolution=BASE))).rules == []
-
-
-def test_thresholds_table_holds_mm_and_mm3() -> None:
-    table = {k: (t.mm, t.mm3) for k, t in LUNGRADS_2022.size_thresholds.items()}
-    assert table == {
-        "d4": (4, 34),
-        "d6": (6, 113),
-        "d8": (8, 268),
-        "d10_juxtapleural": (10, 524),
-        "d15": (15, 1767),
-        "d30": (30, 14137),
-        "pet_ct_solid": (8, 268),
-    }

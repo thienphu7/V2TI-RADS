@@ -1,16 +1,25 @@
-"""ACR Lung-RADS v2022 thresholds as data.
+"""ACR Lung-RADS v2022 numbers as data: thresholds from the pack ontology, logic in Python.
 
-Source: ACR Lung-RADS v2022 (released 11/2022), category table and notes. Threshold keys are
-the names of the pack ontology's `thresholds` block. Every size boundary has a mean diameter
-(mm) and a volume (mm3) value; volume is used only when no diameter was read (ACR note 4).
+ADR 0012 §3: the numbers live in `data/forms/lungrads-2022/ontology.yaml` (`standard`,
+`thresholds`, `assessment.categories`, `assessment.upgrades`, `eligibility`, `measurements`)
+and the logic in `assess.py`. `rules_from_ontology` builds the rule set from the parsed
+ontology (the caller reads the file: the domain does no I/O); `LUNGRADS_2022` is the default
+the engine uses, and a unit test keeps it equal to what the ontology says. Numbers the ontology
+does not hold yet (P1 step down, S triggers, follow-up months, recommendations) stay here.
+Every size boundary has a mean diameter (mm) and a volume (mm3) value; volume is used only when
+no diameter was read (ACR note 4).
 """
+
+from collections.abc import Mapping, Sequence
 
 from pydantic import BaseModel, ConfigDict
 
+from app.core.errors import AppError
 from app.domain.lungrads.models import (
     Category,
     CoronaryCalcification,
     RecommendationKey,
+    RuleId,
     SmokingStatus,
     ZeroReason,
 )
@@ -23,6 +32,15 @@ D10_JUXTAPLEURAL = "d10_juxtapleural"  # upper limit of a category 2 juxtapleura
 D15 = "d15"  # baseline solid 4A|4B
 D30 = "d30"  # ground-glass 2|3
 PET_CT_SOLID = "pet_ct_solid"  # solid nodule or solid component for which PET/CT is offered
+
+# 12 months in days, counted as the longest (leap) year so a 12-month interval always fits
+_DAYS_PER_MONTH = 366 / 12
+
+
+class LungRadsOntologyError(AppError):
+    """The pack ontology lacks a value the engine reads, or holds it in the wrong shape."""
+
+    code = "LUNGRADS_ONTOLOGY_INVALID"
 
 
 class SizeThreshold(BaseModel):
@@ -69,9 +87,174 @@ class LungRadsRules(BaseModel):
         return self.category_order.index(category)
 
 
+# --- numbers the ontology does not hold yet ---------------------------------------------------
+
+# P1, physician to confirm: stable nodule whose prior category is not 3 / 4A
+STEP_DOWN = {
+    Category.C2: Category.C2,
+    Category.C3: Category.C2,
+    Category.C4A: Category.C3,
+    Category.C4B: Category.C4B,
+}
+# physician to confirm (proposal P6): S suggestion triggers, not yet checked against the ACR
+# incidental findings papers
+S_CORONARY_CALCIFICATION = (CoronaryCalcification.MODERATE, CoronaryCalcification.SEVERE)
+FOLLOW_UP_MONTHS = {
+    RecommendationKey.LDCT_1_3M: (1, 3),
+    RecommendationKey.LDCT_3M: (3, 3),
+    RecommendationKey.LDCT_6M: (6, 6),
+    RecommendationKey.ANNUAL_LDCT: (12, 12),
+}
+ZERO_RECOMMENDATIONS = {
+    ZeroReason.COMPARISON_PENDING: RecommendationKey.COMPARISON_PRIOR,
+    ZeroReason.NOT_FULLY_EVALUABLE: RecommendationKey.ADDITIONAL_IMAGING,
+    ZeroReason.INFECTION: RecommendationKey.LDCT_1_3M,
+}
+RECOMMENDATIONS = {
+    Category.C1: RecommendationKey.ANNUAL_LDCT,
+    Category.C2: RecommendationKey.ANNUAL_LDCT,
+    Category.C3: RecommendationKey.LDCT_6M,
+    Category.C4A: RecommendationKey.LDCT_3M,
+    Category.C4B: RecommendationKey.DIAGNOSTIC_WORKUP,
+    Category.C4X: RecommendationKey.DIAGNOSTIC_WORKUP,
+}
+
+
+# --- reading the parsed ontology --------------------------------------------------------------
+
+
+def _get(data: Mapping[str, object], path: str) -> object:
+    node: object = data
+    for key in path.split("."):
+        if not isinstance(node, Mapping) or key not in node:
+            raise LungRadsOntologyError(f"Lung-RADS ontology has no `{path}`")
+        node = node[key]
+    return node
+
+
+def _number(data: Mapping[str, object], path: str) -> float:
+    value = _get(data, path)
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise LungRadsOntologyError(f"Lung-RADS ontology `{path}` is not a number")
+    return float(value)
+
+
+def _text(data: Mapping[str, object], path: str) -> str:
+    value = _get(data, path)
+    if not isinstance(value, str):
+        raise LungRadsOntologyError(f"Lung-RADS ontology `{path}` is not text")
+    return value
+
+
+def _mappings(data: Mapping[str, object], path: str) -> list[Mapping[str, object]]:
+    value = _get(data, path)
+    if not isinstance(value, Sequence) or not all(isinstance(v, Mapping) for v in value):
+        raise LungRadsOntologyError(f"Lung-RADS ontology `{path}` is not a list of mappings")
+    return list(value)
+
+
+def _texts(data: Mapping[str, object], path: str) -> list[str]:
+    value = _get(data, path)
+    if (
+        isinstance(value, str)
+        or not isinstance(value, Sequence)
+        or not all(isinstance(v, str) for v in value)
+    ):
+        raise LungRadsOntologyError(f"Lung-RADS ontology `{path}` is not a list of text")
+    return list(value)
+
+
+def _size_thresholds(data: Mapping[str, object]) -> dict[str, SizeThreshold]:
+    """Every named threshold with a diameter and a volume (`d4` ... `pet_ct_solid`)."""
+    thresholds = _get(data, "thresholds")
+    if not isinstance(thresholds, Mapping):
+        raise LungRadsOntologyError("Lung-RADS ontology `thresholds` is not a mapping")
+    return {
+        str(name): SizeThreshold(
+            mm=_number(data, f"thresholds.{name}.mm"),
+            mm3=_number(data, f"thresholds.{name}.mm3"),
+        )
+        for name, value in thresholds.items()
+        if isinstance(value, Mapping) and {"mm", "mm3"} <= value.keys()
+    }
+
+
+def _category_order(data: Mapping[str, object]) -> tuple[Category, ...]:
+    """Lesion categories by the ontology's `rank`; 0 is an exam category only."""
+    ranked = sorted(
+        (_number(row, "rank"), Category(_text(row, "code")))
+        for row in _mappings(data, "assessment.categories")
+    )
+    return tuple(category for _, category in ranked if category is not Category.C0)
+
+
+def _four_x_eligible(data: Mapping[str, object]) -> tuple[Category, ...]:
+    for row in _mappings(data, "assessment.upgrades"):
+        if row.get("id") == RuleId.X_4X:
+            return tuple(Category(code) for code in _texts(row, "from"))
+    raise LungRadsOntologyError(f"Lung-RADS ontology has no upgrade `{RuleId.X_4X}`")
+
+
+def _levels(data: Mapping[str, object], field: str) -> list[float]:
+    """Lower bounds of a `measurements` field's levels, in order (dilated, aneurysm)."""
+    measurements = _get(data, "measurements")
+    entry = measurements.get(field) if isinstance(measurements, Mapping) else None
+    if not isinstance(entry, Mapping):
+        raise LungRadsOntologyError(f"Lung-RADS ontology has no `measurements` for `{field}`")
+    return [_number(level, "min") for level in _mappings(entry, "levels")]
+
+
+def rules_from_ontology(data: Mapping[str, object]) -> LungRadsRules:
+    """Build the rule set from the parsed pack ontology (its YAML mapping).
+
+    Args:
+        data: The parsed `ontology.yaml` of the Lung-RADS form pack.
+
+    Returns:
+        The rule set: the ontology's numbers, and the engine's own where it has none.
+
+    Raises:
+        LungRadsOntologyError: If a value the engine reads is missing or not a number.
+    """
+    aorta = _levels(data, "aorta.ascending_diameter_mm")
+    artery = _levels(data, "pulmonary_artery.diameter_mm")
+    if len(aorta) < 2 or not artery:
+        raise LungRadsOntologyError("Lung-RADS ontology `measurements` lacks a vessel level")
+    return LungRadsRules(
+        rules_version=_text(data, "standard.rules_version"),
+        source=_text(data, "standard.source"),
+        size_thresholds=_size_thresholds(data),
+        growth_mm=_number(data, "thresholds.growth.mm_gt"),
+        growth_mm3=_number(data, "thresholds.growth.mm3_gt"),
+        growth_window_days=round(
+            _number(data, "thresholds.growth.interval_months") * _DAYS_PER_MONTH
+        ),
+        category_order=_category_order(data),
+        step_down=STEP_DOWN,
+        four_x_eligible=_four_x_eligible(data),
+        s_coronary_calcification=S_CORONARY_CALCIFICATION,
+        aorta_dilated_mm=aorta[0],
+        aorta_aneurysm_mm=aorta[1],
+        pulmonary_artery_dilated_mm=artery[0],
+        uspstf_age=(
+            int(_number(data, "eligibility.age.min")),
+            int(_number(data, "eligibility.age.max")),
+        ),
+        uspstf_pack_years=_number(data, "eligibility.pack_years_min"),
+        uspstf_smoking_status=tuple(
+            SmokingStatus(s) for s in _texts(data, "eligibility.smoking_status")
+        ),
+        uspstf_years_since_quit=_number(data, "eligibility.years_since_quit_max"),
+        follow_up_months=FOLLOW_UP_MONTHS,
+        zero_recommendations=ZERO_RECOMMENDATIONS,
+        recommendations=RECOMMENDATIONS,
+    )
+
+
+# The default rule set, equal to rules_from_ontology(ontology.yaml) (checked by a unit test).
 LUNGRADS_2022 = LungRadsRules(
-    rules_version="ACR-LungRADS-2022",
-    source="ACR Lung-RADS v2022 (11/2022)",
+    rules_version="ACR-LungRADS-v2022",
+    source="ACR Lung-RADS v2022 Assessment Categories (release date November 2022)",
     size_thresholds={
         D4: SizeThreshold(mm=4, mm3=34),
         D6: SizeThreshold(mm=6, mm3=113),
@@ -92,17 +275,9 @@ LUNGRADS_2022 = LungRadsRules(
         Category.C4B,
         Category.C4X,
     ),
-    # P1, physician to confirm: stable nodule whose prior category is not 3 / 4A
-    step_down={
-        Category.C2: Category.C2,
-        Category.C3: Category.C2,
-        Category.C4A: Category.C3,
-        Category.C4B: Category.C4B,
-    },
+    step_down=STEP_DOWN,
     four_x_eligible=(Category.C3, Category.C4A, Category.C4B),
-    # physician to confirm (proposal P6): S suggestion triggers, not yet checked against the ACR
-    # incidental findings papers
-    s_coronary_calcification=(CoronaryCalcification.MODERATE, CoronaryCalcification.SEVERE),
+    s_coronary_calcification=S_CORONARY_CALCIFICATION,
     # department normal template (ontology `measurements`)
     aorta_dilated_mm=42,
     aorta_aneurysm_mm=50,
@@ -111,23 +286,7 @@ LUNGRADS_2022 = LungRadsRules(
     uspstf_pack_years=20,
     uspstf_smoking_status=(SmokingStatus.CURRENT, SmokingStatus.HEAVY, SmokingStatus.FORMER),
     uspstf_years_since_quit=15,
-    follow_up_months={
-        RecommendationKey.LDCT_1_3M: (1, 3),
-        RecommendationKey.LDCT_3M: (3, 3),
-        RecommendationKey.LDCT_6M: (6, 6),
-        RecommendationKey.ANNUAL_LDCT: (12, 12),
-    },
-    zero_recommendations={
-        ZeroReason.COMPARISON_PENDING: RecommendationKey.COMPARISON_PRIOR,
-        ZeroReason.NOT_FULLY_EVALUABLE: RecommendationKey.ADDITIONAL_IMAGING,
-        ZeroReason.INFECTION: RecommendationKey.LDCT_1_3M,
-    },
-    recommendations={
-        Category.C1: RecommendationKey.ANNUAL_LDCT,
-        Category.C2: RecommendationKey.ANNUAL_LDCT,
-        Category.C3: RecommendationKey.LDCT_6M,
-        Category.C4A: RecommendationKey.LDCT_3M,
-        Category.C4B: RecommendationKey.DIAGNOSTIC_WORKUP,
-        Category.C4X: RecommendationKey.DIAGNOSTIC_WORKUP,
-    },
+    follow_up_months=FOLLOW_UP_MONTHS,
+    zero_recommendations=ZERO_RECOMMENDATIONS,
+    recommendations=RECOMMENDATIONS,
 )
