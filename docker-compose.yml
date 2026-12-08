@@ -7,8 +7,9 @@ services:
       # container paths; the host folders are set in .env (ZIPFORMER_HOST_DIR, PHOWHISPER_HOST_DIR)
       V2T_ASR_ZIPFORMER_DIR: /models/zipformer
       V2T_ASR_PHOWHISPER_DIR: /models/phowhisper
-      # the SLM server is the ollama service below, reached over the compose network
-      V2T_SLM_BASE_URL: http://ollama:11434
+      # the SLM server: the ollama service below, reached over the compose network, unless
+      # SLM_DOCKER_BASE_URL in .env names an API (e.g. https://api.openai.com/v1, ADR 0011)
+      V2T_SLM_BASE_URL: ${SLM_DOCKER_BASE_URL:-http://ollama:11434}
       # the postgres service below; the password must be URL-safe (letters, digits, - _ .)
       V2T_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-voice2tirads}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-voice2tirads}
     volumes:
