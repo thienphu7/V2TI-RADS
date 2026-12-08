@@ -1,0 +1,1634 @@
+# Lung-RADS 2022 form pack (ADR 0012): ACR Lung-RADS v2022 knowledge for low-dose CT (LDCT)
+# lung cancer screening reports. Pack metadata is in pack.yaml next to this file.
+#
+# STATUS: DRAFT, not loaded by the app yet; `make check` does not read it.
+# Still to do before merge (ADR 0012 §4), blocked on code not yet on the remote:
+#   - align field and value names with backend/app/domain/lungrads/models.py
+#     (branch feat/lungrads-rules);
+#   - rename rule ids to the `L-*` ids of the physician-review spec and merge that spec's open
+#     questions into `open_questions` below.
+#
+# Read by ASR + LLM only (ADR 0011 §6, ADR 0012 §2): no dictation grammar, no regex `patterns`,
+# no rule extraction. `say` phrases teach the LLM prompt and feed ASR hotwords; `asr` lists
+# plain misheard spellings for hotwords. If the LLM is off, the physician fills fields by hand.
+#
+# Sources, in order of authority for this project:
+#   1. Department LDCT checkbox form (EN), "LUNG CANCER SCREENING REPORTING TEMPLATE"
+#      -> which fields exist and how they are grouped (nodule table #1..#5, other findings).
+#   2. Department Vietnamese form "Mẫu kết quả sàng lọc ung thư phổi" and three sample reports
+#      ("3 Mẫu LUNG-RADS": known cancer follow-up, benign calcified nodule, normal)
+#      -> Vietnamese wording (`label`, `report`, `say`) and report section order.
+#   3. ACR Lung-RADS v2022 (release Nov 2022), assessment table and notes 1-16
+#      -> the categories, size thresholds, growth definition and management.
+# Where the department forms and ACR v2022 disagree, ACR v2022 is encoded and the point is
+# listed under `open_questions` for the physicians to settle. Nothing is silently changed.
+#
+# Differences from tirads.yaml:
+#   - field keys carry their full group prefix everywhere (constraints and inferences use
+#     "nodule.attenuation", not "attenuation");
+#   - `thresholds` names every size and growth number once; `assessment` is the reviewed
+#     Lung-RADS table, not TI-RADS points;
+#   - `values_from` can name the category list (`assessment.categories`) or another field;
+#   - constraints may `require_any` a field.
+#
+# Conventions: ids and values in English (ACR Lung-RADS lexicon); physician-facing text in
+# Vietnamese.
+
+ontology_version: "0.1-draft"
+extraction_schema_version: "0.1"
+
+standard:
+  rules_version: ACR-LungRADS-v2022
+  source: ACR Lung-RADS v2022 Assessment Categories (release date November 2022)
+  reference: >-
+    American College of Radiology. Lung-RADS v2022: Assessment Categories and Management
+    Recommendations. https://www.acr.org/Clinical-Resources/Reporting-and-Data-Systems/Lung-Rads
+  modality: LDCT
+  technique_default: Chụp CLVT phổi liều thấp không tiêm thuốc cản quang sàng lọc ung thư phổi.
+
+# --------------------------------------------------------------------------------------------
+# Fields. kind: choice | multi | dims | number | text | flag (same as tirads.yaml).
+# Groups: exam.* (once per study), lungs.* (lung-level), nodule.* (one per nodule, table #1..#n
+# of the department form), airway.* (endobronchial nodule), cyst.* (atypical pulmonary cyst),
+# then the other organs in the order of the Vietnamese report.
+# lung_rads_input: true marks fields the Lung-RADS table reads (cf. acr_category in TI-RADS).
+# --------------------------------------------------------------------------------------------
+fields:
+  # ---- exam: clinical information and technique ------------------------------------------
+  exam.clinical_diagnosis:
+    label: Chẩn đoán lâm sàng
+    kind: text
+    description: Dòng "CHẨN ĐOÁN" của chỉ định (vd "Tăng huyết áp - Rối loạn lipid máu").
+
+  exam.known_lung_cancer:
+    label: Đã chẩn đoán ung thư phổi
+    kind: flag
+    lung_rads_input: true
+    description: >-
+      Bệnh nhân đã có chẩn đoán ung thư phổi (vd mẫu 1: "Ung thư phổi trái cT2N0M0 đã điều trị
+      xạ trị"). ACR note 16: khi đó không còn là sàng lọc; hệ thống không gợi ý mức Lung-RADS
+      và báo cho bác sĩ.
+
+  exam.age_50_80:
+    label: Tuổi 50-80
+    kind: flag
+    description: Tiêu chí USPSTF 2021, theo phiếu khoa (tick Yes/No).
+
+  exam.smoking_status:
+    label: Tình trạng hút thuốc
+    kind: choice
+    description: Theo phiếu khoa (No smoking / Former / Currently / Heavily smoker).
+    prompt:
+      title: Hút thuốc
+      target: exam.smoking_status
+    values:
+      never:
+        label: Không hút thuốc
+        say: [không hút thuốc]
+      former:
+        label: Đã bỏ thuốc
+        say: [đã bỏ thuốc]
+      current:
+        label: Đang hút thuốc
+        say: [đang hút thuốc]
+      heavy:
+        label: Hút thuốc nhiều
+        say: [hút thuốc nhiều]
+
+  exam.pack_years:
+    label: Số bao-năm
+    kind: number
+    description: Số bao-năm (USPSTF 2021 yêu cầu >= 20).
+
+  exam.years_since_quit:
+    label: Số năm đã bỏ thuốc
+    kind: number
+    description: Số năm từ khi bỏ thuốc (USPSTF 2021 yêu cầu <= 15).
+
+  exam.uspstf_eligible:
+    label: Đủ tiêu chí sàng lọc USPSTF 2021
+    kind: choice
+    description: >-
+      Kết luận của phiếu khoa ("Evaluation"). Hệ thống có thể gợi ý từ tuổi, bao-năm, số năm bỏ
+      thuốc (`eligibility` bên dưới) nhưng bác sĩ chọn.
+    values:
+      eligible:
+        label: Đủ tiêu chí
+      not_eligible:
+        label: Không đủ tiêu chí
+      other:
+        label: Khác
+
+  exam.comparison:
+    label: So sánh với phim chụp trước
+    kind: choice
+    lung_rads_input: true
+    eval: critical
+    description: >-
+      Có phim đối chiếu hay không. Quyết định nốt là "baseline" hay "mới / tăng / ổn định";
+      "pending" = đang tìm phim cũ (Lung-RADS 0, ACR note 9).
+    prompt:
+      title: So sánh với phim trước
+      target: exam.comparison
+      notes:
+        - '"đối chiếu với phim chụp ... ngày ..." -> available; ghi ngày vào exam.comparison_date.'
+    values:
+      none:
+        label: Không có phim trước
+        report: không
+        say: [không có phim cũ, không có phim so sánh]
+      available:
+        label: Có phim đối chiếu
+        report: có
+        say: [đối chiếu với phim chụp]
+      pending:
+        label: Đang tìm phim cũ để so sánh
+        say: [chờ phim cũ để so sánh]
+
+  exam.comparison_date:
+    label: Ngày phim đối chiếu
+    kind: text
+
+  exam.dlp_mgy_cm:
+    label: Tổng liều tia DLP (mGy.cm)
+    kind: number
+    description: Mẫu 1 và 2 ghi "Tổng liều tia DLP"; thường lấy từ máy (sau này tự điền).
+
+  exam.image_quality:
+    label: Chất lượng hình ảnh
+    kind: choice
+    values:
+      excellent:
+        label: Rất tốt, không có nhiễu ảnh
+      good:
+        label: Tốt, nhiễu ảnh nhẹ
+      moderate:
+        label: Trung bình
+      poor:
+        label: Kém
+
+  exam.image_quality_pct:
+    label: Điểm chất lượng hình ảnh (%)
+    kind: number
+
+  # ---- lungs: lung-level findings ------------------------------------------------------------
+  lungs.fully_evaluable:
+    label: Đánh giá được toàn bộ phổi
+    kind: choice
+    lung_rads_input: true
+    description: '"Are the lungs able to be fully evaluated?" - không -> Lung-RADS 0.'
+    values:
+      'yes':
+        label: Có
+      'no':
+        label: Không
+        say: [không đánh giá được toàn bộ phổi]
+
+  lungs.nodule_count:
+    label: Số lượng nốt
+    kind: choice
+    eval: field
+    prompt:
+      title: Số lượng nốt
+      target: lungs.nodule_count
+    values:
+      none:
+        label: Không có nốt
+        report: không thấy nốt
+        say: [không thấy nốt]
+      single:
+        label: Đơn độc
+        report: một nốt đơn độc
+        say: [nốt đơn độc]
+      multiple_lt10:
+        label: Nhiều nốt (< 10)
+        report: nhiều nốt (dưới 10 nốt)
+        say: [nhiều nốt dưới mười nốt]
+      multiple_gt10:
+        label: Nhiều nốt (> 10)
+        report: nhiều nốt (trên 10 nốt)
+        say: [nhiều nốt trên mười nốt]
+
+  lungs.other_findings:
+    label: Bất thường khác của phổi
+    kind: multi
+    lung_rads_input: true
+    description: >-
+      "Các bất thường khác". infection có thể dẫn tới Lung-RADS 0 (ACR note 10), do bác sĩ
+      quyết định.
+    prompt:
+      title: Bất thường khác của phổi (mảng)
+      target: lungs.other_findings
+    values:
+      emphysema:
+        label: Giãn phế nang
+        report: giãn phế nang
+        say: [giãn phế nang, khí phế thũng]
+      infection:
+        label: Nhiễm trùng / viêm
+        report: tổn thương nghĩ tới viêm nhiễm
+        say: [đông đặc, tổn thương viêm nhiễm]
+      interstitial_lung_disease:
+        label: Bệnh phổi kẽ
+        report: tổn thương dạng bệnh phổi kẽ
+        say: [bệnh phổi kẽ, dày kẽ]
+      fibrosis:
+        label: Xơ hóa
+        report: xơ hóa
+        say: [xơ hóa]
+      other:
+        label: Khác
+
+  lungs.other_description:
+    label: Mô tả bất thường khác
+    kind: text
+
+  # ---- nodule: one per nodule (department table #1..#5) --------------------------------------
+  nodule.series:
+    label: Series (Se)
+    kind: number
+  nodule.image:
+    label: Ảnh (Im)
+    kind: number
+
+  nodule.attenuation:
+    label: Tỷ trọng
+    kind: choice
+    lung_rads_input: true
+    eval: critical
+    description: Tỷ trọng (thành phần) của nốt
+    prompt:
+      title: Tỷ trọng
+      target: nodules[].attenuation.value
+      notes:
+        - '"nốt / khối tỷ trọng tổ chức", "tỷ trọng mô mềm" -> solid.'
+        - Nốt có hang (wall thickening là chính) -> solid (ACR note 12d).
+    values:
+      solid:
+        label: Đặc
+        acr: Solid
+        report: nốt đặc
+        say: [nốt đặc, tỷ trọng tổ chức, tỷ trọng mô mềm]
+      part_solid:
+        label: Bán đặc
+        acr: Part solid
+        report: nốt bán đặc
+        say: [nốt bán đặc, kính mờ hỗn hợp]
+        asr: [bán đắc, bang đặc]
+      ground_glass:
+        label: Kính mờ
+        acr: Non solid (ground glass, GGN)
+        report: nốt kính mờ
+        say: [nốt kính mờ, kính mờ đơn thuần]
+        # the department Vietnamese form itself writes "kinh mờ"
+        asr: [kinh mờ, kính mở, kính mơ]
+
+  nodule.lobe:
+    label: Vị trí thùy
+    kind: choice
+    eval: field
+    prompt:
+      title: Thùy
+      target: nodules[].location.lobe
+      notes:
+        - '"đỉnh phổi phải / trái" -> thùy trên phổi phải / trái.'
+    values:
+      right_upper:
+        label: Thùy trên phổi phải
+        acr: Right upper lobe
+        report: thùy trên phổi phải
+        say: [thùy trên phổi phải, đỉnh phổi phải]
+        asr: [thủy trên phổi phải, tùy trên phổi phải]
+      right_middle:
+        label: Thùy giữa phổi phải
+        acr: Right middle lobe
+        report: thùy giữa phổi phải
+        say: [thùy giữa phổi phải, thùy giữa]
+        asr: [thủy giữa phổi phải, tùy giữa]
+      right_lower:
+        label: Thùy dưới phổi phải
+        acr: Right lower lobe
+        report: thùy dưới phổi phải
+        say: [thùy dưới phổi phải]
+        asr: [thủy dưới phổi phải, tùy dưới phổi phải]
+      left_upper:
+        label: Thùy trên phổi trái
+        acr: Left upper lobe
+        report: thùy trên phổi trái
+        say: [thùy trên phổi trái, đỉnh phổi trái]
+        asr: [thủy trên phổi trái, tùy trên phổi trái]
+      lingula:
+        label: Thùy lưỡi
+        acr: Lingula
+        report: thùy lưỡi phổi trái
+        say: [thùy lưỡi]
+      left_lower:
+        label: Thùy dưới phổi trái
+        acr: Left lower lobe
+        report: thùy dưới phổi trái
+        say: [thùy dưới phổi trái]
+        asr: [thủy dưới phổi trái, tùy dưới phổi trái]
+
+  nodule.size:
+    label: Kích thước (trục dài x trục ngắn)
+    kind: dims
+    lung_rads_input: true
+    description: >-
+      Trục dài và trục ngắn (mm, một chữ số thập phân), mặt phẳng bất kỳ (ACR note 4). Đường
+      kính trung bình được tính từ hai trục, xem assessment.measurement.
+
+  nodule.mean_diameter_mm:
+    label: Đường kính trung bình (mm)
+    kind: number
+    lung_rads_input: true
+    description: >-
+      Bác sĩ đọc trực tiếp hoặc hệ thống tính = (trục dài + trục ngắn) / 2, làm tròn 0,1 mm.
+      Giá trị bác sĩ đọc thắng giá trị tính.
+
+  nodule.solid_component_mm:
+    label: Đường kính trung bình phần đặc (mm)
+    kind: number
+    lung_rads_input: true
+    description: Chỉ cho nốt bán đặc. Bắt buộc để phân loại nốt bán đặc >= 6 mm.
+
+  nodule.volume_mm3:
+    label: Thể tích (mm³)
+    kind: number
+    lung_rads_input: true
+    description: Thể tích do phần mềm đo, làm tròn đến mm³ (ACR note 4).
+
+  nodule.solid_component_volume_mm3:
+    label: Thể tích phần đặc (mm³)
+    kind: number
+    lung_rads_input: true
+
+  nodule.measurement:
+    label: Cách đo
+    kind: choice
+    lung_rads_input: true
+    description: Phiếu khoa hỏi "đo bằng đường kính trung bình hay thể tích".
+    values:
+      mean_diameter:
+        label: Đường kính trung bình
+      volume:
+        label: Thể tích
+
+  nodule.solid_component_evolution:
+    label: Diễn biến phần đặc
+    kind: choice
+    lung_rads_input: true
+    values_from: nodule.evolution
+    description: >-
+      Chỉ cho nốt bán đặc: phần đặc mới xuất hiện / tăng kích thước so với phim trước. Tách khỏi
+      diễn biến của cả nốt vì ACR xếp "nốt bán đặc mới < 6 mm" là 3 nhưng "phần đặc mới / tăng"
+      là 4A / 4B.
+
+  nodule.shape_2d:
+    label: Hình dạng 2D
+    kind: choice
+    lung_rads_input: true
+    prompt:
+      title: Hình dạng 2D
+      target: nodules[].shape_2d.value
+    values:
+      round:
+        label: Tròn
+        acr: Round
+        report: hình tròn
+        say: [hình tròn]
+      oval:
+        label: Bầu dục
+        acr: Oval
+        report: hình bầu dục
+        say: [hình bầu dục]
+      lentiform:
+        # not on the department form; ACR v2022 needs it for juxtapleural nodules (open Q6)
+        label: Hình thấu kính
+        acr: Lentiform
+        report: hình thấu kính
+        say: [hình thấu kính]
+      triangular:
+        label: Tam giác
+        acr: Triangular
+        report: hình tam giác
+        say: [hình tam giác]
+      lobular:
+        label: Đa thùy
+        acr: Lobular
+        report: dạng đa thùy
+        say: [dạng đa thùy, chia thùy]
+
+  nodule.shape_3d:
+    label: Hình dạng 3D
+    kind: choice
+    values:
+      spherical:
+        label: Hình cầu
+        acr: Spherical
+        report: hình cầu
+        say: [hình cầu]
+      flat:
+        label: Dẹt
+        acr: Flat
+        report: dạng dẹt
+        say: [dạng dẹt]
+
+  nodule.margin:
+    label: Đường bờ
+    kind: choice
+    lung_rads_input: true
+    eval: field
+    prompt:
+      title: Bờ
+      target: nodules[].margin.value
+      notes:
+        - Bờ tua gai ở nốt mức 3 / 4 là đặc điểm nâng lên 4X (ACR note 14); vẫn ghi spiculated.
+    values:
+      smooth:
+        label: Đều
+        acr: Smooth
+        report: bờ đều
+        say: [bờ đều, bờ nhẵn]
+        asr: [bò đều, bò nhẵn]
+      irregular:
+        label: Không đều
+        acr: Irregular
+        report: bờ không đều
+        say: [bờ không đều]
+        asr: [bò không đều]
+      spiculated:
+        label: Tua gai
+        acr: Spiculated
+        report: bờ tua gai
+        say: [bờ tua gai]
+        asr: [bò tua gai, tua dai]
+      ill_defined:
+        label: Mờ / không rõ
+        acr: Ill-defined
+        report: bờ không rõ
+        say: [bờ không rõ, bờ mờ]
+
+  nodule.fat:
+    label: Có mỡ trong nốt
+    kind: choice
+    lung_rads_input: true
+    values:
+      absent:
+        label: Không có mỡ
+        report: không chứa mỡ
+        say: [không chứa mỡ]
+      present:
+        label: Có mỡ
+        report: có chứa mỡ
+        say: [có chứa mỡ, tỷ trọng mỡ]
+
+  nodule.calcification:
+    label: Vôi hóa
+    kind: choice
+    lung_rads_input: true
+    description: >-
+      Có vôi hóa hay không và nhóm vôi hóa; chi tiết kiểu vôi hóa ở nodule.calcification_pattern.
+    values:
+      none:
+        label: Không vôi hóa
+        report: không vôi hóa
+        say: [không vôi hóa]
+      benign:
+        label: Vôi hóa lành tính
+        report: vôi hóa dạng lành tính
+        say: [vôi hóa lành tính, nốt vôi hóa lành tính]
+      nonspecific:
+        label: Vôi hóa không đặc hiệu
+        report: vôi hóa không đặc hiệu
+        say: [vôi hóa không đặc hiệu]
+
+  nodule.calcification_pattern:
+    label: Kiểu vôi hóa
+    kind: multi
+    lung_rads_input: true
+    description: >-
+      benign: true = kiểu vôi hóa lành tính của ACR (Lung-RADS 1). Mapping từ phiếu khoa:
+      "lan tỏa" = complete, "lá" = concentric ring (open Q7).
+    values:
+      diffuse:
+        label: Lan tỏa (toàn bộ)
+        acr: Complete
+        benign: true
+        report: vôi hóa lan tỏa
+        say: [vôi hóa lan tỏa, vôi hóa toàn bộ]
+      central:
+        label: Trung tâm
+        acr: Central
+        benign: true
+        report: vôi hóa trung tâm
+        say: [vôi hóa trung tâm]
+      laminar:
+        label: Dạng lá / vòng đồng tâm
+        acr: Concentric ring
+        benign: true
+        report: vôi hóa dạng lá
+        say: [vôi hóa dạng lá, vôi hóa đồng tâm]
+      popcorn:
+        label: Bỏng ngô
+        acr: Popcorn
+        benign: true
+        report: vôi hóa dạng bỏng ngô
+        say: [vôi hóa bỏng ngô]
+        asr: [vôi hóa bổng ngô]
+      punctate:
+        label: Chấm tròn
+        acr: Punctate
+        report: vôi hóa dạng chấm
+        say: [vôi hóa dạng chấm]
+      eccentric:
+        label: Lệch tâm
+        acr: Eccentric
+        report: vôi hóa lệch tâm
+        say: [vôi hóa lệch tâm]
+      amorphous:
+        label: Vô định hình
+        acr: Amorphous
+        report: vôi hóa vô định hình
+        say: [vôi hóa vô định hình]
+
+  nodule.evolution:
+    label: Diễn biến
+    kind: choice
+    lung_rads_input: true
+    eval: critical
+    description: >-
+      So với phim trước. baseline = lần chụp đầu / không có phim so sánh (không có trên phiếu
+      khoa nhưng ACR cần, open Q3). Tăng = đường kính trung bình tăng > 1,5 mm trong 12 tháng.
+    prompt:
+      title: Diễn biến so với phim trước
+      target: nodules[].evolution.value
+      notes:
+        - Không có phim so sánh -> baseline (xem suy luận I01).
+        - '"tăng kích thước" kèm kích thước cũ -> growing, ghi kích thước cũ vào prior_size.'
+    values:
+      baseline:
+        label: Lần đầu (không có phim so sánh)
+        report: ''
+        say: [phát hiện lần đầu]
+      stable:
+        label: Ổn định
+        report: ổn định so với phim đối chiếu
+        say: [ổn định, không thay đổi]
+      new:
+        label: Mới xuất hiện
+        report: mới xuất hiện so với phim đối chiếu
+        say: [mới xuất hiện]
+      growing:
+        label: Tăng kích thước
+        report: tăng kích thước so với phim đối chiếu
+        say: [tăng kích thước]
+      slow_growing:
+        label: Tăng chậm qua nhiều lần chụp
+        report: tăng kích thước chậm qua nhiều lần chụp
+        say: [tăng chậm qua nhiều lần chụp]
+      decreasing:
+        label: Giảm kích thước
+        report: giảm kích thước so với phim đối chiếu
+        say: [giảm kích thước]
+
+  nodule.prior_size:
+    label: Kích thước trên phim trước
+    kind: dims
+    lung_rads_input: true
+
+  nodule.prior_category:
+    label: Lung-RADS lần trước
+    kind: choice
+    lung_rads_input: true
+    values_from: assessment.categories
+    description: Dùng cho quản lý theo bậc (mức 3 ổn định sau 6 tháng -> 2; 4A ổn định sau 3 tháng -> 3).
+
+  nodule.juxtapleural:
+    label: Nốt cạnh màng phổi
+    kind: choice
+    lung_rads_input: true
+    description: >-
+      Phiếu khoa chỉ có "Nốt cạnh rãnh có/không"; ACR v2022 mở rộng thành nốt cạnh màng phổi
+      (rãnh liên thùy, màng phổi sườn, màng phổi trung thất) (open Q4).
+    values:
+      none:
+        label: Không
+      perifissural:
+        label: Cạnh rãnh liên thùy
+        acr: Perifissural
+        report: nốt cạnh rãnh liên thùy
+        say: [nốt cạnh rãnh]
+      costal_pleura:
+        label: Cạnh màng phổi sườn
+        acr: Costal pleura
+        report: nốt sát màng phổi thành
+        say: [sát màng phổi thành]
+      mediastinal_pleura:
+        label: Cạnh màng phổi trung thất
+        acr: Mediastinal pleura
+        report: nốt sát màng phổi trung thất
+        say: [sát màng phổi trung thất]
+
+  nodule.cavitary:
+    label: Nốt có hang
+    kind: flag
+    description: ACR note 12d - thành dày là chính, xử trí như nốt đặc (đường kính toàn bộ).
+
+  nodule.suspicious_features:
+    label: Đặc điểm tăng nghi ngờ (4X)
+    kind: multi
+    lung_rads_input: true
+    description: >-
+      Đặc điểm hình ảnh khác làm tăng nghi ngờ ung thư (ACR note 14). Bờ tua gai lấy từ
+      nodule.margin, không ghi lại ở đây.
+    values:
+      lymphadenopathy:
+        label: Hạch to
+        acr: Lymphadenopathy
+      metastatic_disease:
+        label: Di căn rõ
+        acr: Frank metastatic disease
+      ggn_doubling:
+        label: Nốt kính mờ tăng gấp đôi trong 1 năm
+        acr: GGN that doubles in size in 1 year
+      pleural_invasion:
+        # department sample 1: "nghi ngờ có xâm lấn màng phổi"
+        label: Nghi xâm lấn màng phổi
+        acr: Suspected pleural invasion
+        say: [xâm lấn màng phổi]
+      other:
+        label: Khác
+
+  nodule.proven_benign:
+    label: Đã chứng minh lành tính
+    kind: flag
+    lung_rads_input: true
+    description: Nốt 4B đã được chứng minh lành tính sau thăm khám -> Lung-RADS 2.
+
+  nodule.physician_category:
+    label: Lung-RADS bác sĩ đọc
+    kind: choice
+    eval: critical
+    values_from: assessment.categories
+    description: >-
+      Mức Lung-RADS do CHÍNH bác sĩ nói. Giữ để so với mức hệ thống tính; như TI-RADS, mức bác
+      sĩ xác nhận được in ra, mâu thuẫn chỉ cảnh báo.
+    prompt:
+      title: Lung-RADS bác sĩ đọc
+      target: nodules[].physician_category.value
+      notes:
+        - '"lung rát 4 a", "lungrads 4A", "phân loại 4A" -> "4A".'
+
+  nodule.other_description:
+    label: Mô tả khác
+    kind: text
+    description: Vd "xung quanh có xơ hóa gây co kéo nhẹ nhu mô lân cận".
+
+  # ---- airway: endobronchial nodule ----------------------------------------------------------
+  airway.nodule:
+    label: Nốt trong lòng khí - phế quản
+    kind: choice
+    lung_rads_input: true
+    description: >-
+      Phiếu khoa chỉ có có/không; ACR v2022 phân loại theo vị trí: dưới phân thùy -> 2; phân
+      thùy hoặc gần hơn -> 4A (open Q5).
+    values:
+      none:
+        label: Không
+        report: không thấy nốt trong lòng khí - phế quản
+        say: [đường dẫn khí không thấy bất thường, không thấy bít tắc]
+      subsegmental:
+        label: Dưới phân thùy
+        acr: Airway nodule, subsegmental
+        report: nốt trong lòng phế quản dưới phân thùy
+        say: [nốt trong lòng phế quản dưới phân thùy]
+      segmental_or_proximal:
+        label: Phân thùy hoặc gần hơn
+        acr: Airway nodule, segmental or more proximal
+        report: nốt trong lòng khí - phế quản từ phân thùy trở lên
+        say: [nốt trong lòng phế quản phân thùy]
+
+  airway.evolution:
+    label: Diễn biến nốt đường thở
+    kind: choice
+    lung_rads_input: true
+    values_from: nodule.evolution
+
+  airway.contains_air:
+    label: Có khí bên trong (nghĩ dịch tiết)
+    kind: flag
+    lung_rads_input: true
+    description: ACR note 11c - có khí, không có mô mềm bên dưới -> Lung-RADS 2.
+
+  # ---- cyst: atypical pulmonary cyst ---------------------------------------------------------
+  cyst.type:
+    label: Nang không điển hình
+    kind: choice
+    lung_rads_input: true
+    description: >-
+      Nang thành mỏng (< 2 mm, một ngăn) là lành tính, không phân loại Lung-RADS (ACR note 12a).
+      Nang có nốt kèm theo: xử trí theo nốt (note 12e).
+    values:
+      thin_walled:
+        label: Nang thành mỏng (không phân loại)
+        acr: Thin-walled cyst
+        report: nang thành mỏng
+        say: [nang thành mỏng]
+      thick_walled:
+        label: Nang thành dày
+        acr: Thick-walled cyst
+        report: nang thành dày
+        say: [nang thành dày]
+      multilocular:
+        label: Nang đa thùy (có vách)
+        acr: Multilocular cyst
+        report: nang đa thùy có vách
+        say: [nang đa thùy, nang có vách]
+
+  cyst.lobe:
+    label: Vị trí nang
+    kind: choice
+    values_from: nodule.lobe
+
+  cyst.change:
+    label: Diễn biến nang
+    kind: choice
+    lung_rads_input: true
+    values:
+      baseline:
+        label: Lần đầu
+      stable:
+        label: Ổn định
+      growing_cystic_component:
+        label: Phần nang tăng kích thước
+      growing_wall:
+        label: Thành dày lên / nốt thành tăng
+      became_multilocular:
+        label: Trở thành nhiều ngăn
+      growing_multilocular:
+        label: Nang nhiều ngăn tăng kích thước
+      increased_loculation_or_opacity:
+        label: Tăng số ngăn hoặc tăng / mới đám mờ
+    description: Tăng = > 1,5 mm (đường kính trung bình hoặc bề dày thành) trong 12 tháng.
+
+  # ---- other organs, in the order of the Vietnamese report -----------------------------------
+  pleura.status:
+    label: Màng phổi
+    kind: choice
+    values:
+      normal:
+        label: Không bất thường
+        report: không thấy bất thường khoang màng phổi hai bên
+        say: [không thấy bất thường khoang màng phổi]
+      abnormal:
+        label: Bất thường
+
+  pleura.findings:
+    label: Bất thường màng phổi
+    kind: multi
+    values:
+      effusion:
+        label: Tràn dịch
+        report: tràn dịch màng phổi
+        say: [tràn dịch màng phổi, dịch khoang màng phổi]
+      pneumothorax:
+        label: Tràn khí
+        report: tràn khí màng phổi
+        say: [tràn khí màng phổi]
+      calcification:
+        label: Vôi hóa
+        report: vôi hóa màng phổi
+        say: [vôi hóa màng phổi]
+      mass:
+        label: Khối
+        report: khối màng phổi
+        say: [khối màng phổi]
+      other:
+        label: Khác
+
+  pleura.description:
+    label: Mô tả màng phổi
+    kind: text
+
+  lymph.mediastinal_hilar:
+    label: Hạch trung thất và rốn phổi
+    kind: choice
+    description: >-
+      Phiếu EN hỏi phủ định kép ("No ... lymphadenopathy: Yes/No", open Q9); ở đây ghi theo
+      dạng khẳng định: có hạch bất thường hay không.
+    values:
+      absent:
+        label: Không thấy hạch bất thường
+        report: không thấy hạch bất thường trung thất, rốn phổi và hố nách hai bên
+        say: [không thấy hạch bất thường trung thất]
+      present:
+        label: Có hạch bất thường
+        report: có hạch bất thường
+        say: [hạch to trung thất]
+
+  lymph.description:
+    label: Mô tả hạch
+    kind: text
+    description: Vd "Rốn phổi phải có hạch nhỏ đường kính trục ngắn ~ 5 mm".
+
+  heart.status:
+    label: Tim và màng ngoài tim
+    kind: choice
+    description: Phiếu EN ghi "??? No criteria" - chưa có tiêu chí (open Q10).
+    values:
+      normal:
+        label: Trong giới hạn bình thường
+        report: trong giới hạn bình thường
+        say: [tim và màng ngoài tim trong giới hạn bình thường]
+      abnormal:
+        label: Bất thường
+
+  aorta.ascending_diameter_mm:
+    label: Đường kính ngang động mạch chủ lên (mm)
+    kind: number
+    description: Ngưỡng ở `measurements` (giãn >= 42 mm, phình >= 50 mm, theo mẫu bình thường của khoa).
+
+  pulmonary_artery.diameter_mm:
+    label: Đường kính ngang thân chung động mạch phổi (mm)
+    kind: number
+    description: Ngưỡng ở `measurements` (giãn >= 31 mm).
+
+  aorta.status:
+    label: Động mạch chủ và thân chung động mạch phổi
+    kind: choice
+    values:
+      normal:
+        label: Không giãn
+        report: không thấy giãn
+        say: [động mạch chủ không giãn]
+      enlarged:
+        label: Giãn
+        report: giãn
+        say: [giãn động mạch chủ]
+
+  aorta.wall_calcification:
+    label: Vôi hóa thành động mạch chủ
+    kind: flag
+    description: Vd "Vôi hóa thành quai động mạch chủ" (mẫu 1, 2).
+
+  coronary.calcification:
+    label: Vôi hóa động mạch vành
+    kind: choice
+    eval: field
+    prompt:
+      title: Vôi hóa động mạch vành (mức độ định tính)
+      target: coronary.calcification
+    values:
+      none:
+        label: Không
+        report: không thấy vôi hóa động mạch vành
+        say: [không thấy vôi hóa động mạch vành]
+      mild:
+        label: Nhẹ
+        report: vôi hóa động mạch vành mức độ nhẹ
+        say: [vôi hóa động mạch vành mức độ nhẹ]
+      moderate:
+        label: Vừa
+        report: vôi hóa động mạch vành mức độ vừa
+        say: [vôi hóa động mạch vành mức độ vừa]
+      severe:
+        label: Nặng
+        report: vôi hóa động mạch vành mức độ nặng
+        say: [vôi hóa động mạch vành mức độ nặng]
+
+  coronary.description:
+    label: Mô tả vôi hóa động mạch vành
+    kind: text
+    description: Vd "động mạch vành phải và động mạch liên thất trước".
+
+  valve.description:
+    label: Van tim
+    kind: text
+    description: Vd "Vôi hóa nhỏ van động mạch chủ".
+
+  esophagus.status:
+    label: Thực quản
+    kind: choice
+    values:
+      normal:
+        label: Không giãn
+        report: không giãn
+        say: [thực quản không giãn]
+      abnormal:
+        label: Bất thường
+
+  bones.status:
+    label: Xương
+    kind: choice
+    values:
+      normal:
+        label: Bình thường
+        report: trong giới hạn bình thường
+      degenerative:
+        label: Biến đổi thoái hóa
+        report: biến đổi thoái hóa
+        say: [biến đổi thoái hóa, gai xương]
+      suspicious:
+        label: Tổn thương nghi ngờ
+        report: tổn thương xương nghi ngờ
+        say: [tổn thương tiêu xương, tổn thương đặc xương]
+      other:
+        label: Khác
+
+  bones.description:
+    label: Mô tả xương
+    kind: text
+
+  soft_tissue.status:
+    label: Phần mềm
+    kind: choice
+    values:
+      normal:
+        label: Bình thường
+        report: không thấy bất thường phần mềm
+        say: [không thấy bất thường phần mềm]
+      mass:
+        label: Khối phần mềm
+      axillary_lymphadenopathy:
+        label: Hạch bất thường hố nách
+      other:
+        label: Khác
+
+  breast.status:
+    label: Tuyến vú hai bên
+    kind: choice
+    values:
+      normal:
+        label: Không thấy khối bất thường
+        report: không thấy khối bất thường
+      mass:
+        label: Có khối
+
+  neck_base.status:
+    label: Vùng nền cổ (tuyến giáp)
+    kind: choice
+    values:
+      normal:
+        label: Tuyến giáp kích thước bình thường
+        report: tuyến giáp có kích thước bình thường
+      abnormal:
+        label: Bất thường
+
+  adrenal.status:
+    label: Tuyến thượng thận hai bên
+    kind: choice
+    values:
+      normal:
+        label: Không có khối bất thường
+        report: không có khối bất thường
+      mass:
+        label: Có khối
+
+  upper_abdomen.description:
+    label: Bụng trên (trong trường chụp)
+    kind: text
+    description: Vd "nhu mô gan giảm tỷ trọng so với nhu mô lách dạng gan nhiễm mỡ" (mẫu 2).
+
+  devices.description:
+    label: Thiết bị y khoa
+    kind: text
+
+  # ---- S modifier and impression ------------------------------------------------------------
+  incidental.significant:
+    label: Bất thường khác có ý nghĩa (S)
+    kind: flag
+    eval: critical
+    description: >-
+      Phát hiện có ý nghĩa lâm sàng không liên quan ung thư phổi (ACR note 15). Bác sĩ quyết
+      định; hệ thống chỉ nhắc (vd vôi hóa vành vừa / nặng, động mạch chủ giãn), xem open Q11.
+      Phát hiện đã biết và đang được theo dõi không cần S (note 15b).
+
+  incidental.description:
+    label: Mô tả bất thường có ý nghĩa
+    kind: text
+
+  impression.category:
+    label: Phân loại Lung-RADS (cả lần chụp)
+    kind: choice
+    values_from: assessment.categories
+    description: Mức của nốt nghi ngờ nhất (ACR note 1), bác sĩ xác nhận.
+
+  impression.other:
+    label: Các bất thường có ý nghĩa khác
+    kind: text
+
+  recommendation:
+    label: Khuyến nghị
+    kind: multi
+    description: Danh sách lựa chọn theo phiếu khoa; gợi ý theo `assessment.categories[].management`.
+    values:
+      annual_ldct:
+        label: CLVT liều thấp sàng lọc sau 12 tháng
+      ldct_6m:
+        label: CLVT liều thấp sau 6 tháng
+      ldct_3m:
+        label: CLVT liều thấp sau 3 tháng
+      ldct_1_3m:
+        label: CLVT liều thấp sau 1-3 tháng (nghi viêm nhiễm)
+      ldct_1m:
+        # department form lists it under 4B / 4X (Lung-RADS v1.1 wording, open Q8)
+        label: CLVT liều thấp sau 1 tháng
+      pet_ct:
+        label: PET/CT (nốt đặc hoặc phần đặc >= 8 mm)
+      diagnostic_ct:
+        label: CLVT ngực chẩn đoán có / không tiêm thuốc cản quang
+      tissue_sampling:
+        label: Sinh thiết
+      clinical_referral:
+        label: Chuyển khám chuyên khoa (vd nội soi phế quản)
+      comparison_prior:
+        label: Đối chiếu phim chụp cũ
+      other:
+        label: Khác
+
+# --------------------------------------------------------------------------------------------
+# Named size thresholds (ADR 0012 §3). One number, one place: the rule rows below and the
+# Python engine (backend/app/domain/lungrads/) both read these. `mm` is the mean diameter,
+# `mm3` its volume equivalent, used when nodule.measurement = volume. Values from the ACR
+# Lung-RADS v2022 table.
+# --------------------------------------------------------------------------------------------
+thresholds:
+  d4: {mm: 4, mm3: 34}
+  d6: {mm: 6, mm3: 113}
+  d8: {mm: 8, mm3: 268}
+  d10_juxtapleural: {mm: 10, mm3: 524}
+  d15: {mm: 15, mm3: 1767}
+  d30: {mm: 30, mm3: 14137}
+  pet_ct_solid: {mm: 8, mm3: 268}
+  growth: {mm_gt: 1.5, mm3_gt: 2, interval_months: 12}
+  airway_cyst_thin_wall_lt_mm: 2
+
+# --------------------------------------------------------------------------------------------
+# Assessment: the Lung-RADS v2022 table as reviewed, one row per rule, each with its ACR
+# source. This is data for review and for the cross-check test, not a generic rule engine
+# (ADR 0012 §3): the Python engine implements the rows, and a test builds inputs on both sides
+# of every size boundary of every row and checks the engine's category. The test fails on a
+# row the engine does not implement and on an engine rule with no row.
+# Reading a row: `when` lists field values that must all hold (a list = one of these values);
+# `size` / `solid_component` is a half-open range min <= x < lt on a named threshold. The
+# lesion keeps its highest category by `rank`, then the 4X upgrade applies; the exam category
+# is the highest lesion category (note 1) unless an exam rule sets 0. S is a modifier.
+# --------------------------------------------------------------------------------------------
+assessment:
+  not_applicable_when:
+    - field: exam.known_lung_cancer
+      value: true
+      note: ACR note 16 - đã chẩn đoán ung thư phổi, không còn là sàng lọc; không gợi ý mức.
+
+  categories:
+    - code: "0"
+      rank: 0
+      name: Incomplete
+      label: Chưa hoàn chỉnh
+      screen: none
+      management: >-
+        Đối chiếu phim CLVT ngực cũ; chụp bổ sung nếu chưa đánh giá được toàn bộ phổi. Nghi
+        viêm nhiễm: CLVT liều thấp sau 1-3 tháng.
+      recommendations: [comparison_prior, ldct_1_3m]
+    - code: "1"
+      rank: 1
+      name: Negative
+      label: Âm tính
+      screen: negative
+      management: Tiếp tục sàng lọc CLVT liều thấp sau 12 tháng.
+      recommendations: [annual_ldct]
+    - code: "2"
+      rank: 2
+      name: Benign
+      label: Lành tính
+      screen: negative
+      management: Tiếp tục sàng lọc CLVT liều thấp sau 12 tháng.
+      recommendations: [annual_ldct]
+    - code: "3"
+      rank: 3
+      name: Probably benign
+      label: Có thể lành tính
+      screen: positive
+      management: CLVT liều thấp sau 6 tháng.
+      recommendations: [ldct_6m]
+    - code: "4A"
+      rank: 4
+      name: Suspicious
+      label: Nghi ngờ
+      screen: positive
+      management: >-
+        CLVT liều thấp sau 3 tháng; có thể cân nhắc PET/CT nếu nốt đặc hoặc thành phần đặc
+        >= 8 mm.
+      recommendations: [ldct_3m, pet_ct]
+    - code: "4B"
+      rank: 5
+      name: Very suspicious
+      label: Rất nghi ngờ
+      screen: positive
+      management: >-
+        CLVT ngực chẩn đoán có hoặc không tiêm thuốc; có thể cân nhắc PET/CT nếu nốt đặc hoặc
+        thành phần đặc >= 8 mm; sinh thiết; và / hoặc chuyển khám chuyên khoa. Tùy lâm sàng,
+        mong muốn của bệnh nhân và xác suất ác tính (ACR note 13).
+      recommendations: [diagnostic_ct, pet_ct, tissue_sampling, clinical_referral]
+    - code: "4X"
+      rank: 6
+      name: Very suspicious, additional features
+      label: Rất nghi ngờ (có đặc điểm bổ sung)
+      screen: positive
+      management: Như 4B.
+      recommendations: [diagnostic_ct, pet_ct, tissue_sampling, clinical_referral]
+  modifiers:
+    S:
+      label: Bất thường có ý nghĩa ngoài ung thư phổi
+      applies_to: ["0", "1", "2", "3", "4A", "4B", "4X"]
+      field: incidental.significant
+      note: >-
+        "4X" là một mức riêng, X không dùng làm modifier (note 14); chỉ S là modifier (note 15).
+
+  measurement:
+    mean_diameter:
+      from: nodule.size
+      formula: (long_axis + short_axis) / 2
+      round_decimals: 1
+      note: ACR note 4. Bác sĩ đọc đường kính trung bình thì dùng số bác sĩ đọc.
+    volume:
+      round_decimals: 0
+    growth:
+      threshold: growth
+      note: >-
+        ACR note 6. Phiếu EN của khoa ghi "> 1,5 mm (> 1,8 mm³)" (số liệu v1.1); v2022 ghi
+        "> 2 mm³" (open Q1).
+    size_thresholds_note: >-
+      ACR note 5: ngưỡng kích thước áp dụng khi phát hiện lần đầu và khi nốt to lên vượt ngưỡng
+      mức cao hơn, kể cả chưa đạt định nghĩa "tăng".
+
+  # Exam-level rules (category 0 / 1 without any lesion).
+  exam_rules:
+    - id: E0-PRIOR
+      category: "0"
+      when: {exam.comparison: [pending]}
+      source: ACR v2022 cat 0 - prior chest CT being located for comparison (note 9)
+    - id: E0-NOT-EVALUABLE
+      category: "0"
+      when: {lungs.fully_evaluable: ['no']}
+      source: ACR v2022 cat 0 - part or all of lungs cannot be evaluated
+    - id: E0-INFECTION
+      category: "0"
+      suggest_only: true
+      when: {lungs.other_findings: [infection]}
+      source: >-
+        ACR v2022 cat 0 - findings suggestive of an inflammatory or infectious process (note 10).
+        Only suggested: note 10b/10c let the physician keep a size-based category instead.
+    - id: E1-NO-NODULES
+      category: "1"
+      when: {lungs.nodule_count: [none]}
+      source: ACR v2022 cat 1 - no lung nodules
+
+  # Lesion rules. lesion: nodule | airway | cyst.
+  rules:
+    # ---- category 1 -----------------------------------------------------------------------
+    - id: N1-CALC
+      category: "1"
+      lesion: nodule
+      when: {nodule.calcification_pattern: [diffuse, central, laminar, popcorn]}
+      source: ACR v2022 cat 1 - complete, central, popcorn or concentric ring calcifications
+    - id: N1-FAT
+      category: "1"
+      lesion: nodule
+      when: {nodule.fat: [present]}
+      source: ACR v2022 cat 1 - fat-containing nodule
+
+    # ---- category 2 -----------------------------------------------------------------------
+    - id: N2-JUXTAPLEURAL
+      category: "2"
+      lesion: nodule
+      when:
+        nodule.juxtapleural: [perifissural, costal_pleura, mediastinal_pleura]
+        nodule.attenuation: [solid]
+        nodule.margin: [smooth]
+        nodule.shape_2d: [oval, lentiform, triangular]
+        nodule.evolution: [baseline, new]
+      size: {field: nodule.mean_diameter_mm, lt: d10_juxtapleural}
+      source: >-
+        ACR v2022 cat 2 - juxtapleural nodule < 10 mm (524 mm³) mean diameter at baseline or
+        new AND solid, smooth margins, oval / lentiform / triangular
+    - id: N2-SOLID-BASELINE
+      category: "2"
+      lesion: nodule
+      when: {nodule.attenuation: [solid], nodule.evolution: [baseline]}
+      size: {field: nodule.mean_diameter_mm, lt: d6}
+      source: ACR v2022 cat 2 - solid < 6 mm (< 113 mm³) at baseline
+    - id: N2-SOLID-NEW
+      category: "2"
+      lesion: nodule
+      when: {nodule.attenuation: [solid], nodule.evolution: [new]}
+      size: {field: nodule.mean_diameter_mm, lt: d4}
+      source: ACR v2022 cat 2 - solid new < 4 mm (< 34 mm³)
+    - id: N2-PART-SOLID-BASELINE
+      category: "2"
+      lesion: nodule
+      when: {nodule.attenuation: [part_solid], nodule.evolution: [baseline]}
+      size: {field: nodule.mean_diameter_mm, lt: d6}
+      source: ACR v2022 cat 2 - part solid < 6 mm total mean diameter (< 113 mm³) at baseline
+    - id: N2-GGN-SMALL
+      category: "2"
+      lesion: nodule
+      when: {nodule.attenuation: [ground_glass], nodule.evolution: [baseline, new, growing, stable, decreasing, slow_growing]}
+      size: {field: nodule.mean_diameter_mm, lt: d30}
+      source: ACR v2022 cat 2 - non solid (GGN) < 30 mm (< 14,137 mm³) at baseline, new, or growing
+    - id: N2-GGN-LARGE-STABLE
+      category: "2"
+      lesion: nodule
+      when: {nodule.attenuation: [ground_glass], nodule.evolution: [stable, slow_growing, decreasing]}
+      size: {field: nodule.mean_diameter_mm, min: d30}
+      source: ACR v2022 cat 2 - GGN >= 30 mm stable or slowly growing (note 7)
+    - id: N2-STEP-FROM-3
+      category: "2"
+      lesion: nodule
+      when: {nodule.prior_category: ["3"], nodule.evolution: [stable, decreasing]}
+      source: ACR v2022 cat 2 - category 3 lesion stable or decreased at 6-month follow-up CT
+    - id: N2-PROVEN-BENIGN
+      category: "2"
+      lesion: nodule
+      when: {nodule.prior_category: ["4B"], nodule.proven_benign: [true]}
+      source: ACR v2022 cat 2 - category 4B lesion proven benign after diagnostic workup
+    - id: A2-SUBSEGMENTAL
+      category: "2"
+      lesion: airway
+      when: {airway.nodule: [subsegmental], airway.evolution: [baseline, new, stable]}
+      source: ACR v2022 cat 2 - airway nodule, subsegmental, at baseline, new, or stable (note 11b)
+    - id: A2-AIR-CONTENT
+      category: "2"
+      lesion: airway
+      when: {airway.nodule: [segmental_or_proximal], airway.contains_air: [true]}
+      source: ACR v2022 note 11c - air in segmental or more proximal airway abnormality favours secretions
+
+    # ---- category 3 -----------------------------------------------------------------------
+    - id: N3-SOLID-BASELINE
+      category: "3"
+      lesion: nodule
+      when: {nodule.attenuation: [solid], nodule.evolution: [baseline]}
+      size: {field: nodule.mean_diameter_mm, min: d6, lt: d8}
+      source: ACR v2022 cat 3 - solid >= 6 to < 8 mm (>= 113 to < 268 mm³) at baseline
+    - id: N3-SOLID-NEW
+      category: "3"
+      lesion: nodule
+      when: {nodule.attenuation: [solid], nodule.evolution: [new]}
+      size: {field: nodule.mean_diameter_mm, min: d4, lt: d6}
+      source: ACR v2022 cat 3 - solid new 4 mm to < 6 mm (34 to < 113 mm³)
+    - id: N3-PART-SOLID-BASELINE
+      category: "3"
+      lesion: nodule
+      when: {nodule.attenuation: [part_solid], nodule.evolution: [baseline]}
+      size: {field: nodule.mean_diameter_mm, min: d6}
+      solid_component: {field: nodule.solid_component_mm, lt: d6}
+      source: >-
+        ACR v2022 cat 3 - part solid >= 6 mm total mean diameter (>= 113 mm³) with solid
+        component < 6 mm (< 113 mm³) at baseline
+    - id: N3-PART-SOLID-NEW
+      category: "3"
+      lesion: nodule
+      when: {nodule.attenuation: [part_solid], nodule.evolution: [new]}
+      size: {field: nodule.mean_diameter_mm, lt: d6}
+      source: ACR v2022 cat 3 - part solid new < 6 mm total mean diameter (< 113 mm³)
+    - id: N3-GGN-LARGE
+      category: "3"
+      lesion: nodule
+      when: {nodule.attenuation: [ground_glass], nodule.evolution: [baseline, new]}
+      size: {field: nodule.mean_diameter_mm, min: d30}
+      source: ACR v2022 cat 3 - non solid (GGN) >= 30 mm (>= 14,137 mm³) at baseline or new
+    - id: C3-GROWING-CYSTIC
+      category: "3"
+      lesion: cyst
+      when: {cyst.type: [thick_walled], cyst.change: [growing_cystic_component]}
+      source: ACR v2022 cat 3 - growing cystic component (mean diameter) of a thick-walled cyst
+    - id: N3-STEP-FROM-4A
+      category: "3"
+      lesion: nodule
+      when: {nodule.prior_category: ["4A"], nodule.evolution: [stable, decreasing]}
+      source: >-
+        ACR v2022 cat 3 - category 4A lesion stable or decreased at 3-month follow-up CT
+        (excluding airway nodules)
+
+    # ---- category 4A ----------------------------------------------------------------------
+    - id: N4A-SOLID-BASELINE
+      category: "4A"
+      lesion: nodule
+      when: {nodule.attenuation: [solid], nodule.evolution: [baseline]}
+      size: {field: nodule.mean_diameter_mm, min: d8, lt: d15}
+      source: ACR v2022 cat 4A - solid >= 8 to < 15 mm (>= 268 to < 1,767 mm³) at baseline
+    - id: N4A-SOLID-GROWING
+      category: "4A"
+      lesion: nodule
+      when: {nodule.attenuation: [solid], nodule.evolution: [growing]}
+      size: {field: nodule.mean_diameter_mm, lt: d8}
+      source: ACR v2022 cat 4A - solid growing < 8 mm (< 268 mm³)
+    - id: N4A-SOLID-NEW
+      category: "4A"
+      lesion: nodule
+      when: {nodule.attenuation: [solid], nodule.evolution: [new]}
+      size: {field: nodule.mean_diameter_mm, min: d6, lt: d8}
+      source: ACR v2022 cat 4A - solid new 6 to < 8 mm (113 to < 268 mm³)
+    - id: N4A-PART-SOLID-BASELINE
+      category: "4A"
+      lesion: nodule
+      when: {nodule.attenuation: [part_solid], nodule.evolution: [baseline]}
+      size: {field: nodule.mean_diameter_mm, min: d6}
+      solid_component: {field: nodule.solid_component_mm, min: d6, lt: d8}
+      source: >-
+        ACR v2022 cat 4A - part solid >= 6 mm total mean diameter with solid component >= 6 mm
+        to < 8 mm (>= 113 to < 268 mm³) at baseline
+    - id: N4A-PART-SOLID-NEW-COMPONENT
+      category: "4A"
+      lesion: nodule
+      when: {nodule.attenuation: [part_solid], nodule.solid_component_evolution: [new, growing]}
+      solid_component: {field: nodule.solid_component_mm, lt: d4}
+      source: ACR v2022 cat 4A - part solid with new or growing < 4 mm (< 34 mm³) solid component
+    - id: A4A-SEGMENTAL
+      category: "4A"
+      lesion: airway
+      when: {airway.nodule: [segmental_or_proximal], airway.evolution: [baseline, new]}
+      unless: {airway.contains_air: [true]}
+      source: ACR v2022 cat 4A - airway nodule, segmental or more proximal, at baseline (note 11a)
+    - id: C4A-THICK-WALLED
+      category: "4A"
+      lesion: cyst
+      when: {cyst.type: [thick_walled], cyst.change: [baseline, stable]}
+      source: ACR v2022 cat 4A - thick-walled cyst
+    - id: C4A-MULTILOCULAR
+      category: "4A"
+      lesion: cyst
+      when: {cyst.type: [multilocular], cyst.change: [baseline]}
+      source: ACR v2022 cat 4A - multilocular cyst at baseline
+    - id: C4A-BECAME-MULTILOCULAR
+      category: "4A"
+      lesion: cyst
+      when: {cyst.change: [became_multilocular]}
+      source: ACR v2022 cat 4A - thin- or thick-walled cyst that becomes multilocular
+
+    # ---- category 4B ----------------------------------------------------------------------
+    - id: N4B-SOLID-BASELINE
+      category: "4B"
+      lesion: nodule
+      when: {nodule.attenuation: [solid], nodule.evolution: [baseline]}
+      size: {field: nodule.mean_diameter_mm, min: d15}
+      source: ACR v2022 cat 4B - solid >= 15 mm (>= 1,767 mm³) at baseline
+    - id: N4B-SOLID-NEW-GROWING
+      category: "4B"
+      lesion: nodule
+      when: {nodule.attenuation: [solid], nodule.evolution: [new, growing]}
+      size: {field: nodule.mean_diameter_mm, min: d8}
+      source: ACR v2022 cat 4B - solid new or growing >= 8 mm (>= 268 mm³)
+    - id: N4B-PART-SOLID-BASELINE
+      category: "4B"
+      lesion: nodule
+      when: {nodule.attenuation: [part_solid], nodule.evolution: [baseline]}
+      solid_component: {field: nodule.solid_component_mm, min: d8}
+      source: ACR v2022 cat 4B - part solid with solid component >= 8 mm (>= 268 mm³) at baseline
+    - id: N4B-PART-SOLID-NEW-COMPONENT
+      category: "4B"
+      lesion: nodule
+      when: {nodule.attenuation: [part_solid], nodule.solid_component_evolution: [new, growing]}
+      solid_component: {field: nodule.solid_component_mm, min: d4}
+      source: ACR v2022 cat 4B - part solid with new or growing >= 4 mm (>= 34 mm³) solid component
+    - id: N4B-SLOW-GROWING
+      category: "4B"
+      lesion: nodule
+      when: {nodule.attenuation: [solid, part_solid], nodule.evolution: [slow_growing]}
+      source: ACR v2022 cat 4B - slow growing solid or part solid nodule over multiple exams (note 8)
+    - id: A4B-PERSISTENT
+      category: "4B"
+      lesion: airway
+      when: {airway.nodule: [segmental_or_proximal], airway.evolution: [stable, growing]}
+      unless: {airway.contains_air: [true]}
+      source: >-
+        ACR v2022 cat 4B - airway nodule, segmental or more proximal, stable or growing
+        (persists at 3-month follow-up, note 11d)
+    - id: C4B-GROWING-WALL
+      category: "4B"
+      lesion: cyst
+      when: {cyst.type: [thick_walled], cyst.change: [growing_wall]}
+      source: ACR v2022 cat 4B - thick-walled cyst with growing wall thickness / nodularity
+    - id: C4B-GROWING-MULTILOCULAR
+      category: "4B"
+      lesion: cyst
+      when: {cyst.type: [multilocular], cyst.change: [growing_multilocular, increased_loculation_or_opacity]}
+      source: >-
+        ACR v2022 cat 4B - growing multilocular cyst, or multilocular cyst with increased
+        loculation or new / increased opacity
+
+  # 4X: applied after the table, to a lesion already at 3, 4A or 4B.
+  upgrades:
+    - id: X-4X
+      category: "4X"
+      from: ["3", "4A", "4B"]
+      when_any:
+        nodule.margin: [spiculated]
+        nodule.suspicious_features: [lymphadenopathy, metastatic_disease, ggn_doubling, pleural_invasion, other]
+      confirm: true
+      source: >-
+        ACR v2022 cat 4X / note 14 - category 3 or 4 nodules with additional features that
+        increase suspicion (spiculation, lymphadenopathy, frank metastatic disease, GGN doubling
+        in 1 year)
+      message: '{nodule}: mức {category} kèm {features}; gợi ý nâng lên 4X, bác sĩ xác nhận.'
+
+# --------------------------------------------------------------------------------------------
+# USPSTF 2021 eligibility (suggestion for exam.uspstf_eligible; never overrides the physician).
+# --------------------------------------------------------------------------------------------
+eligibility:
+  source: USPSTF 2021, as quoted on the department forms
+  age: {min: 50, max: 80}
+  pack_years_min: 20
+  smoking_status: [current, heavy, former]
+  years_since_quit_max: 15
+
+# --------------------------------------------------------------------------------------------
+# Measurements outside Lung-RADS: thresholds printed on the department normal template.
+# --------------------------------------------------------------------------------------------
+measurements:
+  aorta.ascending_diameter_mm:
+    source: Department normal LDCT template (EN / VI)
+    levels:
+      - {min: 42, label: Giãn động mạch chủ lên}
+      - {min: 50, label: Phình động mạch chủ lên}
+  pulmonary_artery.diameter_mm:
+    source: Department normal LDCT template (EN)
+    levels:
+      - {min: 31, label: Giãn thân chung động mạch phổi}
+
+# --------------------------------------------------------------------------------------------
+# Inference rules: values read from dictation that does not say them outright. The LLM prompt
+# states them and the result is flagged to the physician. Ids I* so they never clash with the
+# `L-*` rule ids of the review spec.
+# --------------------------------------------------------------------------------------------
+inferences:
+  - id: I01
+    issue: EVOLUTION_BASELINE_INFERRED
+    source: ACR v2022 - categories distinguish baseline from new; no prior exam means baseline
+    when_present: [exam.comparison]
+    when_values: {exam.comparison: [none]}
+    when_missing: [nodule.evolution]
+    set: {nodule.evolution: baseline}
+    prompt: >-
+      Không có phim so sánh và bác sĩ không nói diễn biến -> evolution = baseline.
+    message: '{nodule}: không có phim so sánh, hệ thống coi là phát hiện lần đầu (baseline).'
+  - id: I02
+    issue: CAVITARY_AS_SOLID
+    source: ACR v2022 note 12d - cavitary nodule, wall thickening dominant, managed as solid
+    when_present: [nodule.cavitary]
+    when_missing: [nodule.attenuation]
+    set: {nodule.attenuation: solid}
+    prompt: '"nốt có hang" không nói tỷ trọng -> attenuation = solid.'
+    message: '{nodule}: nốt có hang, hệ thống tính như nốt đặc; cần xác nhận.'
+  - id: I03
+    issue: BENIGN_CALCIFICATION_GROUP
+    source: Department forms - "vôi hóa lành tính" groups diffuse / central / laminar / popcorn
+    when_present: [nodule.calcification_pattern]
+    when_missing: [nodule.calcification]
+    set_from_pattern: {benign: benign, other: nonspecific}
+    prompt: Kiểu vôi hóa lành tính (lan tỏa, trung tâm, lá, bỏng ngô) -> calcification = benign.
+    message: '{nodule}: suy ra nhóm vôi hóa từ kiểu vôi hóa.'
+
+# --------------------------------------------------------------------------------------------
+# Constraints: combinations that contradict Lung-RADS or the form. `if` / `forbid` as in
+# tirads.yaml, with full field keys; `require` = fields that must be present.
+# --------------------------------------------------------------------------------------------
+constraints:
+  - id: PART_SOLID_NEEDS_COMPONENT
+    source: ACR v2022 cat 3 / 4A / 4B - part solid nodules >= 6 mm are classed by solid component
+    severity: warning
+    if: {nodule.attenuation: [part_solid]}
+    require_any: [nodule.solid_component_mm, nodule.solid_component_volume_mm3]
+    message: '{nodule}: nốt bán đặc chưa có kích thước phần đặc; chưa phân loại chính xác được.'
+  - id: EVOLUTION_WITHOUT_PRIOR
+    source: ACR v2022 - new / growing / stable need a prior exam
+    severity: error
+    if: {exam.comparison: [none]}
+    forbid: {nodule.evolution: [new, growing, slow_growing, stable, decreasing]}
+    message: '{nodule}: không có phim so sánh nhưng ghi diễn biến "{features}".'
+  - id: CALC_NONE_WITH_PATTERN
+    source: Department form - calcification pattern only when calcification = yes
+    severity: error
+    if: {nodule.calcification: [none]}
+    forbid: {nodule.calcification_pattern: {not: []}}
+    message: "{nodule}: vừa ghi 'không vôi hóa' vừa ghi kiểu vôi hóa."
+  - id: BENIGN_GROUP_NONSPECIFIC_PATTERN
+    source: Department form - benign (diffuse, central, laminar, popcorn) vs nonspecific (punctate, eccentric, amorphous)
+    severity: warning
+    if: {nodule.calcification: [benign]}
+    forbid: {nodule.calcification_pattern: [punctate, eccentric, amorphous]}
+    message: '{nodule}: vôi hóa lành tính nhưng kiểu vôi hóa là {features}.'
+  - id: NONSPECIFIC_GROUP_BENIGN_PATTERN
+    source: Department form - benign vs nonspecific calcification groups
+    severity: warning
+    if: {nodule.calcification: [nonspecific]}
+    forbid: {nodule.calcification_pattern: [diffuse, central, laminar, popcorn]}
+    message: '{nodule}: vôi hóa không đặc hiệu nhưng kiểu vôi hóa là {features}.'
+  - id: JUXTAPLEURAL_NOT_SOLID
+    source: ACR v2022 cat 2 - the juxtapleural rule applies only to solid, smooth nodules
+    severity: info
+    if: {nodule.juxtapleural: [perifissural, costal_pleura, mediastinal_pleura]}
+    forbid: {nodule.attenuation: [part_solid, ground_glass], nodule.margin: [spiculated, irregular]}
+    message: '{nodule}: nốt cạnh màng phổi nhưng {features}; không áp dụng quy tắc nốt cạnh màng phổi (mức 2).'
+  - id: SPICULATED_LOW_CATEGORY
+    source: ACR v2022 note 14 - spiculation increases suspicion
+    severity: info
+    if: {nodule.margin: [spiculated]}
+    forbid: {nodule.physician_category: ["1", "2"]}
+    message: '{nodule}: bờ tua gai nhưng bác sĩ xếp Lung-RADS {features}; kiểm tra lại.'
+  - id: KNOWN_CANCER_CATEGORY
+    source: ACR v2022 note 16 - after a lung cancer diagnosis the exam is no longer screening
+    severity: warning
+    if: {exam.known_lung_cancer: [true]}
+    forbid: {impression.category: {not: []}}
+    message: Bệnh nhân đã chẩn đoán ung thư phổi; Lung-RADS không áp dụng cho theo dõi điều trị.
+
+# --------------------------------------------------------------------------------------------
+# Open questions for the physicians (one list per pack, ADR 0012). Each names what it blocks.
+# --------------------------------------------------------------------------------------------
+open_questions:
+  - id: Q1
+    topic: Phiên bản Lung-RADS
+    question: >-
+      Kết luận của cả hai phiếu ghi "Lung-RADS phiên bản 2.0 / Version 2.0", phần tham khảo
+      ghi v2022, còn bảng giải thích trong phiếu EN là nội dung v1.1 (vd "nốt mức 3 / 4 không
+      đổi >= 3 tháng -> mức 2", tăng "> 1,8 mm³", không có mức 0 do viêm nhiễm, không có nang
+      không điển hình). File này mã hóa v2022. Khoa dùng v2022? (Trang ACR hiện cũng đã liệt
+      kê phiên bản mới hơn v2022, cần khoa quyết định có cập nhật không.)
+    blocks: [assessment, measurement.growth]
+  - id: Q2
+    topic: Số lượng nốt
+    question: '"Nhiều nốt < 10 / > 10" bỏ trống trường hợp đúng 10 nốt. Ghi vào nhóm nào?'
+    blocks: [lungs.nodule_count]
+  - id: Q3
+    topic: Nốt phát hiện lần đầu
+    question: >-
+      Phiếu chỉ có ổn định / mới / tăng / giảm; ACR phân biệt baseline với new. Thêm lựa chọn
+      "lần đầu (baseline)" như file này?
+    blocks: [nodule.evolution]
+  - id: Q4
+    topic: Nốt cạnh rãnh / cạnh màng phổi
+    question: >-
+      Phiếu có "Nốt cạnh rãnh có/không" ở mức cả lần chụp; ACR v2022 dùng "nốt cạnh màng phổi"
+      (rãnh, màng phổi sườn, trung thất) và theo từng nốt. Đổi sang từng nốt?
+    blocks: [nodule.juxtapleural, N2-JUXTAPLEURAL]
+  - id: Q5
+    topic: Nốt trong lòng khí - phế quản
+    question: >-
+      Phiếu chỉ có có/không; ACR cần dưới phân thùy (mức 2) hay phân thùy trở lên (mức 4A /
+      4B). Thêm lựa chọn vị trí?
+    blocks: [airway.nodule]
+  - id: Q6
+    topic: Hình dạng
+    question: >-
+      Phiếu có tròn / bầu dục / tam giác / đa thùy; quy tắc nốt cạnh màng phổi của ACR cần
+      thêm "hình thấu kính (lentiform)". Thêm vào?
+    blocks: [nodule.shape_2d]
+  - id: Q7
+    topic: Kiểu vôi hóa lành tính
+    question: >-
+      Phiếu: lan tỏa, trung tâm, lá, bỏng ngô. ACR: complete, central, popcorn, concentric
+      ring. File này coi lan tỏa = complete và lá = concentric ring. Đúng không? (phiếu EN ghi
+      "need more specify???")
+    blocks: [nodule.calcification_pattern, N1-CALC]
+  - id: Q8
+    topic: Khuyến nghị
+    question: >-
+      Bảng khuyến nghị của phiếu EN đặt "CLVT 1 tháng (nghi viêm nhiễm)" dưới 4B / 4X (cách viết
+      v1.1); v2022 chuyển sang mức 0 với CLVT 1-3 tháng. Mức 1 chưa có dòng khuyến nghị. Giữ
+      danh sách của khoa hay theo v2022?
+    blocks: [recommendation, assessment.categories]
+  - id: Q9
+    topic: Hạch trung thất
+    question: >-
+      Phiếu EN hỏi "No mediastinal or hilar lymphadenopathy: Yes/No" (phủ định kép). File này
+      ghi "có hạch bất thường hay không". Đồng ý?
+    blocks: [lymph.mediastinal_hilar]
+  - id: Q10
+    topic: Tim và màng ngoài tim
+    question: Phiếu EN ghi "??? No criteria". Khoa có tiêu chí bất thường nào cần ghi không?
+    blocks: [heart.status]
+  - id: Q11
+    topic: Modifier S
+    question: >-
+      Những phát hiện nào khoa muốn hệ thống nhắc thêm S (vd vôi hóa vành vừa / nặng, động mạch
+      chủ lên >= 42 mm, gan nhiễm mỡ)? Hệ thống chỉ nhắc, bác sĩ quyết định.
+    blocks: [incidental.significant]
+  - id: Q12
+    topic: Thành phần đặc
+    question: >-
+      Phiếu VI không có kích thước phần đặc của nốt bán đặc; phiếu EN chỉ có khi đo đường kính.
+      Bắt buộc đọc phần đặc với mọi nốt bán đặc?
+    blocks: [nodule.solid_component_mm, PART_SOLID_NEEDS_COMPONENT]
+  - id: Q13
+    topic: Bệnh nhân đã có ung thư phổi
+    question: >-
+      Mẫu 1 là bệnh nhân ung thư phổi đã xạ trị nhưng chỉ định là "tầm soát". Với các ca này hệ
+      thống không gợi ý Lung-RADS (ACR note 16). Đồng ý?
+    blocks: [exam.known_lung_cancer]
+  - id: Q14
+    topic: Ngôn ngữ và dạng báo cáo
+    question: >-
+      Báo cáo in ra theo dạng văn xuôi tiếng Việt (như 3 mẫu) hay dạng ô đánh dấu (phiếu EN),
+      hay song ngữ như phiếu VI / EN?
+    blocks: [report rendering]
