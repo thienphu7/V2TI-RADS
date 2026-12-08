@@ -64,3 +64,4 @@ eval/real/cases.jsonl
 eval/results/e2e/logs/
 eval/results/e2e/**/calls.jsonl
 eval/results/e2e/**/*.csv
+eval/results/e2e/*.log
