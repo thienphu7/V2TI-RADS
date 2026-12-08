@@ -196,8 +196,6 @@ export default function Landing() {
       <section className="c-section" id="c-rads">
         <h2>Một cách đọc, <em className="c-em blue">nhiều hệ RADS</em></h2>
         <SystemMarquee />
-        <p className="c-note">Điểm và mức phân loại tính theo tài liệu ACR đã công bố, đúng phiên bản ghi trên từng hệ.
-          Voice2RADS không do ACR phát triển hay công nhận.</p>
       </section>
 
       <section className="c-section" id="c-compare">

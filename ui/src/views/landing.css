@@ -138,7 +138,6 @@
 .c-system p { font-size: 14px; }
 .c-system .c-system-exam { margin-bottom: 6px; font: 600 15px/1.4 var(--font); color: var(--ink); }
 .c-status.planned { background: transparent; color: var(--soft-ink); border: 1px dashed var(--hair); }
-.c-note { max-width: 720px; margin: 14px auto 0; text-align: center; font: 13px/1.6 var(--font); color: var(--soft-ink); }
 
 /* dictation vs click calculators: two columns, the Voice2RADS side carries the check marks */
 .c-compare { max-width: 880px; margin: 0 auto; border-radius: 24px; overflow: hidden; background: var(--glass);
