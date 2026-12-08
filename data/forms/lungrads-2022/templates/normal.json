@@ -1,0 +1,79 @@
+{
+  "id": "lungrads-normal",
+  "name": "Sàng lọc phổi bình thường (Lung-RADS)",
+  "kind": "normal",
+  "builtin": true,
+  "technique": "Chụp CLVT phổi liều thấp không tiêm thuốc cản quang sàng lọc ung thư phổi.",
+  "blocks": [
+    {
+      "type": "comparison",
+      "enabled": true
+    },
+    {
+      "type": "lungs_airways",
+      "label": "Hai phổi và đường dẫn khí",
+      "enabled": true
+    },
+    {
+      "type": "pleura",
+      "label": "Màng phổi",
+      "enabled": true
+    },
+    {
+      "type": "lymph_nodes",
+      "enabled": true
+    },
+    {
+      "type": "heart",
+      "label": "Tim và màng ngoài tim",
+      "enabled": true
+    },
+    {
+      "type": "great_vessels",
+      "enabled": true
+    },
+    {
+      "type": "coronary",
+      "enabled": true
+    },
+    {
+      "type": "esophagus",
+      "label": "Thực quản",
+      "enabled": true
+    },
+    {
+      "type": "bones",
+      "label": "Xương",
+      "enabled": true
+    },
+    {
+      "type": "soft_tissue",
+      "enabled": true
+    },
+    {
+      "type": "breast",
+      "label": "Tuyến vú hai bên",
+      "enabled": true
+    },
+    {
+      "type": "neck_base",
+      "label": "Vùng nền cổ",
+      "enabled": true
+    },
+    {
+      "type": "adrenal",
+      "label": "Tuyến thượng thận hai bên",
+      "enabled": true
+    },
+    {
+      "type": "upper_abdomen",
+      "enabled": true
+    },
+    {
+      "type": "devices",
+      "label": "Thiết bị y khoa",
+      "enabled": true
+    }
+  ],
+  "phrases": {}
+}
