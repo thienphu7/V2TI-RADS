@@ -32,7 +32,10 @@ The model choice comes from these measurements (design:
      dictates, a draft when an API fails, and evidence quotes. That decision is the owner's
      (see Decision).
 5. **Round 2 (paid ASR) is not needed to meet the targets.** The open risks are the data, not
-   the models: one synthetic reader. Next: confirm in the app (Part 2) and on real dictation.
+   the models: one synthetic reader. Next: confirm on real dictation.
+6. **Confirmed through the app** (ADR 0011: cloud mode, SLM as sole source): edit rate 3.7 %
+   [1.7–6.3], latency p95 16.1 s, cost p95 about 243 ₫ on the 38 cases. All three targets are
+   met (see "Confirmation through the app").
 
 ## Setup
 
@@ -137,10 +140,31 @@ rules, computed from the ontology, and is not in question.
 
 - **Pick for Part 2 (confirm in the app):** ElevenLabs `scribe_v2_medical` + keyterms, with
   `gpt-6-luna`. ElevenLabs `scribe_v3` + `gpt-6-luna` is the runner-up, within noise of the pick.
-- **Rule-based extraction:** keep it as today, or make the SLM the only source of the draft's
-  values and keep the rules only as a fallback when an API fails (and as a live preview, if
-  wanted)? The numbers allow either; it is a product decision.
+- **Rule-based extraction:** the SLM is the only source of the draft's values; the rules stay
+  as the fallback when the SLM is off or fails (owner, 2026-12-08; ADR 0011).
 - **Round 2 (paid ASR):** not needed to meet the targets.
+
+## Confirmation through the app (Part 2, 2026-12-08)
+
+`eval/e2e/replay_app.py` ran the 38 test recordings through the running app (ADR 0011: `cloud`
+mode, `V2T_SLM_SOLE_SOURCE=true`, `gpt-6-luna` effort low). For each case it created a case,
+sent the 16 kHz audio over the dictation WebSocket as the browser does, sent `stop`, waited
+for the SLM answer and scored the case's `extraction` as above. Latency is from `stop` to
+the SLM answer, as the physician waits.
+
+| Pipeline | Edit rate | Strict | Clean | ASR after stop p95 | Lat. p95 | Cost p95 | Met |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| App: ElevenLabs v2 medical, then gpt-6-luna alone | **3.7 %** [1.7–6.3] | 8.4 % | 26 | 8.7 s | **16.1 s** (p50 7.3 s) | **~243 ₫** | **ELC** |
+
+- No ASR fallback or SLM error on the 38 cases.
+- Cost = ElevenLabs list price for the recording (p95 229 ₫), plus about 14 ₫ for the SLM
+  reading from the benchmark. The app does not report the SLM's tokens.
+- The edit rate is within noise of the offline "SLM alone" figure (3.2 %), since the OpenAI
+  models are not deterministic. One case dominates it: SYN-121 (36 %), where the ASR turned
+  the dictated sizes into runs of number words. Offline, the SLM alone also scored 34 % on that
+  case, and rules + SLM scored 22 %. Without it, the mean is 2.9 %.
+- The physicians' own edit rate on real cases comes from `python -m app.manage edit-rate`
+  (finalized cases, per ASR engine and SLM model).
 
 ## Caveats
 
