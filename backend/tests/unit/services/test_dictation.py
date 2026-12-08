@@ -223,3 +223,135 @@ def test_each_utterance_gets_the_previous_final_as_context() -> None:
         return engine.contexts
 
     assert asyncio.run(scenario()) == ["", "thùy phải"]
+
+
+class FakeCloudEngine:
+    """Cloud-style engine: whole-pass transcription with sentence times."""
+
+    name = "fake-cloud"
+    is_cloud = True
+
+    def __init__(self, lines=None, fail: bool = False) -> None:
+        from app.adapters.asr.elevenlabs import Line
+
+        self.lines = (
+            lines
+            if lines is not None
+            else [Line("Thùy phải.", 0.5, 1.5), Line("Bờ đều.", 2.0, 3.0)]
+        )
+        self.fail = fail
+        self.calls: list[int] = []
+
+    async def transcribe_lines(self, audio: bytes, sample_rate_hz: int):
+        from app.core.errors import AsrCloudError
+
+        self.calls.append(len(audio))
+        if self.fail:
+            raise AsrCloudError("down")
+        return self.lines
+
+
+def pass_session(engine, finals, errors, states, fallback=None):
+    from datetime import UTC, datetime
+
+    from app.services.dictation import PassSession
+
+    async def on_final(utt, text, started, ended):
+        finals.append((utt, text, started, ended))
+
+    async def on_error(code, message):
+        errors.append(code)
+
+    async def on_state(state):
+        states.append(state)
+
+    t0 = datetime(2026, 12, 8, 9, 0, tzinfo=UTC)
+    session = PassSession(lambda: engine, on_final, on_error, on_state, fallback, clock=lambda: t0)
+    return session, t0
+
+
+def test_a_pass_is_transcribed_once_at_stop_with_line_times() -> None:
+    async def scenario() -> None:
+        finals, errors, states = [], [], []
+        engine = FakeCloudEngine()
+        session, t0 = pass_session(engine, finals, errors, states)
+        for _ in range(10):
+            await session.feed(tone(0.3))
+        assert engine.calls == []  # nothing is sent while the physician dictates
+        await session.flush()
+        assert engine.calls == [len(tone(0.3)) * 10]
+        assert states == ["transcribing"]
+        assert [f[1] for f in finals] == ["Thùy phải.", "Bờ đều."]
+        assert [f[0] for f in finals] == [1, 2]
+        assert (finals[0][2] - t0).total_seconds() == 0.5
+        assert (finals[1][3] - t0).total_seconds() == 3.0
+        assert errors == []
+        await session.flush()  # the buffer is empty again: no second call
+        assert len(engine.calls) == 1
+
+    asyncio.run(scenario())
+
+
+def test_a_second_pass_starts_after_the_first_ones_audio() -> None:
+    async def scenario() -> None:
+        finals, errors, states = [], [], []
+        session, t0 = pass_session(FakeCloudEngine(), finals, errors, states)
+        await session.feed(silence(4.0))
+        await session.flush()
+        await session.feed(silence(1.0))
+        await session.close()
+        assert (finals[2][2] - t0).total_seconds() == 4.5
+        assert [f[0] for f in finals] == [1, 2, 3, 4]
+
+    asyncio.run(scenario())
+
+
+def test_an_empty_pass_makes_no_call() -> None:
+    async def scenario() -> None:
+        finals, errors, states = [], [], []
+        engine = FakeCloudEngine()
+        session, _ = pass_session(engine, finals, errors, states)
+        await session.close()
+        assert engine.calls == [] and finals == [] and errors == [] and states == []
+
+    asyncio.run(scenario())
+
+
+def test_close_without_stop_still_transcribes() -> None:
+    async def scenario() -> None:
+        finals, errors, states = [], [], []
+        session, _ = pass_session(FakeCloudEngine(), finals, errors, states)
+        await session.feed(tone(1.0))
+        await session.close()
+        assert len(finals) == 2
+
+    asyncio.run(scenario())
+
+
+def test_a_failed_api_falls_back_to_the_local_engine() -> None:
+    async def scenario() -> None:
+        finals, errors, states = [], [], []
+        replayed: list[int] = []
+
+        async def fallback(pcm: bytes) -> None:
+            replayed.append(len(pcm))
+
+        session, _ = pass_session(FakeCloudEngine(fail=True), finals, errors, states, fallback)
+        await session.feed(tone(1.0))
+        await session.flush()
+        assert replayed == [len(tone(1.0))]
+        assert finals == [] and errors == []
+        assert states == ["transcribing", "fallback"]
+
+    asyncio.run(scenario())
+
+
+def test_a_failed_api_without_fallback_reports_the_error() -> None:
+    async def scenario() -> None:
+        finals, errors, states = [], [], []
+        session, _ = pass_session(FakeCloudEngine(fail=True), finals, errors, states)
+        await session.feed(tone(1.0))
+        await session.flush()
+        assert errors == ["ASR_CLOUD_FAILED"] and finals == []
+
+    asyncio.run(scenario())

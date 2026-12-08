@@ -65,3 +65,51 @@ def test_a_mode_not_offered_cannot_be_activated() -> None:
         demo.activate_in_background(EngineMode.ACCURATE)
     with pytest.raises(ValueError, match="V2T_ASR_MODES"):
         build_engine_manager(Settings(asr_modes="slow"))
+
+
+def test_cloud_mode_is_offered_only_when_named_and_needs_a_key() -> None:
+    from app.core.config import Settings
+    from app.services.asr_engines import build_engine_manager
+
+    default = build_engine_manager(Settings()).status().engines
+    assert EngineMode.CLOUD not in {e.mode for e in default}
+    no_key = build_engine_manager(Settings(asr_modes="cloud,fast", asr_cloud_api_key=""))
+    cloud = next(e for e in no_key.status().engines if e.mode is EngineMode.CLOUD)
+    assert cloud.state is EngineState.UNAVAILABLE
+    assert "V2T_ASR_CLOUD_API_KEY" in (cloud.message or "")
+    keyed = build_engine_manager(
+        Settings(asr_modes="cloud,fast", asr_default_engine="cloud", asr_cloud_api_key="k")
+    )
+    assert keyed.default_mode is EngineMode.CLOUD
+    cloud = next(e for e in keyed.status().engines if e.mode is EngineMode.CLOUD)
+    assert cloud.state is EngineState.IDLE
+    assert cloud.model == "elevenlabs-scribe_v2_medical"
+
+
+def test_loading_the_cloud_engine_keeps_the_local_fallback_loaded() -> None:
+    async def scenario() -> None:
+        fast, cloud = FakeAsrEngine(), FakeAsrEngine()
+        manager = AsrEngineManager(
+            [
+                EngineSlot(EngineMode.FAST, "f", "f", "-", lambda: fast),
+                EngineSlot(EngineMode.CLOUD, "c", "c", "-", lambda: cloud, cloud=True),
+            ],
+            EngineMode.FAST,
+            keep_loaded=False,
+        )
+        await manager.activate(EngineMode.FAST)
+        await manager.activate(EngineMode.CLOUD)
+        assert fast.loaded and cloud.loaded
+        assert manager.ready_engine() is cloud
+        assert manager.local_fallback() is fast
+
+    asyncio.run(scenario())
+
+
+def test_no_fallback_when_no_local_engine_is_ready() -> None:
+    cloud = FakeAsrEngine()
+    manager = AsrEngineManager(
+        [EngineSlot(EngineMode.CLOUD, "c", "c", "-", lambda: cloud, cloud=True)],
+        EngineMode.CLOUD,
+    )
+    assert manager.local_fallback() is None

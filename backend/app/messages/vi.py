@@ -141,6 +141,11 @@ AUDIT: dict[str, str] = {
 ASR_ENGINE: dict[str, str] = {
     "fast_label": "Nhanh (Zipformer)",
     "accurate_label": "Tối ưu (PhoWhisper)",
+    "cloud_label": "Đám mây (ElevenLabs)",
+    "cloud_failed": (
+        "Không chuyển được giọng nói qua máy chủ đám mây và máy này không có bộ nhận diện "
+        "dự phòng. Vui lòng đọc lại."
+    ),
     "missing_package": "Chưa cài {package} (uv sync --extra asr)",
     "not_configured": "Chưa cấu hình {setting}",
     "model_not_found": "Không thấy {file} tại {path}",

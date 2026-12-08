@@ -196,3 +196,22 @@ round of work.
 - Synthetic scripts from one physician's style, one reader for most audio: the board numbers are
   an estimate until the in-app edit rate is measured on real dictation in the pilot.
 - n = 38–60 cases: report CIs; differences of a few points are noise.
+
+## Addendum 2026-12-08 — app integration of the round-1 pick (owner-approved)
+
+Round 1 (`eval/results/2026-12-08-kpi-benchmark.md`) picked ElevenLabs `scribe_v2_medical` +
+keyterms with `gpt-6-luna`. Owner decisions for the app:
+
+- **ASR mode `cloud`:** during dictation the app only records; at stop it sends the whole pass
+  once to ElevenLabs (the configuration that was measured). The physician reads the filled
+  report, not the transcript, so no live text is needed. Per-utterance calls are not used: not
+  measured, and latency is not the bottleneck.
+- The returned text is split into sentences (ElevenLabs word timestamps give each line its
+  times) and stored as transcript segments, so evidence, history and the SLM work unchanged.
+- **The LLM is the only source of the draft's values** (`gpt-6-luna` over the OpenAI API). The
+  rule-based extraction is used only when the LLM fails (error) or is off; the draft then says
+  so. While the LLM runs, the fields wait for it instead of showing rule values.
+- **ASR API failure:** two retries; then the recorded audio is decoded by the local fast engine
+  (gipformer) when it is installed, else an error is shown.
+- Voice commands need per-utterance decoding and are off in `cloud` mode.
+- PI-RADS / LUNG-RADS: on hold (owner, 2026-12-08).

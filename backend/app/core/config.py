@@ -61,6 +61,11 @@ class Settings(BaseSettings):
     asr_preload: bool = True
     # keep both engines in memory so switching modes is instant
     asr_keep_loaded: bool = True
+    # "cloud" mode (ADR 0011): ElevenLabs speech-to-text over its API; the audio of a dictation
+    # pass leaves the machine at stop. The key is never logged. Empty key = mode not installed.
+    asr_cloud_api_key: str = ""
+    asr_cloud_model: str = "scribe_v2_medical"
+    asr_cloud_timeout_s: float = 120.0
     asr_zipformer_dir: str = ""
     asr_zipformer_threads: int = 4
     asr_phowhisper_dir: str = ""

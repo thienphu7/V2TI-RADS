@@ -273,3 +273,10 @@ class AsrFailedError(AppError):
 
     code = "ASR_FAILED"
     http_status = 502
+
+
+class AsrCloudError(AppError):
+    """The cloud ASR API could not transcribe a dictation pass, after its retries."""
+
+    code = "ASR_CLOUD_FAILED"
+    http_status = 502
