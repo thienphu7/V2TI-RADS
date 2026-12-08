@@ -24,8 +24,24 @@ export const RADS_SYSTEMS = [
   },
 ];
 
-/** Systems considered for later, shown on the landing page as planned only. */
-export const PLANNED_RADS = ["BI-RADS", "LI-RADS", "O-RADS"];
+/** Systems considered for later: shown on the landing page as planned, never offered for a case. */
+export const PLANNED_SYSTEMS = [
+  {
+    id: "birads", name: "BI-RADS", standard: "ACR BI-RADS", version: "Atlas 2013",
+    modality: "Nhũ ảnh, siêu âm, MRI", exam: "Vú", planned: true,
+    scores: "Từng tổn thương và cả lần khám: BI-RADS 0–6, mức 4 chia 4A/4B/4C",
+  },
+  {
+    id: "lirads", name: "LI-RADS", standard: "ACR LI-RADS", version: "CT/MRI v2018",
+    modality: "CT, MRI, siêu âm", exam: "Gan", planned: true,
+    scores: "Từng tổn thương ở người có nguy cơ ung thư gan: LR-1 đến LR-5, LR-M",
+  },
+  {
+    id: "orads", name: "O-RADS", standard: "ACR O-RADS", version: "US v2022",
+    modality: "Siêu âm, MRI", exam: "Buồng trứng, phần phụ", planned: true,
+    scores: "Khối phần phụ: O-RADS 0–5 theo nguy cơ ác tính",
+  },
+];
 
 export const DEFAULT_RADS = "tirads";
 

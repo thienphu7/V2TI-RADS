@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEFAULT_RADS, RADS_SYSTEMS, radsOf } from "./rads.js";
+import { DEFAULT_RADS, PLANNED_SYSTEMS, RADS_SYSTEMS, radsOf } from "./rads.js";
 
 test("only TI-RADS can be used today, and it is the default", () => {
   assert.deepEqual(RADS_SYSTEMS.filter((s) => s.live).map((s) => s.id), [DEFAULT_RADS]);
@@ -24,4 +24,16 @@ test("every system says what it is", () => {
       assert.ok(s[key], `${s.id} has ${key}`);
     }
   }
+});
+
+test("planned systems are never live and never a report's system", () => {
+  for (const s of PLANNED_SYSTEMS) {
+    assert.ok(s.planned && !s.live, s.id);
+    for (const key of ["id", "name", "standard", "version", "modality", "exam", "scores"]) {
+      assert.ok(s[key], `${s.id} has ${key}`);
+    }
+    assert.equal(radsOf(s.id).id, DEFAULT_RADS);
+  }
+  const ids = [...RADS_SYSTEMS, ...PLANNED_SYSTEMS].map((s) => s.id);
+  assert.equal(new Set(ids).size, ids.length);
 });

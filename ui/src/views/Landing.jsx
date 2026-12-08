@@ -7,7 +7,7 @@ import { useSession } from "../auth.js";
 import { Icon, Logo, ThemeToggle } from "../components/common.jsx";
 import NewCaseDialog from "../components/NewCaseDialog.jsx";
 import { useDeployment } from "../deployment.js";
-import { PLANNED_RADS, RADS_SYSTEMS } from "../rads.js";
+import { PLANNED_SYSTEMS, RADS_SYSTEMS } from "../rads.js";
 import UserMenu from "../components/UserMenu.jsx";
 import { fmtOrderTime, printStatus, toast } from "../util.js";
 import "./landing.css";
@@ -22,6 +22,10 @@ const FEATURES = [
 const DEMO_DATA_FEATURE = ["lock", "Bản thử nghiệm trực tuyến",
   "Ở đây, máy chủ đám mây nhận dạng giọng nói và văn bản được gửi tới mô hình ngôn ngữ qua API. "
   + "Bản triển khai tại bệnh viện chạy hoàn toàn nội bộ."];
+
+// every system as a card: in use, in development, then planned
+const SYSTEM_CARDS = [...RADS_SYSTEMS, ...PLANNED_SYSTEMS];
+const STATUS = (s) => (s.live ? ["live", "Đang dùng"] : s.planned ? ["planned", "Dự kiến"] : ["dev", "Đang phát triển"]);
 
 // what dictating changes against click-through score calculators
 const COMPARE = [
@@ -45,6 +49,37 @@ function useRotation(count, ms) {
     return () => clearInterval(timer);
   }, [count, ms]);
   return index;
+}
+
+/** The systems as a looping strip: the list is drawn twice and slides by one list's width, so the loop has no
+ *  seam. The second copy is hidden from assistive tech and the keyboard. The strip stops while pointed at or
+ *  focused, and with its button; on phones and with reduced motion it becomes a row to swipe (landing.css). */
+function SystemMarquee() {
+  const [paused, setPaused] = useState(false);
+  return (
+    <>
+      <div className={`c-marquee ${paused ? "paused" : ""}`} style={{ "--n": SYSTEM_CARDS.length }}>
+        <ul className="c-marquee-track" aria-label="Các hệ RADS">
+          {[0, 1].map((copy) => SYSTEM_CARDS.map((s) => {
+            const [cls, label] = STATUS(s);
+            return (
+              <li key={`${copy}-${s.id}`} className={`c-card c-system ${cls}`}
+                {...(copy ? { "aria-hidden": true, inert: "" } : {})}>
+                <span className={`c-status ${cls}`}>{label}</span>
+                <h3>{s.name}</h3>
+                <p className="c-system-exam">{s.modality} · {s.exam}</p>
+                <p>{s.scores}</p>
+                <small>{s.standard} {s.version}</small>
+              </li>
+            );
+          }))}
+        </ul>
+      </div>
+      <button type="button" className="c-marquee-toggle" aria-pressed={paused} onClick={() => setPaused(!paused)}>
+        {paused ? "Chạy tiếp" : "Tạm dừng"}
+      </button>
+    </>
+  );
 }
 
 /** Intro film: shows its poster and a play button; nothing loads until the visitor starts it.
@@ -166,21 +201,7 @@ export default function Landing() {
 
       <section className="c-section" id="c-rads">
         <h2>Một cách đọc, <em className="c-em blue">nhiều hệ RADS</em></h2>
-        <div className="c-rads">
-          {RADS_SYSTEMS.map((s) => (
-            <article key={s.id} className={`c-card c-system ${s.live ? "live" : ""}`}>
-              <span className={`c-status ${s.live ? "live" : ""}`}>{s.live ? "Đang dùng" : "Đang phát triển"}</span>
-              <h3>{s.name}</h3>
-              <p className="c-system-exam">{s.modality} · {s.exam}</p>
-              <p>{s.scores}</p>
-              <small>{s.standard} {s.version}</small>
-            </article>
-          ))}
-        </div>
-        <p className="c-planned">
-          <span>Dự kiến sau:</span>
-          {PLANNED_RADS.map((name) => <span key={name} className="c-planned-item">{name}</span>)}
-        </p>
+        <SystemMarquee />
         <p className="c-note">Điểm và mức phân loại tính theo tài liệu ACR đã công bố, đúng phiên bản ghi trên từng hệ.
           Voice2RADS không do ACR phát triển hay công nhận.</p>
       </section>
