@@ -12,6 +12,11 @@ from app.schemas.findings import Evidence, FieldState, FieldValue, Override, Sug
 from app.schemas.templates import ReportTemplate
 from app.schemas.voice_profiles import VoiceProfileRef
 
+# The form (RADS system, data/forms/<id>/pack.yaml) of every report made before forms could be
+# chosen: TI-RADS was the only one.
+TIRADS_FORM_ID = "tirads-acr-2017"
+TIRADS_FORM_VERSION = "1.0"
+
 
 class Gender(StrEnum):
     """Patient gender as printed on the report."""
@@ -239,6 +244,9 @@ class StoredReport(BaseModel):
     id: str
     patient_id: str
     template_id: str
+    # the form and its version the report was made with (rows saved before then: TI-RADS 1.0)
+    form_id: str = TIRADS_FORM_ID
+    form_version: str = TIRADS_FORM_VERSION
     status: ReportStatus = ReportStatus.DRAFT
     created_at: datetime
     updated_at: datetime
@@ -253,6 +261,7 @@ class ReportCreate(BaseModel):
 
     patient_id: str
     template_id: str = "nodule"
+    form_id: str | None = None  # an enabled form (V2T_FORMS); None = the default one
     order: Order | None = None
 
 
@@ -319,6 +328,16 @@ class ReportEvent(BaseModel):
     summary: str
 
 
+class FormSummary(BaseModel):
+    """A form (RADS system) this deployment offers."""
+
+    id: str
+    version: str
+    title: str
+    classification: str
+    default: bool
+
+
 class ReportSummary(BaseModel):
     """Row of the case list."""
 
@@ -326,6 +345,8 @@ class ReportSummary(BaseModel):
     status: ReportStatus
     patient: Patient
     template_id: str
+    form_id: str
+    form_version: str
     created_at: datetime
     updated_at: datetime
     finalized_at: datetime | None
@@ -382,6 +403,8 @@ class ReportRead(BaseModel):
     status: ReportStatus
     patient: Patient
     template_id: str
+    form_id: str
+    form_version: str
     created_at: datetime
     updated_at: datetime
     finalized_at: datetime | None

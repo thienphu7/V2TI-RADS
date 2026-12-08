@@ -2,7 +2,7 @@
 
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class BlockType(StrEnum):
@@ -16,6 +16,8 @@ class BlockType(StrEnum):
     COMPARISON = "comparison"
     POSTOP = "postop"
     CUSTOM = "custom"
+    # an organ section: a default phrase that the dictated fields replace (any form)
+    SECTION = "section"
 
 
 class TemplateKind(StrEnum):
@@ -38,6 +40,17 @@ class TemplateBlock(BaseModel):
     enabled: bool = True
     side: str | None = None
     text: str | None = None
+    # section blocks only: a stable id (its default is "section.<id>"), the phrase printed while
+    # nothing is dictated, and the fields whose dictated text replaces it, in print order
+    id: str | None = Field(default=None, pattern=r"^[a-z0-9_]+$")
+    default_phrase: str | None = None
+    fields: tuple[str, ...] = ()
+
+    @model_validator(mode="after")
+    def _section_has_id(self) -> "TemplateBlock":
+        if self.type is BlockType.SECTION and self.id is None:
+            raise ValueError("a section block needs an id")
+        return self
 
 
 class ReportTemplate(BaseModel):

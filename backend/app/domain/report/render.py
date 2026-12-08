@@ -46,6 +46,23 @@ DEFAULT_LABELS: dict[str, str] = {
     "conclusion_lymph": "kết luận hạch",
     "postop_bed": "giường tuyến giáp",
 }
+
+
+def section_default_key(block: TemplateBlock) -> str:
+    """Default-phrase key of a section block, as confirmed and listed in reminders."""
+    return f"section.{block.id}"
+
+
+def default_labels(template: ReportTemplate) -> dict[str, str]:
+    """Names of the default phrases a template can print, for reminders and the audit log."""
+    sections = {
+        section_default_key(b): b.title.lower()
+        for b in template.blocks
+        if b.type is BlockType.SECTION
+    }
+    return {**DEFAULT_LABELS, **sections}
+
+
 SECTION_TITLES = {
     "diagnosis": "CHẨN ĐOÁN",
     "technique": "KỸ THUẬT",
@@ -206,6 +223,8 @@ class _Builder:
             return self.postop(block.title)
         if block.type is BlockType.CUSTOM:
             return self.custom(block)
+        if block.type is BlockType.SECTION:
+            return self.organ_section(block)
         return []
 
     def history(self) -> list[ReportLine]:
@@ -557,6 +576,27 @@ class _Builder:
                 lines.append(ReportLine(spans=[self.text(f"o {raw.strip()}")], indent=1))
         return lines
 
+    def organ_section(self, block: TemplateBlock) -> list[ReportLine]:
+        """An organ section: what was dictated for it, else its default phrase (marked)."""
+        spans: list[ReportSpan] = []
+        for path in block.fields:
+            text = _field_text(self.value(path))
+            if text:
+                if spans:
+                    spans.append(self.text(" "))
+                spans.append(self.span(path, _sentence(text)))
+        if not spans:
+            key = section_default_key(block)
+            if key not in self.phrases and block.default_phrase:
+                self.phrases[key] = block.default_phrase
+            if key in self.phrases:
+                spans = [self.default(key, key)]
+            else:
+                spans = [
+                    self.missing(block.fields[0] if block.fields else key, block.title.lower())
+                ]
+        return [ReportLine(spans=[self.text(f"- {block.title}: "), *spans])]
+
     # -- conclusion ------------------------------------------------------------
     def conclusion(self) -> list[ReportLine]:
         lines: list[ReportLine] = []
@@ -791,6 +831,17 @@ class _Builder:
             if any(sp.default_key == key for line in s.lines for sp in line.spans):
                 return False
         return True
+
+
+def _field_text(value: FieldValue) -> str:
+    """Dictated text of a section field; a list is joined, other kinds print as written."""
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, list):
+        return ", ".join(str(v).strip() for v in value if str(v).strip())
+    if isinstance(value, bool) or value is None or isinstance(value, dict):
+        return ""
+    return format_number(value)
 
 
 def _sentence(text: str) -> str:

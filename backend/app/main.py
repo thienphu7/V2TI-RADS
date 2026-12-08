@@ -30,6 +30,7 @@ from app.api.v1 import (
 from app.core.config import Settings, get_settings, legacy_slm_keys
 from app.core.errors import AppError
 from app.core.logging import configure_logging
+from app.forms import enabled_form_ids, load_form_packs
 from app.ontology import get_ontology
 from app.ontology.prompt import extraction_request
 from app.services.asr_engines import (
@@ -109,6 +110,7 @@ def create_app(
             load_builtin_templates(settings.templates_dir),
             voices=voices,
             slm_sole_source=settings.slm_sole_source,
+            forms=load_form_packs(settings.forms_dir, enabled_form_ids(settings)),
         )
         if settings.seed_demo:
             seed_demo(db, service)

@@ -44,6 +44,10 @@ class Settings(BaseSettings):
     # off = pure ACR TI-RADS 2017, e.g. for another department or while they are reviewed.
     department_rules: bool = True
     templates_dir: str = "data/templates"
+    # Form packs (data/forms/<form_id>/pack.yaml): the RADS systems offered, comma-separated,
+    # the first being the default for a new report
+    forms_dir: str = "data/forms"
+    forms: str = "tirads-acr-2017"
     # SQLAlchemy URL of the PostgreSQL database (ADR 0006), e.g.
     # postgresql+psycopg://user:password@127.0.0.1:5432/voice2tirads. Docker Compose sets it to
     # the postgres service; production points it at a managed or dedicated server.

@@ -1,0 +1,86 @@
+"""Form packs: one folder per RADS system under data/forms/, enabled by V2T_FORMS."""
+
+from pathlib import Path
+
+import pytest
+
+from app.core.config import Settings
+from app.core.errors import FormNotEnabledError
+from app.forms import TIRADS_FORM_ID, FormPackError, enabled_form_ids, load_form_packs
+
+FORMS_DIR = "data/forms"
+
+
+def write_pack(root: Path, form_id: str, folder: str | None = None, **extra: str) -> None:
+    directory = root / (folder or form_id)
+    directory.mkdir(parents=True)
+    lines = [
+        f"id: {form_id}",
+        'version: "0.1"',
+        f"title: Mẫu {form_id}",
+        "classification: X-RADS",
+        "standard:",
+        "  name: Synthetic",
+        "  year: 2026",
+        "  source: test",
+        *(f"{key}: {value}" for key, value in extra.items()),
+    ]
+    (directory / "pack.yaml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def test_the_builtin_tirads_pack_describes_todays_form() -> None:
+    forms = load_form_packs(FORMS_DIR, [TIRADS_FORM_ID])
+    pack = forms.default
+    assert pack.id == "tirads-acr-2017"
+    assert pack.version == "1.0"
+    assert pack.classification == "TI-RADS"
+    assert pack.standard.year == 2017
+    assert pack.locale == "vi"
+    assert forms.ids == ["tirads-acr-2017"]
+
+
+def test_the_first_enabled_form_is_the_default(tmp_path: Path) -> None:
+    write_pack(tmp_path, "a-rads")
+    write_pack(tmp_path, "b-rads")
+    forms = load_form_packs(tmp_path, ["b-rads", "a-rads"])
+    assert forms.default.id == "b-rads"
+    assert forms.ids == ["b-rads", "a-rads"]
+    assert forms.get("a-rads").title == "Mẫu a-rads"
+
+
+def test_an_enabled_form_without_a_pack_stops_the_start(tmp_path: Path) -> None:
+    write_pack(tmp_path, "a-rads")
+    with pytest.raises(FormPackError, match="z-rads"):
+        load_form_packs(tmp_path, ["a-rads", "z-rads"])
+
+
+def test_a_pack_must_live_in_the_folder_named_after_its_id(tmp_path: Path) -> None:
+    write_pack(tmp_path, "a-rads", folder="other")
+    with pytest.raises(FormPackError, match="other"):
+        load_form_packs(tmp_path, ["other"])
+
+
+def test_an_invalid_pack_stops_the_start(tmp_path: Path) -> None:
+    write_pack(tmp_path, "a-rads", locale="[")
+    with pytest.raises(FormPackError, match="a-rads"):
+        load_form_packs(tmp_path, ["a-rads"])
+
+
+def test_at_least_one_form_must_be_enabled(tmp_path: Path) -> None:
+    with pytest.raises(FormPackError):
+        load_form_packs(tmp_path, [])
+
+
+def test_a_form_that_is_not_enabled_is_refused() -> None:
+    forms = load_form_packs(FORMS_DIR, [TIRADS_FORM_ID])
+    with pytest.raises(FormNotEnabledError):
+        forms.get("lungrads-2022")
+
+
+def test_v2t_forms_lists_the_enabled_forms_in_order() -> None:
+    assert enabled_form_ids(Settings(forms=" tirads-acr-2017 , lungrads-2022,")) == [
+        "tirads-acr-2017",
+        "lungrads-2022",
+    ]
+    assert enabled_form_ids(Settings()) == ["tirads-acr-2017"]
+    assert enabled_form_ids(Settings(forms="a-rads,a-rads")) == ["a-rads"]

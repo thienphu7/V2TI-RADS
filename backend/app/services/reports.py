@@ -44,9 +44,9 @@ from app.domain.findings.fields import (
     spec_for,
 )
 from app.domain.report.render import (
-    DEFAULT_LABELS,
     SECTION_TITLES,
     ReportContext,
+    default_labels,
     dims_list,
     render_report,
 )
@@ -66,6 +66,7 @@ from app.domain.tirads.validation import (
     nodule_label,
     orphaned_override_issue,
 )
+from app.forms import FormRegistry, builtin_forms
 from app.messages.vi import AUDIT, FIELD_LABELS, OPTION_LABELS, PATH_LABELS
 from app.ontology import get_ontology
 from app.schemas.assessment import Issue, NoduleAssessment, Severity, TrStatus
@@ -74,6 +75,7 @@ from app.schemas.findings import FieldState, FieldStatus, FieldValue, Override
 from app.schemas.reports import (
     ConfirmationKind,
     FinalizedView,
+    FormSummary,
     FrozenExtraction,
     NoduleView,
     Order,
@@ -397,11 +399,13 @@ class ReportService:
         clock: Callable[[], datetime] = now,
         voices: VoiceProfileService | None = None,
         slm_sole_source: bool = True,
+        forms: FormRegistry | None = None,
     ) -> None:
         """Wire the service to its store, rule set, templates, extractor and voice profiles.
 
         ``slm_sole_source`` (ADR 0011): the SLM answer alone fills the draft; the rules' values
         are shown only while the SLM is off or after it failed. False: the rules fill its gaps.
+        ``forms``: the enabled forms (V2T_FORMS); None = TI-RADS alone.
         """
         self._store = store
         self._rules = rules
@@ -410,6 +414,7 @@ class ReportService:
         self._now = clock
         self._voices = voices
         self._sole = slm_sole_source
+        self._forms = forms or builtin_forms()
         self._slm: SlmRunner | None = None
         # open dictation sessions per case; the SLM waits until the last one ends
         self._dictating: Counter[str] = Counter()
@@ -417,6 +422,20 @@ class ReportService:
     def use_slm(self, runner: SlmRunner | None) -> None:
         """Let an SLM fill the findings after dictation, the rules its gaps (None: off)."""
         self._slm = runner
+
+    def list_forms(self) -> list[FormSummary]:
+        """The forms a new report can be made with, the default first."""
+        default = self._forms.default.id
+        return [
+            FormSummary(
+                id=p.id,
+                version=p.version,
+                title=p.title,
+                classification=p.classification,
+                default=p.id == default,
+            )
+            for p in self._forms.packs()
+        ]
 
     # -- templates -------------------------------------------------------------
     def list_templates(self) -> list[ReportTemplate]:
@@ -618,6 +637,7 @@ class ReportService:
 
     def create(self, body: ReportCreate) -> ReportRead:
         """Open a new draft case."""
+        form = self._forms.get(body.form_id) if body.form_id else self._forms.default
         if self._store.get_patient(body.patient_id) is None:
             raise PatientNotFoundError(f"Patient {body.patient_id} not found")
         self.get_template(body.template_id)
@@ -627,6 +647,8 @@ class ReportService:
             id=str(uuid.uuid4()),
             patient_id=body.patient_id,
             template_id=body.template_id,
+            form_id=form.id,
+            form_version=form.version,
             created_at=ts,
             updated_at=ts,
             order=order,
@@ -658,6 +680,8 @@ class ReportService:
                     status=report.status,
                     patient=self._patient_of(report),
                     template_id=report.template_id,
+                    form_id=report.form_id,
+                    form_version=report.form_version,
                     created_at=report.created_at,
                     updated_at=report.updated_at,
                     finalized_at=report.finalized_at,
@@ -935,8 +959,9 @@ class ReportService:
         else:
             keys = view.report.defaults_in_use
             report.state.confirmed_defaults = sorted({*report.state.confirmed_defaults, *keys})
+            labels = default_labels(self._template_of(report))
             summary = AUDIT["confirmed_defaults"].format(
-                items=", ".join(DEFAULT_LABELS.get(k, k) for k in keys)
+                items=", ".join(labels.get(k, k) for k in keys)
             )
         return self._save(report, "confirmed", summary)
 
@@ -1093,6 +1118,8 @@ class ReportService:
             status=report.status,
             patient=self._patient_of(report),
             template_id=report.template_id,
+            form_id=report.form_id,
+            form_version=report.form_version,
             created_at=report.created_at,
             updated_at=report.updated_at,
             finalized_at=report.finalized_at,
@@ -1170,7 +1197,7 @@ class ReportService:
             fields=fields,
             nodule_ids=ids,
             defaults_in_use=doc.defaults_in_use,
-            default_labels=DEFAULT_LABELS,
+            default_labels=default_labels(template),
             stale_sections=self._stale_sections(report),
             section_titles=SECTION_TITLES,
             clinical_diagnosis=report.order.clinical_diagnosis,
@@ -1188,6 +1215,8 @@ class ReportService:
             status=report.status,
             patient=patient,
             template_id=template.id,
+            form_id=report.form_id,
+            form_version=report.form_version,
             created_at=report.created_at,
             updated_at=report.updated_at,
             finalized_at=report.finalized_at,

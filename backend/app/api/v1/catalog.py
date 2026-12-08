@@ -1,4 +1,4 @@
-"""Reference data for the UI: patients, templates, field definitions, report header."""
+"""Reference data for the UI: forms, patients, templates, field definitions, report header."""
 
 import json
 from pathlib import Path
@@ -17,6 +17,7 @@ from app.domain.report.render import DEFAULT_LABELS, DEFAULT_PHRASES
 from app.messages.vi import ACR_REFERENCE, ACR_TERMS, FIELD_LABELS, OPTION_LABELS, PATH_LABELS
 from app.ontology import get_ontology
 from app.schemas.reports import (
+    FormSummary,
     Patient,
     PatientCreate,
     PatientDirectoryInfo,
@@ -30,6 +31,12 @@ from app.services.reports import ReportService
 router = APIRouter(tags=["catalog"])
 Service = Annotated[ReportService, Depends(get_reports)]
 Directory = Annotated[PatientDirectory, Depends(get_patients)]
+
+
+@router.get("/forms")
+async def list_forms(service: Service) -> list[FormSummary]:
+    """The forms (RADS systems) a new report can be made with, the default first."""
+    return service.list_forms()
 
 
 @router.get("/patient-directory")

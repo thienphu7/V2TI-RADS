@@ -35,12 +35,21 @@ and the event `template_switched` is logged; `PATCH /reports/{id}` with the old
 `template_id` undoes it. Any template the physician picks clears `template_switch` and ends
 automatic switching for that case.
 
+Every report records the form it was made with: `form_id` and `form_version` (a RADS system,
+`data/forms/<form_id>/pack.yaml`; reports made before forms existed read `tirads-acr-2017`,
+`1.0`). `V2T_FORMS` lists the forms offered, the first being the default; `GET /forms` returns
+them. A finalized report shows what was signed: its fields, nodules and levels, issues,
+checklist, report text, extraction and `rules_version` are kept at Hoàn tất and read back
+unchanged, in the case view, the case list and the patient history, whatever the rules or
+templates become. Reopening drops the kept copy. Reports finalized before copies were kept get
+one at startup, built with the rules of that day (event `view_frozen`).
+
 ## Endpoints
 
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/reports` | Case list (summary rows) |
-| `POST` | `/reports` | Open a draft case `{patient_id, template_id, order?}` |
+| `POST` | `/reports` | Open a draft case `{patient_id, template_id, form_id?, order?}`; `form_id` defaults to the first form of `V2T_FORMS`, any form not offered is 422 `FORM_NOT_ENABLED` |
 | `GET` | `/reports/{report_id}` | Full case view (`ReportRead`) |
 | `PATCH` | `/reports/{report_id}` | Template, order, doctor / typist names, history answered for this case (`history`, replaces the patient record in this report) |
 | `POST` | `/reports/{report_id}/transcript-segments` | Typed line `{text, profile_id?}` (voice profiles below) |
@@ -60,12 +69,13 @@ automatic switching for that case.
 | `DELETE` | `/voice-profiles/{profile_id}/variants/{variant_id}` | Turn a variant off (new version) |
 | `GET` | `/voice-enrollment/script` | The enrollment reading `{version, word_count, max_seconds, lines: [{text, chunks, phrases: [{field_key, value, text}]}]}`; `chunks` are the line's reading groups (same words as `text`); `max_seconds` is the longest reading the analysis accepts |
 | `POST` | `/voice-enrollment/analysis?script_version=` | Body: one reading as 16 kHz mono PCM16 (`application/octet-stream`). Needs the user's consent to the `voice_profile` purpose (403 `VOICE_CONSENT_REQUIRED`, before any audio is read). Returns `{script_version, engine, heard_text, reading_match, learnable, heard_count, total, phrases: [{field_key, value, expected, heard, status, problem}]}`; saves nothing. `learnable` is false when the reading does not match the script (nothing proposed; read again). 400 `EMPTY_AUDIO`, 413 `AUDIO_TOO_LONG` (over `V2T_ENROLLMENT_MAX_AUDIO_SECONDS`), 409 `ENROLLMENT_SCRIPT_CHANGED`, 503 `MODEL_NOT_READY` when no engine is loaded (never loads one), 502 `ASR_FAILED` |
+| `GET` | `/forms` | The forms a new report can be made with: `[{id, version, title, classification, default}]`, default first |
 | `GET` | `/patient-directory` | Where patients come from: `{source, can_list, can_register}` (ADR 0008) |
 | `POST` | `/patients/lookup` | `{pid}` → the patient with this PID; 404 `PATIENT_NOT_FOUND` (the PID is not echoed). The PID is in the body so it stays out of URLs and access logs; every lookup is written to `patient_access_log` |
 | `POST` | `/patients` | Register `{pid, full_name, gender, date_of_birth}` (201); 409 `PATIENT_EXISTS`, 403 `PATIENT_REGISTRATION_DISABLED` when `V2T_PATIENT_REGISTRATION=false` |
 | `GET` | `/patients`, `/patients/{patient_id}` | All patients, for PID suggestions (404 when the directory cannot be listed) / one patient |
 | `GET` | `/patients/{patient_id}/reports` | The patient's ultrasound history (newest first, with conclusion lines) |
-| `GET` / `POST` | `/templates` | Built-in + custom templates / save custom |
+| `GET` / `POST` | `/templates` | Built-in + custom templates / save custom. A block of type `section` (`{type: "section", id, title, default_phrase?, fields: [path…]}`) prints the dictated text of its fields, else its default phrase (span `default`, key `section.<id>`, confirmable like the others; `phrases["section.<id>"]` rewords it); with neither, a missing span |
 | `PUT` / `DELETE` | `/templates/{template_id}` | Update / delete custom (built-ins: 409 `TEMPLATE_READ_ONLY`). A finalized report keeps the template version it was finalized with; drafts follow the current version and keep their last copy if the template is deleted. Reports finalized before copies were kept get the current template once, at startup (event `template_frozen`); one whose template is already gone stays in `GET /reports` and the patient history, but `GET /reports/{id}` returns 409 `REPORT_TEMPLATE_MISSING` |
 | `GET` | `/field-definitions` | Labels, options, ACR terms and points, thresholds, constraints, `ontology_version` and the department FNA rules in force, `department_rules` (empty when `V2T_DEPARTMENT_RULES=off`; all generated from `data/ontology/tirads.yaml`); each field's `unit` (`mm`, `ml` or `null`); `layout`, the findings column the UI draws: `sections` in order (`id`, `tab`, `short`, `title`, `prefixes`, `rows` of `{path, show_if?}`; the lesion section has `repeat: "nodules"`, `def_prefix` and a `non_mass` variant; `show_if` holds `has_value`, `template_kind` or `equals` conditions, any of which shows the row) and `score_categories` (see `backend/app/domain/findings/layout.py`) |
 | `GET` | `/report-header` | Hospital header for the printout |
