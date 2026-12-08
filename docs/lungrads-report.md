@@ -103,13 +103,13 @@ templates, wording = load_lung_templates(), load_lung_wording()  # load once, at
 doc = render_lung_report(
     LungReportContext(
         template=templates["lungrads-nodule"],
-        order=order,                 # CHẨN ĐOÁN comes from order.clinical_diagnosis
-        fields=fields,               # path -> FieldState, as for TI-RADS
+        order=order,  # CHẨN ĐOÁN comes from order.clinical_diagnosis
+        fields=fields,  # path -> FieldState, as for TI-RADS
         nodule_ids=[1, 2],
-        wording=wording,             # report phrases of the pack ontology
+        wording=wording,  # report phrases of the pack ontology
         suggestion=LungRadsSuggestion(category="3", s_modifier=False),  # from the engine, optional
-        section_edits={},            # hand-edited sections replace rendered lines
-        confirmed_defaults=(),       # default phrases the physician accepted
+        section_edits={},  # hand-edited sections replace rendered lines
+        confirmed_defaults=(),  # default phrases the physician accepted
     )
 )
 ```
