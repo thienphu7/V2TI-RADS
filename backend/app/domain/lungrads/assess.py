@@ -6,6 +6,7 @@ L-SG slow growth, L-F* stepped management at follow-up. 4X and S are only sugges
 physician decides.
 """
 
+import calendar
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
@@ -22,14 +23,19 @@ from app.domain.lungrads.models import (
     ExamInput,
     ExamPurpose,
     FollowUpType,
+    FollowUpWindow,
     GrowthCheck,
+    GrowthUnit,
     Margin,
     NoduleAssessment,
+    NoduleCount,
     NoduleInput,
     NoduleType,
     Notice,
     RecommendationKey,
     Shape2D,
+    SmokingStatus,
+    VesselSize,
     ZeroReason,
 )
 from app.domain.lungrads.rules import (
@@ -65,6 +71,32 @@ def mean_diameter(long_mm: float | None, short_mm: float | None) -> float | None
     return round_mm(single) if single is not None else None
 
 
+def _growth(
+    unit: GrowthUnit,
+    current: float,
+    prior: float,
+    threshold: float,
+    exam_date: date | None,
+    prior_date: date | None,
+    rules: LungRadsRules,
+) -> GrowthCheck:
+    delta = round_mm(current - prior)
+    days = (exam_date - prior_date).days if exam_date and prior_date else None
+    exceeds = delta > threshold
+    within = None if days is None else days <= rules.growth_window_days
+    is_growth: bool | None = within if exceeds else False
+    return GrowthCheck(
+        unit=unit,
+        prior=prior,
+        current=current,
+        delta=delta,
+        interval_days=days,
+        exceeds_threshold=exceeds,
+        within_window=within,
+        is_growth=is_growth,
+    )
+
+
 def growth_check(
     current_mean_mm: float,
     prior_mean_mm: float,
@@ -73,19 +105,21 @@ def growth_check(
     rules: LungRadsRules = LUNGRADS_2022,
 ) -> GrowthCheck:
     """Growth per ACR note 6: mean diameter up by more than 1.5 mm within 12 months (R5)."""
-    delta = round_mm(current_mean_mm - prior_mean_mm)
-    days = (exam_date - prior_date).days if exam_date and prior_date else None
-    exceeds = delta > rules.growth_mm
-    within = None if days is None else days <= rules.growth_window_days
-    is_growth: bool | None = within if exceeds else False
-    return GrowthCheck(
-        prior_mean_mm=prior_mean_mm,
-        current_mean_mm=current_mean_mm,
-        delta_mm=delta,
-        interval_days=days,
-        exceeds_threshold=exceeds,
-        within_window=within,
-        is_growth=is_growth,
+    return _growth(
+        GrowthUnit.MM, current_mean_mm, prior_mean_mm, rules.growth_mm, exam_date, prior_date, rules
+    )
+
+
+def growth_check_volume(
+    current_mm3: float,
+    prior_mm3: float,
+    exam_date: date | None,
+    prior_date: date | None,
+    rules: LungRadsRules = LUNGRADS_2022,
+) -> GrowthCheck:
+    """Growth from volumes, used only when no diameters were read (R4): > 2 mm3 in 12 months."""
+    return _growth(
+        GrowthUnit.MM3, current_mm3, prior_mm3, rules.growth_mm3, exam_date, prior_date, rules
     )
 
 
@@ -437,6 +471,11 @@ def _resolve_evolution(
     growth = None
     if mean is not None and prior_mean is not None:
         growth = growth_check(mean, prior_mean, x.exam.exam_date, n.prior_date, x.rules)
+    elif n.volume_mm3 is not None and n.prior_volume_mm3 is not None:
+        growth = growth_check_volume(
+            n.volume_mm3, n.prior_volume_mm3, x.exam.exam_date, n.prior_date, x.rules
+        )
+    if growth is not None:
         notice = evolution_conflict(n.evolution, growth)
         if notice is not None:
             x.notices.append(notice)
@@ -475,8 +514,8 @@ def assess_nodule(
         rules=rules,
         d=_Size(mean, n.volume_mm3),
         s=_Size(solid_mean, n.solid_volume_mm3),
-        prior_d=_Size(prior_mean),
-        prior_s=_Size(n.prior_solid_mean_mm),
+        prior_d=_Size(prior_mean, n.prior_volume_mm3),
+        prior_s=_Size(n.prior_solid_mean_mm, n.prior_solid_volume_mm3),
         notices=notices,
     )
     growth = _resolve_evolution(x, mean, prior_mean)
@@ -487,6 +526,9 @@ def assess_nodule(
         )
     else:
         status = AssessmentStatus.PROVISIONAL if x.provisional else AssessmentStatus.COMPLETE
+    mismatch = _mismatch(n.stated_category, category, rules)
+    if mismatch:
+        x.notices.append(Notice.CATEGORY_MISMATCH)
     return NoduleAssessment(
         nodule_id=n.id,
         position=position,
@@ -500,7 +542,19 @@ def assess_nodule(
         missing=x.missing,
         notices=x.notices,
         suggest_4x=_suggest_4x(x, category),
+        category_mismatch=mismatch,
     )
+
+
+def _mismatch(stated: Category | None, computed: Category | None, rules: LungRadsRules) -> bool:
+    """R7: a dictated category that differs from the computed one.
+
+    Nothing to compare without both. 4X dictated on a category 3-4B is the physician's
+    upgrade (spec §4.3), not a mismatch.
+    """
+    if stated is None or computed is None or stated is computed:
+        return False
+    return not (stated is Category.C4X and computed in rules.four_x_eligible)
 
 
 def _categorize(x: _Nodule) -> Category | None:
@@ -543,7 +597,119 @@ def _s_reasons(exam: ExamInput, rules: LungRadsRules) -> list[str]:
         reasons.append("pulmonary_artery")
     if exam.coronary_calcification in rules.s_coronary_calcification:
         reasons.append("coronary_calcification")
+    if exam.bones_suspicious:
+        reasons.append("bones_suspicious")
+    if exam.extrapulmonary_mass:
+        reasons.append("extrapulmonary_mass")
     return reasons
+
+
+def _vessel(size_mm: float | None, dilated: float, aneurysm: float | None) -> VesselSize | None:
+    if size_mm is None:
+        return None
+    if aneurysm is not None and size_mm >= aneurysm:
+        return VesselSize.ANEURYSM
+    return VesselSize.DILATED if size_mm >= dilated else VesselSize.NORMAL
+
+
+def uspstf_eligibility(
+    exam: ExamInput, rules: LungRadsRules = LUNGRADS_2022
+) -> tuple[bool | None, list[str]]:
+    """USPSTF 2021 screening eligibility (spec §2).
+
+    Age 50-80, >= 20 pack-years, and smoking now or quit within 15 years. A failed criterion
+    decides; otherwise missing data gives None with the missing fields.
+    """
+    low, high = rules.uspstf_age
+    status = exam.smoking_status
+    quit_too_long = (
+        status is SmokingStatus.FORMER
+        and exam.years_since_quit is not None
+        and exam.years_since_quit > rules.uspstf_years_since_quit
+    )
+    if (
+        (exam.age is not None and not low <= exam.age <= high)
+        or status is SmokingStatus.NEVER
+        or (exam.pack_years is not None and exam.pack_years < rules.uspstf_pack_years)
+        or quit_too_long
+    ):
+        return False, []
+    missing = [
+        name
+        for name, value in (
+            ("age", exam.age),
+            ("smoking_status", status),
+            ("pack_years", exam.pack_years),
+        )
+        if value is None
+    ]
+    if status is SmokingStatus.FORMER and exam.years_since_quit is None:
+        missing.append("years_since_quit")
+    return (None, missing) if missing else (True, [])
+
+
+def _nodule_count(exam: ExamInput, notices: list[Notice]) -> NoduleCount:
+    described = len(exam.nodules)
+    if described == 0:
+        counted = NoduleCount.NONE
+    elif described == 1:
+        counted = NoduleCount.SINGLE
+    else:
+        counted = NoduleCount.LT10 if described < 10 else NoduleCount.GT10
+    dictated = exam.nodule_count
+    if dictated is None:
+        return counted
+    order = list(NoduleCount)
+    if order.index(dictated) < order.index(counted):
+        notices.append(Notice.NODULE_COUNT_MISMATCH)
+    return dictated
+
+
+def _add_months(start: date, months: int) -> date:
+    """Same day `months` later; the last day of the month when that day does not exist."""
+    index = start.month - 1 + months
+    year, month = start.year + index // 12, index % 12 + 1
+    return date(year, month, min(start.day, calendar.monthrange(year, month)[1]))
+
+
+def _follow_up_window(
+    recommendation: RecommendationKey, exam_date: date | None, rules: LungRadsRules
+) -> FollowUpWindow | None:
+    """Next low-dose CT, counted from this exam (ACR note 2)."""
+    months = rules.follow_up_months.get(recommendation)
+    if months is None:
+        return None
+    low, high = months
+    return FollowUpWindow(
+        months_min=low,
+        months_max=high,
+        earliest=_add_months(exam_date, low) if exam_date else None,
+        latest=_add_months(exam_date, high) if exam_date else None,
+    )
+
+
+_PET_CT_CATEGORIES = frozenset({Category.C4A, Category.C4B, Category.C4X})
+
+
+def _consider_pet_ct(
+    category: Category | None,
+    exam: ExamInput,
+    nodules: list[NoduleAssessment],
+    rules: LungRadsRules,
+) -> bool:
+    """Spec §4.4: at 4A-4X, PET/CT may be considered for a solid nodule or solid part >= 8 mm."""
+    if category not in _PET_CT_CATEGORIES:
+        return False
+    for n, a in zip(exam.nodules, nodules, strict=True):
+        if n.type is NoduleType.SOLID:
+            size = _Size(a.mean_mm, n.volume_mm3)
+        elif n.type is NoduleType.PART_SOLID:
+            size = _Size(a.solid_mean_mm, n.solid_volume_mm3)
+        else:
+            continue
+        if size.known and size.at_least(SUSPICIOUS, rules):
+            return True
+    return False
 
 
 def _zero_reasons(exam: ExamInput) -> list[ZeroReason]:
@@ -572,15 +738,27 @@ def recommendation_for(
 
 def assess_exam(exam: ExamInput, rules: LungRadsRules = LUNGRADS_2022) -> ExamAssessment:
     """Exam category: R3 known cancer, else R1 maximum over nodules with R2 category 0."""
+    notices: list[Notice] = []
+    eligible, eligible_missing = uspstf_eligibility(exam, rules)
+    nodule_count = _nodule_count(exam, notices)
+    not_applicable = ExamAssessment(
+        rules_version=rules.rules_version,
+        applicable=False,
+        category=None,
+        nodule_category=None,
+        rules=["R3"],
+        recommendation=RecommendationKey.NOT_APPLICABLE,
+        notices=notices,
+        nodule_count=nodule_count,
+        uspstf_eligible=eligible,
+        uspstf_missing=eligible_missing,
+        ascending_aorta=_vessel(
+            exam.ascending_aorta_mm, rules.s_ascending_aorta_mm, rules.aorta_aneurysm_mm
+        ),
+        pulmonary_artery=_vessel(exam.pulmonary_artery_mm, rules.s_pulmonary_artery_mm, None),
+    )
     if exam.purpose is ExamPurpose.KNOWN_CANCER:
-        return ExamAssessment(
-            rules_version=rules.rules_version,
-            applicable=False,
-            category=None,
-            nodule_category=None,
-            rules=["R3"],
-            recommendation=RecommendationKey.NOT_APPLICABLE,
-        )
+        return not_applicable
     nodules = [assess_nodule(n, exam, i, rules) for i, n in enumerate(exam.nodules, start=1)]
     categories = [a.category for a in nodules if a.category is not None]
     nodule_category = max(categories, key=rules.rank, default=Category.C1)
@@ -593,20 +771,29 @@ def assess_exam(exam: ExamInput, rules: LungRadsRules = LUNGRADS_2022) -> ExamAs
         category, fired = nodule_category, ["R1"]
         recommendation = recommendation_for(nodule_category, nodules, rules)
     s_reasons = _s_reasons(exam, rules)
-    return ExamAssessment(
-        rules_version=rules.rules_version,
-        applicable=True,
-        category=category,
-        nodule_category=nodule_category,
-        rules=fired,
-        zero_reasons=zero,
-        recommendation=recommendation,
-        nodules=nodules,
-        complete=all(
-            a.status in (AssessmentStatus.COMPLETE, AssessmentStatus.NOT_CATEGORIZED)
-            for a in nodules
-        ),
-        suggest_4x=any(a.suggest_4x for a in nodules),
-        suggest_s=bool(s_reasons),
-        s_reasons=s_reasons,
+    mismatch = _mismatch(exam.stated_category, category, rules)
+    if mismatch:
+        notices.append(Notice.CATEGORY_MISMATCH)
+    # the values shared with the not-applicable result are already validated
+    return not_applicable.model_copy(
+        update={
+            "applicable": True,
+            "category": category,
+            "nodule_category": nodule_category,
+            "rules": fired,
+            "zero_reasons": zero,
+            "recommendation": recommendation,
+            "nodules": nodules,
+            "complete": all(
+                a.status in (AssessmentStatus.COMPLETE, AssessmentStatus.NOT_CATEGORIZED)
+                for a in nodules
+            ),
+            "suggest_4x": any(a.suggest_4x for a in nodules),
+            "suggest_s": bool(s_reasons),
+            "s_reasons": s_reasons,
+            "notices": notices,
+            "category_mismatch": mismatch,
+            "consider_pet_ct": _consider_pet_ct(category, exam, nodules, rules),
+            "follow_up": _follow_up_window(recommendation, exam.exam_date, rules),
+        }
     )

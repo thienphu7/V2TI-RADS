@@ -41,6 +41,7 @@ class LungRadsRules(BaseModel):
     source: str
     size_thresholds: dict[str, SizeThreshold]
     growth_mm: float  # growth = mean diameter increase above this ...
+    growth_mm3: float  # ... or volume increase above this when only volumes were read ...
     growth_window_days: int  # ... within 12 months (note 6)
     category_order: tuple[Category, ...]  # lowest to highest, for R1 and R0
     step_down: dict[Category, Category]  # one step below the size category (L-F5)
@@ -48,6 +49,11 @@ class LungRadsRules(BaseModel):
     s_ascending_aorta_mm: float
     s_pulmonary_artery_mm: float
     s_coronary_calcification: tuple[CoronaryCalcification, ...]
+    aorta_aneurysm_mm: float  # ascending aorta: >= s_ascending_aorta_mm dilated, >= this aneurysm
+    uspstf_age: tuple[int, int]  # USPSTF 2021: age range, inclusive ...
+    uspstf_pack_years: float  # ... at least this many pack-years ...
+    uspstf_years_since_quit: float  # ... and smoking now or quit at most this many years ago
+    follow_up_months: dict[RecommendationKey, tuple[int, int]]  # LDCT interval from this exam
     zero_recommendations: dict[ZeroReason, RecommendationKey]
     recommendations: dict[Category, RecommendationKey]
 
@@ -71,7 +77,8 @@ LUNGRADS_2022 = LungRadsRules(
         LARGE: SizeThreshold(mm=15, mm3=1767),
         GGN_LARGE: SizeThreshold(mm=30, mm3=14137),
     },
-    growth_mm=1.5,  # ACR also gives > 2 mm3; volume growth is not computed here
+    growth_mm=1.5,
+    growth_mm3=2,  # ACR note 6: "> 1.5 mm (> 2 mm3)"; spec D5
     growth_window_days=366,  # 12 months, leap year included
     category_order=(
         Category.C1,
@@ -95,6 +102,17 @@ LUNGRADS_2022 = LungRadsRules(
     s_ascending_aorta_mm=42,
     s_pulmonary_artery_mm=31,
     s_coronary_calcification=(CoronaryCalcification.MODERATE, CoronaryCalcification.SEVERE),
+    # hospital template (spec §2 vessels): >= 42 mm dilated, >= 50 mm aneurysm
+    aorta_aneurysm_mm=50,
+    uspstf_age=(50, 80),
+    uspstf_pack_years=20,
+    uspstf_years_since_quit=15,
+    follow_up_months={
+        RecommendationKey.LDCT_1_3_MONTHS: (1, 3),
+        RecommendationKey.LDCT_3_MONTHS: (3, 3),
+        RecommendationKey.LDCT_6_MONTHS: (6, 6),
+        RecommendationKey.LDCT_12_MONTHS: (12, 12),
+    },
     zero_recommendations={
         ZeroReason.COMPARISON_PENDING: RecommendationKey.COMPARE_PRIOR,
         ZeroReason.NOT_FULLY_EVALUABLE: RecommendationKey.ADDITIONAL_IMAGING,

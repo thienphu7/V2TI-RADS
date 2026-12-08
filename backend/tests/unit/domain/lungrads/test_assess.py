@@ -370,7 +370,7 @@ def test_t14_growth_is_confirmed_by_measurements() -> None:
         exam(),
     )
     assert a.growth is not None
-    assert a.growth.delta_mm == 1.8
+    assert a.growth.delta == 1.8
     assert a.growth.is_growth is True
     assert "R5" in a.rules
     assert a.notices == []

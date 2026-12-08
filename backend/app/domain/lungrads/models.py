@@ -147,6 +147,39 @@ class CoronaryCalcification(StrEnum):
     SEVERE = "severe"
 
 
+class SmokingStatus(StrEnum):
+    """Smoking history; "heavy" is the hospital template's own value (spec §2, to confirm)."""
+
+    NEVER = "never"
+    FORMER = "former"
+    CURRENT = "current"
+    HEAVY = "heavy"
+
+
+class NoduleCount(StrEnum):
+    """How many nodules the lungs have; at most five are described in detail."""
+
+    NONE = "none"
+    SINGLE = "single"
+    LT10 = "lt10"
+    GT10 = "gt10"
+
+
+class VesselSize(StrEnum):
+    """Size class of the ascending aorta or the pulmonary trunk."""
+
+    NORMAL = "normal"
+    DILATED = "dilated"
+    ANEURYSM = "aneurysm"  # ascending aorta only
+
+
+class GrowthUnit(StrEnum):
+    """What a growth check compared: mean diameters, or volumes when only volumes were read."""
+
+    MM = "mm"
+    MM3 = "mm3"
+
+
 class AssessmentStatus(StrEnum):
     """How far the nodule could be categorized."""
 
@@ -168,6 +201,8 @@ class Notice(StrEnum):
     CONSIDER_4X_GGN_GROWTH = "CONSIDER_4X_GGN_GROWTH"
     SOLID_COMPONENT_NOT_MEASURED = "SOLID_COMPONENT_NOT_MEASURED"
     EVOLUTION_NOT_APPLICABLE = "EVOLUTION_NOT_APPLICABLE"
+    CATEGORY_MISMATCH = "CATEGORY_MISMATCH"  # the dictated category differs (R7)
+    NODULE_COUNT_MISMATCH = "NODULE_COUNT_MISMATCH"  # dictated count below the described nodules
 
 
 class ZeroReason(StrEnum):
@@ -217,6 +252,8 @@ class NoduleInput(BaseModel):
     prior_short_mm: float | None = Field(default=None, gt=0)
     prior_mean_mm: float | None = Field(default=None, gt=0)
     prior_solid_mean_mm: float | None = Field(default=None, gt=0)
+    prior_volume_mm3: float | None = Field(default=None, gt=0)
+    prior_solid_volume_mm3: float | None = Field(default=None, gt=0)
     prior_date: date | None = None
     prior_category: Category | None = None  # falls back to the exam's prior category
     follow_up_type: FollowUpType | None = None  # falls back to the exam's follow-up type
@@ -228,6 +265,7 @@ class NoduleInput(BaseModel):
     cyst_change: tuple[CystChange, ...] = ()
     cavitary: bool = False  # cavitating nodule, mainly thick wall: solid rules (L-C8)
     extra_suspicion: tuple[ExtraSuspicion, ...] = ()
+    stated_category: Category | None = None  # a category heard in dictation (R7)
 
 
 class ExamInput(BaseModel):
@@ -236,6 +274,10 @@ class ExamInput(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     purpose: ExamPurpose = ExamPurpose.SCREENING
+    age: int | None = Field(default=None, ge=0)
+    smoking_status: SmokingStatus | None = None
+    pack_years: float | None = Field(default=None, ge=0)
+    years_since_quit: float | None = Field(default=None, ge=0)
     exam_date: date | None = None
     comparison_pending: bool = False
     fully_evaluable: bool = True
@@ -243,11 +285,15 @@ class ExamInput(BaseModel):
     prior_category: Category | None = None
     follow_up_type: FollowUpType | None = None
     nodules: tuple[NoduleInput, ...] = ()
+    nodule_count: NoduleCount | None = None  # dictated; when absent, counted from `nodules`
     lymphadenopathy: bool = False  # mediastinal / hilar
     s_findings: bool = False  # significant non-lung-cancer finding dictated by the physician
     ascending_aorta_mm: float | None = Field(default=None, gt=0)
     pulmonary_artery_mm: float | None = Field(default=None, gt=0)
     coronary_calcification: CoronaryCalcification | None = None
+    bones_suspicious: bool = False
+    extrapulmonary_mass: bool = False  # a mass in another organ
+    stated_category: Category | None = None  # an exam category heard in dictation (R7)
 
 
 class GrowthCheck(BaseModel):
@@ -255,11 +301,12 @@ class GrowthCheck(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    prior_mean_mm: float
-    current_mean_mm: float
-    delta_mm: float
+    unit: GrowthUnit  # mean diameters (mm), or volumes (mm3) when only volumes were read (R4)
+    prior: float
+    current: float
+    delta: float
     interval_days: int | None
-    exceeds_threshold: bool  # mean diameter grew by more than the growth threshold
+    exceeds_threshold: bool  # grew by more than the growth threshold of the unit
     within_window: bool | None  # interval <= 12 months; None = dates unknown
     is_growth: bool | None  # ACR growth; None = cannot tell without the interval
 
@@ -281,6 +328,18 @@ class NoduleAssessment(BaseModel):
     missing: list[str] = Field(default_factory=list)
     notices: list[Notice] = Field(default_factory=list)
     suggest_4x: bool = False
+    category_mismatch: bool = False  # the dictated category differs from the computed one (R7)
+
+
+class FollowUpWindow(BaseModel):
+    """When the next low-dose CT is due, counted from this exam (spec §4.4, ACR note 2)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    months_min: int
+    months_max: int
+    earliest: date | None  # None without an exam date
+    latest: date | None
 
 
 class ExamAssessment(BaseModel):
@@ -300,3 +359,12 @@ class ExamAssessment(BaseModel):
     suggest_4x: bool = False
     suggest_s: bool = False
     s_reasons: list[str] = Field(default_factory=list)
+    notices: list[Notice] = Field(default_factory=list)
+    category_mismatch: bool = False  # the dictated exam category differs (R7)
+    consider_pet_ct: bool = False  # 4A-4X with a solid nodule or solid component >= 8 mm
+    follow_up: FollowUpWindow | None = None  # only when the recommendation is a scheduled LDCT
+    nodule_count: NoduleCount = NoduleCount.NONE
+    uspstf_eligible: bool | None = None  # None = not enough data; never blocks signing
+    uspstf_missing: list[str] = Field(default_factory=list)
+    ascending_aorta: VesselSize | None = None
+    pulmonary_artery: VesselSize | None = None
