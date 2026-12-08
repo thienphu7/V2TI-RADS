@@ -9,6 +9,7 @@ import NewCaseDialog from "../components/NewCaseDialog.jsx";
 import PatientHistory from "../components/PatientHistory.jsx";
 import PidChip from "../components/PidChip.jsx";
 import UserMenu from "../components/UserMenu.jsx";
+import { radsOf } from "../rads.js";
 import { fmtDate, toast, workflowStatus } from "../util.js";
 
 const FILTERS = [["all", "Tất cả"], ["draft", "Đang soạn"], ["ready", "Chờ in"], ["printed", "Đã in"]];
@@ -136,7 +137,7 @@ export default function CaseList() {
 
       {shown > 0 && (
         <div className="cl-cols" aria-hidden="true">
-          <span className="cl-cols-main"><span>PID</span><span>Ngày chỉ định</span><span>Tên chỉ định</span><span>Trạng thái</span></span>
+          <span className="cl-cols-main"><span>PID</span><span>Ngày chỉ định</span><span>Hệ · Tên chỉ định</span><span>Trạng thái</span></span>
           <span className="cl-cols-side">Lịch sử khám</span>
         </div>
       )}
@@ -162,6 +163,7 @@ export default function CaseList() {
 function CaseRow({ r, visits, onOpen, onHistory }) {
   const p = r.patient;
   const st = workflowStatus(r);
+  const rads = radsOf(r);
   const others = visits - 1;
   const ordered = new Date(r.order.ordered_at);
   const hm = `${String(ordered.getHours()).padStart(2, "0")}:${String(ordered.getMinutes()).padStart(2, "0")}`;
@@ -173,12 +175,13 @@ function CaseRow({ r, visits, onOpen, onHistory }) {
       <div className="cl-main">
         <span className="cl-who"><PidChip pid={p.pid} label={false} /></span>
         <span className="cl-date"><b>{fmtDate(r.order.ordered_at)}</b> <span>{hm}</span></span>
-        <span className="cl-order" title={r.order.order_name}>{r.order.order_name}</span>
+        <span className="cl-order" title={`${rads.standard} ${rads.version} · ${r.order.order_name}`}>
+          <span className="rads-chip">{rads.name}</span>{r.order.order_name}</span>
         <span className="cl-when"><span className={`cl-status ${st.cls}`}>{st.label}</span></span>
       </div>
       <span className="cl-side">
         {others > 0 ? (
-          <button className="cl-hist" onClick={onHistory} title="Các lần siêu âm khác của bệnh nhân">
+          <button className="cl-hist" onClick={onHistory} title="Các lần khám khác của bệnh nhân">
             <Icon name="history" size={15} />{others} lần khác
           </button>
         ) : <span className="cl-hist-none">Chưa có</span>}

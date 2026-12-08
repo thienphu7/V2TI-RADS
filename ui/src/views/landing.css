@@ -30,7 +30,7 @@
 .c-logo { --logo-h: 46px; }
 .c-divider { width: 1px; height: 26px; background: var(--pink-100); margin: 0 4px; }
 .c-links { flex: 1; display: flex; justify-content: center; gap: 4px; }
-.c-links a { color: var(--soft-ink); text-decoration: none; padding: 8px 16px; border-radius: 999px; font-size: 14px; font-weight: 500; }
+.c-links a { white-space: nowrap; color: var(--soft-ink); text-decoration: none; padding: 8px 12px; border-radius: 999px; font-size: 14px; font-weight: 500; }
 .c-links a:hover { background: var(--pink-50); color: var(--pink); }
 .c-nav .icon-btn { color: var(--ink); border-radius: 999px; }
 .c-nav .icon-btn:hover { background: var(--pink-50); }
@@ -125,6 +125,28 @@
 .c-status { justify-self: start; padding: 3px 12px; border-radius: 999px; font: 600 12px var(--font);
   background: var(--pink-50); color: var(--pink); }
 .c-status.live { background: var(--blue-50); color: var(--blue); }
+.c-system p { font-size: 14px; }
+.c-system .c-system-exam { margin-bottom: 6px; font: 600 15px/1.4 var(--font); color: var(--ink); }
+.c-planned { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin: 22px auto 0;
+  font: 14px var(--font); color: var(--soft-ink); }
+.c-planned-item { padding: 3px 12px; border-radius: 999px; border: 1px dashed var(--hair); }
+.c-note { max-width: 720px; margin: 14px auto 0; text-align: center; font: 13px/1.6 var(--font); color: var(--soft-ink); }
+
+/* dictation vs click calculators: two columns, the Voice2RADS side carries the check marks */
+.c-compare { max-width: 880px; margin: 0 auto; border-radius: 24px; overflow: hidden; background: var(--glass);
+  border: 1px solid var(--hair); }
+.c-compare-row { display: grid; grid-template-columns: 1fr 1fr; }
+.c-compare-row + .c-compare-row { border-top: 1px solid var(--hair); }
+.c-compare-row span { padding: 16px 22px; font: 15px/1.5 var(--font); color: var(--soft-ink); }
+.c-compare-row span + span { display: flex; gap: 10px; align-items: flex-start; color: var(--ink);
+  background: color-mix(in srgb, var(--blue) 6%, transparent); }
+.c-compare-row span + span .icon { flex: none; margin-top: 3px; color: var(--blue); }
+.c-compare-head span { font: 600 13px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--soft-ink); }
+.c-compare-head span + span { color: var(--blue); }
+
+/* the hero's dictation example changes with the system; each new one fades in */
+.c-listen-text { animation: c-fade .5s ease; }
+@keyframes c-fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
 /* steps: numbered rings on a thin line; the last ring (print) is the one pink moment */
 .c-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; position: relative; }
@@ -148,6 +170,9 @@
 .c-play:hover { transform: translateX(-50%) translateY(-2px);
   box-shadow: 0 0 0 12px color-mix(in srgb, var(--pink) 20%, transparent), 0 18px 40px -16px var(--pink); }
 .c-film:not(.started) video { cursor: pointer; }
+.c-film-cap { position: absolute; top: 16px; left: 16px; padding: 5px 12px; border-radius: 999px; font: 600 13px var(--font);
+  color: var(--white); background: rgba(7, 15, 28, .6); }
+.c-film.started .c-film-cap { display: none; }
 
 /* dark theme: deep navy night, same blue/pink accents, softer fields */
 :root[data-theme="dark"] .calm {
@@ -176,6 +201,7 @@
 :root[data-theme="dark"] .c-tag.unprinted { color: #f07dbd !important; }
 :root[data-theme="dark"] .c-status { color: #f07dbd; }
 :root[data-theme="dark"] .c-status.live { color: #5cc3f2; }
+:root[data-theme="dark"] .c-compare-head span + span, :root[data-theme="dark"] .c-compare-row span + span .icon { color: #5cc3f2; }
 :root[data-theme="dark"] .c-links a:hover { color: #f07dbd; }
 
 @keyframes c-breathe { 0%, 100% { transform: scale(1); opacity: .35; } 50% { transform: scale(1.06); opacity: .5; } }
@@ -185,14 +211,18 @@
   .calm *, .calm *::before { animation: none !important; transition: none !important; }
 }
 
-@media (max-width: 1024px) {
+/* the nav links need the room the user menu leaves; below this the sections are a scroll away */
+@media (max-width: 1180px) {
   .c-links { display: none; }
   .c-nav .icon-btn { margin-left: auto; }
+}
+@media (max-width: 1024px) {
   .c-cards { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 820px) {
   .c-hero { grid-template-columns: 1fr; }
   .c-rads { grid-template-columns: 1fr; }
+  .c-compare-row span { padding: 12px 14px; font-size: 14px; }
   .c-visual { width: min(100%, 400px); }
   .c-listen { left: -8px; }
   .c-latest { right: -8px; }

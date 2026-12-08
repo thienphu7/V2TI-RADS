@@ -1,5 +1,5 @@
-// Landing page (#/): product intro, hero visual, latest case, the RADS systems, intro film, features, how it works,
-// entry to the case list.
+// Landing page (#/): product intro, hero visual, latest case, the RADS systems, dictation vs click calculators,
+// intro film, features, how it works, entry to the case list.
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
@@ -7,6 +7,7 @@ import { useSession } from "../auth.js";
 import { Icon, Logo, ThemeToggle } from "../components/common.jsx";
 import NewCaseDialog from "../components/NewCaseDialog.jsx";
 import { useDeployment } from "../deployment.js";
+import { PLANNED_RADS, RADS_SYSTEMS } from "../rads.js";
 import UserMenu from "../components/UserMenu.jsx";
 import { fmtOrderTime, printStatus, toast } from "../util.js";
 import "./landing.css";
@@ -22,11 +23,11 @@ const DEMO_DATA_FEATURE = ["lock", "Bản thử nghiệm trực tuyến",
   "Ở đây, máy chủ đám mây nhận dạng giọng nói và văn bản được gửi tới mô hình ngôn ngữ qua API. "
   + "Bản triển khai tại bệnh viện chạy hoàn toàn nội bộ."];
 
-// the reporting systems: one live, the others planned (no case can be opened for them yet)
-const SYSTEMS = [
-  ["TI-RADS", "ACR TI-RADS 2017", "Siêu âm tuyến giáp", true],
-  ["PI-RADS", "PI-RADS v2.1", "MRI tuyến tiền liệt", false],
-  ["Lung-RADS", "Lung-RADS v2022", "CT ngực liều thấp sàng lọc ung thư phổi", false],
+// what dictating changes against click-through score calculators
+const COMPARE = [
+  ["Trả lời từng câu hỏi cho từng tổn thương", "Đọc liền mạch, nhiều tổn thương trong một lần"],
+  ["Mỗi hệ RADS một công cụ riêng", "Các hệ RADS trong cùng một ứng dụng, chọn khi tạo ca"],
+  ["Ra một mức điểm, bác sĩ tự viết báo cáo", "Ra bản báo cáo theo mẫu của khoa, bác sĩ xác nhận rồi in"],
 ];
 
 const STEPS = [
@@ -34,6 +35,17 @@ const STEPS = [
   ["Xem lại", "Kiểm tra các ô đã điền và mục được đánh dấu."],
   ["Xác nhận và in", "Xem trước bản in rồi in cho bệnh nhân."],
 ];
+
+/** Index that steps through `count` items every `ms`; stays on the first one when motion is reduced. */
+function useRotation(count, ms) {
+  const [index, setIndex] = useState(0);
+  useEffect(() => {
+    if (count < 2 || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return undefined;
+    const timer = setInterval(() => setIndex((n) => (n + 1) % count), ms);
+    return () => clearInterval(timer);
+  }, [count, ms]);
+  return index;
+}
 
 /** Intro film: shows its poster and a play button; nothing loads until the visitor starts it.
  *  The click is a user gesture, so the film plays with its narration and music from the start. */
@@ -58,6 +70,7 @@ function IntroFilm() {
         <track kind="captions" src="/media/voice2tirads-intro.vi.vtt" srcLang="vi" label="Tiếng Việt" />
         Trình duyệt không phát được video.
       </video>
+      <figcaption className="c-film-cap">Ví dụ: TI-RADS, siêu âm tuyến giáp.</figcaption>
       {!started && (
         <button className="c-play" onClick={play} aria-label="Phát video giới thiệu, có âm thanh">
           <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor" /></svg>
@@ -73,6 +86,7 @@ export default function Landing() {
   const [creating, setCreating] = useState(false);
   const { user, consentPending } = useSession();
   const { demo } = useDeployment();
+  const example = RADS_SYSTEMS[useRotation(RADS_SYSTEMS.length, 4500)];
   // the page is public; cases are read only for a signed-in user who has answered the consent screen
   const ready = Boolean(user) && !consentPending;
 
@@ -100,6 +114,7 @@ export default function Landing() {
         </a>
         <div className="c-links">
           <a href="#c-rads">Hệ RADS</a>
+          <a href="#c-compare">So sánh</a>
           <a href="#c-film">Giới thiệu</a>
           <a href="#c-features">Tính năng</a>
           <a href="#c-steps">Quy trình</a>
@@ -132,7 +147,10 @@ export default function Landing() {
           </div>
           <div className="c-float c-listen" aria-hidden="true">
             <span className="c-mic"><Icon name="mic" size={18} /></span>
-            <span><small>Đang lắng nghe</small><b>“Nhân thùy phải, giảm âm…”</b></span>
+            <span key={example.id} className="c-listen-text">
+              <small>{example.name} · {example.live ? "Đang lắng nghe" : "Đang phát triển"}</small>
+              <b>“{example.example}”</b>
+            </span>
             <span className="c-wave">{Array.from({ length: 7 }, (_, i) => <i key={i} style={{ "--i": i }} />)}</span>
           </div>
           {latest && (
@@ -149,13 +167,36 @@ export default function Landing() {
       <section className="c-section" id="c-rads">
         <h2>Một cách đọc, <em className="c-em blue">nhiều hệ RADS</em></h2>
         <div className="c-rads">
-          {SYSTEMS.map(([name, version, exam, live]) => (
-            <article key={name} className={`c-card c-system ${live ? "live" : ""}`}>
-              <span className={`c-status ${live ? "live" : ""}`}>{live ? "Đang dùng" : "Đang phát triển"}</span>
-              <h3>{name}</h3>
-              <p>{exam}</p>
-              <small>{version}</small>
+          {RADS_SYSTEMS.map((s) => (
+            <article key={s.id} className={`c-card c-system ${s.live ? "live" : ""}`}>
+              <span className={`c-status ${s.live ? "live" : ""}`}>{s.live ? "Đang dùng" : "Đang phát triển"}</span>
+              <h3>{s.name}</h3>
+              <p className="c-system-exam">{s.modality} · {s.exam}</p>
+              <p>{s.scores}</p>
+              <small>{s.standard} {s.version}</small>
             </article>
+          ))}
+        </div>
+        <p className="c-planned">
+          <span>Dự kiến sau:</span>
+          {PLANNED_RADS.map((name) => <span key={name} className="c-planned-item">{name}</span>)}
+        </p>
+        <p className="c-note">Điểm và mức phân loại tính theo tài liệu ACR đã công bố, đúng phiên bản ghi trên từng hệ.
+          Voice2RADS không do ACR phát triển hay công nhận.</p>
+      </section>
+
+      <section className="c-section" id="c-compare">
+        <h2>Đọc một lần, <em className="c-em pink">không bấm</em> từng câu hỏi</h2>
+        <div className="c-compare" role="table" aria-label="So sánh máy tính điểm bấm chọn với Voice2RADS">
+          <div className="c-compare-row c-compare-head" role="row">
+            <span role="columnheader">Máy tính điểm bấm chọn</span>
+            <span role="columnheader">Voice2RADS</span>
+          </div>
+          {COMPARE.map(([click, voice]) => (
+            <div key={click} className="c-compare-row" role="row">
+              <span role="cell">{click}</span>
+              <span role="cell"><Icon name="check" size={16} />{voice}</span>
+            </div>
           ))}
         </div>
       </section>

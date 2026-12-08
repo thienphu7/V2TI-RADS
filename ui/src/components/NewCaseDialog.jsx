@@ -1,10 +1,12 @@
 // New case: the physician types the patient's PID and the record comes from the patient
 // directory (ADR 0008); nothing personal is typed here. Where the directory allows it (local
-// source, V2T_PATIENT_REGISTRATION), an unknown PID can be registered on the spot.
+// source, V2T_PATIENT_REGISTRATION), an unknown PID can be registered on the spot. The RADS box lists every
+// system; only the live ones (TI-RADS today) can be picked, and the choice is not sent until reports store one.
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
 import { Modal } from "./common.jsx";
+import { DEFAULT_RADS, RADS_SYSTEMS, radsOf } from "../rads.js";
 import { age, fmtDate, genderLabel, toast } from "../util.js";
 
 const PID_RE = /^\d{1,12}$/;
@@ -14,8 +16,8 @@ export default function NewCaseDialog({ templates, onDone }) {
   const now = new Date();
   const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   const [form, setForm] = useState({
-    template: "nodule", diagnosis: "",
-    order_name: "Siêu âm tuyến giáp và hạch vùng cổ", ordered_at: local, exam_type: "Ngoại trú",
+    rads: DEFAULT_RADS, template: "nodule", diagnosis: "",
+    order_name: radsOf(DEFAULT_RADS).order, ordered_at: local, exam_type: "Ngoại trú",
   });
   const [directory, setDirectory] = useState(null);
   const [suggestions, setSuggestions] = useState([]);
@@ -28,6 +30,7 @@ export default function NewCaseDialog({ templates, onDone }) {
   const last = useRef("");
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const patient = lookup.state === "found" ? lookup.patient : null;
+  const system = radsOf(form.rads);
 
   useEffect(() => {
     api.patientDirectory().then((d) => {
@@ -83,7 +86,7 @@ export default function NewCaseDialog({ templates, onDone }) {
         patient_id: patient.id,
         template_id: form.template,
         order: {
-          ordered_at: new Date(form.ordered_at).toISOString(), exam_type: form.exam_type, service: "Siêu âm",
+          ordered_at: new Date(form.ordered_at).toISOString(), exam_type: form.exam_type, service: system.modality,
           order_name: form.order_name, rpid: `RP${Date.now().toString().slice(-8)}`,
           clinical_diagnosis: form.diagnosis,
         },
@@ -100,7 +103,7 @@ export default function NewCaseDialog({ templates, onDone }) {
     && newPatient.date_of_birth && newPatient.date_of_birth <= today();
 
   return (
-    <Modal title="Tạo ca siêu âm mới" onClose={close}
+    <Modal title="Tạo ca mới" onClose={close}
       footer={<>
         <button className="btn" value="cancel">Hủy</button>
         <button className="btn primary" value="ok" disabled={!patient}>Tạo và mở</button>
@@ -138,7 +141,7 @@ export default function NewCaseDialog({ templates, onDone }) {
             <div><dt>Họ tên</dt><dd><b>{patient.full_name}</b></dd></div>
             <div><dt>Giới tính</dt><dd>{genderLabel(patient.gender)}</dd></div>
             <div><dt>Ngày sinh</dt><dd>{fmtDate(patient.date_of_birth)} ({age(patient.date_of_birth)} tuổi)</dd></div>
-            <div><dt>Lần siêu âm trước</dt><dd>{studies === null ? "…" : studies === 0 ? "Chưa có" : `${studies} lần`}</dd></div>
+            <div><dt>Lần khám trước</dt><dd>{studies === null ? "…" : studies === 0 ? "Chưa có" : `${studies} lần`}</dd></div>
           </dl>
         )}
       </div>
@@ -165,12 +168,20 @@ export default function NewCaseDialog({ templates, onDone }) {
         </fieldset>
       )}
 
+      <label className="field"><span>Hệ RADS</span>
+        <select value={form.rads} onChange={set("rads")}>
+          {RADS_SYSTEMS.map((s) => (
+            <option key={s.id} value={s.id} disabled={!s.live}>
+              {s.name} – {s.modality} {s.exam.toLowerCase()}{s.live ? "" : " (đang phát triển)"}
+            </option>
+          ))}
+        </select></label>
       <label className="field"><span>Mẫu báo cáo</span>
         <select value={form.template} onChange={set("template")}>
           {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select></label>
       <label className="field"><span>Chẩn đoán lâm sàng (mục CHẨN ĐOÁN)</span>
-        <input value={form.diagnosis} onChange={set("diagnosis")} placeholder="VD: Theo dõi bướu nhân tuyến giáp" /></label>
+        <input value={form.diagnosis} onChange={set("diagnosis")} placeholder={system.diagnosis} /></label>
       <label className="field"><span>Tên chỉ định</span><input value={form.order_name} onChange={set("order_name")} /></label>
       <div className="grid2">
         <label className="field"><span>Ngày chỉ định</span>
