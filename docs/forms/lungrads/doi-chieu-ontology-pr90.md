@@ -40,6 +40,8 @@ Calculator v2022 (nguồn thứ cấp, ~40 lần nhập tay số đo giả, 2026
 | L-SG | `N4B-SLOW-GROWING` | |
 | L-F1 · L-F2 · L-F3 | `N2-STEP-FROM-3` · `N3-STEP-FROM-4A` · `N2-PROVEN-BENIGN` | `N3-STEP-FROM-4A` chỉ cho nốt → thiếu cho nang, đề xuất P4 |
 | L-F4 · L-F5 | — | **Thiếu** → đề xuất P1 |
+| L-F6 (lần trước 0, lặp lại sau 1–3 tháng: xếp theo kích thước, không hạ bậc) | — | **Thiếu**; engine gộp vào P1 |
+| R0 · R4 · R5 · R6 · R7 | — | Không phải dòng luật: R0 = lấy mức cao nhất (lời dẫn `assessment`), R4 · R5 = `measurement`, R6 = ghi chú 5 (`size_thresholds_note`), R7 = `nodule.physician_category` |
 | §4.3 4X | `X-4X` | Ontology tốt hơn: danh sách đặc điểm rõ (thêm xâm lấn màng phổi), `confirm: true` |
 | §4.3 S | `incidental.significant` (trường) | Chưa có luật gợi ý → đề xuất P6 |
 
