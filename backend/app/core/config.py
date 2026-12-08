@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     # the SLM reads a dictation once, when its session ends; a transcript change made outside
     # dictation is read this long after the last such change
     slm_debounce_s: float = 1.5
+    # ADR 0011: the SLM answer alone fills the draft; rules only while it is off or failed
+    slm_sole_source: bool = True
     prompt_extraction_version: str = "v2"
     # ACR TI-RADS knowledge (points, vocabulary, constraints); see docs/ontology.md
     ontology_path: str = "data/ontology/tirads.yaml"

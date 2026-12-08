@@ -12,6 +12,7 @@ import io
 import re
 import wave
 from dataclasses import dataclass
+from typing import Any
 
 import httpx
 
@@ -40,13 +41,13 @@ def keyterms() -> list[str]:
     return terms[:MAX_KEYTERMS]
 
 
-def sentences(words: list[dict], text: str) -> list[Line]:
+def sentences(words: list[dict[str, Any]], text: str) -> list[Line]:
     """Group the answer's words into sentences; without words, split ``text``."""
     spoken = [w for w in words if w.get("type") == "word" and str(w.get("text", "")).strip()]
     if not spoken:
         return [Line(s.strip(), 0.0, 0.0) for s in _SPLIT.split(text) if s.strip()]
     out: list[Line] = []
-    cur: list[dict] = []
+    cur: list[dict[str, Any]] = []
     for i, w in enumerate(spoken):
         cur.append(w)
         nxt = spoken[i + 1] if i + 1 < len(spoken) else None

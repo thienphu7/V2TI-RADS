@@ -446,3 +446,21 @@ def test_a_physician_choice_clears_the_disagreement() -> None:
     fields, _ = merge(merged, ov)
     assert fields["nodules.1.composition"].value == "solid"
     assert fields["nodules.1.composition"].alternative is None
+
+
+def test_as_sole_source_every_value_is_the_slms_and_the_rules_fill_nothing() -> None:
+    r = rules(
+        "thùy phải 1/3 giữa có nhân đặc giảm âm bờ đều kích thước 12 nhân 11 nhân 9",
+        "thùy trái kích thước 15 nhân 14 nhân 40",
+    )
+    slm = TiradsExtraction(
+        nodules=[nodule(1, "right", (12, 11, 9), margin=MarginField(value="irregular"))]
+    )
+    merged, _ = merge_slm(r, slm, SRC, sole=True)
+    s = merged.suggestions
+    assert s["nodules.1.margin"].value == "irregular"  # RULES_FIRST does not apply
+    assert s["nodules.1.margin"].alternative == "smooth"
+    assert "nodules.1.composition" not in s  # the rules read it, the SLM did not
+    assert "gland.left_lobe" not in s
+    # the paired nodule keeps the rules' anchor, so a physician's value stays on it
+    assert merged.nodule_anchors[1] == r.nodule_anchors[r.nodule_ids[0]]

@@ -104,7 +104,11 @@ def create_app(
         rules = load_rules(settings.department_rules)
         voices = VoiceProfileService(db)
         service = ReportService(
-            db, rules, load_builtin_templates(settings.templates_dir), voices=voices
+            db,
+            rules,
+            load_builtin_templates(settings.templates_dir),
+            voices=voices,
+            slm_sole_source=settings.slm_sole_source,
         )
         if settings.seed_demo:
             seed_demo(db, service)

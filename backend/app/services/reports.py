@@ -11,7 +11,7 @@ import logging
 import uuid
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -380,14 +380,20 @@ class ReportService:
         extractor: Extractor = extract,
         clock: Callable[[], datetime] = now,
         voices: VoiceProfileService | None = None,
+        slm_sole_source: bool = True,
     ) -> None:
-        """Wire the service to its store, rule set, templates, extractor and voice profiles."""
+        """Wire the service to its store, rule set, templates, extractor and voice profiles.
+
+        ``slm_sole_source`` (ADR 0011): the SLM answer alone fills the draft; the rules' values
+        are shown only while the SLM is off or after it failed. False: the rules fill its gaps.
+        """
         self._store = store
         self._rules = rules
         self._builtin = builtin_templates
         self._extract = extractor
         self._now = clock
         self._voices = voices
+        self._sole = slm_sole_source
         self._slm: SlmRunner | None = None
         # open dictation sessions per case; the SLM waits until the last one ends
         self._dictating: Counter[str] = Counter()
@@ -1268,7 +1274,11 @@ class ReportService:
     def _with_slm(
         self, report: StoredReport, rules: ExtractionResult
     ) -> tuple[ExtractionResult, SlmStatus]:
-        """Rule suggestions plus the stored SLM answer for this exact transcript."""
+        """Rule suggestions plus the stored SLM answer for this exact transcript.
+
+        As sole source, a draft waiting for the SLM shows no values yet (the rules' nodules
+        stay, so a physician's values keep their nodule), and stale rules never mix in.
+        """
         transcript = report.state.transcript
         digest = transcript_hash([s.text for s in transcript])
         record = report.state.slm
@@ -1287,7 +1297,7 @@ class ReportService:
                 status.state = live
             elif runner is not None and report.status is ReportStatus.DRAFT:
                 status.state = SlmState.QUEUED
-            return rules, status
+            return self._waiting(rules, status), status
         status.model = record.model
         status.request_version = record.request_version
         status.finished_at = record.finished_at
@@ -1301,10 +1311,17 @@ class ReportService:
             rules,
             record.extraction,
             SlmSource(model=record.model, segment_id=last.id, at=last.started_at.isoformat()),
+            sole=self._sole,
         )
         status.state = SlmState.READY
         status.filled = filled
         return merged, status
+
+    def _waiting(self, rules: ExtractionResult, status: SlmStatus) -> ExtractionResult:
+        """What a draft shows while its SLM answer is queued or running."""
+        if not self._sole or status.state not in (SlmState.QUEUED, SlmState.RUNNING):
+            return rules
+        return replace(rules, suggestions={})
 
     @staticmethod
     def _stale_sections(report: StoredReport) -> list[str]:

@@ -54,7 +54,7 @@ SLM_ANSWER = TiradsExtraction(
 ).model_dump_json()
 
 
-def make_client(store, slm_client) -> Iterator[TestClient]:
+def make_client(store, slm_client, sole: bool = True) -> Iterator[TestClient]:
     settings = Settings(
         auth_required=False,
         seed_demo=False,
@@ -62,6 +62,7 @@ def make_client(store, slm_client) -> Iterator[TestClient]:
         ui_dir="__none__",
         slm_backend="off",
         slm_debounce_s=0,
+        slm_sole_source=sole,
     )
     with TestClient(create_app(settings=settings, store=store, slm_client=slm_client)) as c:
         yield c
@@ -91,7 +92,12 @@ def wait_slm(c: TestClient, rid: str) -> dict:
     raise AssertionError(f"SLM never finished: {view['slm']}")
 
 
-def test_slm_fills_findings_the_rules_missed(api, fake) -> None:
+def test_slm_fills_findings_the_rules_missed(store, fake) -> None:
+    for api in make_client(store, fake, sole=False):
+        _fills_findings_the_rules_missed(api, fake)
+
+
+def _fills_findings_the_rules_missed(api, fake) -> None:
     rid = new_case(api)
     first = api.post(f"/api/v1/reports/{rid}/transcript-segments", json={"text": ASR_LINE}).json()
     assert first["slm"]["state"] in ("queued", "running")
@@ -365,3 +371,36 @@ def test_app_request_is_the_benchmark_request() -> None:
     assert list(req.few_shot) == bench.FEW_SHOT
     assert req.system == bench.SYSTEM and req.schema == bench.SCHEMA
     assert req.options == bench.OPTIONS
+
+
+# ADR 0011 (cloud pipeline): the SLM answer alone fills the draft. Benchmark 2026-12-08: the
+# SLM alone and rules + SLM differed by at most 0.7 points of edit rate, within the CIs.
+def test_as_sole_source_the_draft_shows_only_the_slm_values(api, fake) -> None:
+    rid = new_case(api)
+    first = api.post(f"/api/v1/reports/{rid}/transcript-segments", json={"text": ASR_LINE}).json()
+    assert first["slm"]["state"] in ("queued", "running")
+    assert first["fields"]["nodules.1.composition"]["value"] is None  # the rules wait
+    assert first["nodules"], "the rules' nodule stays while the SLM runs"
+    view = wait_slm(api, rid)
+    assert view["fields"]["nodules.1.composition"]["value"] is None  # the SLM did not say it
+    margin = view["fields"]["nodules.1.margin"]
+    assert margin["value"] == "smooth"
+    assert view["fields"]["nodules.1.echogenic_foci"]["value"] == ["macrocalcifications"]
+    assert view["nodules"][0]["assessment"]["tr_status"] == "provisional"
+
+
+def test_as_sole_source_a_failed_slm_falls_back_to_the_rules(store) -> None:
+    for c in make_client(store, FakeSlmClient(error=SlmUnavailableError("down")), sole=True):
+        rid = new_case(c)
+        c.post(f"/api/v1/reports/{rid}/transcript-segments", json={"text": ASR_LINE})
+        view = wait_slm(c, rid)
+        assert view["slm"]["state"] == "error"
+        assert view["fields"]["nodules.1.composition"]["value"] == "solid"
+
+
+def test_as_sole_source_without_an_slm_the_rules_fill_the_draft(store) -> None:
+    for c in make_client(store, None, sole=True):
+        rid = new_case(c)
+        view = c.post(f"/api/v1/reports/{rid}/transcript-segments", json={"text": ASR_LINE}).json()
+        assert view["slm"]["state"] == "off"
+        assert view["fields"]["nodules.1.composition"]["value"] == "solid"
