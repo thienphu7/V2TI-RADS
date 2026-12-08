@@ -68,6 +68,31 @@ def chat_body(
     return body
 
 
+# a 400 naming one of these: the model refuses it (OpenAI's newer models want
+# max_completion_tokens and take only the default temperature); the request is sent again without
+# it, or under the new name, before falling back to unstructured JSON
+_RENAMED = {"max_tokens": "max_completion_tokens"}
+_DROPPABLE = ("temperature", "seed")
+
+
+def adapt_body(body: Mapping[str, Any], error_message: str) -> dict[str, Any] | None:
+    """``body`` changed to avoid the parameter a 400 ``error_message`` refuses, or None."""
+    for key in (*_RENAMED, *_DROPPABLE):
+        if key in body and f"'{key}'" in error_message:
+            out = {k: v for k, v in body.items() if k != key}
+            if key in _RENAMED:
+                out[_RENAMED[key]] = body[key]
+            return out
+    return None
+
+
+def _error_message(r: httpx.Response) -> str:
+    try:
+        return str(r.json().get("error", {}).get("message", ""))
+    except ValueError:
+        return ""
+
+
 def answer_text(response: Mapping[str, Any]) -> str:
     """The answer of a chat-completions response, without a leading <think> block."""
     content = response["choices"][0]["message"]["content"] or ""
@@ -106,6 +131,8 @@ class OpenAICompatClient:
         self.model = model
         self._reasoning_effort = reasoning_effort
         self._base_url = base_url
+        # parameters this model refused once (see adapt_body): every later request avoids them
+        self._refused: list[str] = []
         self._http = httpx.AsyncClient(
             base_url=base_url,
             headers={"Authorization": f"Bearer {api_key}"},
@@ -126,12 +153,21 @@ class OpenAICompatClient:
         against the schema either way.
         """
         options = provider_options(self._base_url, options)
-        body = chat_body(self.model, messages, schema, options, self._reasoning_effort)
+        body = self._avoid_refused(
+            chat_body(self.model, messages, schema, options, self._reasoning_effort)
+        )
         try:
             r = await self._post(body)
+            for _ in range(len(_RENAMED) + len(_DROPPABLE)):
+                adapted = adapt_body(body, _error_message(r)) if r.status_code == 400 else None
+                if adapted is None:
+                    break
+                self._refused = [k for k in body if k not in adapted] + self._refused
+                body = adapted
+                r = await self._post(body)
             if r.status_code == 400:
-                body = chat_body(
-                    self.model, messages, schema, options, self._reasoning_effort, False
+                body = self._avoid_refused(
+                    chat_body(self.model, messages, schema, options, self._reasoning_effort, False)
                 )
                 r = await self._post(body)
         except httpx.TimeoutException as err:
@@ -154,6 +190,14 @@ class OpenAICompatClient:
             return answer_text(r.json())
         except (KeyError, IndexError, TypeError, ValueError) as err:
             raise SlmUnavailableError("SLM API answered without a message") from err
+
+    def _avoid_refused(self, body: dict[str, Any]) -> dict[str, Any]:
+        for key in self._refused:
+            if key in body:
+                value = body.pop(key)
+                if key in _RENAMED:
+                    body[_RENAMED[key]] = value
+        return body
 
     async def _post(self, body: dict[str, Any]) -> httpx.Response:
         r = await self._http.post("/chat/completions", json=body)
