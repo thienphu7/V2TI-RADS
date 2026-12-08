@@ -1,10 +1,16 @@
-# Voice2RADS lung module ontology: ACR Lung-RADS v2022 knowledge for low-dose CT (LDCT) lung
-# cancer screening reports. Sibling of data/ontology/tirads.yaml; same conventions.
+# Lung-RADS 2022 form pack (ADR 0012): ACR Lung-RADS v2022 knowledge for low-dose CT (LDCT)
+# lung cancer screening reports. Pack metadata is in pack.yaml next to this file.
 #
-# STATUS: DRAFT, not loaded by the app yet. The current loader (backend/app/ontology/model.py)
-# is shaped for TI-RADS (points, TR levels, nodule.* short names). This file is the target
-# format of the multi-module migration (docs/migration-three-modules.md, phase 1). Until then
-# `make check` does not read it.
+# STATUS: DRAFT, not loaded by the app yet; `make check` does not read it.
+# Still to do before merge (ADR 0012 §4), blocked on code not yet on the remote:
+#   - align field and value names with backend/app/domain/lungrads/models.py
+#     (branch feat/lungrads-rules);
+#   - rename rule ids to the `L-*` ids of the physician-review spec and merge that spec's open
+#     questions into `open_questions` below.
+#
+# Read by ASR + LLM only (ADR 0011 §6, ADR 0012 §2): no dictation grammar, no regex `patterns`,
+# no rule extraction. `say` phrases teach the LLM prompt and feed ASR hotwords; `asr` lists
+# plain misheard spellings for hotwords. If the LLM is off, the physician fills fields by hand.
 #
 # Sources, in order of authority for this project:
 #   1. Department LDCT checkbox form (EN), "LUNG CANCER SCREENING REPORTING TEMPLATE"
@@ -17,23 +23,19 @@
 # Where the department forms and ACR v2022 disagree, ACR v2022 is encoded and the point is
 # listed under `open_questions` for the physicians to settle. Nothing is silently changed.
 #
-# Differences from tirads.yaml (the loader must learn these in phase 1):
-#   - `module` names the module; field keys carry their full group prefix everywhere
-#     (constraints and inferences use "nodule.attenuation", not "attenuation").
-#   - `assessment` (kind: decision_table) replaces `scoring` (kind: points): Lung-RADS is a
-#     lookup on attenuation, size, solid component and evolution, not a sum of points.
-#   - `values_from` can name a category list (`assessment.categories`) or another field.
-#   - constraints may `require` a field (a value that must be present for a category).
-#   - numeric thresholds live in `assessment.rules[].size` (mm) with volume equivalents (mm³).
+# Differences from tirads.yaml:
+#   - field keys carry their full group prefix everywhere (constraints and inferences use
+#     "nodule.attenuation", not "attenuation");
+#   - `thresholds` names every size and growth number once; `assessment` is the reviewed
+#     Lung-RADS table, not TI-RADS points;
+#   - `values_from` can name the category list (`assessment.categories`) or another field;
+#   - constraints may `require_any` a field.
 #
 # Conventions: ids and values in English (ACR Lung-RADS lexicon); physician-facing text in
-# Vietnamese. Regex patterns run on the normalized token stream (lower case, numbers as #<n>),
-# single-quoted. Every `say` phrase must be matched by one of its value's own patterns (or be
-# a literal pattern when the value has none), as in tirads.yaml.
+# Vietnamese.
 
 ontology_version: "0.1-draft"
 extraction_schema_version: "0.1"
-module: lung
 
 standard:
   rules_version: ACR-LungRADS-v2022
@@ -49,7 +51,7 @@ standard:
 # Groups: exam.* (once per study), lungs.* (lung-level), nodule.* (one per nodule, table #1..#n
 # of the department form), airway.* (endobronchial nodule), cyst.* (atypical pulmonary cyst),
 # then the other organs in the order of the Vietnamese report.
-# lung_rads_input: true marks fields the decision table reads (cf. acr_category in TI-RADS).
+# lung_rads_input: true marks fields the Lung-RADS table reads (cf. acr_category in TI-RADS).
 # --------------------------------------------------------------------------------------------
 fields:
   # ---- exam: clinical information and technique ------------------------------------------
@@ -83,19 +85,15 @@ fields:
       never:
         label: Không hút thuốc
         say: [không hút thuốc]
-        patterns: ['không hút thuốc|chưa từng hút thuốc']
       former:
         label: Đã bỏ thuốc
         say: [đã bỏ thuốc]
-        patterns: ['(?:đã )?bỏ (?:hút )?thuốc']
       current:
         label: Đang hút thuốc
         say: [đang hút thuốc]
-        patterns: ['(?:hiện )?(?:đang|còn) hút thuốc']
       heavy:
         label: Hút thuốc nhiều
         say: [hút thuốc nhiều]
-        patterns: ['hút thuốc nhiều|nghiện thuốc nặng']
 
   exam.pack_years:
     label: Số bao-năm
@@ -139,16 +137,13 @@ fields:
         label: Không có phim trước
         report: không
         say: [không có phim cũ, không có phim so sánh]
-        patterns: ['không (?:có )?(?:phim (?:cũ|so sánh|đối chiếu|chụp trước))']
       available:
         label: Có phim đối chiếu
         report: có
         say: [đối chiếu với phim chụp]
-        patterns: ['(?:đối chiếu|so sánh) với phim(?: chụp)?']
       pending:
         label: Đang tìm phim cũ để so sánh
         say: [chờ phim cũ để so sánh]
-        patterns: ['chờ phim cũ(?: để so sánh)?']
 
   exam.comparison_date:
     label: Ngày phim đối chiếu
@@ -157,7 +152,7 @@ fields:
   exam.dlp_mgy_cm:
     label: Tổng liều tia DLP (mGy.cm)
     kind: number
-    description: Mẫu 1 và 2 ghi "Tổng liều tia DLP"; thường lấy từ máy (phase 4 tự điền).
+    description: Mẫu 1 và 2 ghi "Tổng liều tia DLP"; thường lấy từ máy (sau này tự điền).
 
   exam.image_quality:
     label: Chất lượng hình ảnh
@@ -188,7 +183,6 @@ fields:
       'no':
         label: Không
         say: [không đánh giá được toàn bộ phổi]
-        patterns: ['không đánh giá được (?:toàn bộ |hết )?(?:nhu mô )?(?:hai )?phổi']
 
   lungs.nodule_count:
     label: Số lượng nốt
@@ -202,22 +196,18 @@ fields:
         label: Không có nốt
         report: không thấy nốt
         say: [không thấy nốt]
-        patterns: ['không thấy (?:tổn thương dạng )?(?:khối,? )?nốt']
       single:
         label: Đơn độc
         report: một nốt đơn độc
         say: [nốt đơn độc]
-        patterns: ['(?:một )?nốt đơn độc']
       multiple_lt10:
         label: Nhiều nốt (< 10)
         report: nhiều nốt (dưới 10 nốt)
         say: [nhiều nốt dưới mười nốt]
-        patterns: ['nhiều nốt (?:dưới|ít hơn) (?:mười|#10)(?: nốt)?']
       multiple_gt10:
         label: Nhiều nốt (> 10)
         report: nhiều nốt (trên 10 nốt)
         say: [nhiều nốt trên mười nốt]
-        patterns: ['nhiều nốt (?:trên|hơn|nhiều hơn) (?:mười|#10)(?: nốt)?']
 
   lungs.other_findings:
     label: Bất thường khác của phổi
@@ -234,22 +224,18 @@ fields:
         label: Giãn phế nang
         report: giãn phế nang
         say: [giãn phế nang, khí phế thũng]
-        patterns: ['giãn phế nang|khí phế thũng']
       infection:
         label: Nhiễm trùng / viêm
         report: tổn thương nghĩ tới viêm nhiễm
         say: [đông đặc, tổn thương viêm nhiễm]
-        patterns: ['đông đặc(?: phân thùy| thùy)?|tổn thương (?:viêm|nhiễm trùng|viêm nhiễm)']
       interstitial_lung_disease:
         label: Bệnh phổi kẽ
         report: tổn thương dạng bệnh phổi kẽ
         say: [bệnh phổi kẽ, dày kẽ]
-        patterns: ['bệnh phổi kẽ|(?:tổn thương )?dày kẽ']
       fibrosis:
         label: Xơ hóa
         report: xơ hóa
         say: [xơ hóa]
-        patterns: ['xơ hóa']
       other:
         label: Khác
 
@@ -283,24 +269,19 @@ fields:
         acr: Solid
         report: nốt đặc
         say: [nốt đặc, tỷ trọng tổ chức, tỷ trọng mô mềm]
-        patterns:
-          - '(?:nốt|khối) đặc(?! điểm)'
-          - 'tỷ trọng (?:tổ chức|mô mềm|đặc)'
       part_solid:
         label: Bán đặc
         acr: Part solid
         report: nốt bán đặc
         say: [nốt bán đặc, kính mờ hỗn hợp]
-        patterns: ['(?:nốt |tỷ trọng )?bán đặc|kính mờ hỗn hợp|hỗn hợp kính mờ']
-        asr: ['bán đắc|bang đặc']
+        asr: [bán đắc, bang đặc]
       ground_glass:
         label: Kính mờ
         acr: Non solid (ground glass, GGN)
         report: nốt kính mờ
         say: [nốt kính mờ, kính mờ đơn thuần]
-        patterns: ['(?:nốt |tỷ trọng )?kính mờ(?: đơn thuần)?(?! hỗn hợp)']
         # the department Vietnamese form itself writes "kinh mờ"
-        asr: ['kinh mờ|kính mở|kính mơ']
+        asr: [kinh mờ, kính mở, kính mơ]
 
   nodule.lobe:
     label: Vị trí thùy
@@ -317,42 +298,36 @@ fields:
         acr: Right upper lobe
         report: thùy trên phổi phải
         say: [thùy trên phổi phải, đỉnh phổi phải]
-        patterns: ['thùy trên (?:phổi )?phải|đỉnh phổi phải']
-        asr: ['(?:thủy|tùy|tuy|thuỷ) trên (?:phổi )?phải']
+        asr: [thủy trên phổi phải, tùy trên phổi phải]
       right_middle:
         label: Thùy giữa phổi phải
         acr: Right middle lobe
         report: thùy giữa phổi phải
         say: [thùy giữa phổi phải, thùy giữa]
-        patterns: ['thùy giữa(?: phổi phải)?']
-        asr: ['(?:thủy|tùy|tuy|thuỷ) giữa(?: phổi phải)?']
+        asr: [thủy giữa phổi phải, tùy giữa]
       right_lower:
         label: Thùy dưới phổi phải
         acr: Right lower lobe
         report: thùy dưới phổi phải
         say: [thùy dưới phổi phải]
-        patterns: ['thùy dưới (?:phổi )?phải']
-        asr: ['(?:thủy|tùy|tuy|thuỷ) dưới (?:phổi )?phải']
+        asr: [thủy dưới phổi phải, tùy dưới phổi phải]
       left_upper:
         label: Thùy trên phổi trái
         acr: Left upper lobe
         report: thùy trên phổi trái
         say: [thùy trên phổi trái, đỉnh phổi trái]
-        patterns: ['thùy trên (?:phổi )?trái|đỉnh phổi trái']
-        asr: ['(?:thủy|tùy|tuy|thuỷ) trên (?:phổi )?trái']
+        asr: [thủy trên phổi trái, tùy trên phổi trái]
       lingula:
         label: Thùy lưỡi
         acr: Lingula
         report: thùy lưỡi phổi trái
         say: [thùy lưỡi]
-        patterns: ['(?:phân )?thùy lưỡi']
       left_lower:
         label: Thùy dưới phổi trái
         acr: Left lower lobe
         report: thùy dưới phổi trái
         say: [thùy dưới phổi trái]
-        patterns: ['thùy dưới (?:phổi )?trái']
-        asr: ['(?:thủy|tùy|tuy|thuỷ) dưới (?:phổi )?trái']
+        asr: [thủy dưới phổi trái, tùy dưới phổi trái]
 
   nodule.size:
     label: Kích thước (trục dài x trục ngắn)
@@ -421,32 +396,27 @@ fields:
         acr: Round
         report: hình tròn
         say: [hình tròn]
-        patterns: ['(?:hình )?tròn(?! đều)']
       oval:
         label: Bầu dục
         acr: Oval
         report: hình bầu dục
         say: [hình bầu dục]
-        patterns: ['(?:hình )?bầu dục']
       lentiform:
         # not on the department form; ACR v2022 needs it for juxtapleural nodules (open Q6)
         label: Hình thấu kính
         acr: Lentiform
         report: hình thấu kính
         say: [hình thấu kính]
-        patterns: ['(?:hình )?thấu kính']
       triangular:
         label: Tam giác
         acr: Triangular
         report: hình tam giác
         say: [hình tam giác]
-        patterns: ['(?:hình )?tam giác']
       lobular:
         label: Đa thùy
         acr: Lobular
         report: dạng đa thùy
         say: [dạng đa thùy, chia thùy]
-        patterns: ['(?:dạng |hình )?(?:đa thùy|chia thùy|nhiều thùy)']
 
   nodule.shape_3d:
     label: Hình dạng 3D
@@ -457,13 +427,11 @@ fields:
         acr: Spherical
         report: hình cầu
         say: [hình cầu]
-        patterns: ['(?:hình )?cầu']
       flat:
         label: Dẹt
         acr: Flat
         report: dạng dẹt
         say: [dạng dẹt]
-        patterns: ['(?:dạng |hình )?dẹt']
 
   nodule.margin:
     label: Đường bờ
@@ -481,28 +449,24 @@ fields:
         acr: Smooth
         report: bờ đều
         say: [bờ đều, bờ nhẵn]
-        patterns: ['bờ (?:đều|nhẵn)']
-        asr: ['bò (?:đều|nhẵn)']
+        asr: [bò đều, bò nhẵn]
       irregular:
         label: Không đều
         acr: Irregular
         report: bờ không đều
         say: [bờ không đều]
-        patterns: ['bờ không đều|bờ nham nhở']
-        asr: ['bò không đều']
+        asr: [bò không đều]
       spiculated:
         label: Tua gai
         acr: Spiculated
         report: bờ tua gai
         say: [bờ tua gai]
-        patterns: ['bờ (?:tua gai|có gai|dạng gai)|tua gai']
-        asr: ['bò tua gai|tua dai']
+        asr: [bò tua gai, tua dai]
       ill_defined:
         label: Mờ / không rõ
         acr: Ill-defined
         report: bờ không rõ
         say: [bờ không rõ, bờ mờ]
-        patterns: ['bờ (?:không rõ|mờ)']
 
   nodule.fat:
     label: Có mỡ trong nốt
@@ -513,12 +477,10 @@ fields:
         label: Không có mỡ
         report: không chứa mỡ
         say: [không chứa mỡ]
-        patterns: ['không (?:chứa|có|thấy) (?:thành phần )?mỡ']
       present:
         label: Có mỡ
         report: có chứa mỡ
         say: [có chứa mỡ, tỷ trọng mỡ]
-        patterns: ['(?:có )?chứa mỡ|(?:có )?tỷ trọng mỡ|có thành phần mỡ']
 
   nodule.calcification:
     label: Vôi hóa
@@ -531,17 +493,14 @@ fields:
         label: Không vôi hóa
         report: không vôi hóa
         say: [không vôi hóa]
-        patterns: ['không (?:có |thấy )?vôi hóa']
       benign:
         label: Vôi hóa lành tính
         report: vôi hóa dạng lành tính
         say: [vôi hóa lành tính, nốt vôi hóa lành tính]
-        patterns: ['(?:nốt )?vôi hóa(?: nhỏ)? lành tính']
       nonspecific:
         label: Vôi hóa không đặc hiệu
         report: vôi hóa không đặc hiệu
         say: [vôi hóa không đặc hiệu]
-        patterns: ['vôi hóa không đặc hiệu']
 
   nodule.calcification_pattern:
     label: Kiểu vôi hóa
@@ -557,47 +516,40 @@ fields:
         benign: true
         report: vôi hóa lan tỏa
         say: [vôi hóa lan tỏa, vôi hóa toàn bộ]
-        patterns: ['vôi hóa (?:lan tỏa|toàn bộ|hoàn toàn)']
       central:
         label: Trung tâm
         acr: Central
         benign: true
         report: vôi hóa trung tâm
         say: [vôi hóa trung tâm]
-        patterns: ['vôi hóa (?:ở )?trung tâm']
       laminar:
         label: Dạng lá / vòng đồng tâm
         acr: Concentric ring
         benign: true
         report: vôi hóa dạng lá
         say: [vôi hóa dạng lá, vôi hóa đồng tâm]
-        patterns: ['vôi hóa (?:dạng )?(?:lá|vòng đồng tâm|đồng tâm)']
       popcorn:
         label: Bỏng ngô
         acr: Popcorn
         benign: true
         report: vôi hóa dạng bỏng ngô
         say: [vôi hóa bỏng ngô]
-        patterns: ['vôi hóa (?:dạng )?bỏng ngô']
-        asr: ['vôi hóa (?:dạng )?bổng ngô']
+        asr: [vôi hóa bổng ngô]
       punctate:
         label: Chấm tròn
         acr: Punctate
         report: vôi hóa dạng chấm
         say: [vôi hóa dạng chấm]
-        patterns: ['vôi hóa (?:dạng )?chấm(?: tròn)?']
       eccentric:
         label: Lệch tâm
         acr: Eccentric
         report: vôi hóa lệch tâm
         say: [vôi hóa lệch tâm]
-        patterns: ['vôi hóa lệch tâm']
       amorphous:
         label: Vô định hình
         acr: Amorphous
         report: vôi hóa vô định hình
         say: [vôi hóa vô định hình]
-        patterns: ['vôi hóa vô định hình']
 
   nodule.evolution:
     label: Diễn biến
@@ -611,39 +563,33 @@ fields:
       title: Diễn biến so với phim trước
       target: nodules[].evolution.value
       notes:
-        - Không có phim so sánh -> baseline (xem suy luận L01).
+        - Không có phim so sánh -> baseline (xem suy luận I01).
         - '"tăng kích thước" kèm kích thước cũ -> growing, ghi kích thước cũ vào prior_size.'
     values:
       baseline:
         label: Lần đầu (không có phim so sánh)
         report: ''
         say: [phát hiện lần đầu]
-        patterns: ['phát hiện lần đầu|lần (?:chụp )?đầu tiên']
       stable:
         label: Ổn định
         report: ổn định so với phim đối chiếu
         say: [ổn định, không thay đổi]
-        patterns: ['ổn định|không (?:thay đổi|thay đổi kích thước|tăng kích thước)|tương tự phim cũ']
       new:
         label: Mới xuất hiện
         report: mới xuất hiện so với phim đối chiếu
         say: [mới xuất hiện]
-        patterns: ['mới xuất hiện|nốt mới']
       growing:
         label: Tăng kích thước
         report: tăng kích thước so với phim đối chiếu
         say: [tăng kích thước]
-        patterns: ['tăng (?:nhẹ )?kích thước|to lên']
       slow_growing:
         label: Tăng chậm qua nhiều lần chụp
         report: tăng kích thước chậm qua nhiều lần chụp
         say: [tăng chậm qua nhiều lần chụp]
-        patterns: ['tăng (?:kích thước )?chậm(?: qua nhiều lần chụp)?']
       decreasing:
         label: Giảm kích thước
         report: giảm kích thước so với phim đối chiếu
         say: [giảm kích thước]
-        patterns: ['giảm (?:nhẹ )?kích thước|nhỏ đi']
 
   nodule.prior_size:
     label: Kích thước trên phim trước
@@ -672,19 +618,16 @@ fields:
         acr: Perifissural
         report: nốt cạnh rãnh liên thùy
         say: [nốt cạnh rãnh]
-        patterns: ['(?:nốt )?cạnh rãnh(?: liên thùy)?|sát rãnh liên thùy']
       costal_pleura:
         label: Cạnh màng phổi sườn
         acr: Costal pleura
         report: nốt sát màng phổi thành
         say: [sát màng phổi thành]
-        patterns: ['(?:sát|cạnh) màng phổi (?:thành|sườn)']
       mediastinal_pleura:
         label: Cạnh màng phổi trung thất
         acr: Mediastinal pleura
         report: nốt sát màng phổi trung thất
         say: [sát màng phổi trung thất]
-        patterns: ['(?:sát|cạnh) màng phổi trung thất']
 
   nodule.cavitary:
     label: Nốt có hang
@@ -713,7 +656,6 @@ fields:
         label: Nghi xâm lấn màng phổi
         acr: Suspected pleural invasion
         say: [xâm lấn màng phổi]
-        patterns: ['xâm lấn màng phổi']
       other:
         label: Khác
 
@@ -755,19 +697,16 @@ fields:
         label: Không
         report: không thấy nốt trong lòng khí - phế quản
         say: [đường dẫn khí không thấy bất thường, không thấy bít tắc]
-        patterns: ['đường dẫn khí (?:không thấy bất thường|bình thường)|không thấy bít(?: |- )?tắc']
       subsegmental:
         label: Dưới phân thùy
         acr: Airway nodule, subsegmental
         report: nốt trong lòng phế quản dưới phân thùy
         say: [nốt trong lòng phế quản dưới phân thùy]
-        patterns: ['nốt (?:trong lòng )?phế quản dưới phân thùy']
       segmental_or_proximal:
         label: Phân thùy hoặc gần hơn
         acr: Airway nodule, segmental or more proximal
         report: nốt trong lòng khí - phế quản từ phân thùy trở lên
         say: [nốt trong lòng phế quản phân thùy]
-        patterns: ['nốt (?:trong lòng )?(?:khí |phế )?quản (?:phân thùy|thùy|gốc|chính)|nốt trong lòng khí quản']
 
   airway.evolution:
     label: Diễn biến nốt đường thở
@@ -795,19 +734,16 @@ fields:
         acr: Thin-walled cyst
         report: nang thành mỏng
         say: [nang thành mỏng]
-        patterns: ['nang (?:khí )?thành mỏng']
       thick_walled:
         label: Nang thành dày
         acr: Thick-walled cyst
         report: nang thành dày
         say: [nang thành dày]
-        patterns: ['nang (?:khí )?thành dày']
       multilocular:
         label: Nang đa thùy (có vách)
         acr: Multilocular cyst
         report: nang đa thùy có vách
         say: [nang đa thùy, nang có vách]
-        patterns: ['nang (?:khí )?(?:đa thùy|nhiều ngăn|có vách)']
 
   cyst.lobe:
     label: Vị trí nang
@@ -844,7 +780,6 @@ fields:
         label: Không bất thường
         report: không thấy bất thường khoang màng phổi hai bên
         say: [không thấy bất thường khoang màng phổi]
-        patterns: ['không thấy bất thường (?:khoang )?màng phổi|màng phổi bình thường']
       abnormal:
         label: Bất thường
 
@@ -856,22 +791,18 @@ fields:
         label: Tràn dịch
         report: tràn dịch màng phổi
         say: [tràn dịch màng phổi, dịch khoang màng phổi]
-        patterns: ['tràn dịch(?: khoang)?(?: màng phổi)?|dịch(?: mỏng)? khoang màng phổi']
       pneumothorax:
         label: Tràn khí
         report: tràn khí màng phổi
         say: [tràn khí màng phổi]
-        patterns: ['tràn khí(?: khoang)?(?: màng phổi)?']
       calcification:
         label: Vôi hóa
         report: vôi hóa màng phổi
         say: [vôi hóa màng phổi]
-        patterns: ['vôi hóa màng phổi|mảng vôi màng phổi']
       mass:
         label: Khối
         report: khối màng phổi
         say: [khối màng phổi]
-        patterns: ['khối (?:ở )?màng phổi']
       other:
         label: Khác
 
@@ -890,12 +821,10 @@ fields:
         label: Không thấy hạch bất thường
         report: không thấy hạch bất thường trung thất, rốn phổi và hố nách hai bên
         say: [không thấy hạch bất thường trung thất]
-        patterns: ['không thấy hạch(?: to)? bất thường(?: trung thất| rốn phổi)?']
       present:
         label: Có hạch bất thường
         report: có hạch bất thường
         say: [hạch to trung thất]
-        patterns: ['(?:có )?hạch to (?:bất thường )?(?:trung thất|rốn phổi)']
 
   lymph.description:
     label: Mô tả hạch
@@ -911,7 +840,6 @@ fields:
         label: Trong giới hạn bình thường
         report: trong giới hạn bình thường
         say: [tim và màng ngoài tim trong giới hạn bình thường]
-        patterns: ['tim(?: và màng ngoài tim)? (?:trong giới hạn )?bình thường']
       abnormal:
         label: Bất thường
 
@@ -933,12 +861,10 @@ fields:
         label: Không giãn
         report: không thấy giãn
         say: [động mạch chủ không giãn]
-        patterns: ['(?:động mạch chủ|thân chung động mạch phổi)[^.]*không (?:thấy )?giãn']
       enlarged:
         label: Giãn
         report: giãn
         say: [giãn động mạch chủ]
-        patterns: ['giãn (?:động mạch chủ|thân chung động mạch phổi)|phình động mạch chủ']
 
   aorta.wall_calcification:
     label: Vôi hóa thành động mạch chủ
@@ -957,22 +883,18 @@ fields:
         label: Không
         report: không thấy vôi hóa động mạch vành
         say: [không thấy vôi hóa động mạch vành]
-        patterns: ['không (?:thấy )?vôi hóa động mạch vành']
       mild:
         label: Nhẹ
         report: vôi hóa động mạch vành mức độ nhẹ
         say: [vôi hóa động mạch vành mức độ nhẹ]
-        patterns: ['(?:vôi hóa|xơ vữa vôi)[^.]*động mạch[^.]*(?:mức độ )?nhẹ']
       moderate:
         label: Vừa
         report: vôi hóa động mạch vành mức độ vừa
         say: [vôi hóa động mạch vành mức độ vừa]
-        patterns: ['(?:vôi hóa|xơ vữa vôi)[^.]*động mạch[^.]*(?:mức độ )?(?:vừa|trung bình)']
       severe:
         label: Nặng
         report: vôi hóa động mạch vành mức độ nặng
         say: [vôi hóa động mạch vành mức độ nặng]
-        patterns: ['(?:vôi hóa|xơ vữa vôi)[^.]*động mạch[^.]*(?:mức độ )?nặng']
 
   coronary.description:
     label: Mô tả vôi hóa động mạch vành
@@ -992,7 +914,6 @@ fields:
         label: Không giãn
         report: không giãn
         say: [thực quản không giãn]
-        patterns: ['thực quản(?: không giãn| bình thường)']
       abnormal:
         label: Bất thường
 
@@ -1007,12 +928,10 @@ fields:
         label: Biến đổi thoái hóa
         report: biến đổi thoái hóa
         say: [biến đổi thoái hóa, gai xương]
-        patterns: ['(?:biến đổi )?thoái hóa(?: cột sống)?|gai xương']
       suspicious:
         label: Tổn thương nghi ngờ
         report: tổn thương xương nghi ngờ
         say: [tổn thương tiêu xương, tổn thương đặc xương]
-        patterns: ['(?<!không thấy )tổn thương (?:tiêu xương|đặc xương|xương nghi ngờ)']
       other:
         label: Khác
 
@@ -1028,7 +947,6 @@ fields:
         label: Bình thường
         report: không thấy bất thường phần mềm
         say: [không thấy bất thường phần mềm]
-        patterns: ['không thấy bất thường phần mềm|phần mềm bình thường']
       mass:
         label: Khối phần mềm
       axillary_lymphadenopathy:
@@ -1129,16 +1047,34 @@ fields:
         label: Khác
 
 # --------------------------------------------------------------------------------------------
-# Assessment. kind: decision_table (TI-RADS uses kind: points).
-# Each lesion (nodule, airway nodule, atypical cyst) gets every category whose rule matches;
-# the lesion keeps the highest by `rank`, then the 4X upgrade applies. The exam category is
-# the highest lesion category (note 1), unless an exam rule sets 0. S is a modifier, chosen by
-# the physician. `when` lists field values that must all hold (a list = one of these values);
-# `size` is a half-open range on a measured number: min <= x < lt (mm), with `volume` the
-# mm³ equivalent used when nodule.measurement = volume.
+# Named size thresholds (ADR 0012 §3). One number, one place: the rule rows below and the
+# Python engine (backend/app/domain/lungrads/) both read these. `mm` is the mean diameter,
+# `mm3` its volume equivalent, used when nodule.measurement = volume. Values from the ACR
+# Lung-RADS v2022 table.
+# --------------------------------------------------------------------------------------------
+thresholds:
+  d4: {mm: 4, mm3: 34}
+  d6: {mm: 6, mm3: 113}
+  d8: {mm: 8, mm3: 268}
+  d10_juxtapleural: {mm: 10, mm3: 524}
+  d15: {mm: 15, mm3: 1767}
+  d30: {mm: 30, mm3: 14137}
+  pet_ct_solid: {mm: 8, mm3: 268}
+  growth: {mm_gt: 1.5, mm3_gt: 2, interval_months: 12}
+  airway_cyst_thin_wall_lt_mm: 2
+
+# --------------------------------------------------------------------------------------------
+# Assessment: the Lung-RADS v2022 table as reviewed, one row per rule, each with its ACR
+# source. This is data for review and for the cross-check test, not a generic rule engine
+# (ADR 0012 §3): the Python engine implements the rows, and a test builds inputs on both sides
+# of every size boundary of every row and checks the engine's category. The test fails on a
+# row the engine does not implement and on an engine rule with no row.
+# Reading a row: `when` lists field values that must all hold (a list = one of these values);
+# `size` / `solid_component` is a half-open range min <= x < lt on a named threshold. The
+# lesion keeps its highest category by `rank`, then the 4X upgrade applies; the exam category
+# is the highest lesion category (note 1) unless an exam rule sets 0. S is a modifier.
 # --------------------------------------------------------------------------------------------
 assessment:
-  kind: decision_table
   not_applicable_when:
     - field: exam.known_lung_cancer
       value: true
@@ -1218,9 +1154,7 @@ assessment:
     volume:
       round_decimals: 0
     growth:
-      mean_diameter_mm_gt: 1.5
-      volume_mm3_gt: 2
-      interval_months: 12
+      threshold: growth
       note: >-
         ACR note 6. Phiếu EN của khoa ghi "> 1,5 mm (> 1,8 mm³)" (số liệu v1.1); v2022 ghi
         "> 2 mm³" (open Q1).
@@ -1274,7 +1208,7 @@ assessment:
         nodule.margin: [smooth]
         nodule.shape_2d: [oval, lentiform, triangular]
         nodule.evolution: [baseline, new]
-      size: {field: nodule.mean_diameter_mm, lt: 10, volume: {lt: 524}}
+      size: {field: nodule.mean_diameter_mm, lt: d10_juxtapleural}
       source: >-
         ACR v2022 cat 2 - juxtapleural nodule < 10 mm (524 mm³) mean diameter at baseline or
         new AND solid, smooth margins, oval / lentiform / triangular
@@ -1282,31 +1216,31 @@ assessment:
       category: "2"
       lesion: nodule
       when: {nodule.attenuation: [solid], nodule.evolution: [baseline]}
-      size: {field: nodule.mean_diameter_mm, lt: 6, volume: {lt: 113}}
+      size: {field: nodule.mean_diameter_mm, lt: d6}
       source: ACR v2022 cat 2 - solid < 6 mm (< 113 mm³) at baseline
     - id: N2-SOLID-NEW
       category: "2"
       lesion: nodule
       when: {nodule.attenuation: [solid], nodule.evolution: [new]}
-      size: {field: nodule.mean_diameter_mm, lt: 4, volume: {lt: 34}}
+      size: {field: nodule.mean_diameter_mm, lt: d4}
       source: ACR v2022 cat 2 - solid new < 4 mm (< 34 mm³)
     - id: N2-PART-SOLID-BASELINE
       category: "2"
       lesion: nodule
       when: {nodule.attenuation: [part_solid], nodule.evolution: [baseline]}
-      size: {field: nodule.mean_diameter_mm, lt: 6, volume: {lt: 113}}
+      size: {field: nodule.mean_diameter_mm, lt: d6}
       source: ACR v2022 cat 2 - part solid < 6 mm total mean diameter (< 113 mm³) at baseline
     - id: N2-GGN-SMALL
       category: "2"
       lesion: nodule
       when: {nodule.attenuation: [ground_glass], nodule.evolution: [baseline, new, growing, stable, decreasing, slow_growing]}
-      size: {field: nodule.mean_diameter_mm, lt: 30, volume: {lt: 14137}}
+      size: {field: nodule.mean_diameter_mm, lt: d30}
       source: ACR v2022 cat 2 - non solid (GGN) < 30 mm (< 14,137 mm³) at baseline, new, or growing
     - id: N2-GGN-LARGE-STABLE
       category: "2"
       lesion: nodule
       when: {nodule.attenuation: [ground_glass], nodule.evolution: [stable, slow_growing, decreasing]}
-      size: {field: nodule.mean_diameter_mm, min: 30, volume: {min: 14137}}
+      size: {field: nodule.mean_diameter_mm, min: d30}
       source: ACR v2022 cat 2 - GGN >= 30 mm stable or slowly growing (note 7)
     - id: N2-STEP-FROM-3
       category: "2"
@@ -1334,20 +1268,20 @@ assessment:
       category: "3"
       lesion: nodule
       when: {nodule.attenuation: [solid], nodule.evolution: [baseline]}
-      size: {field: nodule.mean_diameter_mm, min: 6, lt: 8, volume: {min: 113, lt: 268}}
+      size: {field: nodule.mean_diameter_mm, min: d6, lt: d8}
       source: ACR v2022 cat 3 - solid >= 6 to < 8 mm (>= 113 to < 268 mm³) at baseline
     - id: N3-SOLID-NEW
       category: "3"
       lesion: nodule
       when: {nodule.attenuation: [solid], nodule.evolution: [new]}
-      size: {field: nodule.mean_diameter_mm, min: 4, lt: 6, volume: {min: 34, lt: 113}}
+      size: {field: nodule.mean_diameter_mm, min: d4, lt: d6}
       source: ACR v2022 cat 3 - solid new 4 mm to < 6 mm (34 to < 113 mm³)
     - id: N3-PART-SOLID-BASELINE
       category: "3"
       lesion: nodule
       when: {nodule.attenuation: [part_solid], nodule.evolution: [baseline]}
-      size: {field: nodule.mean_diameter_mm, min: 6, volume: {min: 113}}
-      solid_component: {field: nodule.solid_component_mm, lt: 6, volume: {lt: 113}}
+      size: {field: nodule.mean_diameter_mm, min: d6}
+      solid_component: {field: nodule.solid_component_mm, lt: d6}
       source: >-
         ACR v2022 cat 3 - part solid >= 6 mm total mean diameter (>= 113 mm³) with solid
         component < 6 mm (< 113 mm³) at baseline
@@ -1355,13 +1289,13 @@ assessment:
       category: "3"
       lesion: nodule
       when: {nodule.attenuation: [part_solid], nodule.evolution: [new]}
-      size: {field: nodule.mean_diameter_mm, lt: 6, volume: {lt: 113}}
+      size: {field: nodule.mean_diameter_mm, lt: d6}
       source: ACR v2022 cat 3 - part solid new < 6 mm total mean diameter (< 113 mm³)
     - id: N3-GGN-LARGE
       category: "3"
       lesion: nodule
       when: {nodule.attenuation: [ground_glass], nodule.evolution: [baseline, new]}
-      size: {field: nodule.mean_diameter_mm, min: 30, volume: {min: 14137}}
+      size: {field: nodule.mean_diameter_mm, min: d30}
       source: ACR v2022 cat 3 - non solid (GGN) >= 30 mm (>= 14,137 mm³) at baseline or new
     - id: C3-GROWING-CYSTIC
       category: "3"
@@ -1381,26 +1315,26 @@ assessment:
       category: "4A"
       lesion: nodule
       when: {nodule.attenuation: [solid], nodule.evolution: [baseline]}
-      size: {field: nodule.mean_diameter_mm, min: 8, lt: 15, volume: {min: 268, lt: 1767}}
+      size: {field: nodule.mean_diameter_mm, min: d8, lt: d15}
       source: ACR v2022 cat 4A - solid >= 8 to < 15 mm (>= 268 to < 1,767 mm³) at baseline
     - id: N4A-SOLID-GROWING
       category: "4A"
       lesion: nodule
       when: {nodule.attenuation: [solid], nodule.evolution: [growing]}
-      size: {field: nodule.mean_diameter_mm, lt: 8, volume: {lt: 268}}
+      size: {field: nodule.mean_diameter_mm, lt: d8}
       source: ACR v2022 cat 4A - solid growing < 8 mm (< 268 mm³)
     - id: N4A-SOLID-NEW
       category: "4A"
       lesion: nodule
       when: {nodule.attenuation: [solid], nodule.evolution: [new]}
-      size: {field: nodule.mean_diameter_mm, min: 6, lt: 8, volume: {min: 113, lt: 268}}
+      size: {field: nodule.mean_diameter_mm, min: d6, lt: d8}
       source: ACR v2022 cat 4A - solid new 6 to < 8 mm (113 to < 268 mm³)
     - id: N4A-PART-SOLID-BASELINE
       category: "4A"
       lesion: nodule
       when: {nodule.attenuation: [part_solid], nodule.evolution: [baseline]}
-      size: {field: nodule.mean_diameter_mm, min: 6, volume: {min: 113}}
-      solid_component: {field: nodule.solid_component_mm, min: 6, lt: 8, volume: {min: 113, lt: 268}}
+      size: {field: nodule.mean_diameter_mm, min: d6}
+      solid_component: {field: nodule.solid_component_mm, min: d6, lt: d8}
       source: >-
         ACR v2022 cat 4A - part solid >= 6 mm total mean diameter with solid component >= 6 mm
         to < 8 mm (>= 113 to < 268 mm³) at baseline
@@ -1408,7 +1342,7 @@ assessment:
       category: "4A"
       lesion: nodule
       when: {nodule.attenuation: [part_solid], nodule.solid_component_evolution: [new, growing]}
-      solid_component: {field: nodule.solid_component_mm, lt: 4, volume: {lt: 34}}
+      solid_component: {field: nodule.solid_component_mm, lt: d4}
       source: ACR v2022 cat 4A - part solid with new or growing < 4 mm (< 34 mm³) solid component
     - id: A4A-SEGMENTAL
       category: "4A"
@@ -1437,25 +1371,25 @@ assessment:
       category: "4B"
       lesion: nodule
       when: {nodule.attenuation: [solid], nodule.evolution: [baseline]}
-      size: {field: nodule.mean_diameter_mm, min: 15, volume: {min: 1767}}
+      size: {field: nodule.mean_diameter_mm, min: d15}
       source: ACR v2022 cat 4B - solid >= 15 mm (>= 1,767 mm³) at baseline
     - id: N4B-SOLID-NEW-GROWING
       category: "4B"
       lesion: nodule
       when: {nodule.attenuation: [solid], nodule.evolution: [new, growing]}
-      size: {field: nodule.mean_diameter_mm, min: 8, volume: {min: 268}}
+      size: {field: nodule.mean_diameter_mm, min: d8}
       source: ACR v2022 cat 4B - solid new or growing >= 8 mm (>= 268 mm³)
     - id: N4B-PART-SOLID-BASELINE
       category: "4B"
       lesion: nodule
       when: {nodule.attenuation: [part_solid], nodule.evolution: [baseline]}
-      solid_component: {field: nodule.solid_component_mm, min: 8, volume: {min: 268}}
+      solid_component: {field: nodule.solid_component_mm, min: d8}
       source: ACR v2022 cat 4B - part solid with solid component >= 8 mm (>= 268 mm³) at baseline
     - id: N4B-PART-SOLID-NEW-COMPONENT
       category: "4B"
       lesion: nodule
       when: {nodule.attenuation: [part_solid], nodule.solid_component_evolution: [new, growing]}
-      solid_component: {field: nodule.solid_component_mm, min: 4, volume: {min: 34}}
+      solid_component: {field: nodule.solid_component_mm, min: d4}
       source: ACR v2022 cat 4B - part solid with new or growing >= 4 mm (>= 34 mm³) solid component
     - id: N4B-SLOW-GROWING
       category: "4B"
@@ -1523,10 +1457,12 @@ measurements:
       - {min: 31, label: Giãn thân chung động mạch phổi}
 
 # --------------------------------------------------------------------------------------------
-# Inference rules: values read from dictation that does not say them outright (flagged).
+# Inference rules: values read from dictation that does not say them outright. The LLM prompt
+# states them and the result is flagged to the physician. Ids I* so they never clash with the
+# `L-*` rule ids of the review spec.
 # --------------------------------------------------------------------------------------------
 inferences:
-  - id: L01
+  - id: I01
     issue: EVOLUTION_BASELINE_INFERRED
     source: ACR v2022 - categories distinguish baseline from new; no prior exam means baseline
     when_present: [exam.comparison]
@@ -1536,7 +1472,7 @@ inferences:
     prompt: >-
       Không có phim so sánh và bác sĩ không nói diễn biến -> evolution = baseline.
     message: '{nodule}: không có phim so sánh, hệ thống coi là phát hiện lần đầu (baseline).'
-  - id: L02
+  - id: I02
     issue: CAVITARY_AS_SOLID
     source: ACR v2022 note 12d - cavitary nodule, wall thickening dominant, managed as solid
     when_present: [nodule.cavitary]
@@ -1544,7 +1480,7 @@ inferences:
     set: {nodule.attenuation: solid}
     prompt: '"nốt có hang" không nói tỷ trọng -> attenuation = solid.'
     message: '{nodule}: nốt có hang, hệ thống tính như nốt đặc; cần xác nhận.'
-  - id: L03
+  - id: I03
     issue: BENIGN_CALCIFICATION_GROUP
     source: Department forms - "vôi hóa lành tính" groups diffuse / central / laminar / popcorn
     when_present: [nodule.calcification_pattern]
@@ -1608,7 +1544,7 @@ constraints:
     message: Bệnh nhân đã chẩn đoán ung thư phổi; Lung-RADS không áp dụng cho theo dõi điều trị.
 
 # --------------------------------------------------------------------------------------------
-# Open questions for the physicians. Each names what it blocks. Settle before phase 3.
+# Open questions for the physicians (one list per pack, ADR 0012). Each names what it blocks.
 # --------------------------------------------------------------------------------------------
 open_questions:
   - id: Q1
