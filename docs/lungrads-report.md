@@ -9,7 +9,7 @@ Lung-RADS counterpart of the TI-RADS report (`domain/report/render.py`, ADR 0003
 | --- | --- | --- | --- |
 | Pack knowledge: fields, Vietnamese wording, Lung-RADS table, open questions | `data/forms/lungrads-2022/ontology.yaml` | Pack author | PR #90 |
 | Report templates | `data/forms/lungrads-2022/templates/` | Pack author | This document |
-| Report renderer | `backend/app/domain/report/lungrads.py` | Pack author | Next PR |
+| Report renderer | `backend/app/domain/report/lungrads.py` | Pack author | This document |
 | Lung-RADS engine (category, 4X, S, growth) | `backend/app/domain/lungrads/` | Core work | Not on the remote yet |
 | Form-pack loader, `form_id` on reports, LLM wiring, API, UI | Core | Core work | Not on the remote yet |
 
@@ -93,7 +93,161 @@ ung thư phổi."
 caller, as for TI-RADS. The TI-RADS loader reads only `data/templates/*.json`, so the two sets
 never mix. A test checks this.
 
-## Tests
+## Renderer
+
+```python
+from app.domain.report.lungrads import LungReportContext, LungRadsSuggestion, render_lung_report
+
+doc = render_lung_report(
+    LungReportContext(
+        template=templates["lungrads-nodule"],
+        order=order,                 # CHẨN ĐOÁN comes from order.clinical_diagnosis
+        fields=fields,               # path -> FieldState, as for TI-RADS
+        nodule_ids=[1, 2],
+        suggestion=LungRadsSuggestion(category="3", s_modifier=False),  # from the engine, optional
+        section_edits={},            # hand-edited sections replace rendered lines
+        confirmed_defaults=(),       # default phrases the physician accepted
+    )
+)
+```
+
+The renderer is pure, with no I/O, and depends only on the template model and the shared report
+schemas. It does not decide the Lung-RADS category. The engine passes its result in
+`LungRadsSuggestion`, and the core work wires the two together.
+
+### Field paths
+
+Paths follow the pack ontology:
+
+- exam and organ fields: `exam.comparison`, `exam.comparison_date`, `exam.dlp_mgy_cm`,
+  `exam.known_lung_cancer`, `lungs.other_findings`, `lungs.other_description`,
+  `airway.nodule`, `cyst.type`, `cyst.lobe`, `pleura.*`, `lymph.*`, `heart.status`,
+  `aorta.*`, `pulmonary_artery.diameter_mm`, `coronary.*`, `valve.description`, `bones.*`,
+  `upper_abdomen.description`, `devices.description`, `incidental.*`, `impression.category`,
+  `impression.other`, `recommendation`;
+- one group per nodule, `nodules.<id>.<field>`, with fields `attenuation`, `lobe`, `size`,
+  `mean_diameter_mm`, `solid_component_mm`, `volume_mm3`, `series`, `image`, `juxtapleural`,
+  `shape_2d`, `shape_3d`, `margin`, `calcification`, `calcification_pattern`, `fat`, `cavitary`,
+  `other_description`, `evolution` and `prior_size`.
+
+ADR 0012 §4 asks the pack to align these names with the engine's models. The renderer follows
+when that happens.
+
+### Provenance
+
+Provenance works as in TI-RADS. Every span carries a status:
+
+- `confirmed` or `suggested`: from the field;
+- `missing`: printed as `[… ?]`;
+- `default` / `default_confirmed`: a normal sentence the physician did not dictate;
+- `record`: data taken from the order;
+- `edited`: a section the physician rewrote by hand.
+
+`defaults_in_use` lists the default sentences still waiting for confirmation, so the UI can
+ask before signing.
+
+### Wording rules
+
+| Rule | Why |
+| --- | --- |
+| A block prints, in order: the dictated description; else the phrase for the dictated status; else the default sentence (marked). | Free text such as sample 1's "Không thấy hạch to bất thường trung thất. Rốn phổi phải có hạch nhỏ …" is more precise than any fixed phrase. |
+| With a label: "Label: fragment." Without: "Fragment." with a capital first letter. | Matches the samples ("Tim và màng ngoài tim: trong giới hạn bình thường." / "Không thấy bất thường phần mềm."). |
+| Nodule sentence: "Nốt/Khối" + attenuation + lobe, then (Se, Im), size, solid component, volume, features, free description, then "– evolution (trước ~ prior size)". | The order of the department form. |
+| Mean diameter = (long + short axis) / 2, rounded half up to 0.1 mm. A dictated mean diameter wins. | ACR Lung-RADS v2022, note 4. |
+| An opacity with a mean diameter of 30 mm or more is a "Khối". | Fleischner glossary (mass > 3 cm). Sample 1 writes its 29 x 36 mm lesion as "khối". |
+| A part-solid nodule without a solid component prints `[phần đặc?]`. | Part-solid nodules of 6 mm or more are classified by the solid component. |
+| Evolution is asked for (`[diễn biến?]`) only when a prior exam is available. | Without a prior exam the nodule is baseline. |
+| No lung lesion: one sentence, "Hai phổi và đường dẫn khí bình thường, …". With lesions: the lesions, then "Nhu mô phổi còn lại: …", then the airway. | Normal sample, and sample 1. |
+| An airway nodule replaces the "đường dẫn khí bình thường" wording. | So the normal sentence never contradicts a finding. |
+| Measured aorta and pulmonary artery diameters print with the department's reference levels (42 / 50 mm, 31 mm). | Normal template. |
+| The dose line is always printed: "Tổng liều tia DLP: … mGy.cm", `[DLP?]` when missing. | Samples 1 and 2. |
+
+### Conclusion
+
+1. "Đối chiếu với phim chụp CLVT phổi liều thấp ngày …:" when a prior exam is available.
+2. **Known lung cancer** (`exam.known_lung_cancer`): the exam is no longer screening (ACR note
+   16). The conclusion is the physician's own text (`impression.other`, or `[kết luận?]` when it
+   is missing). No Lung-RADS line and no default recommendation are printed.
+3. Otherwise:
+   - one line per nodule, with attenuation, lobe, mean diameter, benign calcification and
+     evolution. When there are no nodules, the normal conclusion is printed instead, as a
+     default.
+   - `impression.other`, if dictated.
+   - The Lung-RADS line, worded as on the department form ("Nốt nghi ngờ hoặc không xác định –
+     phân loại Lung-RADS 4A – dựa trên Lung-RADS phiên bản 2022."):
+     - the physician's `impression.category` is printed if set; otherwise the engine's
+       suggestion, marked `suggested`; otherwise `[phân loại Lung-RADS?]`;
+     - `S` is appended when `incidental.significant` is true, or when the engine suggests it
+       and the physician has not said otherwise;
+     - category 1 with nodules says "Nốt có đặc điểm lành tính điển hình", because the form's
+       "Không có nốt nhu mô phổi" would contradict the description.
+   - "Các bất thường có ý nghĩa khác: …": `incidental.description`, else a default.
+   - "Khuyến nghị: …": the physician's `recommendation` choices if any. Otherwise the ACR
+     management text of the printed category, as a default the physician must confirm.
+
+Default sentences, the version wording ("dựa trên Lung-RADS phiên bản 2022") and management
+texts can be overridden per template through `phrases` (keys in `DEFAULT_PHRASES`, plus
+`management_<category>`). This lets the department print "phiên bản 2.0" if it settles open
+question Q1 that way.
+
+## Golden reports
+
+`backend/tests/unit/domain/test_lungrads_report.py` enters the three department samples as
+field values and compares the full printed text with files in
+`backend/tests/fixtures/lungrads/`:
+
+| Case | Sample | Shows |
+| --- | --- | --- |
+| `sample1_known_cancer` | Sample 1 | Known cancer: comparison date, a 29 x 36 mm "khối", free descriptions per organ, the physician's own conclusion, no Lung-RADS line |
+| `sample2_benign_calcified` | Sample 2 | A 2 mm benign calcified nodule, the engine suggesting Lung-RADS 1, mild coronary calcification, fatty liver |
+| `normal` | Normal sample (VI) | Everything left at default, with the breast line and both diameters |
+
+Differences from the samples are deliberate:
+
+- Sample 2 has no comparison line; the report prints "So sánh với phim chụp trước: không.".
+- Sample 2's nodule sentence reads "Nốt đặc thùy dưới phổi phải, đường kính ~ 2 mm, vôi hóa
+  dạng lành tính." instead of "Nốt vôi hóa nhỏ lành tính …".
+- The Lung-RADS line and the recommendation are new; the samples print neither.
+- Sample 1's dashes in free text are typed as "-", as dictation produces them.
+
+After a deliberate wording change, regenerate the golden files and review the diff:
+
+```bash
+V2T_UPDATE_GOLDEN=1 uv run pytest backend/tests/unit/domain/test_lungrads_report.py
+git diff backend/tests/fixtures/lungrads/
+```
+
+The same file tests each rule in the table above:
+
+- mean-diameter rounding;
+- "khối" at 30 mm;
+- missing solid component;
+- evolution asked for only with a prior exam;
+- prior size;
+- physician vs engine category;
+- the S modifier;
+- known cancer;
+- category 1 with a nodule;
+- default vs chosen recommendation;
+- airway nodule;
+- defaults in use;
+- disabled blocks;
+- phrase overrides;
+- edited sections;
+- the dose line.
+
+## Follow-ups
+
+These are left for later on purpose; they need code that is not on develop yet:
+
+- **Phrases from the pack.** Value phrases (`ATTENUATION_TEXT`, `LOBE_TEXT`, …) repeat the
+  `report` entries of the pack ontology. Once PR #90 is on develop, read them from the pack
+  and add a test that every value has a phrase.
+- **Engine.** The core work fills `LungRadsSuggestion` from `backend/app/domain/lungrads/`.
+- **Service, API and UI.** The report service picks the lung renderer by `form_id` and the UI
+  shows lung fields. Both are core work under ADR 0012.
+
+## Template tests
 
 `backend/tests/unit/domain/test_lungrads_templates.py` checks:
 
