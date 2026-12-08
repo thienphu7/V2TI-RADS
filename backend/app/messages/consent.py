@@ -19,7 +19,7 @@ from app.schemas.auth import ConsentNotice
 
 VOICE_NOTICE_VERSION = "2026-11-16-draft1"
 
-CLOUD_DEMO_NOTICE_VERSION = "2026-12-04-demo1"
+CLOUD_DEMO_NOTICE_VERSION = "2026-12-08-demo2"
 
 DEFAULT_CONTROLLER = "Hệ thống Y tế Vinmec"
 DEMO_CONTROLLER = "Nhóm phát triển Voice2TI-RADS"
@@ -134,11 +134,12 @@ _DEMO_SECTIONS = {
     "Bên kiểm soát và xử lý dữ liệu": (
         "{controller}, trong khuôn khổ bản thử nghiệm trực tuyến. Dữ liệu được lưu trên máy chủ "
         "đám mây (Google Cloud và cơ sở dữ liệu Neon, đặt tại Singapore), không phải máy chủ của "
-        "bệnh viện. Văn bản nhận dạng từ lời đọc được gửi tới nhà cung cấp mô hình ngôn ngữ "
-        "{slm_provider} để điền kết quả; bản ghi âm thì không. Tùy gói dịch vụ, nhà cung cấp "
-        "này có thể lưu văn bản đó và dùng để cải thiện sản phẩm của họ, kể cả cho người của nhà "
-        "cung cấp đọc lại; vì vậy chỉ đọc dữ liệu giả lập. Ngoài các nhà cung cấp nêu trên, dữ "
-        "liệu không được bán hay cung cấp cho bên thứ ba nào."
+        "bệnh viện. Ở chế độ Đám mây, bản ghi âm lời đọc được gửi tới dịch vụ nhận dạng giọng "
+        "nói {asr_provider}. Văn bản nhận dạng được gửi tới nhà cung cấp mô hình ngôn ngữ "
+        "{slm_provider} để điền kết quả. Tùy gói dịch vụ, các nhà cung cấp này có thể lưu dữ liệu "
+        "đó và dùng để cải thiện sản phẩm của họ, kể cả cho người của nhà cung cấp đọc lại; vì "
+        "vậy chỉ đọc dữ liệu giả lập. Ngoài các nhà cung cấp nêu trên, dữ liệu không được bán hay "
+        "cung cấp cho bên thứ ba nào."
     ),
     "Thời gian lưu": (
         "Đến khi kết thúc đợt thử nghiệm, hoặc sớm hơn khi anh/chị rút lại sự đồng ý hay yêu cầu "
@@ -157,7 +158,11 @@ def _cloud_demo_content(controller: str) -> dict[str, Any]:
     for section in content["sections"]:
         body = _DEMO_SECTIONS.get(section["heading"])
         if body is not None:
-            section["body"] = body.format(controller=controller, slm_provider=SLM_PROVIDER_TEXT)
+            section["body"] = body.format(
+                controller=controller,
+                slm_provider=SLM_PROVIDER_TEXT,
+                asr_provider=ASR_PROVIDER_TEXT,
+            )
         section["body"] = (
             section["body"]
             .replace("Bệnh viện phản hồi", "Nhóm phát triển phản hồi")
@@ -174,4 +179,6 @@ def _cloud_demo_content(controller: str) -> dict[str, Any]:
 
 
 # who reads the transcript in the demo; generic because the model can change between deploys
-SLM_PROVIDER_TEXT = "qua API (ví dụ Google Gemini hoặc Groq)"
+SLM_PROVIDER_TEXT = "qua API (OpenAI)"
+# who hears the audio in the "Đám mây" mode (ADR 0011)
+ASR_PROVIDER_TEXT = "ElevenLabs qua API"

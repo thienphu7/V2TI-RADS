@@ -1,6 +1,6 @@
 # Build and deploy the online demo to Google Cloud Run (see README.md in this folder).
 # Idempotent: re-run it to ship a new version. Needs the gcloud CLI, signed in
-# (gcloud auth login), and the three secrets described in README.md.
+# (gcloud auth login), and the four secrets described in README.md.
 #
 #   .\deploy\cloudrun\deploy.ps1 -Project my-gcp-project
 param(
@@ -8,11 +8,12 @@ param(
     [string]$Region = "asia-southeast1",
     [string]$Service = "v2t-demo",
     [string]$Repo = "v2t",
-    # OpenAI-compatible SLM endpoint and model; pick the model from the API benchmark
-    # (eval/results/*-slm-api-benchmark.md)
-    [string]$SlmBaseUrl = "https://generativelanguage.googleapis.com/v1beta/openai",
-    [string]$SlmModel = "gemini-3.1-flash-lite",
-    [string]$SlmReasoningEffort = "",
+    # OpenAI-compatible SLM endpoint and model, and the ASR API model: the KPI benchmark pick
+    # (eval/results/2026-12-08-kpi-benchmark.md, ADR 0011)
+    [string]$SlmBaseUrl = "https://api.openai.com/v1",
+    [string]$SlmModel = "gpt-6-luna",
+    [string]$SlmReasoningEffort = "low",
+    [string]$AsrCloudModel = "scribe_v2_medical",
     # Google Form (or any page) where testers leave feedback; empty hides the button
     [string]$FeedbackUrl = "",
     [switch]$SkipBuild
@@ -26,6 +27,7 @@ function Invoke-Gcloud {
 
 $secrets = @{
     "V2T_SLM_API_KEY"  = "v2t-slm-api-key"
+    "V2T_ASR_CLOUD_API_KEY" = "v2t-asr-cloud-api-key"
     "V2T_DATABASE_URL" = "v2t-database-url"
     "V2T_SIGNUP_CODE"  = "v2t-signup-code"
 }
@@ -72,6 +74,9 @@ $envVars = @(
     "V2T_SLM_MODEL=$SlmModel",
     "V2T_SLM_REASONING_EFFORT=$SlmReasoningEffort",
     "V2T_SLM_TIMEOUT_S=60",
+    "V2T_ASR_MODES=cloud,fast",
+    "V2T_ASR_DEFAULT_ENGINE=cloud",
+    "V2T_ASR_CLOUD_MODEL=$AsrCloudModel",
     "V2T_SEED_DEMO=true",
     "V2T_PATIENT_REGISTRATION=true",
     "V2T_DEMO_MODE=true",
