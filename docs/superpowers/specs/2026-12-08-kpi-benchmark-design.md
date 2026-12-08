@@ -1,6 +1,6 @@
 # End-to-end KPI benchmark: latency, cost per case, physician edit rate — design
 
-Date: 2026-12-08. Status: draft for owner approval.
+Date: 2026-12-08. Status: approach C approved; candidate rules updated 2026-12-08, awaiting approval.
 
 ## Intent
 
@@ -106,15 +106,36 @@ on its transcript if it returns one, else on nothing.
 - `PHYS-001` (real physician) as a sanity row.
 - Audio and gold that are local stay local; only fictional/synthetic audio goes to APIs.
 
-**Candidates.** Chosen at build time from what providers currently offer, checked against their
-current docs and price pages (not from memory):
+**Candidates (owner decisions 2026-12-08).** Exact models and limits are checked against each
+provider's official docs and price page at build time (not from memory or aggregator sites).
 
-- ASR: the two current engines (gipformer1.5 + hotwords, PhoWhisper-large + prompt) and the
-  cloud ASR APIs that list Vietnamese support; use each one's vocabulary/biasing feature with the
-  app's hotword list where offered.
-- SLM: `gemini-3.1-flash-lite` (baseline) and larger API models, including the ones the free
-  tier could not finish, on paid keys.
-- Single-call multimodal models that accept audio.
+- **LLM (SLM step): OpenAI API only** — the owner's one paid key (`V2T_OPENAI_API_KEY`). Large
+  models are in scope. Candidates come from the models the key lists (`/v1/models`); screen on the
+  157 clean scripts with `eval/slm/run_benchmark.py --api https://api.openai.com/v1`, against the
+  stored `gemini-3.1-flash-lite` and `qwen3.5:4b` rows as references. Single-call audio→JSON
+  candidates are OpenAI models that accept audio, if the key lists any.
+- **ASR, round 1: free API tiers first**, plus the two local engines as baselines
+  (gipformer1.5 + hotwords, PhoWhisper-large + prompt). Leads found on 2026-12-08, all to verify
+  for Vietnamese and current limits:
+
+  | Provider | Free offer (lead) | Key variable |
+  | --- | --- | --- |
+  | Groq — `whisper-large-v3` / `-turbo` | free tier, limited by audio seconds per hour/day | `V2T_GROQ_API_KEY` |
+  | ElevenLabs — Scribe | free plan, monthly credits | `V2T_ELEVENLABS_API_KEY` |
+  | Deepgram — Nova-3 (Vietnamese added) | one-time sign-up credit | `V2T_DEEPGRAM_API_KEY` |
+  | Azure AI Speech (F0) | 5 audio hours/month, real-time only | `V2T_AZURE_SPEECH_KEY`, `_REGION` |
+  | Google Cloud Speech-to-Text | monthly free minutes | `V2T_GOOGLE_STT_CREDENTIALS`, `_PROJECT` |
+  | Gemini API (audio input) | free tier; key already in `.env` (`V2T_GEMINI_API_KEY`) | existing |
+
+  Use each provider's vocabulary/biasing feature with the app's hotword list where offered.
+  A provider with no key in `.env` is skipped, not an error.
+- **ASR, round 2 (only if round 1 misses a KPI):** paid ASR models (incl. OpenAI's transcription
+  models on the existing key), after the owner tops up credits. Round 1's report says which KPI
+  blocks and which providers are worth paying for.
+- Free-tier audio budgets are small: the 60 recordings (~45 min) must fit each provider's free
+  allowance; run screening on a subset if one does not, and say so in the report.
+- Cost is always computed at the provider's **paid** price: a free tier does not carry a hospital's
+  volume. Free-tier latency is reported but marked, since free queues may be slower than paid.
 
 Run cheap screening first: SLM candidates on the 157 clean scripts (existing
 `eval/slm/run_benchmark.py`), ASR candidates on WER/NumER/TermER (existing `eval/asr/score.py`).
@@ -149,7 +170,10 @@ round of work.
   that needs the hospital's agreement and a paid tier whose terms exclude training on the data.
   This benchmark uses only fictional/synthetic audio, so it does not depend on that agreement,
   but the report must state the data-flow consequence of the pick.
-- Paid API keys with a spending cap are needed for a fair latency/cost measurement.
+- Keys live only in the git-ignored `.env` (names listed in `.env.example`, section "KPI
+  benchmark"); never printed, logged or written to results. Free tiers may keep and review data:
+  only synthetic/fictional audio and text are sent.
+- The OpenAI key is paid: set a spending cap on it before the full grid.
 - Repo docs in English; reports to the PO outside the repo.
 
 ## Non-goals and anti-goals
