@@ -4,9 +4,16 @@ Date: 2026-12-08
 
 ## Status
 
-Accepted (project owner, 2026-12-08). Extends ADR 0004 from one ontology to one per RADS system,
-and applies ADR 0011 §6 to the new systems. Replaces the "three modules" proposal of PR #90
-(`docs/migration-three-modules.md`), which is not merged.
+Accepted (project owner, 2026-12-08); amended 2026-12-09. Extends ADR 0004 from one ontology to
+one per RADS system, and applies ADR 0011 §6 to the new systems. Replaces the "three modules"
+proposal (`docs/migration-three-modules.md`), which PR #90 removed before it was merged.
+
+Amendment (project owner, 2026-12-09):
+
+- Lung-RADS is no longer on hold (ADR 0011 §6): the core work builds its pack, engine, prompt and
+  UI. PI-RADS stays on hold until the department supplies a complete report template.
+- PR #90's Lung-RADS ontology is accepted as written, rule ids included. The engine follows its
+  field names, value names and rule ids, not the other way round (point 4).
 
 ## Context
 
@@ -41,7 +48,7 @@ Two facts settle the open points:
 1. **A RADS system is a form pack.**
    - Each standard version gets one folder, `data/forms/<form_id>/`, for example
      `tirads-acr-2017` or `lungrads-2022`. The folder holds `pack.yaml` (id, version, title,
-     classification, standard, locale) and `ontology.yaml`. Prompts, templates, `asr.yaml` and
+     classification, standard, modality, locale) and `ontology.yaml`. Prompts, templates, `asr.yaml` and
      eval cases join it later.
    - `V2T_FORMS` lists the forms a deployment offers, the first being the default, and
      `V2T_FORMS_DIR` names the root folder. A missing or invalid pack stops the start.
@@ -63,7 +70,8 @@ Two facts settle the open points:
      - categories, management text and recommendations;
      - named size thresholds (mm and mm³) and the growth definition;
      - eligibility and measurement levels;
-     - one row per rule, with the rule ids of the physician-review spec (`L-*` for Lung-RADS).
+     - one row per rule, with the ontology's own rule ids (for Lung-RADS `E0-*`, `N2-*`,
+       `A4A-*`, `C3-*`, `X-4X`, ...).
    - Python in `backend/app/domain/<system>/` (pure, no I/O) reads those numbers once at start.
      Python also does what a table does not express well: stepped management, growth across
      exams, the exam category from its nodules, the 4X and S suggestions, and conflicts.
@@ -73,15 +81,19 @@ Two facts settle the open points:
    - No generic decision-table engine is built.
    - Categories and recommendations stay deterministic (ADR 0011 §5), and every assessment
      records the `rules_version` that produced it.
-4. **The Lung-RADS pack is `data/forms/lungrads-2022/`.** Its `ontology.yaml` is PR #90's
-   `lungrads.yaml`, with these changes:
-   - rule ids renamed to `L-*`;
-   - `patterns` removed;
-   - field and value names aligned with `backend/app/domain/lungrads/models.py`;
-   - a named `thresholds` block added;
-   - the open questions merged with the spec's into one list for the physicians.
+4. **The Lung-RADS pack is `data/forms/lungrads-2022/`** (PR #90, merged): `pack.yaml` and an
+   `ontology.yaml` with no `patterns` and a named `thresholds` block. It is the source of the
+   Lung-RADS fields, values and rule ids (amended 2026-12-09):
+   - The engine in `backend/app/domain/lungrads/` takes the ontology's field names, value names
+     and rule ids; the ontology is not renamed to fit the engine. The rule ids of the earlier
+     review spec (`L-*`) are dropped.
+   - Where the review spec or the engine covers a case the ontology does not, it becomes a
+     proposal for the ontology (`docs/forms/lungrads/`), reviewed by the physicians before the
+     pack's author adds it. Until then the engine marks such a rule as awaiting review.
+   - The spec's open questions are merged into the ontology's `open_questions`, one list for
+     the physicians.
 
-   The engine in `backend/app/domain/lungrads/` loads its numbers from that file. A patient
+   The engine loads its numbers from that file. A patient
    with known lung cancer is not screening, so the report gets no Lung-RADS category (ACR
    note 16).
 5. **Work split.**
@@ -102,10 +114,10 @@ Two facts settle the open points:
 
 ## Consequences
 
-- PR #90 changes as in point 4 before it is merged. `docs/migration-three-modules.md` is
-  dropped.
-- `feat/lungrads-rules` replaces the constants in `rules.py` with values read from the pack once
-  PR #90 lands, and adds the cross-check test.
+- PR #90 is merged as the Lung-RADS pack; `docs/migration-three-modules.md` is gone.
+- `feat/lungrads-rules` renames the engine's fields, values and rule ids to the ontology's,
+  replaces the constants in `rules.py` with values read from the pack, and adds the cross-check
+  test. Engine rules with no ontology row wait for the physicians' review (point 4).
 - Adding a system means a pack folder, a `domain/<system>/` engine and a prompt. Neither the
   database schema nor the `v1` TI-RADS contract changes. The extraction contract for other
   systems (`v2`) is decided when the first such pack is wired to the API.
