@@ -12,6 +12,7 @@ from app.core.errors import (
     PatientRegistrationDisabledError,
 )
 from app.domain.findings.fields import GLAND_FIELDS, NODULE_FIELDS, OTHER_FIELDS
+from app.domain.findings.layout import TIRADS_LAYOUT, unit_of
 from app.domain.report.render import DEFAULT_LABELS, DEFAULT_PHRASES
 from app.messages.vi import ACR_REFERENCE, ACR_TERMS, FIELD_LABELS, OPTION_LABELS, PATH_LABELS
 from app.ontology import get_ontology
@@ -131,9 +132,12 @@ async def list_field_definitions(request: Request) -> dict[str, Any]:
             "acr_category": cat,
             "label": PATH_LABELS.get(key) or FIELD_LABELS.get(spec.key, key),
             "options": options,
+            "unit": unit_of(key, spec.kind.value),
         }
     return {
         "fields": out,
+        # sections and rows of the findings column (domain/findings/layout.py)
+        "layout": TIRADS_LAYOUT,
         "acr_reference": ACR_REFERENCE,
         "rules_version": rules.rules_version,
         "ontology_version": f"{onto.ontology_version}+{onto.content_hash()}",
