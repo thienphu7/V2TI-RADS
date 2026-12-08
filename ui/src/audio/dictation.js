@@ -77,6 +77,8 @@ export class Dictation {
   onMessage(msg, current = true) {
     if (msg.type === "state") {
       if (msg.state === "stopped") this.stopped?.();
+      // cloud mode: the pass is being sent whole after "stop" (then "fallback" if the local engine decodes it)
+      else if (msg.state === "transcribing" || msg.state === "fallback") { this.extendStop?.(); this.h.onPhase?.(msg.state); }
       else if (!current) return;
       else if (msg.state === "listening") { this.h.onCommands?.(msg.commands || "off", msg.wake_word || ""); this.setState("listening"); }
       else if (msg.state === "muted") this.setState("muted");
@@ -105,7 +107,7 @@ export class Dictation {
     return this.state !== "off" && this.deviceId === id;
   }
 
-  /** Stop capturing; resolves once the server has decoded the last utterance (max 5 s). */
+  /** Stop capturing; resolves once the server has decoded the last utterance (max 5 s, 90 s for a cloud pass). */
   async stop() {
     if (this.state === "off") return;
     this.setState("off");
@@ -121,11 +123,14 @@ export class Dictation {
     this.ws = null;
     if (ws?.readyState !== WebSocket.OPEN) { ws?.close(); return; }
     await new Promise((resolve) => {
-      const timer = setTimeout(resolve, 5000);
+      let timer = setTimeout(resolve, 5000);
+      this.extendStop = () => { clearTimeout(timer); timer = setTimeout(resolve, 90000); };
       this.stopped = () => { clearTimeout(timer); resolve(); };
       ws.send(JSON.stringify({ type: "stop" }));
     });
     this.stopped = null;
+    this.extendStop = null;
+    this.h.onPhase?.(null);
     ws.close();
   }
 
