@@ -18,7 +18,9 @@ from collections import deque
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Protocol
 
+from app.adapters.asr.elevenlabs import Line
 from app.core.errors import AppError
 from app.services.interfaces import AsrEngine
 
@@ -294,3 +296,96 @@ class DictationSession:
             logger.exception("ASR decoding failed")
             await self._on_error("ASR_FAILED", f"{type(err).__name__}: {err}")
         return ""
+
+
+StateCallback = Callable[[str], Awaitable[None]]
+FallbackDecode = Callable[[bytes], Awaitable[None]]
+
+
+class CloudAsrEngine(Protocol):
+    """An engine that transcribes a whole pass and returns its sentences with times."""
+
+    name: str
+
+    async def transcribe_lines(self, audio: bytes, sample_rate_hz: int) -> list[Line]:
+        """The audio as transcript lines; raises AsrCloudError when the API fails."""
+        ...
+
+
+class PassSession:
+    """``cloud`` mode (ADR 0011): record a dictation pass, transcribe it once at stop.
+
+    Nothing is decoded while the physician speaks; ``flush`` (stop or pause-free end) sends the
+    recorded audio once and stores each returned sentence as a final segment, timed from the
+    answer's word timestamps. When the API fails after its retries, ``fallback`` decodes the
+    same audio with a local engine; without one the error is reported and the pass is dropped.
+    """
+
+    def __init__(
+        self,
+        engine: Callable[[], CloudAsrEngine],
+        on_final: FinalCallback,
+        on_error: ErrorCallback,
+        on_state: StateCallback,
+        fallback: FallbackDecode | None = None,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> None:
+        """Create a session; nothing is sent until ``flush``."""
+        self._engine = engine
+        self._on_final = on_final
+        self._on_error = on_error
+        self._on_state = on_state
+        self._fallback = fallback
+        self._t0 = clock()
+        self._buffer = bytearray()
+        self._pass_start = 0  # bytes before the current pass
+        self._utt_id = 0
+
+    @property
+    def in_utterance(self) -> bool:
+        """Whether a pass holds audio not yet transcribed."""
+        return bool(self._buffer)
+
+    def now(self) -> datetime:
+        """Time of the audio consumed so far."""
+        return self._t0 + timedelta(seconds=(self._pass_start + len(self._buffer)) / BYTES_PER_S)
+
+    async def feed(self, pcm: bytes) -> None:
+        """Record a chunk of audio."""
+        self._buffer.extend(pcm)
+
+    async def flush(self) -> None:
+        """Transcribe the recorded pass and store its lines; an empty pass sends nothing."""
+        if not self._buffer:
+            return
+        audio = bytes(self._buffer)
+        start = self._t0 + timedelta(seconds=self._pass_start / BYTES_PER_S)
+        self._pass_start += len(audio)
+        self._buffer.clear()
+        await self._on_state("transcribing")
+        try:
+            lines = await self._engine().transcribe_lines(audio, SAMPLE_RATE)
+        except AppError as err:
+            logger.warning(
+                "Cloud ASR failed (%s); %s",
+                err.code,
+                "local fallback" if self._fallback else "no fallback",
+            )
+            if self._fallback is not None:
+                await self._on_state("fallback")
+                await self._fallback(audio)
+            else:
+                await self._on_error(err.code, err.message)
+            return
+        for line in lines:
+            self._utt_id += 1
+            await self._on_final(
+                self._utt_id,
+                line.text,
+                start + timedelta(seconds=line.start_s),
+                start + timedelta(seconds=line.end_s),
+            )
+
+    async def close(self) -> None:
+        """Transcribe what is left (a closed tab still keeps its dictation)."""
+        await self.flush()

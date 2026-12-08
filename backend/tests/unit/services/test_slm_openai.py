@@ -5,6 +5,7 @@ import pytest
 
 from app.adapters.slm.openai_compat import (
     OpenAICompatClient,
+    adapt_body,
     answer_text,
     chat_body,
     provider_options,
@@ -213,3 +214,69 @@ async def test_openai_backend_is_built_from_settings() -> None:
     runner = build_slm(settings, Service())  # type: ignore[arg-type]
     assert runner is not None
     await runner.aclose()
+
+
+def refused(message: str) -> httpx.Response:
+    return httpx.Response(400, json={"error": {"message": message}})
+
+
+@pytest.mark.parametrize(
+    ("message", "removed", "added"),
+    [
+        (
+            "Unsupported parameter: 'max_tokens' is not supported with this model. "
+            "Use 'max_completion_tokens' instead.",
+            "max_tokens",
+            "max_completion_tokens",
+        ),
+        (
+            "Unsupported value: 'temperature' does not support 0 with this model. "
+            "Only the default (1) value is supported.",
+            "temperature",
+            None,
+        ),
+        ("Unsupported parameter: 'seed' is not supported with this model.", "seed", None),
+    ],
+)
+def test_adapt_body_drops_or_renames_what_the_model_refuses(
+    message: str, removed: str, added: str | None
+) -> None:
+    body = {"model": "m", "max_tokens": 3072, "temperature": 0, "seed": 0}
+    out = adapt_body(body, message)
+    assert out is not None
+    assert removed not in out
+    if added:
+        assert out[added] == 3072
+    assert body == {"model": "m", "max_tokens": 3072, "temperature": 0, "seed": 0}
+
+
+def test_adapt_body_gives_up_on_other_errors() -> None:
+    assert adapt_body({"model": "m", "temperature": 0}, "Invalid schema") is None
+    # a parameter the body does not hold cannot be the cause
+    assert adapt_body({"model": "m"}, "Unsupported value: 'temperature' does not support 0") is None
+
+
+@pytest.mark.anyio
+async def test_refused_parameters_are_adapted_and_the_schema_is_kept() -> None:
+    bodies: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        bodies.append(body)
+        if "max_tokens" in body:
+            return refused("Unsupported parameter: 'max_tokens' is not supported with this model.")
+        if "temperature" in body:
+            return refused("Unsupported value: 'temperature' does not support 0 with this model.")
+        return ok()
+
+    req = extraction_request(get_ontology())
+    client = api(handler)
+    assert await client.complete_json(req.messages("x"), req.schema, req.options) == ANSWER
+    last = bodies[-1]
+    assert last["max_completion_tokens"] == req.options["num_predict"]
+    assert "temperature" not in last
+    assert last["response_format"]["type"] == "json_schema"
+    # the next call goes straight to the adapted request
+    bodies.clear()
+    await client.complete_json(req.messages("y"), req.schema, req.options)
+    assert len(bodies) == 1

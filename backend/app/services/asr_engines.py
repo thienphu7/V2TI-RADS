@@ -7,6 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from app.adapters.asr.elevenlabs import ElevenLabsAsrEngine
 from app.adapters.asr.phowhisper import PhoWhisperAsrEngine
 from app.adapters.asr.speech_gate import SileroSpeechGate, SileroStream
 from app.adapters.asr.zipformer import ZipformerAsrEngine
@@ -32,6 +33,8 @@ class EngineSlot:
     state: EngineState = EngineState.IDLE
     message: str | None = None
     engine: LocalAsrEngine | None = None
+    # an API engine: holds no model in memory, so loading it never unloads a local one
+    cloud: bool = False
 
     def __post_init__(self) -> None:
         """Engines without a factory are reported as not installed."""
@@ -84,9 +87,9 @@ class AsrEngineManager:
         async with self._lock:  # one model loads at a time
             if slot.state in (EngineState.UNAVAILABLE, EngineState.READY):
                 return
-            if not self._keep_loaded:
+            if not self._keep_loaded and not slot.cloud:
                 for other in self._slots.values():
-                    if other is not slot and other.engine is not None:
+                    if other is not slot and other.engine is not None and not other.cloud:
                         await asyncio.to_thread(other.engine.unload)
                         other.engine = None
                         other.state = EngineState.IDLE
@@ -138,6 +141,13 @@ class AsrEngineManager:
                 slot.message or f"{slot.label} is not ready", {"state": slot.state.value}
             )
         return slot.engine
+
+    def local_fallback(self) -> LocalAsrEngine | None:
+        """A loaded local engine, to decode a pass the cloud engine could not; None if none."""
+        for slot in self._slots.values():
+            if not slot.cloud and slot.engine is not None and slot.state is EngineState.READY:
+                return slot.engine
+        return None
 
     async def shutdown(self) -> None:
         """Unload everything."""
@@ -239,8 +249,22 @@ def build_engine_manager(settings: Settings) -> AsrEngineManager:
         ),
         message=accurate_reason,
     )
+    cloud_key, cloud_model = settings.asr_cloud_api_key, settings.asr_cloud_model
+    cloud = EngineSlot(
+        mode=EngineMode.CLOUD,
+        label=ASR_ENGINE["cloud_label"],
+        model=f"elevenlabs-{cloud_model}",
+        device="API · ElevenLabs",
+        factory=(lambda: ElevenLabsAsrEngine(cloud_key, cloud_model, settings.asr_cloud_timeout_s))
+        if cloud_key
+        else None,
+        message=None
+        if cloud_key
+        else ASR_ENGINE["not_configured"].format(setting="V2T_ASR_CLOUD_API_KEY"),
+        cloud=True,
+    )
     offered = offered_modes(settings.asr_modes)
-    slots = [s for s in (fast, accurate) if s.mode in offered]
+    slots = [s for s in (cloud, fast, accurate) if s.mode in offered]
     default = EngineMode(settings.asr_default_engine)
     if default not in offered:
         default = slots[0].mode
@@ -251,7 +275,7 @@ def offered_modes(value: str) -> set[EngineMode]:
     """The modes named in V2T_ASR_MODES (at least one; unknown names are refused)."""
     names = {part.strip() for part in value.split(",") if part.strip()}
     if not names:
-        raise ValueError("V2T_ASR_MODES names no mode; use fast, accurate or both")
+        raise ValueError("V2T_ASR_MODES names no mode; use cloud, fast and/or accurate")
     try:
         return {EngineMode(n) for n in names}
     except ValueError as err:

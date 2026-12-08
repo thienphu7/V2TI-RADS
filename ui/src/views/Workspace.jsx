@@ -45,6 +45,7 @@ export default function Workspace({ id }) {
   const [ref, setRef] = useState(null); // defs + templates
   const [engines, setEngines] = useState(null);
   const [dictState, setDictState] = useState("off");
+  const [asrPhase, setAsrPhase] = useState(null); // "transcribing" | "fallback" while a cloud pass is decoded
   const [level, setLevel] = useState(0);
   const [partial, setPartial] = useState("");
   const [micError, setMicError] = useState("");
@@ -161,13 +162,15 @@ export default function Workspace({ id }) {
   useEffect(() => {
     const d = new Dictation(id, {
       onState: (s) => setDictState(s),
+      onPhase: (p) => setAsrPhase(p),
       onPartial: (t) => setPartial(t),
       onFinal: () => { setPartial(""); setFrame(null); },
       onCommands: (mode, word) => { setCommands(mode); setWake(capitalize(word)); },
       onReport: (r) => applyReport(r, true),
       onCommand: (c) => { setPartial(""); voice.current?.(c); },
       // device problems stay in the control; recognition problems get a short notice
-      onError: (msg, code) => (code ? toast("Nhận diện tạm gián đoạn, vui lòng đọc lại câu vừa rồi.") : setMicError(msg)),
+      onError: (msg, code) => (code === "ASR_CLOUD_FAILED" ? toast(msg)
+        : code ? toast("Nhận diện tạm gián đoạn, vui lòng đọc lại câu vừa rồi.") : setMicError(msg)),
       onLevel: (lv) => setLevel(lv),
     });
     dictation.current = d;
@@ -281,6 +284,15 @@ export default function Workspace({ id }) {
     if (mode === engines.active) return;
     setMicError("");
     const target = engines.engines.find((e) => e.mode === mode);
+    // a cloud session sends its pass whole at the end: close it, then reopen in the new mode
+    if ((mode === "cloud" || engines.active === "cloud") && dictation.current.state !== "off") {
+      await dictation.current.stop();
+      const next = await api.setEngine(mode);
+      setEngines(next);
+      if (next.engines.find((e) => e.mode === mode)?.state === "ready") await dictation.current.start();
+      else resumeAfterLoad.current = true;
+      return;
+    }
     // a loaded engine takes over from the next sentence without stopping the microphone
     if (target?.state !== "ready" && dictation.current.state !== "off") {
       resumeAfterLoad.current = true;
@@ -488,7 +500,7 @@ export default function Workspace({ id }) {
         <DictationControl dictState={dictState} level={level} engines={engines} readonly={readonly} elapsed={elapsed}
           error={micError} switching={resumeAfterLoad.current} loadingFor={loadingFor} onToggle={toggleMic} onMode={switchMode}
           caption={caption} live={Boolean(partial)} commands={commands} wake={wake}
-          onEnd={endDictation} slm={slmState} />
+          onEnd={endDictation} slm={slmState} phase={asrPhase} />
         <div className="wx-actions">
           <AudioSettingsButton onOpen={audioSettings.open} />
           <ThemeToggle />

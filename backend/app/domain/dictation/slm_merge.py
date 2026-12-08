@@ -309,7 +309,12 @@ def match_nodules(
 
 
 def merge_slm(
-    rules: ExtractionResult, ex: TiradsExtraction, source: SlmSource, *, slm_first: bool = True
+    rules: ExtractionResult,
+    ex: TiradsExtraction,
+    source: SlmSource,
+    *,
+    slm_first: bool = True,
+    sole: bool = False,
 ) -> tuple[ExtractionResult, int]:
     """Rule suggestions merged with the SLM's answer, and how many values the SLM set.
 
@@ -320,6 +325,9 @@ def merge_slm(
     nodule both read keeps the rules' anchor, so a physician's choice on it stays with it; a
     nodule only the SLM read is compared with no rule nodule. Otherwise the SLM only fills the
     rules' gaps.
+
+    ``sole`` (the cloud pipeline, ADR 0011): every value is the SLM's, RULES_FIRST included, and
+    the rules fill nothing; they only lend their anchors and the words they quote.
     """
     out: dict[str, Suggestion] = {} if slm_first else dict(rules.suggestions)
     filled = 0
@@ -344,7 +352,7 @@ def merge_slm(
         # order the dimensions were dictated in)
         if rule is not None and same_value(rule.value, value):
             out[path] = rule
-        elif rule is not None and key in RULES_FIRST:
+        elif rule is not None and key in RULES_FIRST and not sole:
             out[path] = rule.model_copy(update={"alternative": _other(key, value)})
         else:
             other = _other(key, rule.value) if rule is not None else None
@@ -372,7 +380,7 @@ def merge_slm(
     pairs, new = match_nodules(_rule_items(rules), slm, lobe_dims)
     if slm_first:
         keep = set(pairs) | set(_addable(slm, pairs, lobe_dims))
-        return _slm_first(rules, slm, pairs, keep, out, put, new_nodule), filled
+        return _slm_first(rules, slm, pairs, keep, out, put, new_nodule, sole), filled
 
     ids = list(rules.nodule_ids)
     nodule_evidence = dict(rules.nodule_evidence)
@@ -399,6 +407,7 @@ def _slm_first(
     out: dict[str, Suggestion],
     put: Callable[[str, str, FieldValue, Suggestion | None], None],
     new_nodule: Callable[[int], tuple[str, Evidence]],
+    sole: bool = False,
 ) -> ExtractionResult:
     """The SLM's nodules in ``keep``, in its order; a pair keeps the rules' anchor, fills gaps."""
     ids: list[int] = []
@@ -421,14 +430,14 @@ def _slm_first(
                 rules.nodule_anchors[rid],
                 rules.nodule_evidence.get(rid) or new_nodule(i)[1],
             )
-        if rid is None:
+        if rid is None or sole:
             continue
         prefix = f"nodules.{rid}."
         for path, sug in rules.suggestions.items():
             if path.startswith(prefix):
                 out.setdefault(f"nodules.{nid}.{path[len(prefix) :]}", sug)
     for path, sug in rules.suggestions.items():
-        if not path.startswith("nodules."):
+        if not sole and not path.startswith("nodules."):
             out.setdefault(path, sug)
     return ExtractionResult(
         suggestions=out, nodule_ids=ids, nodule_evidence=nodule_evidence, nodule_anchors=anchors

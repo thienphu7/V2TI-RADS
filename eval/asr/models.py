@@ -14,7 +14,7 @@ class ModelSpec:
 
     name: str
     # "faster-whisper" | "zipformer" | "sherpa-transducer" | "onnx-asr" | "chunkformer"
-    # | "qwen3-asr" | "moss"
+    # | "qwen3-asr" | "moss" | "api" (cloud API, run by eval/e2e/asr_api.py, not by run.py)
     backend: str
     source: str
     params: str
@@ -137,6 +137,21 @@ MODELS += [
     ModelSpec("vietnote-zipformer-78m-int8", "sherpa-transducer",
               "vietnote-zipformer-78m/offline/int8", "78M", device="cpu", compute_type="int8",
               round=3),
+    # cloud ASR APIs (KPI benchmark 2026-12-08): eval/e2e/asr_api.py, whole recording per call
+    *(
+        ModelSpec(name, "api", name.split("_", 1)[1], "API", device="api", round=3)
+        for name in (
+            "groq_whisper-large-v3",
+            "groq_whisper-large-v3-turbo",
+            "elevenlabs_scribe_v2",
+            "elevenlabs_scribe_v2_medical",
+            "elevenlabs_scribe_v3",
+            "deepgram_nova-3",
+            "gemini_gemini-3.1-flash-lite",
+            "gemini_gemini-3.8-flash",
+            "gemini_gemini-omni-1.2-flash",
+        )
+    ),
 ]  # fmt: skip
 
 BY_NAME = {m.name: m for m in MODELS}

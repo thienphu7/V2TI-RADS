@@ -1,9 +1,11 @@
 // One control for dictation: microphone state, live level, elapsed time and the two modes.
-// Model names stay out of sight; the physician only chooses "Nhanh" or "Tối ưu".
+// Model names stay out of sight; the physician only chooses "Đám mây", "Nhanh" or "Tối ưu".
 import { Icon, Spinner } from "../components/common.jsx";
 import { fmtDuration } from "../util.js";
 
 const MODES = {
+  // ADR 0011: the pass is sent whole to the ASR API after "Kết thúc đọc", so no words show while reading
+  cloud: { label: "Đám mây", hint: "Chính xác nhất, có chữ sau khi dừng", icon: "cloud", loadSeconds: 1 },
   fast: { label: "Nhanh", hint: "Hiện chữ gần như tức thì", icon: "bolt", loadSeconds: 3 },
   accurate: { label: "Tối ưu", hint: "Chính xác hơn, chậm hơn vài giây", icon: "target", loadSeconds: 20 },
 };
@@ -18,7 +20,7 @@ function modeNote(engine) {
 
 export default function DictationControl({
   dictState, level, engines, readonly, elapsed, error, switching, loadingFor, onToggle, onMode, caption, live, commands, wake,
-  onEnd, slm,
+  onEnd, slm, phase,
 }) {
   const active = engines?.engines.find((e) => e.mode === engines.active);
   const ready = active?.state === "ready";
@@ -33,9 +35,15 @@ export default function DictationControl({
   } else if (error) {
     status = "Không dùng được micro";
     sub = error;
+  } else if (phase === "transcribing") {
+    status = "Đang chuyển giọng nói…";
+    sub = "Lời đọc đã gửi đi, chữ và các mục sẽ hiện sau vài giây";
+  } else if (phase === "fallback") {
+    status = "Đang chuyển giọng nói trên máy…";
+    sub = "Dịch vụ đám mây không phản hồi, máy chủ tự nhận diện thay";
   } else if (dictState === "listening") {
     status = `Đang nghe · ${fmtDuration(elapsed)}`;
-    sub = "F9 hoặc bấm micro để tạm dừng";
+    sub = engines?.active === "cloud" ? "Chữ hiện sau khi bấm Kết thúc đọc" : "F9 hoặc bấm micro để tạm dừng";
   } else if (dictState === "muted") {
     status = "Đã dừng ghi theo lệnh";
     sub = `Nói “${wake}, tiếp tục ghi” hoặc bấm micro`;

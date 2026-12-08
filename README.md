@@ -441,6 +441,7 @@ engine is ready. Point `.env` at the local models produced by `eval/asr/`:
 | --- | --- | --- |
 | Nhanh (Zipformer, CPU) | `V2T_ASR_ZIPFORMER_DIR` | `g-group-ai-lab/gipformer1.5-68M-rnnt` (MIT) at a pinned revision: `eval/asr/download.py --only gipformer1.5-68m` (encoder/decoder/joiner `.onnx`, `tokens.txt`, `bpe.model`; ADR 0010) |
 | Tối ưu (PhoWhisper, GPU) | `V2T_ASR_PHOWHISPER_DIR` | CTranslate2 export of `vinai/PhoWhisper-large` (`eval/asr/convert.py`) |
+| Đám mây (ElevenLabs API) | `V2T_ASR_CLOUD_API_KEY`, add `cloud` to `V2T_ASR_MODES` | no local model: the pass is sent once at stop to `scribe_v2_medical`; **the audio leaves the machine**, and the SLM alone fills the draft (`V2T_SLM_SOLE_SOURCE`; ADR 0011) |
 
 Both models are loaded at start-up and kept in memory (~4.5 GB RAM, ~2 GB VRAM), so switching
 between Nhanh and Tối ưu is instant, even mid-dictation. PhoWhisper-large takes ~20 s to load the
@@ -885,7 +886,7 @@ traceability table are written by hand from these outputs and must be checked af
 | [docs/CONVENTIONS.md](docs/CONVENTIONS.md) | Engineering standards: structure, Git workflow, Python, API, AI components, testing |
 | [docs/api.md](docs/api.md) | API contract: endpoints, data model, voice profiles, dictation WebSocket |
 | [docs/ontology.md](docs/ontology.md) | The ACR TI-RADS ontology and what is generated from it |
-| [docs/adr/](docs/adr/) | Architecture decisions 0001–0010 (React UI, physician-reviewed form, ontology, department FNA rules, PostgreSQL, dictation conventions, PID directory, accounts and consent, fast ASR engine) |
+| [docs/adr/](docs/adr/) | Architecture decisions 0001–0011 (React UI, physician-reviewed form, ontology, department FNA rules, PostgreSQL, dictation conventions, PID directory, accounts and consent, fast ASR engine, cloud ASR with the SLM as sole source) |
 | [docs/manual-tests/three-templates.md](docs/manual-tests/three-templates.md) | Dictation scripts and expected results for the three templates |
 | [eval/results/](eval/results/) | Dated benchmark summaries: ASR (two rounds), VAD, biasing, SLM, merge policy, full-stack oracle |
 | [video/README.md](video/README.md) | How the intro film is written, narrated and rendered |

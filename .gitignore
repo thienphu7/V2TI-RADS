@@ -61,3 +61,7 @@ ui/dist/
 
 # simulated cases read by a physician: only the encrypted copy is committed (eval/real/crypt.py)
 eval/real/cases.jsonl
+eval/results/e2e/logs/
+eval/results/e2e/**/calls.jsonl
+eval/results/e2e/**/*.csv
+eval/results/e2e/*.log

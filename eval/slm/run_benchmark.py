@@ -48,7 +48,12 @@ from prompt import (
     is_final,
 )
 
-from app.adapters.slm.openai_compat import answer_text, chat_body, provider_options
+from app.adapters.slm.openai_compat import (
+    adapt_body,
+    answer_text,
+    chat_body,
+    provider_options,
+)
 from app.ontology import get_ontology
 from app.ontology.export import stale_files
 
@@ -152,6 +157,25 @@ def ask(client: httpx.Client, model: str, text: str) -> dict:
         return {"output": "", "error": f"{type(e).__name__}: {e}"[:500]}
 
 
+SENT_KEYS = ("temperature", "seed", "max_tokens", "max_completion_tokens", "reasoning_effort")
+
+
+def api_error(r: httpx.Response) -> str:
+    """The error message of an API answer, or ""."""
+    try:
+        return str(r.json().get("error", {}).get("message", ""))
+    except ValueError:
+        return ""
+
+
+def adapted(body: dict, refused: list[str]) -> dict:
+    """``body`` without the parameters the model refused before (renamed where adapt_body does)."""
+    for key in refused:
+        if key in body:
+            body = adapt_body(body, f"'{key}'") or body
+    return body
+
+
 class ApiRunner:
     """The same extraction asked of an OpenAI-compatible chat API."""
 
@@ -163,6 +187,7 @@ class ApiRunner:
         self.gap_s = 60.0 / rpm if rpm > 0 else 0.0
         self.last = 0.0
         self.structured: dict[str, bool] = {}  # model -> the provider takes the JSON schema
+        self.refused: dict[str, list[str]] = {}  # model -> parameters it refused (adapt_body)
         self.options = provider_options(str(client.base_url), OPTIONS)  # Gemini takes no seed
 
     def models(self) -> set[str]:
@@ -187,6 +212,17 @@ class ApiRunner:
             time.sleep(pause)
         raise OllamaDownError("still rate limited or overloaded; rerun later to resume")
 
+    def _send(self, model: str, body: dict) -> tuple[dict, httpx.Response]:
+        """Post, changing the body while the model refuses one of its parameters (adapt_body)."""
+        refused = self.refused.setdefault(model, [])
+        body = adapted(body, refused)
+        r = self._post(body)
+        while r.status_code == 400 and (fix := adapt_body(body, api_error(r))) is not None:
+            refused.extend(k for k in body if k not in fix)
+            body = fix
+            r = self._post(body)
+        return body, r
+
     def ask(self, model: str, text: str) -> dict:
         """One extraction call; raises OllamaDownError when the API itself fails."""
         messages = [
@@ -199,13 +235,13 @@ class ApiRunner:
             body = chat_body(
                 model, messages, SCHEMA, self.options, self.reasoning_effort, structured
             )
-            r = self._post(body)
+            body, r = self._send(model, body)
             if r.status_code == 400 and structured:  # no schema output here: any JSON object
                 self.structured[model] = structured = False
                 body = chat_body(
                     model, messages, SCHEMA, self.options, self.reasoning_effort, False
                 )
-                r = self._post(body)
+                body, r = self._send(model, body)
             if r.status_code >= 500:
                 raise OllamaDownError(f"HTTP {r.status_code}")
             if r.status_code >= 400:
@@ -217,6 +253,13 @@ class ApiRunner:
                 "error": None,
                 "prompt_tokens": usage.get("prompt_tokens"),
                 "output_tokens": usage.get("completion_tokens"),
+                # cost: cached prompt tokens are billed lower, reasoning tokens as output
+                "cached_tokens": (usage.get("prompt_tokens_details") or {}).get("cached_tokens"),
+                "reasoning_tokens": (usage.get("completion_tokens_details") or {}).get(
+                    "reasoning_tokens"
+                ),
+                # what the model accepted: newer OpenAI models take no temperature 0 or seed
+                "sent_options": {k: body[k] for k in SENT_KEYS if k in body},
                 "schema_output": structured,
             }
         except httpx.TimeoutException as e:  # the model generated for too long: its own failure

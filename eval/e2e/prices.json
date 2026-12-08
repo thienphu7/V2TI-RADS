@@ -1,0 +1,40 @@
+{
+  "_checked": "2026-12-08",
+  "_sources": {
+    "vnd_per_usd": "Vietcombank USD selling rate, https://www.vietcombank.com.vn/api/exchangerates?date=2026-12-08 (updated 2026-12-08 09:23 +07)",
+    "llm": "https://developers.openai.com/api/docs/pricing (Standard tier, <=272K context, USD per 1M tokens)",
+    "groq": "https://console.groq.com/docs/speech-to-text and /docs/model/whisper-large-v3[-turbo] (per hour; 10 s minimum per request)",
+    "elevenlabs": "https://elevenlabs.io/pricing/api (batch STT per hour; keyterm prompting add-on per hour)",
+    "deepgram": "https://deepgram.com/pricing (pay as you go, pre-recorded; multilingual rate used for Vietnamese, keyterm add-on)",
+    "gemini": "https://aistudio.google.com/docs/pricing (paid tier, per 1M tokens). 3.8-flash verbatim (rate until 2026-12-31); 3.1-flash-lite and omni-1.2-flash from a summary of a truncated page: verify before quoting"
+  },
+  "vnd_per_usd": 26200,
+  "llm": {
+    "gpt-6.2-sol": {"in": 2.0, "cached_in": 0.1, "out": 10.0},
+    "gpt-6.2-sol-healthcare": {"in": 2.0, "cached_in": 0.1, "out": 10.0},
+    "gpt-6.2-astra": {"in": 8.0, "cached_in": 0.4, "out": 40.0},
+    "gpt-6.1-sol": {"in": 2.0, "cached_in": 0.1, "out": 10.0},
+    "gpt-6.1-terra": {"in": 1.0, "cached_in": 0.05, "out": 5.0},
+    "gpt-6-luna": {"in": 0.1, "cached_in": 0.01, "out": 0.5},
+    "gpt-5.6-luna": {"in": 0.2, "cached_in": 0.02, "out": 1.2},
+    "gpt-5.6-terra": {"in": 2.0, "cached_in": 0.2, "out": 12.0},
+    "gpt-5.5": {"in": 5.0, "cached_in": 0.5, "out": 30.0},
+    "gpt-5.4": {"in": 2.5, "cached_in": 0.25, "out": 15.0},
+    "gpt-5.4-mini": {"in": 0.75, "cached_in": 0.075, "out": 4.5},
+    "gpt-5.4-nano": {"in": 0.2, "cached_in": 0.02, "out": 1.25},
+    "gpt-5-mini": {"in": 0.25, "cached_in": 0.025, "out": 2.0},
+    "gpt-4.1": {"in": 2.0, "cached_in": 0.5, "out": 8.0},
+    "gpt-4.1-mini": {"in": 0.4, "cached_in": 0.1, "out": 1.6}
+  },
+  "asr": {
+    "groq_whisper-large-v3": {"usd_per_min": 0.00185, "min_billed_s": 10},
+    "groq_whisper-large-v3-turbo": {"usd_per_min": 0.000667, "min_billed_s": 10},
+    "elevenlabs_scribe_v2": {"usd_per_min": 0.003333, "keyterms_usd_per_min": 0.000833},
+    "elevenlabs_scribe_v2_medical": {"usd_per_min": 0.003333, "keyterms_usd_per_min": 0.000833},
+    "elevenlabs_scribe_v3": {"usd_per_min": 0.003333, "keyterms_usd_per_min": 0.000833},
+    "deepgram_nova-3": {"usd_per_min": 0.0052, "keyterms_usd_per_min": 0.0013},
+    "gemini_gemini-3.1-flash-lite": {"usd_per_m_audio_in": 0.5, "usd_per_m_text_in": 0.25, "usd_per_m_out": 1.5},
+    "gemini_gemini-3.8-flash": {"usd_per_m_audio_in": 0.75, "usd_per_m_text_in": 0.75, "usd_per_m_out": 3.75},
+    "gemini_gemini-omni-1.2-flash": {"usd_per_m_audio_in": 1.5, "usd_per_m_text_in": 1.5, "usd_per_m_out": 9.0}
+  }
+}

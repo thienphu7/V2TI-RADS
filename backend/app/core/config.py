@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     # the SLM reads a dictation once, when its session ends; a transcript change made outside
     # dictation is read this long after the last such change
     slm_debounce_s: float = 1.5
+    # ADR 0011: the SLM answer alone fills the draft; rules only while it is off or failed
+    slm_sole_source: bool = True
     prompt_extraction_version: str = "v2"
     # ACR TI-RADS knowledge (points, vocabulary, constraints); see docs/ontology.md
     ontology_path: str = "data/ontology/tirads.yaml"
@@ -61,6 +63,11 @@ class Settings(BaseSettings):
     asr_preload: bool = True
     # keep both engines in memory so switching modes is instant
     asr_keep_loaded: bool = True
+    # "cloud" mode (ADR 0011): ElevenLabs speech-to-text over its API; the audio of a dictation
+    # pass leaves the machine at stop. The key is never logged. Empty key = mode not installed.
+    asr_cloud_api_key: str = ""
+    asr_cloud_model: str = "scribe_v2_medical"
+    asr_cloud_timeout_s: float = 120.0
     asr_zipformer_dir: str = ""
     asr_zipformer_threads: int = 4
     asr_phowhisper_dir: str = ""

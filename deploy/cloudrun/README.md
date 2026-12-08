@@ -5,8 +5,8 @@ It is **not** the hospital deployment: that stays fully local (`docker-compose.y
 
 | Part | Demo | Hospital |
 |---|---|---|
-| Dictation (ASR) | Zipformer "Nhanh" on CPU, inside the container | Zipformer + PhoWhisper "Tối ưu" (GPU) |
-| SLM | OpenAI-compatible API (Groq, Gemini, ...): **the transcript leaves the server** | Ollama on the hospital machine |
+| Dictation (ASR) | "Đám mây" (default): ElevenLabs `scribe_v2_medical` API, **the audio leaves the server**; "Nhanh" Zipformer on CPU as fallback | Zipformer + PhoWhisper "Tối ưu" (GPU) |
+| SLM | OpenAI API, `gpt-6-luna` (any OpenAI-compatible API works): **the transcript leaves the server** | Ollama on the hospital machine |
 | Database | Neon free PostgreSQL | Local PostgreSQL |
 | Consent notice | `cloud_demo` variant: says where the data goes | Hospital notice, unchanged |
 | Data | Fictional patients only (banner in the UI) | Real patients |
@@ -22,12 +22,12 @@ for a cold start (about 20-40 s while the image starts and the model loads).
    the Cloud Run region. Copy the **direct** connection string (not the `-pooler` host: the
    migrations need a session connection) and change the scheme for SQLAlchemy:
    `postgresql+psycopg://USER:PASSWORD@ep-....ap-southeast-1.aws.neon.tech/neondb?sslmode=require`
-3. **SLM API key**: the benchmark picked `gemini-3.1-flash-lite`
-   (`eval/results/2026-12-04-slm-api-benchmark.md`), so create a Gemini API key in Google AI
-   Studio (aistudio.google.com/apikey) **inside the same GCP project**. On the free tier Google
-   may keep prompts and let its reviewers read them to improve its products; once the project
-   has a billing account, Gemini use counts as paid for data use and is not used that way (check
-   the current Gemini API Additional Terms). The cloud consent notice says this either way.
+3. **API keys**: the KPI benchmark (`eval/results/2026-12-08-kpi-benchmark.md`, ADR 0011)
+   picked ElevenLabs `scribe_v2_medical` for speech and OpenAI `gpt-6-luna` for the findings.
+   Create an OpenAI API key (platform.openai.com) and an ElevenLabs API key
+   (elevenlabs.io → Developers → API keys, speech-to-text permission only). Check each
+   provider's current data-use and retention terms for API traffic; the cloud consent notice
+   says the audio goes to ElevenLabs and the transcript to OpenAI.
 4. **gcloud CLI** signed in: `gcloud auth login`.
 
 ## 2. Secrets (once; update the same way)
@@ -37,7 +37,8 @@ In the Cloud Console → Security → Secret Manager → *Create secret*, paste 
 
 | Secret | Value |
 |---|---|
-| `v2t-slm-api-key` | the SLM API key |
+| `v2t-slm-api-key` | the OpenAI API key |
+| `v2t-asr-cloud-api-key` | the ElevenLabs API key |
 | `v2t-database-url` | the Neon URL from step 1 |
 | `v2t-signup-code` | the registration code you give testers (new accounts need it) |
 
@@ -54,7 +55,7 @@ From the repository root:
 The script enables the APIs, builds the image on Cloud Build (no local Docker needed; target
 `cloud-demo` of `docker/api.Dockerfile`), lets the service read the secrets and deploys. It
 prints the service URL (`https://v2t-demo-....run.app`). Re-run it to ship a new version;
-`-SlmModel` / `-SlmBaseUrl` switch the model without a code change.
+`-SlmModel` / `-SlmBaseUrl` / `-AsrCloudModel` switch the models without a code change.
 
 Why these settings:
 
@@ -77,10 +78,11 @@ Check the current numbers on the pricing pages before relying on them (they chan
   Delete old images now and then (Console → Artifact Registry → `v2t`).
 - Neon free: one project, storage and compute hours enough for a trial; it suspends when idle
   (the first query after a pause takes a second).
-- SLM API: free tiers have per-minute and per-day limits; one reading is one request of about
-  5K tokens (an edit of the transcript is a new reading). The Groq free tier allowed only about
-  36 readings a day; Gemini flash-lite ran the 157-case benchmark in a day without hitting its
-  limit. Gemini sometimes answers 503 ("high demand"); the app tries again after 2 s.
+- Speech and SLM APIs, paid per use (benchmark of 2026-12-08, list prices): about 250 ₫ per
+  case at the 95th percentile, mostly ElevenLabs (US$0.25 an hour of audio with keyterms);
+  `gpt-6-luna` costs about 14 ₫ a reading. Set a usage limit in both provider consoles.
+  Either API failing is not fatal: the "Nhanh" engine decodes the dictation instead, and the
+  rules fill the findings when the SLM fails.
 
 ## 5. Running the trial
 

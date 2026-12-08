@@ -4,24 +4,29 @@ WebSocket ``/api/v1/reports/{report_id}/dictation[?profile_id=...]``: the client
 mono PCM16 as binary frames and JSON control messages ``{"type": "pause" | "resume" | "stop"}``.
 The server sends ``partial``, ``final`` (the stored segment), ``report`` (the updated case
 view), ``command`` (a voice command for the UI to carry out), ``state`` and ``error``
-messages. Audio never leaves this machine.
+messages. With the local engines audio never leaves this machine. In ``cloud`` mode (ADR 0011)
+the pass is recorded and sent to the ASR API once at stop: no partials, no voice commands, and
+``state`` messages ``transcribing`` (then ``fallback`` if the local engine takes over).
 """
 
+import asyncio
 import contextlib
 import json
 import logging
+from collections.abc import Callable
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, cast
 
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect, status
 
 from app.api.deps import get_app_settings, get_engines, get_profile_user_id, require_user
 from app.core.errors import AppError
 from app.domain.dictation.commands import DEFAULT_WAKE_WORD, Command, CommandGate, Routed
+from app.messages.vi import ASR_ENGINE
 from app.schemas.asr import ActiveEngineWrite, AsrStatus, CommandMode, EngineMode
 from app.schemas.reports import SegmentSource
 from app.services.asr_engines import AsrEngineManager, DictationVad
-from app.services.dictation import DictationSession
+from app.services.dictation import CloudAsrEngine, DictationSession, PassSession
 from app.services.interfaces import LocalAsrEngine
 from app.services.reports import ReportService
 
@@ -29,6 +34,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["asr"])
 Engines = Annotated[AsrEngineManager, Depends(get_engines)]
 PARTIAL_INTERVAL_S = {EngineMode.FAST: 0.6, EngineMode.ACCURATE: 1.5}
+FALLBACK_CHUNK = 3200  # 100 ms, the size the browser sends
 
 
 @router.get("/asr/engines", dependencies=[Depends(require_user)])
@@ -74,6 +80,7 @@ async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None
         return
     engine_name = engine.name
     mode = engines.status().active or EngineMode.FAST
+    cloud = mode is EngineMode.CLOUD
     current = {"name": engine_name}
 
     def active_engine() -> LocalAsrEngine:
@@ -83,7 +90,12 @@ async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None
         return eng
 
     settings = get_app_settings(websocket)
-    wake_word = (settings.voice_wake_word or DEFAULT_WAKE_WORD) if settings.voice_commands else ""
+    # commands need each utterance decoded as it ends: not in cloud mode
+    wake_word = (
+        (settings.voice_wake_word or DEFAULT_WAKE_WORD)
+        if settings.voice_commands and not cloud
+        else ""
+    )
     window_s = settings.voice_command_window_s
     gate = CommandGate(wake_word, window_s)
     shadow = settings.voice_commands_shadow
@@ -173,16 +185,47 @@ async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None
         await send({"type": "error", "code": code, "message": message})
 
     vad: DictationVad = websocket.app.state.vad
-    session = DictationSession(
-        engine=active_engine,
-        on_partial=on_partial,
-        on_final=on_final,
-        on_error=on_error,
-        partial_interval_s=PARTIAL_INTERVAL_S[mode],
-        vad=vad.config,
-        has_speech=vad.has_speech,
-        speech_prob=vad.speech_prob() if vad.speech_prob else None,
-    )
+
+    def local_session(engine: Callable[[], LocalAsrEngine], interval: float) -> DictationSession:
+        return DictationSession(
+            engine=engine,
+            on_partial=on_partial,
+            on_final=on_final,
+            on_error=on_error,
+            partial_interval_s=interval,
+            vad=vad.config,
+            has_speech=vad.has_speech,
+            speech_prob=vad.speech_prob() if vad.speech_prob else None,
+        )
+
+    async def on_state(state: str) -> None:
+        await send({"type": "state", "state": state, "engine": engine_name})
+
+    async def fallback(pcm: bytes) -> None:
+        """Decode a pass the ASR API could not, with a loaded local engine."""
+        local = engines.local_fallback()
+        if local is None:
+            await on_error("ASR_CLOUD_FAILED", ASR_ENGINE["cloud_failed"])
+            return
+        current["name"] = local.name
+        replay = local_session(lambda: local, PARTIAL_INTERVAL_S[EngineMode.FAST])
+        for i in range(0, len(pcm), FALLBACK_CHUNK):
+            await replay.feed(pcm[i : i + FALLBACK_CHUNK])
+            await asyncio.sleep(0)
+        await replay.close()
+        current["name"] = engine_name
+
+    session: DictationSession | PassSession
+    if cloud:
+        session = PassSession(
+            engine=lambda: cast(CloudAsrEngine, engines.ready_engine()),
+            on_final=on_final,
+            on_error=on_error,
+            on_state=on_state,
+            fallback=fallback,
+        )
+    else:
+        session = local_session(active_engine, PARTIAL_INTERVAL_S[mode])
     # the SLM reads the dictation once, after the session ends (see ReportService)
     service.begin_dictation(report_id)
     await send(listening_state())
@@ -199,7 +242,8 @@ async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None
             kind = control.get("type")
             if kind == "pause":
                 flags["paused"] = True
-                await session.flush()
+                if not cloud:  # a cloud pass goes on after the pause: one call at stop
+                    await session.flush()
                 await send({"type": "state", "state": "paused"})
             elif kind == "resume":
                 flags["paused"] = flags["muted"] = False

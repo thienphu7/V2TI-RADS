@@ -6,10 +6,12 @@ from pydantic import BaseModel
 
 
 class EngineMode(StrEnum):
-    """The two dictation modes offered in the UI."""
+    """The dictation modes offered in the UI."""
 
     FAST = "fast"
     ACCURATE = "accurate"
+    # ElevenLabs over its API: the whole pass is transcribed once at stop (ADR 0011)
+    CLOUD = "cloud"
 
 
 class EngineState(StrEnum):

@@ -29,6 +29,8 @@ def test_the_cloud_demo_notice_says_where_the_data_goes() -> None:
     assert "không chuyển ra ngoài bệnh viện" not in text
     # a free API tier may keep the text and show it to the provider's reviewers
     assert "cải thiện sản phẩm" in text and "người của nhà cung cấp" in text
+    # the cloud ASR mode sends the audio itself (ADR 0011)
+    assert "bản ghi âm" in text and "ElevenLabs" in text and "OpenAI" in text
     hospital = build_voice_notice("")
     assert [p.id for p in notice.purposes] == [p.id for p in hospital.purposes]
 
