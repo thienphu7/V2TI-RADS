@@ -151,7 +151,10 @@ export default function Workspace({ id }) {
   // initial load
   useEffect(() => {
     // dictation opens with this account's voice profile, or none when there is no consent for it
-    Promise.all([api.report(id), api.fieldDefinitions(), api.templates(), api.engines(), syncProfile()])
+    // the findings layout and the templates are those of the report's form (RADS system)
+    const loading = api.report(id);
+    const ofForm = (load) => loading.then((r) => load(r.form_id));
+    Promise.all([loading, ofForm(api.fieldDefinitions), ofForm(api.templates), api.engines(), syncProfile()])
       .then(([r, defs, templates, eng]) => {
         setReport(r);
         setRef({ defs, templates });
@@ -430,7 +433,7 @@ export default function Workspace({ id }) {
         await api.updateReport(id, { template_id: saved.id });
         toast(`Đã lưu mẫu “${saved.name}”`);
       } else return;
-      setRef({ ...ref, templates: await api.templates() });
+      setRef({ ...ref, templates: await api.templates(report.form_id) });
       applyReport(await api.report(id));
     } catch (err) {
       toast(err.message);

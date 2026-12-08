@@ -117,6 +117,13 @@ class FormNotEnabledError(AppError):
     http_status = 422
 
 
+class FormNotReadyError(AppError):
+    """The form is enabled, but its fields and findings layout are not built yet."""
+
+    code = "FORM_NOT_READY"
+    http_status = 422
+
+
 class InvalidFieldError(AppError):
     """Unknown field path or a value outside the field's options."""
 

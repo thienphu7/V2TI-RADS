@@ -9,13 +9,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.schemas.assessment import Issue, NoduleAssessment, ReportDocument
 from app.schemas.extraction import TiradsExtraction
 from app.schemas.findings import Evidence, FieldState, FieldValue, Override, Suggestion
+from app.schemas.forms import TIRADS_FORM_ID, TIRADS_FORM_VERSION
 from app.schemas.templates import ReportTemplate
 from app.schemas.voice_profiles import VoiceProfileRef
-
-# The form (RADS system, data/forms/<id>/pack.yaml) of every report made before forms could be
-# chosen: TI-RADS was the only one.
-TIRADS_FORM_ID = "tirads-acr-2017"
-TIRADS_FORM_VERSION = "1.0"
 
 
 class Gender(StrEnum):
@@ -326,27 +322,6 @@ class ReportEvent(BaseModel):
     at: datetime
     kind: str
     summary: str
-
-
-class FormStandard(BaseModel):
-    """The published standard a form follows."""
-
-    name: str
-    version: str
-    release: str | None = None
-    reference: str | None = None
-
-
-class FormSummary(BaseModel):
-    """A form (RADS system) this deployment offers."""
-
-    id: str
-    version: str
-    title: str
-    classification: str
-    standard: FormStandard
-    modality: str
-    default: bool
 
 
 class ReportSummary(BaseModel):

@@ -4,6 +4,8 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.schemas.forms import TIRADS_FORM_ID
+
 
 class BlockType(StrEnum):
     """Building blocks of the MÔ TẢ section."""
@@ -62,6 +64,7 @@ class ReportTemplate(BaseModel):
     name: str
     kind: TemplateKind
     builtin: bool = False
+    form_id: str = TIRADS_FORM_ID  # the form (RADS system) it reports; older templates are TI-RADS
     technique: str
     blocks: list[TemplateBlock]
     phrases: dict[str, str] = Field(default_factory=dict)
@@ -72,6 +75,7 @@ class TemplateWrite(BaseModel):
 
     name: str = Field(min_length=1, max_length=120)
     kind: TemplateKind = TemplateKind.CUSTOM
+    form_id: str = TIRADS_FORM_ID
     technique: str
     blocks: list[TemplateBlock]
     phrases: dict[str, str] = Field(default_factory=dict)

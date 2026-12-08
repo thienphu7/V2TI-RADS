@@ -45,6 +45,17 @@ export const PLANNED_SYSTEMS = [
 ];
 
 export const DEFAULT_RADS = "tirads";
+const DEFAULT_FORM = "tirads-acr-2017";
+
+/** The form a new case of this system is opened with (its first pack), if it has one. */
+export function formOf(system) {
+  return system?.forms?.[0];
+}
+
+/** The templates of a system: a template names its form; one without a form is TI-RADS. */
+export function templatesOf(templates, system) {
+  return templates.filter((t) => system.forms.includes(t.form_id || DEFAULT_FORM));
+}
 
 /** The system of a report (by its form_id; TI-RADS when it has none), or of a system id. */
 export function radsOf(reportOrId) {

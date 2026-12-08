@@ -1,12 +1,13 @@
 // New case: the physician types the patient's PID and the record comes from the patient
 // directory (ADR 0008); nothing personal is typed here. Where the directory allows it (local
 // source, V2T_PATIENT_REGISTRATION), an unknown PID can be registered on the spot. The RADS box lists every
-// system; only the live ones (TI-RADS today) can be picked, and the choice is not sent until reports store one.
+// system; only the live ones (TI-RADS today) can be picked. The case is opened with the system's form and one
+// of that form's templates.
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
 import { Modal } from "./common.jsx";
-import { DEFAULT_RADS, RADS_SYSTEMS, radsOf } from "../rads.js";
+import { DEFAULT_RADS, RADS_SYSTEMS, formOf, radsOf, templatesOf } from "../rads.js";
 import { age, fmtDate, genderLabel, toast } from "../util.js";
 
 const PID_RE = /^\d{1,12}$/;
@@ -84,6 +85,7 @@ export default function NewCaseDialog({ templates, onDone }) {
     try {
       const r = await api.createReport({
         patient_id: patient.id,
+        form_id: formOf(system),
         template_id: form.template,
         order: {
           ordered_at: new Date(form.ordered_at).toISOString(), exam_type: form.exam_type, service: system.modality,
@@ -178,7 +180,7 @@ export default function NewCaseDialog({ templates, onDone }) {
         </select></label>
       <label className="field"><span>Mẫu báo cáo</span>
         <select value={form.template} onChange={set("template")}>
-          {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          {templatesOf(templates, system).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select></label>
       <label className="field"><span>Chẩn đoán lâm sàng (mục CHẨN ĐOÁN)</span>
         <input value={form.diagnosis} onChange={set("diagnosis")} placeholder={system.diagnosis} /></label>

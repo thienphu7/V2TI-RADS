@@ -4,9 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from app.core.errors import FormNotEnabledError
+from app.core.errors import FormNotEnabledError, TemplateNotFoundError
 from app.forms import load_form_packs
 from app.schemas.reports import ReportCreate, ReportStatus, SegmentSource, StoredReport
+from app.schemas.templates import TemplateWrite
 from app.services.reports import ReportService, load_builtin_templates
 from tests.unit.services.test_report_frozen_view import LINES
 
@@ -68,7 +69,30 @@ def test_the_service_uses_the_enabled_forms(store, rules, tmp_path: Path) -> Non
     )
     forms = load_form_packs(tmp_path, ["x-rads"])
     service = ReportService(store, rules, load_builtin_templates("data/templates"), forms=forms)
-    view = service.get(new(service))
+    nodule = service.get_template("nodule")
+    x_tpl = service.save_template(
+        TemplateWrite(name="X", form_id="x-rads", technique=nodule.technique, blocks=nodule.blocks)
+    )
+    assert service.list_templates("x-rads") == [x_tpl]
+    view = service.get(
+        service.create(ReportCreate(patient_id="p-demo-01", template_id=x_tpl.id)).id
+    )
     assert (view.form_id, view.form_version) == ("x-rads", "0.1")
     with pytest.raises(FormNotEnabledError):
         new(service, form_id="tirads-acr-2017")
+
+
+def test_a_report_takes_a_template_of_its_own_form(service) -> None:
+    # TI-RADS templates do not open a report of another form (and the other way round)
+    nodule = service.get_template("nodule")
+    other = service.save_template(
+        TemplateWrite(name="X", form_id="x-rads", technique=nodule.technique, blocks=nodule.blocks)
+    )
+    with pytest.raises(TemplateNotFoundError):
+        service.create(ReportCreate(patient_id="p-demo-01", template_id=other.id))
+
+
+def test_a_template_belongs_to_a_form(service) -> None:
+    # built-in and custom templates made before forms existed are TI-RADS templates
+    assert {t.form_id for t in service.list_templates()} == {"tirads-acr-2017"}
+    assert service.list_templates("tirads-acr-2017") == service.list_templates()

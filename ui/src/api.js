@@ -30,6 +30,7 @@ async function request(method, path, body, binary = false) {
 }
 
 const enc = encodeURIComponent;
+const withForm = (path, form) => (form ? `${path}?form=${enc(form)}` : path);
 
 export const api = {
   deployment: () => request("GET", "/deployment"),
@@ -40,7 +41,7 @@ export const api = {
   signOut: () => request("DELETE", "/auth/session"),
   voiceConsent: () => request("GET", "/consents/voice"),
   decideVoiceConsent: (body) => request("POST", "/consents/voice", body),
-  reports: () => request("GET", "/reports"),
+  reports: (form) => request("GET", withForm("/reports", form)),
   report: (id) => request("GET", `/reports/${id}`),
   createReport: (body) => request("POST", "/reports", body),
   updateReport: (id, body) => request("PATCH", `/reports/${id}`, body),
@@ -68,11 +69,12 @@ export const api = {
   // the PID goes in the body, not the URL, so it stays out of access logs (ADR 0008)
   lookupPatient: (pid) => request("POST", "/patients/lookup", { pid }),
   registerPatient: (body) => request("POST", "/patients", body),
-  templates: () => request("GET", "/templates"),
+  templates: (form) => request("GET", withForm("/templates", form)),
   createTemplate: (body) => request("POST", "/templates", body),
   updateTemplate: (id, body) => request("PUT", `/templates/${id}`, body),
   deleteTemplate: (id) => request("DELETE", `/templates/${id}`),
-  fieldDefinitions: () => request("GET", "/field-definitions"),
+  // the fields and findings layout of one form (a report's form_id); the default form when absent
+  fieldDefinitions: (form) => request("GET", withForm("/field-definitions", form)),
   reportHeader: () => request("GET", "/report-header"),
   engines: () => request("GET", "/asr/engines"),
   setEngine: (mode) => request("PUT", "/asr/active-engine", { mode }),

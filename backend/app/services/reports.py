@@ -66,17 +66,16 @@ from app.domain.tirads.validation import (
     nodule_label,
     orphaned_override_issue,
 )
-from app.forms import FormRegistry, builtin_forms
+from app.forms import FormPack, FormRegistry, builtin_forms
 from app.messages.vi import AUDIT, FIELD_LABELS, OPTION_LABELS, PATH_LABELS
 from app.ontology import get_ontology
 from app.schemas.assessment import Issue, NoduleAssessment, Severity, TrStatus
 from app.schemas.extraction import TiradsExtraction
 from app.schemas.findings import FieldState, FieldStatus, FieldValue, Override
+from app.schemas.forms import FormStandard, FormSummary
 from app.schemas.reports import (
     ConfirmationKind,
     FinalizedView,
-    FormStandard,
-    FormSummary,
     FrozenExtraction,
     NoduleView,
     Order,
@@ -441,9 +440,17 @@ class ReportService:
         ]
 
     # -- templates -------------------------------------------------------------
-    def list_templates(self) -> list[ReportTemplate]:
-        """Built-in templates first, then custom ones."""
-        return [*self._builtin.values(), *self._store.list_templates()]
+    def form(self, form_id: str | None = None) -> FormPack:
+        """An enabled form, or the default one when none is named."""
+        return self._forms.get(form_id) if form_id else self._forms.default
+
+    def list_templates(self, form_id: str | None = None) -> list[ReportTemplate]:
+        """Built-in templates first, then custom ones; only those of ``form_id`` when named."""
+        templates = [*self._builtin.values(), *self._store.list_templates()]
+        if form_id is None:
+            return templates
+        form = self.form(form_id)
+        return [t for t in templates if t.form_id == form.id]
 
     def get_template(self, template_id: str) -> ReportTemplate:
         """One template."""
@@ -640,10 +647,11 @@ class ReportService:
 
     def create(self, body: ReportCreate) -> ReportRead:
         """Open a new draft case."""
-        form = self._forms.get(body.form_id) if body.form_id else self._forms.default
+        form = self.form(body.form_id)
         if self._store.get_patient(body.patient_id) is None:
             raise PatientNotFoundError(f"Patient {body.patient_id} not found")
-        self.get_template(body.template_id)
+        if self.get_template(body.template_id).form_id != form.id:
+            raise TemplateNotFoundError(f"Template {body.template_id} is not a {form.id} template")
         ts = self._now()
         order = body.order or Order(ordered_at=ts)
         report = StoredReport(
@@ -664,10 +672,13 @@ class ReportService:
         self._request_slm(report)
         return self.view(report)
 
-    def list_reports(self) -> list[ReportSummary]:
-        """Case list rows."""
+    def list_reports(self, form_id: str | None = None) -> list[ReportSummary]:
+        """Case list rows; only those made with ``form_id`` when named."""
+        only = self.form(form_id).id if form_id else None
         rows = []
         for report in self._store.list_reports():
+            if only is not None and report.form_id != only:
+                continue
             # findings and levels do not need the template, so a report whose template is gone
             # still has its row; only its text cannot be rebuilt
             ids, assessments = self._assessments(report)
