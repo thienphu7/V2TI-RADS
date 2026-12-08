@@ -335,7 +335,10 @@ class Notice(StrEnum):
 
 
 class ZeroReason(StrEnum):
-    """Why the exam is (or may be) category 0: E0-PRIOR, E0-NOT-EVALUABLE, E0-INFECTION."""
+    """Why the exam is (or may be) category 0: E0-PRIOR, E0-NOT-EVALUABLE, E0-INFECTION.
+
+    Infection only suggests 0 (`suggest_only`, notes 10b/10c); the others set it.
+    """
 
     COMPARISON_PENDING = "comparison_pending"
     NOT_FULLY_EVALUABLE = "not_fully_evaluable"
@@ -492,7 +495,7 @@ class FollowUpWindow(BaseModel):
 
 
 class ExamAssessment(BaseModel):
-    """Exam category, recommendation and suggestions (4X and S are never auto-assigned)."""
+    """Exam category, recommendation and suggestions (0 for infection, 4X and S: never set)."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -505,6 +508,9 @@ class ExamAssessment(BaseModel):
     recommendation: RecommendationKey
     nodules: list[NoduleAssessment] = Field(default_factory=list)
     complete: bool = True
+    suggest_0: bool = False  # E0-INFECTION: 0 is suggested, the lesion category kept
+    suggested_recommendation: RecommendationKey | None = None  # if the suggested 0 is taken
+    suggested_follow_up: FollowUpWindow | None = None  # ... and its LDCT window
     suggest_4x: bool = False
     suggest_s: bool = False
     s_reasons: list[str] = Field(default_factory=list)  # ontology field keys

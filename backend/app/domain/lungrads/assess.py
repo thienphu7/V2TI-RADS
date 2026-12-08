@@ -784,7 +784,11 @@ def recommendation_for(
 
 
 def assess_exam(exam: ExamInput, rules: LungRadsRules = LUNGRADS_2022) -> ExamAssessment:
-    """Exam category: not applicable for a known cancer, else the highest lesion or 0."""
+    """Exam category: not applicable for a known cancer, else the highest lesion or 0.
+
+    Category 0 is set while the prior CT is located or the lungs cannot be fully evaluated; for
+    findings suggesting infection it is only suggested (`suggest_0`).
+    """
     notices: list[Notice] = []
     eligible, eligible_missing = uspstf_eligibility(exam, rules)
     nodule_count = _nodule_count(exam, notices)
@@ -810,10 +814,12 @@ def assess_exam(exam: ExamInput, rules: LungRadsRules = LUNGRADS_2022) -> ExamAs
     nodules = [assess_nodule(n, exam, i, rules) for i, n in enumerate(exam.nodules, start=1)]
     categories = [a.category for a in nodules if a.category is not None]
     nodule_category = max(categories, key=rules.rank, default=Category.C1)
-    zero = _zero_reasons(exam)
-    fired = [_ZERO_RULES[reason] for reason in zero]
+    reasons = _zero_reasons(exam)
+    fired = [_ZERO_RULES[reason] for reason in reasons]
     if not exam.nodules and nodule_count is NoduleCount.NONE:
         fired.append(RuleId.E1_NO_NODULES)
+    # E0-INFECTION is suggest_only (notes 10b/10c): the physician may keep the size category
+    zero = [reason for reason in reasons if reason is not ZeroReason.INFECTION]
     if zero:
         # physician to confirm (proposal P7): category 0 wins over every other category
         category = Category.C0
@@ -821,6 +827,8 @@ def assess_exam(exam: ExamInput, rules: LungRadsRules = LUNGRADS_2022) -> ExamAs
     else:
         category = nodule_category
         recommendation = recommendation_for(nodule_category, nodules, rules)
+    suggest_0 = category is not Category.C0 and ZeroReason.INFECTION in reasons
+    suggested = rules.zero_recommendations[ZeroReason.INFECTION] if suggest_0 else None
     s_reasons = _s_reasons(exam, rules)
     mismatch = _mismatch(exam.impression_category, category, rules)
     if mismatch:
@@ -838,6 +846,11 @@ def assess_exam(exam: ExamInput, rules: LungRadsRules = LUNGRADS_2022) -> ExamAs
             "complete": all(
                 a.status in (AssessmentStatus.COMPLETE, AssessmentStatus.NOT_CATEGORIZED)
                 for a in nodules
+            ),
+            "suggest_0": suggest_0,
+            "suggested_recommendation": suggested,
+            "suggested_follow_up": (
+                _follow_up_window(suggested, exam.exam_date, rules) if suggested else None
             ),
             "suggest_4x": any(a.suggest_4x for a in nodules),
             "suggest_s": bool(s_reasons),

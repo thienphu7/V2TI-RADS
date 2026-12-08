@@ -244,8 +244,9 @@ SPEC_CASES = [
         id="T37",
     ),
     pytest.param(exam(solid(7), comparison=Comparison.PENDING), C0, R.E0_PRIOR, id="T38"),
+    # E0-INFECTION only suggests 0 (notes 10b/10c): the exam keeps its lesion category
     pytest.param(
-        exam(lungs_other_findings=(OtherLungFinding.INFECTION,)), C0, R.E0_INFECTION, id="T39"
+        exam(lungs_other_findings=(OtherLungFinding.INFECTION,)), C1, R.E0_INFECTION, id="T39"
     ),
     pytest.param(
         exam(
@@ -635,9 +636,44 @@ def test_t38_category_0_keeps_the_nodule_category_for_later() -> None:
     assert result.recommendation is RecommendationKey.COMPARISON_PRIOR
 
 
-def test_t39_infection_recommends_1_to_3_month_ldct() -> None:
-    result = assess_exam(exam(lungs_other_findings=(OtherLungFinding.INFECTION,)))
-    assert result.recommendation is RecommendationKey.LDCT_1_3M
+INFECTION = (OtherLungFinding.INFECTION,)
+
+
+def test_t39_infection_suggests_0_and_keeps_the_size_category() -> None:
+    result = assess_exam(exam(solid(10, evolution=BASE), lungs_other_findings=INFECTION))
+    assert result.category == C4A
+    assert result.zero_reasons == []
+    assert result.rules == [R.E0_INFECTION]
+    assert result.suggest_0
+    assert result.recommendation is RecommendationKey.LDCT_3M
+    assert result.follow_up is not None and result.follow_up.months_max == 3
+
+
+def test_t39_suggested_0_comes_with_the_1_to_3_month_ldct() -> None:
+    result = assess_exam(exam(lungs_other_findings=INFECTION))
+    assert result.category == C1
+    assert result.suggested_recommendation is RecommendationKey.LDCT_1_3M
+    assert result.suggested_follow_up is not None
+    window = result.suggested_follow_up
+    assert (window.months_min, window.months_max) == (1, 3)
+    assert (window.earliest, window.latest) == (date(2027, 1, 8), date(2027, 3, 8))
+
+
+def test_infection_with_a_pending_comparison_is_0_without_a_suggestion() -> None:
+    result = assess_exam(exam(comparison=Comparison.PENDING, lungs_other_findings=INFECTION))
+    assert result.category == C0
+    assert result.zero_reasons == [ZeroReason.COMPARISON_PENDING]
+    assert result.rules == [R.E0_PRIOR, R.E0_INFECTION, R.E1_NO_NODULES]
+    assert not result.suggest_0
+    assert result.suggested_recommendation is None
+    assert result.recommendation is RecommendationKey.COMPARISON_PRIOR
+
+
+def test_no_suggested_0_without_infection() -> None:
+    result = assess_exam(exam(solid(10, evolution=BASE)))
+    assert not result.suggest_0
+    assert result.suggested_recommendation is None
+    assert result.suggested_follow_up is None
 
 
 def test_t40_4x_is_suggested_not_assigned() -> None:

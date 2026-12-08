@@ -23,7 +23,6 @@ from app.domain.lungrads.models import (
     NoduleCount,
     NoduleInput,
     Notice,
-    OtherLungFinding,
     RecommendationKey,
     SmokingStatus,
     VesselSize,
@@ -258,13 +257,6 @@ def test_pet_ct_uses_the_volume_when_no_diameter_was_read() -> None:
         ((solid(4),), {}, (12, 12), date(2027, 12, 8), date(2027, 12, 8)),
         ((solid(7),), {}, (6, 6), date(2027, 6, 8), date(2027, 6, 8)),
         ((solid(10),), {}, (3, 3), date(2027, 3, 8), date(2027, 3, 8)),
-        (
-            (),
-            {"lungs_other_findings": (OtherLungFinding.INFECTION,)},
-            (1, 3),
-            date(2027, 1, 8),
-            date(2027, 3, 8),
-        ),
     ],
 )
 def test_follow_up_is_counted_from_this_exam(
