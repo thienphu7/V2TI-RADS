@@ -122,14 +122,10 @@
   mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
 .c-marquee-track { display: flex; width: max-content; margin: 0; padding: 0; list-style: none;
   animation: c-marquee calc(var(--n) * 6s) linear infinite; }
-.c-marquee:hover .c-marquee-track, .c-marquee:focus-within .c-marquee-track,
-.c-marquee.paused .c-marquee-track { animation-play-state: paused; }
+.c-marquee:hover .c-marquee-track, .c-marquee:focus-within .c-marquee-track { animation-play-state: paused; }
 @keyframes c-marquee { to { transform: translateX(-50%); } }
 .c-marquee .c-system { flex: 0 0 320px; margin-right: 18px; }
 .c-marquee .c-system:hover { transform: none; }
-.c-marquee-toggle { display: block; margin: 10px auto 0; padding: 6px 16px; border-radius: 999px; cursor: pointer;
-  font: 600 13px var(--font); color: var(--soft-ink); background: transparent; border: 1px solid var(--hair); }
-.c-marquee-toggle:hover { color: var(--blue); border-color: var(--blue); }
 .c-system { display: grid; align-content: start; gap: 4px; }
 .c-system h3 { font: 600 24px/1.2 var(--font-display); margin: 10px 0 2px; }
 .c-system small { margin-top: 6px; font: 13px var(--font); color: var(--soft-ink); }
@@ -214,7 +210,6 @@
 :root[data-theme="dark"] .c-status { color: #f07dbd; }
 :root[data-theme="dark"] .c-status.live { color: #5cc3f2; }
 :root[data-theme="dark"] .c-status.planned { color: var(--soft-ink); }
-:root[data-theme="dark"] .c-marquee-toggle:hover { color: #5cc3f2; border-color: #5cc3f2; }
 :root[data-theme="dark"] .c-compare-head span + span, :root[data-theme="dark"] .c-compare-row span + span .icon { color: #5cc3f2; }
 :root[data-theme="dark"] .c-links a:hover { color: #f07dbd; }
 
@@ -224,14 +219,13 @@
 @media (prefers-reduced-motion: reduce) {
   .calm *, .calm *::before { animation: none !important; transition: none !important; }
 }
-/* phones and reduced motion: the strip becomes a row to swipe, one copy, no button */
+/* phones and reduced motion: the strip becomes a row to swipe, one copy */
 @media (max-width: 560px), (prefers-reduced-motion: reduce) {
   .c-marquee { overflow-x: auto; scroll-snap-type: x mandatory; -webkit-mask-image: none; mask-image: none;
     padding-left: 4px; scrollbar-width: thin; }
   .c-marquee-track { animation: none; }
   .c-marquee-track > [aria-hidden="true"] { display: none; }
   .c-marquee .c-system { scroll-snap-align: start; }
-  .c-marquee-toggle { display: none; }
 }
 @media (max-width: 560px) {
   .c-marquee .c-system { flex-basis: 80vw; } /* the track is as wide as its cards, so not a percentage */

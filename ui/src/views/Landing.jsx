@@ -53,32 +53,26 @@ function useRotation(count, ms) {
 
 /** The systems as a looping strip: the list is drawn twice and slides by one list's width, so the loop has no
  *  seam. The second copy is hidden from assistive tech and the keyboard. The strip stops while pointed at or
- *  focused, and with its button; on phones and with reduced motion it becomes a row to swipe (landing.css). */
+ *  focused; on phones and with reduced motion it becomes a row to swipe (landing.css). */
 function SystemMarquee() {
-  const [paused, setPaused] = useState(false);
   return (
-    <>
-      <div className={`c-marquee ${paused ? "paused" : ""}`} style={{ "--n": SYSTEM_CARDS.length }}>
-        <ul className="c-marquee-track" aria-label="Các hệ RADS">
-          {[0, 1].map((copy) => SYSTEM_CARDS.map((s) => {
-            const [cls, label] = STATUS(s);
-            return (
-              <li key={`${copy}-${s.id}`} className={`c-card c-system ${cls}`}
-                {...(copy ? { "aria-hidden": true, inert: "" } : {})}>
-                <span className={`c-status ${cls}`}>{label}</span>
-                <h3>{s.name}</h3>
-                <p className="c-system-exam">{s.modality} · {s.exam}</p>
-                <p>{s.scores}</p>
-                <small>{s.standard} {s.version}</small>
-              </li>
-            );
-          }))}
-        </ul>
-      </div>
-      <button type="button" className="c-marquee-toggle" aria-pressed={paused} onClick={() => setPaused(!paused)}>
-        {paused ? "Chạy tiếp" : "Tạm dừng"}
-      </button>
-    </>
+    <div className="c-marquee" style={{ "--n": SYSTEM_CARDS.length }}>
+      <ul className="c-marquee-track" aria-label="Các hệ RADS">
+        {[0, 1].map((copy) => SYSTEM_CARDS.map((s) => {
+          const [cls, label] = STATUS(s);
+          return (
+            <li key={`${copy}-${s.id}`} className={`c-card c-system ${cls}`}
+              {...(copy ? { "aria-hidden": true, inert: "" } : {})}>
+              <span className={`c-status ${cls}`}>{label}</span>
+              <h3>{s.name}</h3>
+              <p className="c-system-exam">{s.modality} · {s.exam}</p>
+              <p>{s.scores}</p>
+              <small>{s.standard} {s.version}</small>
+            </li>
+          );
+        }))}
+      </ul>
+    </div>
   );
 }
 
