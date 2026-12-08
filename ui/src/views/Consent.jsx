@@ -74,7 +74,7 @@ export default function Consent({ gate = false }) {
     <div className="au">
       <div className="au-wash" aria-hidden="true" />
       <nav className="au-nav">
-        <a className="brand" href="#/"><Logo /><span>Voice2TI-RADS</span></a>
+        <a className="brand" href="#/"><Logo /><span>Voice2RADS</span></a>
         <ThemeToggle />
         {gate
           ? <button className="btn ghost" onClick={signOut}><Icon name="logout" size={16} /> Đăng xuất</button>

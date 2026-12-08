@@ -30,7 +30,7 @@
 .c-logo { --logo-h: 46px; }
 .c-divider { width: 1px; height: 26px; background: var(--pink-100); margin: 0 4px; }
 .c-links { flex: 1; display: flex; justify-content: center; gap: 4px; }
-.c-links a { color: var(--soft-ink); text-decoration: none; padding: 8px 16px; border-radius: 999px; font-size: 14px; font-weight: 500; }
+.c-links a { white-space: nowrap; color: var(--soft-ink); text-decoration: none; padding: 8px 12px; border-radius: 999px; font-size: 14px; font-weight: 500; }
 .c-links a:hover { background: var(--pink-50); color: var(--pink); }
 .c-nav .icon-btn { color: var(--ink); border-radius: 999px; }
 .c-nav .icon-btn:hover { background: var(--pink-50); }
@@ -115,6 +115,46 @@
 .c-card h3 { font-size: 18px; margin: 0 0 8px; font-weight: 600; }
 .c-card p { margin: 0; font: 15px/1.6 var(--font); color: var(--soft-ink); }
 
+/* RADS systems: a looping strip of cards; the live one carries the accent edge, the others stay quiet and are
+   not clickable. Each card slides past in about 6 s; margins (not gap) keep the half-way point exact. */
+.c-marquee { max-width: 1240px; margin: 0 auto; overflow: hidden; padding: 6px 0 10px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+.c-marquee-track { display: flex; width: max-content; margin: 0; padding: 0; list-style: none;
+  animation: c-marquee calc(var(--n) * 6s) linear infinite; }
+.c-marquee:hover .c-marquee-track, .c-marquee:focus-within .c-marquee-track { animation-play-state: paused; }
+@keyframes c-marquee { to { transform: translateX(-50%); } }
+.c-marquee .c-system { flex: 0 0 320px; margin-right: 18px; }
+.c-marquee .c-system:hover { transform: none; }
+.c-system { display: grid; align-content: start; gap: 4px; }
+.c-system h3 { font: 600 24px/1.2 var(--font-display); margin: 10px 0 2px; }
+.c-system small { margin-top: 6px; font: 13px var(--font); color: var(--soft-ink); }
+.c-system.live { border-color: color-mix(in srgb, var(--blue) 45%, transparent); }
+.c-system:not(.live) { opacity: .82; }
+.c-system.planned { border-style: dashed; }
+.c-status { justify-self: start; padding: 3px 12px; border-radius: 999px; font: 600 12px var(--font);
+  background: var(--pink-50); color: var(--pink); }
+.c-status.live { background: var(--blue-50); color: var(--blue); }
+.c-system p { font-size: 14px; }
+.c-system .c-system-exam { margin-bottom: 6px; font: 600 15px/1.4 var(--font); color: var(--ink); }
+.c-status.planned { background: transparent; color: var(--soft-ink); border: 1px dashed var(--hair); }
+
+/* dictation vs click calculators: two columns, the Voice2RADS side carries the check marks */
+.c-compare { max-width: 880px; margin: 0 auto; border-radius: 24px; overflow: hidden; background: var(--glass);
+  border: 1px solid var(--hair); }
+.c-compare-row { display: grid; grid-template-columns: 1fr 1fr; }
+.c-compare-row + .c-compare-row { border-top: 1px solid var(--hair); }
+.c-compare-row span { padding: 16px 22px; font: 15px/1.5 var(--font); color: var(--soft-ink); }
+.c-compare-row span + span { display: flex; gap: 10px; align-items: flex-start; color: var(--ink);
+  background: color-mix(in srgb, var(--blue) 6%, transparent); }
+.c-compare-row span + span .icon { flex: none; margin-top: 3px; color: var(--blue); }
+.c-compare-head span { font: 600 13px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--soft-ink); }
+.c-compare-head span + span { color: var(--blue); }
+
+/* the hero's dictation example changes with the system; each new one fades in */
+.c-listen-text { animation: c-fade .5s ease; }
+@keyframes c-fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
 /* steps: numbered rings on a thin line; the last ring (print) is the one pink moment */
 .c-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; position: relative; }
 .c-steps::before { content: ""; position: absolute; top: 28px; left: 16%; right: 16%; height: 1px; background: var(--hair); }
@@ -137,6 +177,9 @@
 .c-play:hover { transform: translateX(-50%) translateY(-2px);
   box-shadow: 0 0 0 12px color-mix(in srgb, var(--pink) 20%, transparent), 0 18px 40px -16px var(--pink); }
 .c-film:not(.started) video { cursor: pointer; }
+.c-film-cap { position: absolute; top: 16px; left: 16px; padding: 5px 12px; border-radius: 999px; font: 600 13px var(--font);
+  color: var(--white); background: rgba(7, 15, 28, .6); }
+.c-film.started .c-film-cap { display: none; }
 
 /* dark theme: deep navy night, same blue/pink accents, softer fields */
 :root[data-theme="dark"] .calm {
@@ -163,6 +206,10 @@
 :root[data-theme="dark"] .c-em.blue { color: #5cc3f2; }
 :root[data-theme="dark"] .c-em.pink { color: #f07dbd; }
 :root[data-theme="dark"] .c-tag.unprinted { color: #f07dbd !important; }
+:root[data-theme="dark"] .c-status { color: #f07dbd; }
+:root[data-theme="dark"] .c-status.live { color: #5cc3f2; }
+:root[data-theme="dark"] .c-status.planned { color: var(--soft-ink); }
+:root[data-theme="dark"] .c-compare-head span + span, :root[data-theme="dark"] .c-compare-row span + span .icon { color: #5cc3f2; }
 :root[data-theme="dark"] .c-links a:hover { color: #f07dbd; }
 
 @keyframes c-breathe { 0%, 100% { transform: scale(1); opacity: .35; } 50% { transform: scale(1.06); opacity: .5; } }
@@ -171,14 +218,29 @@
 @media (prefers-reduced-motion: reduce) {
   .calm *, .calm *::before { animation: none !important; transition: none !important; }
 }
+/* phones and reduced motion: the strip becomes a row to swipe, one copy */
+@media (max-width: 560px), (prefers-reduced-motion: reduce) {
+  .c-marquee { overflow-x: auto; scroll-snap-type: x mandatory; -webkit-mask-image: none; mask-image: none;
+    padding-left: 4px; scrollbar-width: thin; }
+  .c-marquee-track { animation: none; }
+  .c-marquee-track > [aria-hidden="true"] { display: none; }
+  .c-marquee .c-system { scroll-snap-align: start; }
+}
+@media (max-width: 560px) {
+  .c-marquee .c-system { flex-basis: 80vw; } /* the track is as wide as its cards, so not a percentage */
+}
 
-@media (max-width: 1024px) {
+/* the nav links need the room the user menu leaves; below this the sections are a scroll away */
+@media (max-width: 1180px) {
   .c-links { display: none; }
   .c-nav .icon-btn { margin-left: auto; }
+}
+@media (max-width: 1024px) {
   .c-cards { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 820px) {
   .c-hero { grid-template-columns: 1fr; }
+  .c-compare-row span { padding: 12px 14px; font-size: 14px; }
   .c-visual { width: min(100%, 400px); }
   .c-listen { left: -8px; }
   .c-latest { right: -8px; }

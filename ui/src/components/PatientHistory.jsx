@@ -22,7 +22,7 @@ function StudyPopup({ id, onClose }) {
   const st = report && printStatus(report);
   return (
     <div className="st-pop-backdrop" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="st-pop" role="dialog" aria-modal="true" aria-label="Chi tiết lần siêu âm" tabIndex={-1} ref={box}>
+      <div className="st-pop" role="dialog" aria-modal="true" aria-label="Chi tiết lần khám" tabIndex={-1} ref={box}>
         <div className="st-pop-head">
           <div>
             <b>{report ? fmtOrderTime(report.order.ordered_at) : "Đang mở…"}</b>
@@ -64,9 +64,9 @@ export default function PatientHistory({ patient, currentId, onClose }) {
   }, [patient.id, currentId]);
 
   return (
-    <Drawer title={`Lịch sử siêu âm – ${patient.full_name}`} onClose={onClose}>
+    <Drawer title={`Lịch sử khám – ${patient.full_name}`} onClose={onClose}>
       {!studies && <div className="muted">Đang tải…</div>}
-      {studies && !studies.length && <div className="muted">Bệnh nhân chưa có lần siêu âm nào khác.</div>}
+      {studies && !studies.length && <div className="muted">Bệnh nhân chưa có lần khám nào khác.</div>}
       {studies?.map((s) => {
         const st = printStatus(s);
         return (

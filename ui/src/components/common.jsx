@@ -63,7 +63,7 @@ export function Logo({ className = "" }) {
   const { demo } = useDeployment();
   return (
     <span className={`logo-box ${className}`}>
-      {demo ? <img src="/assets/v2t-logo.svg" alt="Voice2TI-RADS" />
+      {demo ? <img src="/assets/v2t-logo.svg" alt="Voice2RADS" />
         : <img src="/assets/logo.svg" alt="Vinmec" />}
     </span>
   );

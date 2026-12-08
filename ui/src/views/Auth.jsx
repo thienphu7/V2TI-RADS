@@ -27,7 +27,7 @@ function errorText(err) {
 // what the product does, beside the form on wide screens (hidden on phones)
 const POINTS = [
   ["mic", "Bác sĩ đọc kết quả, hệ thống điền mẫu báo cáo."],
-  ["target", "Điểm và mức TI-RADS tính theo khuyến cáo ACR, bác sĩ xác nhận."],
+  ["target", "Điểm và mức RADS tính theo khuyến cáo ACR, bác sĩ xác nhận."],
   ["lock", "Giọng nói chỉ được lưu khi anh/chị đồng ý, và rút lại được bất cứ lúc nào."],
 ];
 
@@ -37,7 +37,7 @@ function AuthShell({ title, lead, children, footer }) {
     <div className="au">
       <div className="au-wash" aria-hidden="true" />
       <nav className="au-nav">
-        <a className="brand" href="#/"><Logo /><span>Voice2TI-RADS</span></a>
+        <a className="brand" href="#/"><Logo /><span>Voice2RADS</span></a>
         <ThemeToggle />
       </nav>
       <main className="au-frame">
@@ -45,8 +45,8 @@ function AuthShell({ title, lead, children, footer }) {
           <img className="au-img-day" src="/assets/thyroid-blue.webp" alt="" />
           <img className="au-img-night" src="/assets/thyroid-night.webp" alt="" />
           <div className="au-visual-copy">
-            <span className="au-eyebrow">Voice2TI-RADS</span>
-            <p className="au-headline">Báo cáo siêu âm tuyến giáp chuẩn <span className="nowrap">ACR TI-RADS</span> bằng giọng nói</p>
+            <span className="au-eyebrow">Voice2RADS</span>
+            <p className="au-headline">Báo cáo chẩn đoán hình ảnh chuẩn <span className="nowrap">ACR *-RADS</span> bằng giọng nói</p>
             <ul className="au-points">
               {POINTS.map(([icon, text]) => (
                 <li key={icon}><span><Icon name={icon} size={16} /></span>{text}</li>
@@ -216,7 +216,7 @@ export function SessionSplash({ failed, onRetry }) {
     <div className="au au-splash">
       {failed ? (
         <>
-          <p>Không kết nối được máy chủ Voice2TI-RADS.</p>
+          <p>Không kết nối được máy chủ Voice2RADS.</p>
           <button className="btn" onClick={onRetry}>Thử lại</button>
         </>
       ) : <Spinner size={22} />}

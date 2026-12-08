@@ -12,6 +12,7 @@ import { Icon, Spinner, ThemeToggle } from "../components/common.jsx";
 import PatientHistory from "../components/PatientHistory.jsx";
 import PidChip from "../components/PidChip.jsx";
 import { readPref, writePref } from "../prefs.js";
+import { radsOf } from "../rads.js";
 import { capitalize, fmtNum, sameValue, toast } from "../util.js";
 import DictationControl from "../workspace/DictationControl.jsx";
 import { BlockedDialog, DeleteNoduleDialog, FinalizeDialog, TemplateEditor, WaitSlmDialog } from "../workspace/Dialogs.jsx";
@@ -484,6 +485,7 @@ export default function Workspace({ id }) {
   // whether the AI's reading is in, next to "Hoàn tất" (none once the report is final)
   const aiBadge = readonly ? null : slmBadge(report.slm, dictState);
   const caption = partial || lastSeg?.text || "";
+  const rads = radsOf(report); // TI-RADS until reports store their system
 
   return (
     <div className="ws wsx" ref={root}>
@@ -495,6 +497,8 @@ export default function Workspace({ id }) {
           </button>
           <div className="wx-who">
             <PidChip pid={p.pid} label={false} />
+            <span className="rads-chip" title={`${rads.standard} ${rads.version} · ${rads.modality} ${rads.exam.toLowerCase()}`}>
+              {rads.name}</span>
           </div>
         </div>
         <DictationControl dictState={dictState} level={level} engines={engines} readonly={readonly} elapsed={elapsed}
@@ -504,7 +508,7 @@ export default function Workspace({ id }) {
         <div className="wx-actions">
           <AudioSettingsButton onOpen={audioSettings.open} />
           <ThemeToggle />
-          <button className="btn ghost" onClick={() => setDialog({ kind: "history" })} title="Các lần siêu âm trước của bệnh nhân">
+          <button className="btn ghost" onClick={() => setDialog({ kind: "history" })} title="Các lần khám trước của bệnh nhân">
             <Icon name="history" />Lịch sử</button>
           {aiBadge && (
             <span className={`wx-ai ${aiBadge.tone}`} title={aiBadge.title} role="status" aria-live="polite">
@@ -523,11 +527,11 @@ export default function Workspace({ id }) {
       ) : <div />}
       <div className="pane-switch" role="group" aria-label="Chọn khung hiển thị">
         <button aria-pressed={pane === "assist"} onClick={() => setPane("assist")}>
-          Chấm TI-RADS{openItems ? ` (${openItems})` : ""}</button>
+          Chấm {rads.name}{openItems ? ` (${openItems})` : ""}</button>
         <button aria-pressed={pane === "report"} onClick={() => setPane("report")}>Báo cáo</button>
       </div>
       <div className={`wx-main show-${pane}`} ref={mainRef} style={{ "--left": `${leftPct}%` }}>
-        <section className="wx-assist" aria-label="Chấm TI-RADS">
+        <section className="wx-assist" aria-label={`Chấm ${rads.name}`}>
           <FindingsPanel report={report} defs={ref.defs} templates={ref.templates} tab={currentTab} readonly={readonly} h={h}
             onTab={(t) => { setTab(t); lastTabClick.current = Date.now(); }}
             reminders={<RemindersPanel checklist={report.checklist} readonly={readonly} onFocus={focusField}
