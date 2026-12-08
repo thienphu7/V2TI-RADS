@@ -163,6 +163,29 @@ class FrozenExtraction(BaseModel):
     nodule_anchors: dict[int, str] = {}
 
 
+class NoduleView(BaseModel):
+    """Nodule identity plus rule-engine result."""
+
+    id: int
+    index: int  # counted separately for nodules and non-mass lesions
+    assessment: NoduleAssessment
+    non_mass: bool = False
+    # identity that survives renumbering; send it back as ``OverrideWrite.nodule_anchor``
+    anchor: str | None = None
+
+
+class FinalizedView(BaseModel):
+    """The derived part of a report as it was signed (see ``ReportState.finalized_view``)."""
+
+    fields: dict[str, FieldState]
+    nodules: list[NoduleView]
+    issues: list[Issue]
+    checklist: list[Issue]
+    report: ReportDocument
+    extraction: TiradsExtraction
+    rules_version: str
+
+
 class ReportState(BaseModel):
     """Everything the physician produced for one case; derived data is recomputed."""
 
@@ -202,6 +225,12 @@ class ReportState(BaseModel):
     # signed with dictated volumes; a report finalized before (False) keeps printing the volume
     # the app computed from the sizes, as it was signed
     volumes_dictated: bool = False
+    # what the physician read when signing: findings, assessments (points, levels,
+    # recommendations), checks, the rendered report and the rules version. A finalized report is
+    # shown from it, so a later change of TI-RADS points, thresholds, recommendations or report
+    # wording never changes what was signed. Cleared on reopening. None = a draft, or a report
+    # finalized before this field existed (given a copy once at start).
+    finalized_view: FinalizedView | None = None
 
 
 class StoredReport(BaseModel):
@@ -342,17 +371,6 @@ class SlmStatus(BaseModel):
     error_code: str | None = None
     finished_at: datetime | None = None
     duration_s: float | None = None
-
-
-class NoduleView(BaseModel):
-    """Nodule identity plus rule-engine result."""
-
-    id: int
-    index: int  # counted separately for nodules and non-mass lesions
-    assessment: NoduleAssessment
-    non_mass: bool = False
-    # identity that survives renumbering; send it back as ``OverrideWrite.nodule_anchor``
-    anchor: str | None = None
 
 
 class ReportRead(BaseModel):

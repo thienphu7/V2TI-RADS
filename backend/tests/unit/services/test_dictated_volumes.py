@@ -37,6 +37,7 @@ def test_a_report_signed_before_keeps_its_computed_volume(service, store) -> Non
     service.finalize(rid)
     report = store.get_report(rid)
     report.state.volumes_dictated = False  # as stored before this change
+    report.state.finalized_view = None  # kept views came later still
     store.save_report(report)
     assert service.get(rid).status is ReportStatus.FINALIZED
     assert "11 x 11 x 58 mm ~ 3.7 ml" in description(service, rid)

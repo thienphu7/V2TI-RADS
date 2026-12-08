@@ -73,6 +73,7 @@ from app.schemas.extraction import TiradsExtraction
 from app.schemas.findings import FieldState, FieldStatus, FieldValue, Override
 from app.schemas.reports import (
     ConfirmationKind,
+    FinalizedView,
     FrozenExtraction,
     NoduleView,
     Order,
@@ -371,6 +372,19 @@ def _thaw(frozen: FrozenExtraction) -> ExtractionResult:
     )
 
 
+def _kept(view: ReportRead) -> FinalizedView:
+    """The derived part of a view, kept when a report is finalized."""
+    return FinalizedView(
+        fields=view.fields,
+        nodules=view.nodules,
+        issues=view.issues,
+        checklist=view.checklist,
+        report=view.report,
+        extraction=view.extraction,
+        rules_version=view.rules_version,
+    )
+
+
 class ReportService:
     """Case management and the derivation pipeline."""
 
@@ -511,6 +525,31 @@ class ReportService:
             frozen += 1
         return frozen
 
+    def freeze_legacy_finalized_views(self) -> int:
+        """Keep reports finalized before their view was kept from changing any further.
+
+        Their view is the one today's rules and wording produce, which may already differ from
+        what was signed; the event says so. Run after the template and extraction copies, so the
+        view is built from those. Reports whose template is gone are left as they are (their
+        text cannot be rebuilt). Safe to run on every start: reports that already have one are
+        skipped.
+
+        Returns:
+            How many reports received a kept view.
+        """
+        frozen = 0
+        for report in self._store.list_reports():
+            if report.status is not ReportStatus.FINALIZED or report.state.finalized_view:
+                continue
+            try:
+                report.state.finalized_view = _kept(self._build_view(report))
+            except ReportTemplateMissingError:
+                continue
+            self._store.save_report(report)
+            self._store.add_event(report.id, "view_frozen", AUDIT["view_frozen"])
+            frozen += 1
+        return frozen
+
     # -- cases -----------------------------------------------------------------
     def _load(self, report_id: str) -> StoredReport:
         report = self._store.get_report(report_id)
@@ -606,8 +645,7 @@ class ReportService:
         for report in self._store.list_reports():
             # findings and levels do not need the template, so a report whose template is gone
             # still has its row; only its text cannot be rebuilt
-            found = self._findings(report)
-            ids, assessments = found.ids, found.assessments
+            ids, assessments = self._assessments(report)
             # a provisional level is a lower bound, shown as "≥TR4"
             levels = [
                 ("≥" if a.tr_status is not TrStatus.COMPLETE else "") + a.tr_level
@@ -955,6 +993,10 @@ class ReportService:
         report.state.volumes_dictated = True
         report.status = ReportStatus.FINALIZED
         report.finalized_at = ts
+        current = self._find_template(report.template_id)
+        if current is not None:
+            report.state.template_snapshot = current  # as _save does; the view is built from it
+        report.state.finalized_view = _kept(self._build_view(report))
         warnings = sum(1 for i in view.issues if i.severity is Severity.WARNING)
         return self._save(report, "finalized", AUDIT["finalized"].format(warnings=warnings))
 
@@ -964,6 +1006,7 @@ class ReportService:
         report.status = ReportStatus.DRAFT
         report.finalized_at = None
         report.state.finalized_extraction = None  # the draft is read with the current rules
+        report.state.finalized_view = None
         report.printed_at = None  # the printed copy no longer matches once edited
         return self._save(report, "reopened", AUDIT["reopened"])
 
@@ -984,8 +1027,7 @@ class ReportService:
         for report in self._store.list_reports():
             if report.patient_id != patient_id:
                 continue
-            found = self._findings(report)
-            ids, assessments = found.ids, found.assessments
+            ids, assessments = self._assessments(report)
             levels = [a.tr_level for a in assessments.values() if a.tr_level]
             try:
                 sections = self.view(report).report.sections
@@ -1031,7 +1073,47 @@ class ReportService:
         assessments = {nid: _assess(fields, nid, self._rules) for nid in ids}
         return _Findings(extraction, slm_status, resolved, fields, ids, assessments)
 
+    def _assessments(self, report: StoredReport) -> tuple[list[int], dict[int, NoduleAssessment]]:
+        """Nodule ids and assessments: as signed for a finalized report, else computed now."""
+        kept = report.state.finalized_view
+        if report.status is ReportStatus.FINALIZED and kept is not None:
+            return [n.id for n in kept.nodules], {n.id: n.assessment for n in kept.nodules}
+        found = self._findings(report)
+        return found.ids, found.assessments
+
     def view(self, report: StoredReport) -> ReportRead:
+        """The case view; a finalized report shows what was signed, a draft is rebuilt."""
+        kept = report.state.finalized_view
+        if report.status is not ReportStatus.FINALIZED or kept is None:
+            return self._build_view(report)
+        state = report.state
+        _, slm_status, _ = self._derive(report)
+        return ReportRead(
+            id=report.id,
+            status=report.status,
+            patient=self._patient_of(report),
+            template_id=report.template_id,
+            created_at=report.created_at,
+            updated_at=report.updated_at,
+            finalized_at=report.finalized_at,
+            printed_at=report.printed_at,
+            order=report.order,
+            doctor_name=state.doctor_name,
+            typist_name=state.typist_name,
+            transcript=state.transcript,
+            fields=kept.fields,
+            nodules=kept.nodules,
+            issues=kept.issues,
+            checklist=kept.checklist,
+            report=kept.report,
+            extraction=kept.extraction,
+            rules_version=kept.rules_version,
+            slm=slm_status,
+            template_switch=state.template_switch,
+            voice_profile=state.voice_profile,
+        )
+
+    def _build_view(self, report: StoredReport) -> ReportRead:
         """Rebuild everything derived from the stored physician input."""
         patient = self._patient_of(report)
         template = self._template_of(report)

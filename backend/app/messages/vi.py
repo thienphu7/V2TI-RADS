@@ -139,6 +139,10 @@ AUDIT: dict[str, str] = {
         "Cố định kết quả đọc transcript theo quy tắc hiện có "
         "(báo cáo hoàn tất trước khi lưu bản sao kết quả đọc)"
     ),
+    "view_frozen": (
+        "Cố định điểm, mức TI-RADS, khuyến nghị và nội dung báo cáo theo quy tắc hiện có "
+        "(báo cáo hoàn tất trước khi lưu bản đã ký)"
+    ),
     "segment_added": "Thêm câu từ {source}: “{text}”",
     "source_asr": "giọng nói",
     "source_typed": "nhập tay",

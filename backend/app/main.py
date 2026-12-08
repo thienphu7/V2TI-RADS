@@ -118,6 +118,9 @@ def create_app(
         frozen = service.freeze_legacy_finalized_extractions()
         if frozen:
             logger.info("kept the current extraction for %d earlier finalized reports", frozen)
+        frozen = service.freeze_legacy_finalized_views()
+        if frozen:
+            logger.info("kept the current view for %d earlier finalized reports", frozen)
         manager = engines or build_engine_manager(settings)
         slm = build_slm(settings, service, slm_client)
         service.use_slm(slm)
