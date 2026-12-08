@@ -97,142 +97,110 @@ SECTION_TITLES = {
     "conclusion": "KẾT LUẬN",
 }
 
-# Report phrases per value. They repeat the `report` entries of the pack ontology
-# (data/forms/lungrads-2022/ontology.yaml); once that pack is on develop they are read from it
-# (docs/lungrads-report.md, "Follow-ups").
-ATTENUATION_TEXT = {"solid": "đặc", "part_solid": "bán đặc", "ground_glass": "kính mờ"}
-LOBE_TEXT = {
-    "right_upper": "thùy trên phổi phải",
-    "right_middle": "thùy giữa phổi phải",
-    "right_lower": "thùy dưới phổi phải",
-    "left_upper": "thùy trên phổi trái",
-    "lingula": "thùy lưỡi phổi trái",
-    "left_lower": "thùy dưới phổi trái",
-}
-SHAPE_2D_TEXT = {
-    "round": "hình tròn",
-    "oval": "hình bầu dục",
-    "lentiform": "hình thấu kính",
-    "triangular": "hình tam giác",
-    "lobular": "dạng đa thùy",
-}
-SHAPE_3D_TEXT = {"spherical": "hình cầu", "flat": "dạng dẹt"}
-MARGIN_TEXT = {
-    "smooth": "bờ đều",
-    "irregular": "bờ không đều",
-    "spiculated": "bờ tua gai",
-    "ill_defined": "bờ không rõ",
-}
-FAT_TEXT = {"absent": "không chứa mỡ", "present": "có chứa mỡ"}
-CALCIFICATION_TEXT = {
-    "none": "không vôi hóa",
-    "benign": "vôi hóa dạng lành tính",
-    "nonspecific": "vôi hóa không đặc hiệu",
-}
-CALCIFICATION_PATTERN_TEXT = {
-    "diffuse": "lan tỏa",
-    "central": "trung tâm",
-    "laminar": "dạng lá",
-    "popcorn": "dạng bỏng ngô",
-    "punctate": "dạng chấm",
-    "eccentric": "lệch tâm",
-    "amorphous": "vô định hình",
-}
-JUXTAPLEURAL_TEXT = {
-    "perifissural": "nằm cạnh rãnh liên thùy",
-    "costal_pleura": "nằm sát màng phổi thành",
-    "mediastinal_pleura": "nằm sát màng phổi trung thất",
-}
-EVOLUTION_TEXT = {
-    "stable": "ổn định so với phim đối chiếu",
-    "new": "mới xuất hiện so với phim đối chiếu",
-    "growing": "tăng kích thước so với phim đối chiếu",
-    "slow_growing": "tăng kích thước chậm qua nhiều lần chụp",
-    "decreasing": "giảm kích thước so với phim đối chiếu",
-}
-OTHER_LUNG_TEXT = {
-    "emphysema": "giãn phế nang",
-    "infection": "tổn thương nghĩ tới viêm nhiễm",
-    "interstitial_lung_disease": "tổn thương dạng bệnh phổi kẽ",
-    "fibrosis": "xơ hóa",
-}
-AIRWAY_TEXT = {
-    "subsegmental": "nốt trong lòng phế quản dưới phân thùy",
-    "segmental_or_proximal": "nốt trong lòng khí - phế quản từ phân thùy trở lên",
-}
-CYST_TEXT = {
-    "thin_walled": "nang thành mỏng",
-    "thick_walled": "nang thành dày",
-    "multilocular": "nang đa thùy có vách",
-}
-PLEURA_TEXT = {
-    "effusion": "tràn dịch màng phổi",
-    "pneumothorax": "tràn khí màng phổi",
-    "calcification": "vôi hóa màng phổi",
-    "mass": "khối màng phổi",
-}
-LYMPH_TEXT = {"present": "có hạch bất thường trung thất, rốn phổi"}
-HEART_TEXT = {"abnormal": "có bất thường"}
-GREAT_VESSELS_TEXT = {
-    "normal": "động mạch chủ và thân chung động mạch phổi không thấy giãn",
-    "enlarged": "giãn động mạch chủ / thân chung động mạch phổi",
-}
-CORONARY_TEXT = {"mild": "mức độ nhẹ", "moderate": "mức độ vừa", "severe": "mức độ nặng"}
-ESOPHAGUS_TEXT = {"abnormal": "có bất thường"}
-BONES_TEXT = {"degenerative": "biến đổi thoái hóa", "suspicious": "tổn thương xương nghi ngờ"}
-SOFT_TISSUE_TEXT = {
-    "mass": "có khối phần mềm",
-    "axillary_lymphadenopathy": "có hạch bất thường hố nách",
-}
-BREAST_TEXT = {"mass": "có khối"}
-NECK_BASE_TEXT = {"abnormal": "có bất thường"}
-ADRENAL_TEXT = {"mass": "có khối"}
-RECOMMENDATION_TEXT = {
-    "annual_ldct": "CLVT liều thấp sàng lọc sau 12 tháng",
-    "ldct_6m": "CLVT liều thấp sau 6 tháng",
-    "ldct_3m": "CLVT liều thấp sau 3 tháng",
-    "ldct_1_3m": "CLVT liều thấp sau 1-3 tháng",
-    "ldct_1m": "CLVT liều thấp sau 1 tháng",
-    "pet_ct": "PET/CT",
-    "diagnostic_ct": "CLVT ngực chẩn đoán có hoặc không tiêm thuốc cản quang",
-    "tissue_sampling": "sinh thiết",
-    "clinical_referral": "chuyển khám chuyên khoa",
-    "comparison_prior": "đối chiếu phim chụp cũ",
-}
-# Conclusion wording of the department's Vietnamese form, by category.
-CATEGORY_TEXT = {
-    "0": "Chưa hoàn chỉnh",
-    "1": "Không có nốt nhu mô phổi",
-    "2": "Nốt có đặc điểm lành tính",
-    "3": "Nốt nghi ngờ hoặc không xác định",
-    "4A": "Nốt nghi ngờ hoặc không xác định",
-    "4B": "Nốt nghi ngờ hoặc không xác định",
-    "4X": "Nốt nghi ngờ hoặc không xác định",
-}
-# Category 1 also covers nodules with benign calcification or fat (ACR v2022); the form's
-# "no nodule" wording would then contradict the description.
-CATEGORY_1_WITH_NODULES = "Nốt có đặc điểm lành tính điển hình"
-# Default management by category (ACR Lung-RADS v2022), printed until the physician picks.
-MANAGEMENT_TEXT = {
-    "0": (
-        "Đối chiếu phim CLVT ngực cũ hoặc chụp bổ sung; nếu nghi viêm nhiễm: CLVT liều thấp "
-        "sau 1-3 tháng"
-    ),
-    "1": "Tiếp tục sàng lọc CLVT liều thấp sau 12 tháng",
-    "2": "Tiếp tục sàng lọc CLVT liều thấp sau 12 tháng",
-    "3": "CLVT liều thấp sau 6 tháng",
-    "4A": (
-        "CLVT liều thấp sau 3 tháng; có thể cân nhắc PET/CT nếu nốt đặc hoặc thành phần đặc ≥ 8 mm"
-    ),
-    "4B": (
-        "CLVT ngực chẩn đoán có hoặc không tiêm thuốc cản quang; có thể cân nhắc PET/CT nếu nốt "
-        "đặc hoặc thành phần đặc ≥ 8 mm; sinh thiết; và/hoặc chuyển khám chuyên khoa"
-    ),
-    "4X": (
-        "CLVT ngực chẩn đoán có hoặc không tiêm thuốc cản quang; có thể cân nhắc PET/CT nếu nốt "
-        "đặc hoặc thành phần đặc ≥ 8 mm; sinh thiết; và/hoặc chuyển khám chuyên khoa"
-    ),
-}
+# Normal-type values print the template's default phrase, "other" values need the dictated
+# description, a baseline nodule has no evolution phrase; every other value of a field read here
+# needs a `report` phrase in the pack.
+_NO_PHRASE_NEEDED = frozenset({"normal", "none", "absent", "other", "baseline"})
+# Pack fields whose value phrases the renderer prints (``nodule.*`` is per nodule).
+PHRASE_FIELDS = (
+    "nodule.attenuation",
+    "nodule.lobe",
+    "nodule.shape_2d",
+    "nodule.shape_3d",
+    "nodule.margin",
+    "nodule.fat",
+    "nodule.calcification",
+    "nodule.calcification_pattern",
+    "nodule.juxtapleural",
+    "nodule.evolution",
+    "lungs.other_findings",
+    "airway.nodule",
+    "cyst.type",
+    "pleura.findings",
+    "lymph.mediastinal_hilar",
+    "heart.status",
+    "aorta.status",
+    "coronary.calcification",
+    "esophagus.status",
+    "bones.status",
+    "soft_tissue.status",
+    "breast.status",
+    "neck_base.status",
+    "adrenal.status",
+    "recommendation",
+)
+CATEGORY_CODES = ("0", "1", "2", "3", "4A", "4B", "4X")
+
+
+@dataclass(frozen=True)
+class LungCategoryWording:
+    """Conclusion and default management of one Lung-RADS category, from the pack."""
+
+    conclusion: str
+    management: str
+    # category 1 also covers nodules with benign calcification or fat (ACR v2022)
+    conclusion_with_nodules: str | None = None
+
+
+@dataclass(frozen=True)
+class LungPackWording:
+    """Report wording of the Lung-RADS pack: value phrases by field, category texts by code."""
+
+    values: Mapping[str, Mapping[str, str]]
+    categories: Mapping[str, LungCategoryWording]
+
+    def phrases(self, field_key: str) -> Mapping[str, str]:
+        """Report phrase by value of a pack field; empty for a field the pack does not word."""
+        return self.values.get(field_key, {})
+
+
+def wording_from_pack(ontology: Mapping[str, object]) -> LungPackWording:
+    """Read the `report` phrases and category texts of a parsed pack ontology.
+
+    Raises ``ValueError`` naming every phrase the renderer needs and the pack lacks, so a pack
+    edit cannot silently drop a sentence from the report.
+    """
+    fields_raw = ontology.get("fields")
+    fields_map = fields_raw if isinstance(fields_raw, dict) else {}
+    values: dict[str, dict[str, str]] = {}
+    problems: list[str] = []
+    for key in PHRASE_FIELDS:
+        spec = fields_map.get(key)
+        raw_values = spec.get("values") if isinstance(spec, dict) else None
+        if not isinstance(raw_values, dict) or not raw_values:
+            problems.append(f"{key}: no values")
+            continue
+        table: dict[str, str] = {}
+        for name, entry in raw_values.items():
+            phrase = entry.get("report") if isinstance(entry, dict) else None
+            if isinstance(phrase, str) and phrase.strip():
+                table[str(name)] = phrase.strip()
+            elif name not in _NO_PHRASE_NEEDED:
+                problems.append(f"{key}.{name}: no report phrase")
+        values[key] = table
+    assessment = ontology.get("assessment")
+    cats_raw = assessment.get("categories") if isinstance(assessment, dict) else None
+    categories: dict[str, LungCategoryWording] = {}
+    for cat in cats_raw if isinstance(cats_raw, list) else []:
+        if not isinstance(cat, dict):
+            continue
+        code = str(cat.get("code"))
+        conclusion, management = cat.get("conclusion"), cat.get("management")
+        if not isinstance(conclusion, str) or not isinstance(management, str):
+            problems.append(f"category {code}: needs conclusion and management")
+            continue
+        extra = cat.get("conclusion_with_nodules")
+        categories[code] = LungCategoryWording(
+            conclusion=conclusion.strip(),
+            management=management.strip().rstrip("."),
+            conclusion_with_nodules=extra.strip() if isinstance(extra, str) else None,
+        )
+    problems += [f"category {c}: missing" for c in CATEGORY_CODES if c not in categories]
+    if problems:
+        raise ValueError("Lung-RADS pack lacks report wording: " + "; ".join(problems))
+    return LungPackWording(values=values, categories=categories)
+
+
 # Fleischner glossary: an opacity over 3 cm is a mass ("khối"), as sample 1 writes it.
 MASS_MIN_MM = 30.0
 # the department forms join conclusion parts with an en dash, U+2013
@@ -262,6 +230,7 @@ class LungReportContext:
     order: Order
     fields: Mapping[str, FieldState]
     nodule_ids: Sequence[int]
+    wording: LungPackWording
     suggestion: LungRadsSuggestion | None = None
     section_edits: Mapping[str, str] = field(default_factory=dict)
     confirmed_defaults: Collection[str] = ()
@@ -304,6 +273,11 @@ class _Builder:
         self.ctx = ctx
         self.defaults_in_use: list[str] = []
         self.phrases = {**DEFAULT_PHRASES, **ctx.template.phrases}
+        self.wording = ctx.wording
+
+    def pack(self, field_key: str) -> Mapping[str, str]:
+        """Report phrases of a pack field, by value."""
+        return self.wording.phrases(field_key)
 
     # -- spans -----------------------------------------------------------------
     def state(self, path: str) -> FieldState | None:
@@ -400,29 +374,35 @@ class _Builder:
                 block,
                 "lymph_nodes",
                 "lymph.mediastinal_hilar",
-                LYMPH_TEXT,
+                self.pack("lymph.mediastinal_hilar"),
                 description_path="lymph.description",
             )
         if t is LungBlockType.HEART:
-            return self.organ(block, "heart", "heart.status", HEART_TEXT)
+            return self.organ(block, "heart", "heart.status", self.pack("heart.status"))
         if t is LungBlockType.GREAT_VESSELS:
             return self.great_vessels(block)
         if t is LungBlockType.CORONARY:
             return self.coronary(block)
         if t is LungBlockType.ESOPHAGUS:
-            return self.organ(block, "esophagus", "esophagus.status", ESOPHAGUS_TEXT)
+            return self.organ(block, "esophagus", "esophagus.status", self.pack("esophagus.status"))
         if t is LungBlockType.BONES:
             return self.organ(
-                block, "bones", "bones.status", BONES_TEXT, description_path="bones.description"
+                block,
+                "bones",
+                "bones.status",
+                self.pack("bones.status"),
+                description_path="bones.description",
             )
         if t is LungBlockType.SOFT_TISSUE:
-            return self.organ(block, "soft_tissue", "soft_tissue.status", SOFT_TISSUE_TEXT)
+            return self.organ(
+                block, "soft_tissue", "soft_tissue.status", self.pack("soft_tissue.status")
+            )
         if t is LungBlockType.BREAST:
-            return self.organ(block, "breast", "breast.status", BREAST_TEXT)
+            return self.organ(block, "breast", "breast.status", self.pack("breast.status"))
         if t is LungBlockType.NECK_BASE:
-            return self.organ(block, "neck_base", "neck_base.status", NECK_BASE_TEXT)
+            return self.organ(block, "neck_base", "neck_base.status", self.pack("neck_base.status"))
         if t is LungBlockType.ADRENAL:
-            return self.organ(block, "adrenal", "adrenal.status", ADRENAL_TEXT)
+            return self.organ(block, "adrenal", "adrenal.status", self.pack("adrenal.status"))
         if t is LungBlockType.UPPER_ABDOMEN:
             desc = self.text_value("upper_abdomen.description")
             if not desc:
@@ -460,7 +440,7 @@ class _Builder:
         findings += self.cyst_lines()
         findings += self.other_lung_lines()
         airway = self.airway_line()
-        airway_finding = self.value("airway.nodule") in AIRWAY_TEXT
+        airway_finding = self.value("airway.nodule") in self.airway_findings()
         if airway_finding and airway is not None:
             findings.append(airway)
         body: list[ReportLine]
@@ -483,18 +463,22 @@ class _Builder:
         if desc:
             span = self.span("lungs.other_description", _capital(desc.rstrip(".")))
             return [ReportLine(spans=[span, self.text(".")])]
-        found = self.multi("lungs.other_findings", OTHER_LUNG_TEXT)
+        found = self.multi("lungs.other_findings", self.pack("lungs.other_findings"))
         if not found:
             return []
         span = self.span("lungs.other_findings", ", ".join(found))
         return [ReportLine(spans=[self.text("Ghi nhận "), span, self.text(".")])]
+
+    def airway_findings(self) -> dict[str, str]:
+        """Airway nodule phrases without "none", which is the normal sentence."""
+        return {k: v for k, v in self.pack("airway.nodule").items() if k != "none"}
 
     def airway_line(self) -> ReportLine | None:
         path = "airway.nodule"
         v = self.value(path)
         if v == "none":
             return ReportLine(spans=[self.span(path, self.phrases["airway"]), self.text(".")])
-        phrase = self.choice(path, AIRWAY_TEXT)
+        phrase = self.choice(path, self.airway_findings())
         if phrase is None:
             return None
         spans = [self.span(path, _capital(phrase))]
@@ -503,11 +487,11 @@ class _Builder:
         return ReportLine(spans=[*spans, self.text(".")])
 
     def cyst_lines(self) -> list[ReportLine]:
-        phrase = self.choice("cyst.type", CYST_TEXT)
+        phrase = self.choice("cyst.type", self.pack("cyst.type"))
         if phrase is None:
             return []
         spans = [self.span("cyst.type", _capital(phrase))]
-        lobe = self.choice("cyst.lobe", LOBE_TEXT)
+        lobe = self.choice("cyst.lobe", self.pack("nodule.lobe"))
         if lobe:
             spans += [self.text(" "), self.span("cyst.lobe", lobe)]
         if desc := self.text_value("cyst.description"):
@@ -532,13 +516,13 @@ class _Builder:
         p = f"nodules.{nid}"
         mean, _ = self.nodule_mean(nid)
         noun = "Khối" if mean is not None and mean >= MASS_MIN_MM else "Nốt"
-        att = self.choice(f"{p}.attenuation", ATTENUATION_TEXT)
+        att = self.choice(f"{p}.attenuation", self.pack("nodule.attenuation"))
         att_span = (
             self.span(f"{p}.attenuation", att)
             if att
             else self.missing(f"{p}.attenuation", "tỷ trọng")
         )
-        lobe = self.choice(f"{p}.lobe", LOBE_TEXT)
+        lobe = self.choice(f"{p}.lobe", self.pack("nodule.lobe"))
         lobe_span = self.span(f"{p}.lobe", lobe) if lobe else self.missing(f"{p}.lobe", "vị trí")
         return [self.text(f"{noun} "), att_span, self.text(" "), lobe_span]
 
@@ -577,17 +561,14 @@ class _Builder:
     def feature_spans(self, nid: int) -> list[ReportSpan]:
         p = f"nodules.{nid}"
         out: list[ReportSpan] = []
-        for name, table in (
-            ("juxtapleural", JUXTAPLEURAL_TEXT),
-            ("shape_2d", SHAPE_2D_TEXT),
-            ("shape_3d", SHAPE_3D_TEXT),
-            ("margin", MARGIN_TEXT),
-        ):
-            phrase = self.choice(f"{p}.{name}", table)
+        for name in ("juxtapleural", "shape_2d", "shape_3d", "margin"):
+            phrase = self.choice(f"{p}.{name}", self.pack(f"nodule.{name}"))
             if phrase:
                 out += [self.text(", "), self.span(f"{p}.{name}", phrase)]
-        calc = self.choice(f"{p}.calcification", CALCIFICATION_TEXT)
-        patterns = self.multi(f"{p}.calcification_pattern", CALCIFICATION_PATTERN_TEXT)
+        calc = self.choice(f"{p}.calcification", self.pack("nodule.calcification"))
+        patterns = self.multi(
+            f"{p}.calcification_pattern", self.pack("nodule.calcification_pattern")
+        )
         if calc:
             out += [self.text(", "), self.span(f"{p}.calcification", calc)]
         if patterns:
@@ -596,7 +577,7 @@ class _Builder:
             out += [self.text(prefix), self.span(f"{p}.calcification_pattern", kinds)]
             if calc:
                 out.append(self.text(")"))
-        fat = self.choice(f"{p}.fat", FAT_TEXT)
+        fat = self.choice(f"{p}.fat", self.pack("nodule.fat"))
         if fat:
             out += [self.text(", "), self.span(f"{p}.fat", fat)]
         if self.value(f"{p}.cavitary") is True:
@@ -608,7 +589,7 @@ class _Builder:
     def evolution_spans(self, nid: int) -> list[ReportSpan]:
         p = f"nodules.{nid}"
         evo = self.value(f"{p}.evolution")
-        phrase = EVOLUTION_TEXT.get(evo) if isinstance(evo, str) else None
+        phrase = self.choice(f"{p}.evolution", self.pack("nodule.evolution"))
         if phrase:
             out = [self.text(f" {DASH} "), self.span(f"{p}.evolution", phrase)]
             prior = dims_list(self.value(f"{p}.prior_size"))
@@ -649,7 +630,7 @@ class _Builder:
         if desc := self.text_value("pleura.description"):
             return [self.line(block, [self.span("pleura.description", desc.rstrip("."))])]
         status = self.value("pleura.status")
-        found = self.multi("pleura.findings", PLEURA_TEXT)
+        found = self.multi("pleura.findings", self.pack("pleura.findings"))
         if found:
             return [self.line(block, [self.span("pleura.findings", ", ".join(found))])]
         if status == "normal":
@@ -659,7 +640,7 @@ class _Builder:
         return [self.line(block, [self.default("pleura")])]
 
     def great_vessels(self, block: LungTemplateBlock) -> list[ReportLine]:
-        lines = self.organ(block, "great_vessels", "aorta.status", GREAT_VESSELS_TEXT)
+        lines = self.organ(block, "great_vessels", "aorta.status", self.pack("aorta.status"))
         for path, label, ref in (
             (
                 "aorta.ascending_diameter_mm",
@@ -691,9 +672,10 @@ class _Builder:
 
     def coronary(self, block: LungTemplateBlock) -> list[ReportLine]:
         path = "coronary.calcification"
-        grade = self.choice(path, CORONARY_TEXT)
-        if grade:
-            spans = [self.text("Vôi hóa động mạch vành "), self.span(path, grade)]
+        grade = self.value(path)
+        phrase = self.choice(path, self.pack(path))
+        if phrase and grade != "none":
+            spans = [self.span(path, _capital(phrase))]
             if desc := self.text_value("coronary.description"):
                 spans += [self.text(" ("), self.span("coronary.description", desc), self.text(")")]
             lines = [ReportLine(spans=[*spans, self.text(".")])]
@@ -751,7 +733,7 @@ class _Builder:
         if calc == "benign":
             spans += [
                 self.text(", "),
-                self.span(f"{p}.calcification", CALCIFICATION_TEXT["benign"]),
+                self.span(f"{p}.calcification", self.pack("nodule.calcification")["benign"]),
             ]
         return [*spans, *self.evolution_spans(nid), self.text(".")]
 
@@ -759,10 +741,11 @@ class _Builder:
         """Printed category: the physician's, else the engine's suggestion (marked suggested)."""
         path = "impression.category"
         v = self.value(path)
-        if isinstance(v, str) and v in CATEGORY_TEXT:
+        categories = self.wording.categories
+        if isinstance(v, str) and v in categories:
             return v, None
         suggestion = self.ctx.suggestion
-        if suggestion and suggestion.category in CATEGORY_TEXT:
+        if suggestion and suggestion.category in categories:
             return suggestion.category, ReportSpan(text="", status=SpanStatus.SUGGESTED, field=path)
         return None, None
 
@@ -781,9 +764,10 @@ class _Builder:
                 self.missing(path, "phân loại Lung-RADS"),
                 self.text("."),
             ]
-        lead = CATEGORY_TEXT[code]
-        if code == "1" and self.ctx.nodule_ids:
-            lead = CATEGORY_1_WITH_NODULES
+        wording = self.wording.categories[code]
+        lead = wording.conclusion
+        if self.ctx.nodule_ids and wording.conclusion_with_nodules:
+            lead = wording.conclusion_with_nodules
         label = f"{code}S" if self.s_modifier() else code
         level = (
             suggested.model_copy(update={"text": label}) if suggested else self.span(path, label)
@@ -804,15 +788,15 @@ class _Builder:
         self, category: tuple[str | None, ReportSpan | None] | None
     ) -> list[ReportLine]:
         path = "recommendation"
-        chosen = self.multi(path, RECOMMENDATION_TEXT)
+        chosen = self.multi(path, self.pack("recommendation"))
         lead = self.text("Khuyến nghị: ")
         if chosen:
             text = "; ".join(chosen)
             return [ReportLine(spans=[lead, self.span(path, _capital(text)), self.text(".")])]
         code = category[0] if category else None
-        if code is None or code not in MANAGEMENT_TEXT:
+        if code is None or code not in self.wording.categories:
             return []
-        self.phrases.setdefault(f"management_{code}", MANAGEMENT_TEXT[code])
+        self.phrases.setdefault(f"management_{code}", self.wording.categories[code].management)
         span = self.default("recommendation", f"management_{code}")
         return [ReportLine(spans=[lead, span, self.text(".")])]
 

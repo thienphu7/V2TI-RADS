@@ -7,7 +7,7 @@ Lung-RADS counterpart of the TI-RADS report (`domain/report/render.py`, ADR 0003
 
 | Piece | Where | Owner | State |
 | --- | --- | --- | --- |
-| Pack knowledge: fields, Vietnamese wording, Lung-RADS table, open questions | `data/forms/lungrads-2022/ontology.yaml` | Pack author | PR #90 |
+| Pack knowledge: fields, Vietnamese wording, Lung-RADS table, open questions | `data/forms/lungrads-2022/ontology.yaml` | Pack author | On develop (PR #90); report phrases in this change |
 | Report templates | `data/forms/lungrads-2022/templates/` | Pack author | This document |
 | Report renderer | `backend/app/domain/report/lungrads.py` | Pack author | This document |
 | Lung-RADS engine (category, 4X, S, growth) | `backend/app/domain/lungrads/` | Core work | Not on the remote yet |
@@ -97,13 +97,16 @@ never mix. A test checks this.
 
 ```python
 from app.domain.report.lungrads import LungReportContext, LungRadsSuggestion, render_lung_report
+from app.services.lungrads_templates import load_lung_templates, load_lung_wording
 
+templates, wording = load_lung_templates(), load_lung_wording()  # load once, at startup
 doc = render_lung_report(
     LungReportContext(
         template=templates["lungrads-nodule"],
         order=order,                 # CHẨN ĐOÁN comes from order.clinical_diagnosis
         fields=fields,               # path -> FieldState, as for TI-RADS
         nodule_ids=[1, 2],
+        wording=wording,             # report phrases of the pack ontology
         suggestion=LungRadsSuggestion(category="3", s_modifier=False),  # from the engine, optional
         section_edits={},            # hand-edited sections replace rendered lines
         confirmed_defaults=(),       # default phrases the physician accepted
@@ -111,8 +114,8 @@ doc = render_lung_report(
 )
 ```
 
-The renderer is pure, with no I/O, and depends only on the template model and the shared report
-schemas. It does not decide the Lung-RADS category. The engine passes its result in
+The renderer is pure, with no I/O, and depends only on the template model, the shared report
+schemas and the pack wording it is handed. It does not decide the Lung-RADS category. The engine passes its result in
 `LungRadsSuggestion`, and the core work wires the two together.
 
 ### Field paths
@@ -145,6 +148,23 @@ Provenance works as in TI-RADS. Every span carries a status:
 
 `defaults_in_use` lists the default sentences still waiting for confirmation, so the UI can
 ask before signing.
+
+### Where the words come from
+
+| Words | Source | Who changes them |
+| --- | --- | --- |
+| Phrase for each dictated value ("đặc", "thùy lưỡi phổi trái", "bờ tua gai", "PET/CT", …) | `report` of the value in `ontology.yaml` | Pack author, in the pack |
+| Conclusion wording and default management per category | `conclusion`, `conclusion_with_nodules`, `management` of `assessment.categories` | Pack author, in the pack |
+| Default sentences for findings not dictated, block labels, section titles | `DEFAULT_PHRASES`, `DEFAULT_LABELS` in the renderer | Template `phrases` override them per template |
+| Sentence frame (word order, "Nốt"/"Khối", punctuation) | Renderer code | Code change with a golden-test diff |
+
+`load_lung_wording()` reads the pack once and builds a `LungPackWording`. `wording_from_pack`
+refuses a pack that lacks a phrase the renderer prints, and names every gap, so a pack edit
+cannot silently drop words from a report. The fields it reads are listed in `PHRASE_FIELDS`.
+Values that need no phrase are exempt: normal-type values (`normal`, `none`, `absent`, which
+print the template's default sentence), `other` (the dictated description is printed) and
+`baseline` (a first exam has no evolution). The trailing period of `management` is dropped
+because the renderer ends the sentence itself.
 
 ### Wording rules
 
@@ -234,15 +254,19 @@ The same file tests each rule in the table above:
 - disabled blocks;
 - phrase overrides;
 - edited sections;
-- the dose line.
+- the dose line;
+- the pack gives every phrase the renderer prints, a pack phrase reaches the report, and a
+  pack missing a phrase or a category text is refused with the gaps named.
+
+Because the phrases now come from the pack, a wording edit in `ontology.yaml` also shows up as
+a golden-file diff.
 
 ## Follow-ups
 
 These are left for later on purpose; they need code that is not on develop yet:
 
-- **Phrases from the pack.** Value phrases (`ATTENUATION_TEXT`, `LOBE_TEXT`, …) repeat the
-  `report` entries of the pack ontology. Once PR #90 is on develop, read them from the pack
-  and add a test that every value has a phrase.
+- **Pack loader.** `load_lung_wording()` reads `ontology.yaml` directly. When the core
+  form-pack loader lands, it hands the parsed ontology to `wording_from_pack` instead.
 - **Engine.** The core work fills `LungRadsSuggestion` from `backend/app/domain/lungrads/`.
 - **Service, API and UI.** The report service picks the lung renderer by `form_id` and the UI
   shows lung fields. Both are core work under ADR 0012.

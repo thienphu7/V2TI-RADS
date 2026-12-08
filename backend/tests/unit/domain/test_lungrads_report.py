@@ -10,23 +10,31 @@ import os
 from pathlib import Path
 
 import pytest
+import yaml
 
 from app.domain.report.lungrads import (
     DASH,
+    PHRASE_FIELDS,
     LungRadsSuggestion,
     LungReportContext,
     document_text,
     mean_diameter_mm,
     render_lung_report,
+    wording_from_pack,
 )
 from app.schemas.assessment import ReportDocument, SpanStatus
 from app.schemas.findings import FieldState, FieldStatus, FieldValue
 from app.schemas.reports import Order
-from app.services.lungrads_templates import load_lung_templates
+from app.services.lungrads_templates import (
+    LUNGRADS_ONTOLOGY,
+    load_lung_templates,
+    load_lung_wording,
+)
 
 GOLDEN = Path(__file__).resolve().parents[2] / "fixtures" / "lungrads"
 UPDATE = os.environ.get("V2T_UPDATE_GOLDEN") == "1"
 TEMPLATES = load_lung_templates()
+WORDING = load_lung_wording()
 ORDER = Order(
     ordered_at="2026-12-08T10:07:00",
     service="CT",
@@ -53,6 +61,7 @@ def render(
             order=ORDER.model_copy(update={"clinical_diagnosis": diagnosis}),
             fields=fields(values),
             nodule_ids=nodule_ids,
+            wording=WORDING,
             **kw,
         )
     )
@@ -340,7 +349,11 @@ def test_template_phrase_overrides_the_default() -> None:
     )
     doc = render_lung_report(
         LungReportContext(
-            template=tpl, order=ORDER, fields=fields({"impression.category": "2"}), nodule_ids=()
+            template=tpl,
+            order=ORDER,
+            fields=fields({"impression.category": "2"}),
+            nodule_ids=(),
+            wording=WORDING,
         )
     )
     assert "dựa trên Lung-RADS phiên bản 2.0." in text(doc, "conclusion")
@@ -354,3 +367,28 @@ def test_edited_section_replaces_rendered_lines() -> None:
 
 def test_dose_line_is_marked_missing_when_not_dictated() -> None:
     assert "Tổng liều tia DLP: [DLP?]" in text(render({}), "technique")
+
+
+# -- wording from the pack ---------------------------------------------------------------------
+
+
+def test_pack_gives_every_phrase_the_renderer_prints() -> None:
+    for key in PHRASE_FIELDS:
+        assert WORDING.phrases(key), key
+    assert set(WORDING.categories) == {"0", "1", "2", "3", "4A", "4B", "4X"}
+    assert not any(c.management.endswith(".") for c in WORDING.categories.values())
+
+
+def test_pack_phrase_reaches_the_report() -> None:
+    doc = render({"nodules.1.attenuation": "solid", "nodules.1.lobe": "lingula"}, nodule_ids=(1,))
+    assert "Nốt đặc thùy lưỡi phổi trái" in text(doc, "description")
+
+
+def test_pack_without_a_needed_phrase_is_refused() -> None:
+    raw = yaml.safe_load(LUNGRADS_ONTOLOGY.read_text(encoding="utf-8"))
+    del raw["fields"]["nodule.margin"]["values"]["spiculated"]["report"]
+    del raw["assessment"]["categories"][3]["management"]
+    with pytest.raises(ValueError) as err:
+        wording_from_pack(raw)
+    assert "nodule.margin.spiculated" in str(err.value)
+    assert "category 3" in str(err.value)
