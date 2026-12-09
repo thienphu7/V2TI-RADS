@@ -40,7 +40,7 @@ from app.services.interfaces import AuthStore
 
 logger = logging.getLogger(__name__)
 
-SESSION_COOKIE = "v2t_session"
+SESSION_COOKIE = "v2r_session"
 MAX_FAILED_LOGINS = 5
 LOCKOUT = timedelta(minutes=15)
 

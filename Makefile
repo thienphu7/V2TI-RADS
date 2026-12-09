@@ -12,7 +12,7 @@ setup:
 	npm --prefix ui ci
 	npm --prefix ui run build
 
-run: migrate  # needs PostgreSQL: `make db`, or V2T_DATABASE_URL in .env
+run: migrate  # needs PostgreSQL: `make db`, or V2R_DATABASE_URL in .env
 	$(UV_RUN) uvicorn app.main:app --app-dir backend --reload --port 8000
 
 ui-build:  # the API serves ui/dist at http://localhost:8000
@@ -27,7 +27,7 @@ video:  # regenerate the narration and re-render the landing-page intro film (se
 	npm --prefix video run voice
 	npm --prefix video run render
 
-migrate:  # apply pending Alembic migrations to V2T_DATABASE_URL
+migrate:  # apply pending Alembic migrations to V2R_DATABASE_URL
 	$(MANAGE) migrate
 
 reset-demo:  # empty the database and reseed the demo cases (Docker or local; no restart needed)

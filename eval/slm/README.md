@@ -73,15 +73,15 @@ bị bỏ qua và các model còn lại vẫn chạy.
 ### Model qua API (bản demo trực tuyến, không GPU)
 
 `--api` gọi một API tương thích OpenAI (Groq, Gemini, ...) thay cho Ollama, với đúng request mà
-app gửi khi `V2T_SLM_BACKEND=openai` (`backend/app/adapters/slm/openai_compat.py`): cùng prompt,
+app gửi khi `V2R_SLM_BACKEND=openai` (`backend/app/adapters/slm/openai_compat.py`): cùng prompt,
 few-shot, JSON schema (`response_format` json_schema; provider nào từ chối thì lùi về json_object),
-`temperature=0`, `seed=0`; `num_predict` thành `max_tokens`. Key đọc từ `V2T_SLM_API_KEY`
+`temperature=0`, `seed=0`; `num_predict` thành `max_tokens`. Key đọc từ `V2R_SLM_API_KEY`
 (biến môi trường hoặc `.env`), không ghi ra log hay file kết quả. Có key của nhiều provider thì
 đặt mỗi key một biến và chọn bằng `--key-env`, ví dụ:
 
 ```bash
 uv run --all-extras python eval/slm/run_benchmark.py \
-  --api https://generativelanguage.googleapis.com/v1beta/openai --key-env V2T_GEMINI_API_KEY \
+  --api https://generativelanguage.googleapis.com/v1beta/openai --key-env V2R_GEMINI_API_KEY \
   --models gemini-3.1-flash-lite --rpm 8 --layer clean
 ```
 

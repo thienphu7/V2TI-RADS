@@ -436,7 +436,7 @@ class ReportService:
 
         ``slm_sole_source`` (ADR 0011): the SLM answer alone fills the draft; the rules' values
         are shown only while the SLM is off or after it failed. False: the rules fill its gaps.
-        ``forms``: the enabled forms (V2T_FORMS); None = TI-RADS alone.
+        ``forms``: the enabled forms (V2R_FORMS); None = TI-RADS alone.
         ``allow_draft_forms``: reports of a draft pack (version ``*-draft``) may be signed; only
         outside hospital deployments (owner decision 7, 2026-12-09).
         """
@@ -448,7 +448,7 @@ class ReportService:
         self._voices = voices
         self._sole = slm_sole_source
         self._forms = forms or builtin_forms()
-        # Lung-RADS (ADR 0012): loaded only where V2T_FORMS lists it
+        # Lung-RADS (ADR 0012): loaded only where V2R_FORMS lists it
         self._lung = (
             LungRadsForm.load(self._forms.root) if LUNGRADS_FORM_ID in self._forms.ids else None
         )

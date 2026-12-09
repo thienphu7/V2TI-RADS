@@ -2,7 +2,7 @@
 
 The three golden cases re-enter the department's sample reports ("3 Mẫu LUNG-RADS") as field
 values; the expected text is in tests/fixtures/lungrads/. To rewrite those files after a
-deliberate wording change, run with V2T_UPDATE_GOLDEN=1 and review the diff
+deliberate wording change, run with V2R_UPDATE_GOLDEN=1 and review the diff
 (docs/lungrads-report.md, "Golden reports").
 """
 
@@ -33,7 +33,7 @@ from app.services.lungrads_templates import (
 )
 
 GOLDEN = Path(__file__).resolve().parents[2] / "fixtures" / "lungrads"
-UPDATE = os.environ.get("V2T_UPDATE_GOLDEN") == "1"
+UPDATE = os.environ.get("V2R_UPDATE_GOLDEN") == "1"
 TEMPLATES = load_lung_templates()
 WORDING = load_lung_wording()
 ORDER = Order(

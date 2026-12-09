@@ -58,12 +58,12 @@ export default function Workspace({ id }) {
   const [switchNote, setSwitchNote] = useState(null); // automatic move to the nodule template
   const [pane, setPane] = useState("assist"); // which pane shows on tablets / phones
   const [leftPct, setLeftPct] = useState(() => {
-    return Number(readPref("v2t-assist-pct")) || 60;
+    return Number(readPref("v2r-assist-pct")) || 60;
   });
   const mainRef = useRef(null);
   const saveLeft = (v) => {
     setLeftPct(v);
-    writePref("v2t-assist-pct", String(v));
+    writePref("v2r-assist-pct", String(v));
   };
 
   // drag the divider between the report and the assist panes

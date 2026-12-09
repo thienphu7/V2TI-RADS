@@ -5,15 +5,15 @@ services:
     env_file: .env
     environment:
       # container path; the host folder is set in .env (ZIPFORMER_HOST_DIR)
-      V2T_ASR_ZIPFORMER_DIR: /models/zipformer
+      V2R_ASR_ZIPFORMER_DIR: /models/zipformer
       # the SLM server: the ollama service below, reached over the compose network, unless
       # SLM_DOCKER_BASE_URL in .env names an API (e.g. https://api.openai.com/v1, ADR 0011)
-      V2T_SLM_BASE_URL: ${SLM_DOCKER_BASE_URL:-http://ollama:11434}
+      V2R_SLM_BASE_URL: ${SLM_DOCKER_BASE_URL:-http://ollama:11434}
       # the postgres service below; the password must be URL-safe (letters, digits, - _ .)
-      V2T_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-voice2tirads}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-voice2tirads}
+      V2R_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-voice2rads}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-voice2rads}
     volumes:
       - ${ZIPFORMER_HOST_DIR:-./models/zipformer}:/models/zipformer:ro
-    ports: ["127.0.0.1:${V2T_PORT:-8000}:8000"]
+    ports: ["127.0.0.1:${V2R_PORT:-${V2T_PORT:-8000}}:8000"]
     # the container runs the migrations before the API starts (docker/api.Dockerfile)
     depends_on:
       postgres: { condition: service_healthy }
@@ -43,8 +43,8 @@ services:
     image: postgres:18.6
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-voice2tirads}
-      POSTGRES_USER: ${POSTGRES_USER:-voice2tirads}
+      POSTGRES_DB: ${POSTGRES_DB:-voice2rads}
+      POSTGRES_USER: ${POSTGRES_USER:-voice2rads}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
       # postgres 18 keeps its data in /var/lib/postgresql/18/docker, under this mount

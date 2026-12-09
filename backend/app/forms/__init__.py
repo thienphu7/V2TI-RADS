@@ -1,6 +1,6 @@
 """Form packs: one folder per RADS system under ``data/forms/<form_id>/``.
 
-A pack's ``pack.yaml`` names the form and the standard it follows; ``V2T_FORMS`` lists the
+A pack's ``pack.yaml`` names the form and the standard it follows; ``V2R_FORMS`` lists the
 forms this deployment offers, the first being the default. Every report records the form id and
 version it was made with. Like the ontology, packs are static knowledge read once at start; an
 invalid or missing pack stops the start instead of failing a physician later.
@@ -66,7 +66,7 @@ class FormPack(BaseModel):
 
 
 class FormRegistry:
-    """The forms enabled in this deployment, in V2T_FORMS order."""
+    """The forms enabled in this deployment, in V2R_FORMS order."""
 
     def __init__(self, packs: list[FormPack], root: Path | None = None) -> None:
         """Keep the packs in the order given; the first is the default.
@@ -74,7 +74,7 @@ class FormRegistry:
         ``root`` is the folder the packs were read from (their ontologies are next to them).
         """
         if not packs:
-            raise FormPackError("V2T_FORMS names no form")
+            raise FormPackError("V2R_FORMS names no form")
         self._packs = {p.id: p for p in packs}
         self.root = root or _forms_root("data/forms")
 
@@ -103,7 +103,7 @@ class FormRegistry:
 
 
 def enabled_form_ids(settings: Settings) -> list[str]:
-    """V2T_FORMS as a list: comma-separated, blanks and repeats dropped, order kept."""
+    """V2R_FORMS as a list: comma-separated, blanks and repeats dropped, order kept."""
     ids = [part.strip() for part in settings.forms.split(",")]
     return list(dict.fromkeys(i for i in ids if i))
 

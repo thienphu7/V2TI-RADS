@@ -9,7 +9,7 @@ Accepted.
 ## Context
 
 Patients, report cases, their audit trail and custom templates were stored in one SQLite file
-(`data/local/voice2tirads.sqlite3`) whose tables were created by the app at start-up. That was
+(`data/local/voice2rads.sqlite3`) whose tables were created by the app at start-up. That was
 enough for the MVP demo on one machine, but not for production use in the department:
 
 - several workstations and the API process must share one database safely, with backups,
@@ -20,7 +20,7 @@ enough for the MVP demo on one machine, but not for production use in the depart
 
 ## Decision
 
-1. **PostgreSQL is the database of every deployment.** The URL is `V2T_DATABASE_URL`
+1. **PostgreSQL is the database of every deployment.** The URL is `V2R_DATABASE_URL`
    (`postgresql+psycopg://...`). Locally and in the demo, Docker Compose runs it as the
    `postgres` service: pinned image (`postgres:18.6`), named volume `pgdata`, a `pg_isready`
    health check that the API waits for, and the port published on `127.0.0.1` only. Production
@@ -34,7 +34,7 @@ enough for the MVP demo on one machine, but not for production use in the depart
 3. **Alembic owns the schema.** Revisions live in `backend/migrations/`; `make migrate` (and the
    API image, before uvicorn starts) applies them. The app never creates tables and refuses to
    start when the database is not at the latest revision.
-4. **Demo data stays.** `V2T_SEED_DEMO` seeds the mock patients and demo cases into an empty
+4. **Demo data stays.** `V2R_SEED_DEMO` seeds the mock patients and demo cases into an empty
    database on start-up, as before. `make reset-demo` empties the tables and reseeds them
    directly, so the running app needs no restart.
 5. **pgAdmin 4 for development only.** `dpage/pgadmin4` (pinned) runs under the compose profile
@@ -43,7 +43,7 @@ enough for the MVP demo on one machine, but not for production use in the depart
 6. **Tests.** Unit and API tests keep running on in-memory SQLite, built by the same Alembic
    migrations, so they stay fast and need no Docker. `tests/integration/test_storage.py` runs the
    store, the migrations (including a check that they match `tables.py`) and `reset-demo` on
-   both SQLite and PostgreSQL; the PostgreSQL runs need `V2T_TEST_DATABASE_URL`, which CI sets
+   both SQLite and PostgreSQL; the PostgreSQL runs need `V2R_TEST_DATABASE_URL`, which CI sets
    with a `postgres` service container. Each run uses a throwaway schema, so pointing it at the
    development database is safe. We chose this over a PostgreSQL container for every test
    because the store is the only code that touches SQL, and the contract tests cover it on

@@ -1,4 +1,4 @@
-"""V2T_DEPARTMENT_RULES switches the department FNA rules (ADR 0005) without an ontology edit."""
+"""V2R_DEPARTMENT_RULES switches the department FNA rules (ADR 0005) without an ontology edit."""
 
 from dataclasses import replace
 
@@ -27,7 +27,7 @@ def test_rules_on_by_default() -> None:
 
 @pytest.mark.parametrize("raw", ["off", "false", "0"])
 def test_off_is_read_from_the_environment(monkeypatch, raw) -> None:
-    monkeypatch.setenv("V2T_DEPARTMENT_RULES", raw)
+    monkeypatch.setenv("V2R_DEPARTMENT_RULES", raw)
     assert Settings(_env_file=None).department_rules is False
 
 

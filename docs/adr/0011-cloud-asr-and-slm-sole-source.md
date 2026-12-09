@@ -41,7 +41,7 @@ and SLM answers, "rules + SLM" and "SLM alone" differed by 0–0.7 points, insid
 2. **Failure handling.** A failed call (transport error, 408, 429, 5xx) is retried twice. If it
    still fails, the loaded local engine (Nhanh) decodes the same audio. Without a local engine,
    the physician gets one error (`ASR_CLOUD_FAILED`) and the case is unchanged.
-3. **The SLM is the only source of values** (`V2T_SLM_SOLE_SOURCE=true`, the default). With its
+3. **The SLM is the only source of values** (`V2R_SLM_SOLE_SOURCE=true`, the default). With its
    answer ready, every value on the draft is the SLM's, including margin, shape and echogenic
    foci, which the earlier merge took from the rules. The rules still run, but only to:
    - pair nodules, so a physician's value stays on its nodule across readings;
@@ -51,8 +51,8 @@ and SLM answers, "rules + SLM" and "SLM alone" differed by 0–0.7 points, insid
    the rules fill the draft as before. `false` restores the earlier merge, where the rules fill
    the SLM's gaps.
 4. **The deployed demo** offers `cloud,fast`, defaulting to `cloud`. It uses OpenAI `gpt-6-luna`
-   with reasoning effort `low`. The keys are the secrets `v2t-asr-cloud-api-key` and
-   `v2t-slm-api-key`, and they are never logged. The cloud consent notice says that the audio
+   with reasoning effort `low`. The keys are the secrets `v2r-asr-cloud-api-key` and
+   `v2r-slm-api-key`, and they are never logged. The cloud consent notice says that the audio
    goes to ElevenLabs and the transcript to OpenAI.
 5. **ACR scoring is unchanged.** Points, TR level and FNA advice stay deterministic and come from
    the ontology.
@@ -63,7 +63,7 @@ and SLM answers, "rules + SLM" and "SLM alone" differed by 0–0.7 points, insid
 
 - **The audio and the transcript leave the machine.** A hospital deployment needs the hospital's
   agreement and paid API terms that exclude training. Until then, the hospital configuration
-  keeps the local mode (`V2T_ASR_MODES=fast`).
+  keeps the local mode (`V2R_ASR_MODES=fast`).
 - **About 250 ₫ per case** at list prices (p95), mostly the speech API.
 - **Waiting after "Kết thúc đọc":** about 16 s at p95 for the API ASR and the SLM together. The
   UI shows "Đang chuyển giọng nói…" and waits up to 90 s.
@@ -74,8 +74,8 @@ and SLM answers, "rules + SLM" and "SLM alone" differed by 0–0.7 points, insid
 
 At the owner's request the UI offers two modes, not three. `accurate` ("Tối ưu") is now the
 ElevenLabs + SLM pipeline above, and the `cloud` mode is gone; PhoWhisper is no longer an app
-engine (its adapter and `V2T_ASR_PHOWHISPER_*` settings are removed; it stays in the ASR
+engine (its adapter and `V2R_ASR_PHOWHISPER_*` settings are removed; it stays in the ASR
 benchmark). `fast` ("Nhanh", Zipformer) is unchanged and still decodes a pass the API could not.
-An older `.env` that still names `cloud` in `V2T_ASR_MODES` or `V2T_ASR_DEFAULT_ENGINE` is read as
+An older `.env` that still names `cloud` in `V2R_ASR_MODES` or `V2R_ASR_DEFAULT_ENGINE` is read as
 `accurate`. The hospital configuration that must keep audio on the machine sets
-`V2T_ASR_MODES=fast`.
+`V2R_ASR_MODES=fast`.

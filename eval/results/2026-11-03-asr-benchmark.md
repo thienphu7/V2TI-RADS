@@ -1,7 +1,7 @@
 # ASR benchmark — 2026-11-03
 
 Local Vietnamese ASR models compared on dictated thyroid-ultrasound reports, to pick the
-ASR engine for the Voice2TI-RADS pipeline.
+ASR engine for the Voice2RADS pipeline.
 
 ## Setup
 

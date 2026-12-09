@@ -92,11 +92,11 @@ function IntroFilm() {
   return (
     <figure className={`c-film ${started ? "started" : ""}`}>
       <video ref={ref} controls={started} playsInline preload="none" width="1920" height="1080"
-        poster="/media/voice2tirads-intro-poster.jpg" onClick={started ? undefined : play}
+        poster="/media/voice2rads-intro-poster.jpg" onClick={started ? undefined : play}
         aria-label="Video giới thiệu, ví dụ với TI-RADS, 86 giây, có lời đọc tiếng Việt">
-        <source src="/media/voice2tirads-intro.mp4" type="video/mp4" />
-        <source src="/media/voice2tirads-intro.webm" type="video/webm" />
-        <track kind="captions" src="/media/voice2tirads-intro.vi.vtt" srcLang="vi" label="Tiếng Việt" />
+        <source src="/media/voice2rads-intro.mp4" type="video/mp4" />
+        <source src="/media/voice2rads-intro.webm" type="video/webm" />
+        <track kind="captions" src="/media/voice2rads-intro.vi.vtt" srcLang="vi" label="Tiếng Việt" />
         Trình duyệt không phát được video.
       </video>
       <figcaption className="c-film-cap">Ví dụ: TI-RADS, siêu âm tuyến giáp.</figcaption>

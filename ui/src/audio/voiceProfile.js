@@ -7,7 +7,7 @@ import { sessionUser } from "../auth.js";
 import { readPref, writePref } from "../prefs.js";
 
 export const PROFILE_NAME = "Hồ sơ giọng";
-const SKIP_KEY = "v2t-voice-enroll-skip";
+const SKIP_KEY = "v2r-voice-enroll-skip";
 const listeners = new Set();
 let state = { id: "", consented: false };
 

@@ -26,10 +26,10 @@ showed one scenario. That was enough for the MVP demo, but not for use in the de
    patients. The dialog shows the record found (name, gender, date of birth and age, number of
    earlier studies) and creates the case only for a patient that was found.
 2. **One adapter for now: `local`** (`adapters/patients/local.py`), backed by the `patients`
-   table. `V2T_PATIENT_SOURCE` picks the adapter; any other value stops the app at start-up, so
+   table. `V2R_PATIENT_SOURCE` picks the adapter; any other value stops the app at start-up, so
    a misconfigured deployment never runs on the wrong patients. An HIS adapter is a new class
    with the same interface and is read-only (`can_list` and `can_register` false).
-3. **Registration is a switch.** With the local source and `V2T_PATIENT_REGISTRATION=true`, an
+3. **Registration is a switch.** With the local source and `V2R_PATIENT_REGISTRATION=true`, an
    unknown PID can be registered from the dialog (name, gender, date of birth, validated by the
    API). Production turns it off; the API then answers 403 `PATIENT_REGISTRATION_DISABLED`.
 4. **The PID is a column, unique and indexed.** Migration 0002 adds `patients.pid` (filled from
@@ -39,7 +39,7 @@ showed one scenario. That was enough for the MVP demo, but not for use in the de
    is not in access logs or browser history, and a 404 does not repeat it. Every lookup and
    registration is written to `patient_access_log` (time, action, patient id, or none when no
    patient was found).
-6. **Demo data is a registry.** `V2T_SEED_DEMO` adds 20 fictional patients (PIDs 24010501 to
+6. **Demo data is a registry.** `V2R_SEED_DEMO` adds 20 fictional patients (PIDs 24010501 to
    24010520) whenever they are missing, and, on an empty database, one earlier printed study
    each for Nguyễn Thị Lan (24010501) and Lê Thị Hoa (24010503). The open scenario cases are
    no longer seeded; testers create cases through the dialog.

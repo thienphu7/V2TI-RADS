@@ -18,7 +18,7 @@ inference hints.
 
 ## Decision
 
-1. **Answer shape** (`LungExtraction`, JSON schema `voice2tirads/lungrads_extraction/0.1`):
+1. **Answer shape** (`LungExtraction`, JSON schema `voice2rads/lungrads_extraction/0.1`):
 
    ```json
    {"schema_version": "0.1",

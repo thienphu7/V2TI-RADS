@@ -111,7 +111,7 @@ class FinalizationBlockedError(AppError):
 
 
 class FormNotEnabledError(AppError):
-    """The report names a form (RADS system) this deployment does not offer (V2T_FORMS)."""
+    """The report names a form (RADS system) this deployment does not offer (V2R_FORMS)."""
 
     code = "FORM_NOT_ENABLED"
     http_status = 422

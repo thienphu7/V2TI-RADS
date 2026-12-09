@@ -6,8 +6,8 @@
 param(
     [Parameter(Mandatory = $true)][string]$Project,
     [string]$Region = "asia-southeast1",
-    [string]$Service = "v2t-demo",
-    [string]$Repo = "v2t",
+    [string]$Service = "v2r-demo",
+    [string]$Repo = "v2r",
     # OpenAI-compatible SLM endpoint and model, and the ASR API model: the KPI benchmark pick
     # (eval/results/2026-12-08-kpi-benchmark.md, ADR 0011)
     [string]$SlmBaseUrl = "https://api.openai.com/v1",
@@ -26,10 +26,10 @@ function Invoke-Gcloud {
 }
 
 $secrets = @{
-    "V2T_SLM_API_KEY"  = "v2t-slm-api-key"
-    "V2T_ASR_CLOUD_API_KEY" = "v2t-asr-cloud-api-key"
-    "V2T_DATABASE_URL" = "v2t-database-url"
-    "V2T_SIGNUP_CODE"  = "v2t-signup-code"
+    "V2R_SLM_API_KEY"  = "v2r-slm-api-key"
+    "V2R_ASR_CLOUD_API_KEY" = "v2r-asr-cloud-api-key"
+    "V2R_DATABASE_URL" = "v2r-database-url"
+    "V2R_SIGNUP_CODE"  = "v2r-signup-code"
 }
 
 Invoke-Gcloud config set project $Project --quiet
@@ -46,7 +46,7 @@ foreach ($name in $secrets.Values) {
 & gcloud artifacts repositories describe $Repo --location $Region *> $null
 if ($LASTEXITCODE -ne 0) {
     Invoke-Gcloud artifacts repositories create $Repo --repository-format docker `
-        --location $Region --description "Voice2TI-RADS demo images" --quiet
+        --location $Region --description "Voice2RADS demo images" --quiet
 }
 
 $tag = (git rev-parse --short HEAD).Trim()
@@ -67,21 +67,21 @@ foreach ($name in $secrets.Values) {
 }
 
 $envVars = @(
-    "V2T_ENV=prod",
-    "V2T_AUTH_COOKIE_SECURE=true",
-    "V2T_SLM_BACKEND=openai",
-    "V2T_SLM_BASE_URL=$SlmBaseUrl",
-    "V2T_SLM_MODEL=$SlmModel",
-    "V2T_SLM_REASONING_EFFORT=$SlmReasoningEffort",
-    "V2T_SLM_TIMEOUT_S=60",
-    "V2T_ASR_MODES=fast,accurate",
-    "V2T_ASR_DEFAULT_ENGINE=accurate",
-    "V2T_ASR_CLOUD_MODEL=$AsrCloudModel",
-    "V2T_SEED_DEMO=true",
-    "V2T_PATIENT_REGISTRATION=true",
-    "V2T_DEMO_MODE=true",
-    "V2T_CONSENT_NOTICE=cloud_demo",
-    "V2T_FEEDBACK_URL=$FeedbackUrl"
+    "V2R_ENV=prod",
+    "V2R_AUTH_COOKIE_SECURE=true",
+    "V2R_SLM_BACKEND=openai",
+    "V2R_SLM_BASE_URL=$SlmBaseUrl",
+    "V2R_SLM_MODEL=$SlmModel",
+    "V2R_SLM_REASONING_EFFORT=$SlmReasoningEffort",
+    "V2R_SLM_TIMEOUT_S=60",
+    "V2R_ASR_MODES=fast,accurate",
+    "V2R_ASR_DEFAULT_ENGINE=accurate",
+    "V2R_ASR_CLOUD_MODEL=$AsrCloudModel",
+    "V2R_SEED_DEMO=true",
+    "V2R_PATIENT_REGISTRATION=true",
+    "V2R_DEMO_MODE=true",
+    "V2R_CONSENT_NOTICE=cloud_demo",
+    "V2R_FEEDBACK_URL=$FeedbackUrl"
 ) -join "@"
 $secretRefs = ($secrets.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value):latest" }) -join ","
 

@@ -21,7 +21,7 @@ latency, cost and edits; a management command aggregates `Override` vs `suggesti
 - ElevenLabs: `POST https://api.elevenlabs.io/v1/speech-to-text`, header `xi-api-key`, form
   `model_id=scribe_v2_medical`, `language_code=vi`, `keyterms` = app hotwords (lower case, ≤100),
   `tag_audio_events=false`, `diarize=false`; audio sent as WAV 16 kHz mono PCM16.
-- Keys are settings (`V2T_ASR_CLOUD_API_KEY`, `V2T_SLM_API_KEY`), never logged or stored.
+- Keys are settings (`V2R_ASR_CLOUD_API_KEY`, `V2R_SLM_API_KEY`), never logged or stored.
 - ASR call: 2 retries on 429/5xx/transport errors; then fall back to the local fast engine if
   it is ready, else error `ASR_CLOUD_FAILED`.
 - Voice commands are OFF in `cloud` mode.
@@ -70,7 +70,7 @@ latency, cost and edits; a management command aggregates `Override` vs `suggesti
   `asr_cloud_timeout_s: float = 120.0`; `asr_modes` accepts `cloud`.
 - Slot: label "Đám mây", device "API · ElevenLabs", unavailable with reason when no key.
 - `AsrEngineManager.local_fallback() -> LocalAsrEngine | None`: a ready non-cloud engine.
-- [ ] Tests: `cloud` offered only when named in `V2T_ASR_MODES`; unavailable without key; fallback
+- [ ] Tests: `cloud` offered only when named in `V2R_ASR_MODES`; unavailable without key; fallback
   returns the ready fast engine.
 
 ### Task 3: whole-pass dictation session
@@ -110,9 +110,9 @@ latency, cost and edits; a management command aggregates `Override` vs `suggesti
 **Files:** `deploy/cloudrun/deploy.ps1`, `deploy/cloudrun/README.md`, consent notice text
 (`backend/app/messages`), `.env.example`.
 
-- Demo: `V2T_ASR_MODES=cloud,fast`, default `cloud`; `V2T_SLM_BACKEND=openai`,
-  `V2T_SLM_BASE_URL=https://api.openai.com/v1`, `V2T_SLM_MODEL=gpt-6-luna`,
-  `V2T_SLM_REASONING_EFFORT=low`; secrets `v2t-asr-cloud-api-key`, `v2t-slm-api-key`.
+- Demo: `V2R_ASR_MODES=cloud,fast`, default `cloud`; `V2R_SLM_BACKEND=openai`,
+  `V2R_SLM_BASE_URL=https://api.openai.com/v1`, `V2R_SLM_MODEL=gpt-6-luna`,
+  `V2R_SLM_REASONING_EFFORT=low`; secrets `v2r-asr-cloud-api-key`, `v2r-slm-api-key`.
 - Cloud consent variant says the audio goes to ElevenLabs and the transcript to OpenAI.
 - [ ] Existing consent tests updated; `make check`-equivalent lint passes.
 

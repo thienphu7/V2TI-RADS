@@ -65,7 +65,7 @@ def test_a_mode_not_offered_cannot_be_activated() -> None:
     demo = build_engine_manager(Settings(_env_file=None, asr_modes="fast"))
     with pytest.raises(ModelNotReadyError):
         demo.activate_in_background(EngineMode.ACCURATE)
-    with pytest.raises(ValueError, match="V2T_ASR_MODES"):
+    with pytest.raises(ValueError, match="V2R_ASR_MODES"):
         build_engine_manager(Settings(_env_file=None, asr_modes="slow"))
 
 
@@ -76,7 +76,7 @@ def test_accurate_mode_is_the_elevenlabs_api_and_needs_a_key() -> None:
     no_key = build_engine_manager(Settings(_env_file=None, asr_cloud_api_key=""))
     accurate = next(e for e in no_key.status().engines if e.mode is EngineMode.ACCURATE)
     assert accurate.state is EngineState.UNAVAILABLE
-    assert "V2T_ASR_CLOUD_API_KEY" in (accurate.message or "")
+    assert "V2R_ASR_CLOUD_API_KEY" in (accurate.message or "")
     keyed = build_engine_manager(
         Settings(_env_file=None, asr_default_engine="accurate", asr_cloud_api_key="k")
     )

@@ -47,7 +47,7 @@ router = APIRouter(tags=["catalog"])
 Service = Annotated[ReportService, Depends(get_reports)]
 Directory = Annotated[PatientDirectory, Depends(get_patients)]
 FormQuery = Annotated[
-    str | None, Query(description="A form id (V2T_FORMS); the default when absent")
+    str | None, Query(description="A form id (V2R_FORMS); the default when absent")
 ]
 
 
@@ -89,7 +89,7 @@ async def lookup_patient(body: PatientLookup, directory: Directory) -> Patient:
 
 @router.post("/patients", status_code=status.HTTP_201_CREATED)
 async def register_patient(body: PatientCreate, directory: Directory) -> Patient:
-    """Add a patient to the local directory (V2T_PATIENT_REGISTRATION)."""
+    """Add a patient to the local directory (V2R_PATIENT_REGISTRATION)."""
     if not directory.can_register:
         raise PatientRegistrationDisabledError("Patients come from the hospital system")
     return directory.register(body)
@@ -187,7 +187,7 @@ def tirads_field_definitions(rules: TiradsRules) -> dict[str, Any]:
         ],
         "tr_levels": [r.model_dump() for r in rules.tr_levels],
         "thresholds_mm": {k: v.model_dump() for k, v in rules.recommendations_mm.items()},
-        # department FNA rules in force (empty when V2T_DEPARTMENT_RULES=off)
+        # department FNA rules in force (empty when V2R_DEPARTMENT_RULES=off)
         "department_rules": [r.model_dump() for r in rules.fna_always],
         "follow_up_schedule": rules.follow_up_schedule,
         "default_phrases": DEFAULT_PHRASES,

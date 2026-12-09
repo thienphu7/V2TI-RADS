@@ -24,7 +24,7 @@ current transcript: `off`, `idle`, `queued`, `running`, `ready` (with `filled`, 
 findings it set) or `error` (`error_code`: `SLM_UNAVAILABLE`, `SLM_MODEL_MISSING`,
 `SLM_TIMEOUT`, `SLM_INVALID_OUTPUT`), plus `model` and `request_version`. The SLM reads the
 transcript once, when the case's dictation session ends (`queued` until then); a change made
-outside dictation is read `V2T_SLM_DEBOUNCE_S` after the last such change. Clients poll
+outside dictation is read `V2R_SLM_DEBOUNCE_S` after the last such change. Clients poll
 `GET /reports/{id}` while it is `queued` or `running`. Each finished run is logged as the
 event `slm_extracted`.
 
@@ -37,7 +37,7 @@ automatic switching for that case.
 
 Every report records the form it was made with: `form_id` and `form_version` (a RADS system,
 `data/forms/<form_id>/pack.yaml`; reports made before forms existed read `tirads-acr-2017`,
-`1.0`). `V2T_FORMS` lists the forms offered, the first being the default; `GET /forms` returns
+`1.0`). `V2R_FORMS` lists the forms offered, the first being the default; `GET /forms` returns
 them. A finalized report shows what was signed: its fields, nodules and levels, issues,
 checklist, report text, extraction and `rules_version` are kept at Hoàn tất and read back
 unchanged, in the case view, the case list and the patient history, whatever the rules or
@@ -49,7 +49,7 @@ one at startup, built with the rules of that day (event `view_frozen`).
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/reports` | Case list (summary rows); `?form=<form_id>` keeps one form's reports. Rows carry `category` (Lung-RADS printed category, without S) and `s`, both null on TI-RADS rows |
-| `POST` | `/reports` | Open a draft case `{patient_id, template_id, form_id?, order?}`; `form_id` defaults to the first form of `V2T_FORMS`, any form not offered is 422 `FORM_NOT_ENABLED`; a template of another form is 404 `TEMPLATE_NOT_FOUND` |
+| `POST` | `/reports` | Open a draft case `{patient_id, template_id, form_id?, order?}`; `form_id` defaults to the first form of `V2R_FORMS`, any form not offered is 422 `FORM_NOT_ENABLED`; a template of another form is 404 `TEMPLATE_NOT_FOUND` |
 | `GET` | `/reports/{report_id}` | Full case view (`ReportRead`) |
 | `PATCH` | `/reports/{report_id}` | Template, order, doctor / typist names, history answered for this case (`history`, replaces the patient record in this report) |
 | `POST` | `/reports/{report_id}/transcript-segments` | Typed line `{text, profile_id?}` (voice profiles below) |
@@ -68,16 +68,16 @@ one at startup, built with the rules of that day (event `view_frozen`).
 | `POST` | `/voice-profiles/{profile_id}/variants` | Turn a variant on `{field_key, value, heard}` (201, new version; an identical variant already on returns the profile unchanged); 400 `VOICE_VARIANT_REJECTED` with `details.reason`, 409 `VOICE_PROFILE_CHANGED` on a concurrent change, 403 `VOICE_CONSENT_REQUIRED` |
 | `DELETE` | `/voice-profiles/{profile_id}/variants/{variant_id}` | Turn a variant off (new version) |
 | `GET` | `/voice-enrollment/script` | The enrollment reading `{version, word_count, max_seconds, lines: [{text, chunks, phrases: [{field_key, value, text}]}]}`; `chunks` are the line's reading groups (same words as `text`); `max_seconds` is the longest reading the analysis accepts |
-| `POST` | `/voice-enrollment/analysis?script_version=` | Body: one reading as 16 kHz mono PCM16 (`application/octet-stream`). Needs the user's consent to the `voice_profile` purpose (403 `VOICE_CONSENT_REQUIRED`, before any audio is read). Returns `{script_version, engine, heard_text, reading_match, learnable, heard_count, total, phrases: [{field_key, value, expected, heard, status, problem}]}`; saves nothing. `learnable` is false when the reading does not match the script (nothing proposed; read again). 400 `EMPTY_AUDIO`, 413 `AUDIO_TOO_LONG` (over `V2T_ENROLLMENT_MAX_AUDIO_SECONDS`), 409 `ENROLLMENT_SCRIPT_CHANGED`, 503 `MODEL_NOT_READY` when no engine is loaded (never loads one), 502 `ASR_FAILED` |
+| `POST` | `/voice-enrollment/analysis?script_version=` | Body: one reading as 16 kHz mono PCM16 (`application/octet-stream`). Needs the user's consent to the `voice_profile` purpose (403 `VOICE_CONSENT_REQUIRED`, before any audio is read). Returns `{script_version, engine, heard_text, reading_match, learnable, heard_count, total, phrases: [{field_key, value, expected, heard, status, problem}]}`; saves nothing. `learnable` is false when the reading does not match the script (nothing proposed; read again). 400 `EMPTY_AUDIO`, 413 `AUDIO_TOO_LONG` (over `V2R_ENROLLMENT_MAX_AUDIO_SECONDS`), 409 `ENROLLMENT_SCRIPT_CHANGED`, 503 `MODEL_NOT_READY` when no engine is loaded (never loads one), 502 `ASR_FAILED` |
 | `GET` | `/forms` | The forms a new report can be made with: `[{id, version, title, classification, standard: {name, version, release, reference}, modality, default, ready}]`, default first; `ready` is true when the form has field definitions and a layout |
 | `GET` | `/patient-directory` | Where patients come from: `{source, can_list, can_register}` (ADR 0008) |
 | `POST` | `/patients/lookup` | `{pid}` → the patient with this PID; 404 `PATIENT_NOT_FOUND` (the PID is not echoed). The PID is in the body so it stays out of URLs and access logs; every lookup is written to `patient_access_log` |
-| `POST` | `/patients` | Register `{pid, full_name, gender, date_of_birth}` (201); 409 `PATIENT_EXISTS`, 403 `PATIENT_REGISTRATION_DISABLED` when `V2T_PATIENT_REGISTRATION=false` |
+| `POST` | `/patients` | Register `{pid, full_name, gender, date_of_birth}` (201); 409 `PATIENT_EXISTS`, 403 `PATIENT_REGISTRATION_DISABLED` when `V2R_PATIENT_REGISTRATION=false` |
 | `GET` | `/patients`, `/patients/{patient_id}` | All patients, for PID suggestions (404 when the directory cannot be listed) / one patient |
 | `GET` | `/patients/{patient_id}/reports` | The patient's ultrasound history (newest first, with conclusion lines; `category` and `s` as in the case list) |
-| `GET` / `POST` | `/templates` | Built-in + custom templates / save custom; `?form=<form_id>` keeps one form's templates; without it, templates of forms not in `V2T_FORMS` are left out. Every template names its `form_id` (templates made before forms are `tirads-acr-2017`). A block of type `section` (`{type: "section", id, title, default_phrase?, fields: [path…]}`) prints the dictated text of its fields, else its default phrase (span `default`, key `section.<id>`, confirmable like the others; `phrases["section.<id>"]` rewords it); with neither, a missing span. Lung-RADS templates are the pack's (`LungReportTemplate`, see "Lung-RADS reports"): listed, never made or changed here (`POST` with `form_id: "lungrads-2022"` is 409 `TEMPLATE_READ_ONLY`) |
+| `GET` / `POST` | `/templates` | Built-in + custom templates / save custom; `?form=<form_id>` keeps one form's templates; without it, templates of forms not in `V2R_FORMS` are left out. Every template names its `form_id` (templates made before forms are `tirads-acr-2017`). A block of type `section` (`{type: "section", id, title, default_phrase?, fields: [path…]}`) prints the dictated text of its fields, else its default phrase (span `default`, key `section.<id>`, confirmable like the others; `phrases["section.<id>"]` rewords it); with neither, a missing span. Lung-RADS templates are the pack's (`LungReportTemplate`, see "Lung-RADS reports"): listed, never made or changed here (`POST` with `form_id: "lungrads-2022"` is 409 `TEMPLATE_READ_ONLY`) |
 | `PUT` / `DELETE` | `/templates/{template_id}` | Update / delete custom (built-ins and Lung-RADS templates: 409 `TEMPLATE_READ_ONLY`). A finalized report keeps the template version it was finalized with; drafts follow the current version and keep their last copy if the template is deleted. Reports finalized before copies were kept get the current template once, at startup (event `template_frozen`); one whose template is already gone stays in `GET /reports` and the patient history, but `GET /reports/{id}` returns 409 `REPORT_TEMPLATE_MISSING` |
-| `GET` | `/field-definitions` | One form's fields and findings layout: `?form=<form_id>`, the default form when absent; `form_id` and `form_version` say which. A form not offered is 422 `FORM_NOT_ENABLED`; a form offered whose fields and layout are not built yet is 422 `FORM_NOT_READY`. Lung-RADS (`?form=lungrads-2022`): see "Lung-RADS reports" below. Labels, options, ACR terms and points, thresholds, constraints, `ontology_version` and the department FNA rules in force, `department_rules` (empty when `V2T_DEPARTMENT_RULES=off`; all generated from `data/ontology/tirads.yaml`); each field's `unit` (`mm`, `ml` or `null`); `layout`, the findings column the UI draws: `sections` in order (`id`, `tab`, `short`, `title`, `prefixes`, `rows` of `{path, show_if?}`; the lesion section has `repeat: "nodules"`, `def_prefix` and a `non_mass` variant; `show_if` holds `has_value`, `template_kind` or `equals` conditions, any of which shows the row) and `score_categories` (see `backend/app/domain/findings/layout.py`) |
+| `GET` | `/field-definitions` | One form's fields and findings layout: `?form=<form_id>`, the default form when absent; `form_id` and `form_version` say which. A form not offered is 422 `FORM_NOT_ENABLED`; a form offered whose fields and layout are not built yet is 422 `FORM_NOT_READY`. Lung-RADS (`?form=lungrads-2022`): see "Lung-RADS reports" below. Labels, options, ACR terms and points, thresholds, constraints, `ontology_version` and the department FNA rules in force, `department_rules` (empty when `V2R_DEPARTMENT_RULES=off`; all generated from `data/ontology/tirads.yaml`); each field's `unit` (`mm`, `ml` or `null`); `layout`, the findings column the UI draws: `sections` in order (`id`, `tab`, `short`, `title`, `prefixes`, `rows` of `{path, show_if?}`; the lesion section has `repeat: "nodules"`, `def_prefix` and a `non_mass` variant; `show_if` holds `has_value`, `template_kind` or `equals` conditions, any of which shows the row) and `score_categories` (see `backend/app/domain/findings/layout.py`) |
 | `GET` | `/report-header` | Hospital header for the printout |
 | `GET` | `/asr/engines` | Engine states (`unavailable`, `idle`, `loading`, `ready`, `error`) |
 | `PUT` | `/asr/active-engine` | `{mode: "fast" \| "accurate"}`; instant when the engine is loaded, otherwise loads in the background (202) |
@@ -89,7 +89,7 @@ one at startup, built with the rules of that day (event `view_frozen`).
 | `POST` | `/consents/voice` | `{notice_sha256, decisions: {purpose_id: "granted" \| "declined"}}` for every purpose; declining a granted purpose records `withdrawn`. 409 `CONSENT_NOTICE_OUTDATED`, 422 `INVALID_CONSENT` |
 
 Every endpoint except `/health`, `/version` and `/auth/*` answers 401 `NOT_AUTHENTICATED`
-without the `v2t_session` cookie that sign-in sets (HttpOnly, `SameSite=Strict`); the dictation
+without the `v2r_session` cookie that sign-in sets (HttpOnly, `SameSite=Strict`); the dictation
 WebSocket sends `{type: "error", code: "NOT_AUTHENTICATED"}` and closes. See
 [ADR 0009](adr/0009-accounts-and-voice-consent.md).
 
@@ -127,7 +127,7 @@ cleared by an edit on the nodule that now has its number.
 
 ### Lung-RADS reports
 
-Offered only when `V2T_FORMS` lists `lungrads-2022`. A Lung-RADS report is read by ASR + LLM
+Offered only when `V2R_FORMS` lists `lungrads-2022`. A Lung-RADS report is read by ASR + LLM
 only: no rule reads its transcript. Every addition below is absent or null on TI-RADS reports,
 so their responses are unchanged.
 
@@ -173,7 +173,7 @@ so their responses are unchanged.
   with `evidence.source = "slm"` and the LLM's quote; without an answer for the current
   transcript (off, error, queued, stale) the fields stay empty for the physician to fill.
 - **Draft pack:** while the pack version ends in `draft` (`0.1-draft`), Hoàn tất is blocked by
-  `FORM_DRAFT` unless `V2T_ENV=dev` or `V2T_DEMO_MODE=true`.
+  `FORM_DRAFT` unless `V2R_ENV=dev` or `V2R_DEMO_MODE=true`.
 
 ### Voice profiles
 
@@ -233,19 +233,19 @@ Server → client:
 {"type": "error", "code": "MODEL_NOT_READY", "message": "…"}
 ```
 
-**Voice commands.** What follows the wake word (`V2T_VOICE_WAKE_WORD`, default "trợ lý ơi"; sent as `wake_word` in `state` for the UI to show) in an
+**Voice commands.** What follows the wake word (`V2R_VOICE_WAKE_WORD`, default "trợ lý ơi"; sent as `wake_word` in `state` for the UI to show) in an
 utterance is a command and is never stored; text before the wake word and after the command is
 stored as usual. `name` is one of `next_nodule`, `previous_nodule`, `pause_recording`,
 `resume_recording`, `undo`, `preview`, `finish`, or `null` when the wake word was heard without a
 known phrase (the UI shows `heard` and offers to add it to the report). `waiting: true` means the
 wake word ended the utterance: the next utterance is a command if it starts within
-`V2T_VOICE_COMMAND_WINDOW_S` and is exactly one phrase, otherwise it is content; `waiting_s` is
+`V2R_VOICE_COMMAND_WINDOW_S` and is exactly one phrase, otherwise it is content; `waiting_s` is
 what is left of that window when the message is sent. `commands` in `state` is `on`, `shadow` or
 `off`. With
-`V2T_VOICE_COMMANDS_SHADOW=true` commands are only logged and every line is stored. The UI carries the
+`V2R_VOICE_COMMANDS_SHADOW=true` commands are only logged and every line is stored. The UI carries the
 command out; only `pause_recording` / `resume_recording` change the server: state `muted` means
 audio is still decoded for commands but no content is stored, until the command or a client
-`resume`. Without the wake word nothing is ever a command. `V2T_VOICE_COMMANDS=false` turns the
+`resume`. Without the wake word nothing is ever a command. `V2R_VOICE_COMMANDS=false` turns the
 routing off.
 
 The active engine is read for every utterance, so switching modes during dictation takes effect

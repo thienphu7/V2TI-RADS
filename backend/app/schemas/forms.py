@@ -5,7 +5,7 @@ from pydantic import BaseModel
 # The form of every report and template made before forms could be chosen: TI-RADS was the only one.
 TIRADS_FORM_ID = "tirads-acr-2017"
 TIRADS_FORM_VERSION = "1.0"
-# ACR Lung-RADS v2022 (ADR 0012 §4); offered only where V2T_FORMS lists it
+# ACR Lung-RADS v2022 (ADR 0012 §4); offered only where V2R_FORMS lists it
 LUNGRADS_FORM_ID = "lungrads-2022"
 
 

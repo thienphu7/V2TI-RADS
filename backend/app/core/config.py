@@ -1,5 +1,6 @@
-"""Application settings loaded from environment variables (prefix V2T_)."""
+"""Application settings from environment variables (prefix V2R_; old V2T_ names still read)."""
 
+import os
 from collections.abc import Mapping
 from functools import lru_cache
 from pathlib import Path
@@ -10,7 +11,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     """Single source of runtime configuration."""
 
-    model_config = SettingsConfigDict(env_prefix="V2T_", env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_prefix="V2R_", env_file=".env", extra="ignore")
 
     app_version: str = "0.1.0"
     env: str = "dev"
@@ -49,7 +50,7 @@ class Settings(BaseSettings):
     forms_dir: str = "data/forms"
     forms: str = "tirads-acr-2017"
     # SQLAlchemy URL of the PostgreSQL database (ADR 0006), e.g.
-    # postgresql+psycopg://user:password@127.0.0.1:5432/voice2tirads. Docker Compose sets it to
+    # postgresql+psycopg://user:password@127.0.0.1:5432/voice2rads. Docker Compose sets it to
     # the postgres service; production points it at a managed or dedicated server.
     database_url: str = ""
     seed_demo: bool = True
@@ -101,7 +102,7 @@ class Settings(BaseSettings):
     # send the session cookie over HTTPS only; turn on wherever the app is served over TLS
     auth_cookie_secure: bool = False
     # Department registration code a new account must give. Empty = sign-up is open when
-    # V2T_ENV=dev and closed everywhere else.
+    # V2R_ENV=dev and closed everywhere else.
     signup_code: str = ""
     # scrypt work factor N (a power of two); tests lower it
     auth_scrypt_n: int = 2**15
@@ -118,16 +119,54 @@ class Settings(BaseSettings):
     feedback_url: str = ""
 
 
+# the prefix before the project became Voice2RADS (2026-12-09); still read, with a warning
+LEGACY_PREFIX = "V2T_"
+PREFIX = "V2R_"
+
+
+def _env_file_values(env_file: Path) -> dict[str, str]:
+    if not env_file.is_file():
+        return {}
+    out = {}
+    for line in env_file.read_text(encoding="utf-8").splitlines():
+        if "=" in line and not line.lstrip().startswith("#"):
+            key, value = line.split("=", 1)
+            out[key.strip()] = value.strip().strip('"').strip("'")
+    return out
+
+
 def legacy_slm_keys(env: Mapping[str, str], env_file: Path = Path(".env")) -> list[str]:
-    """V2T_LLM_* keys left from before the rename to V2T_SLM_*; settings ignore them."""
-    keys = set(env)
-    if env_file.is_file():
-        lines = env_file.read_text(encoding="utf-8").splitlines()
-        keys |= {ln.split("=", 1)[0].strip() for ln in lines if "=" in ln}
-    return sorted(k for k in keys if k.upper().startswith("V2T_LLM_"))
+    """*_LLM_* keys left from before the rename to V2R_SLM_*; settings ignore them."""
+    keys = set(env) | set(_env_file_values(env_file))
+    return sorted(
+        k for k in keys if k.upper().startswith((f"{PREFIX}LLM_", f"{LEGACY_PREFIX}LLM_"))
+    )
+
+
+def legacy_prefix_values(env: Mapping[str, str], env_file: Path = Path(".env")) -> dict[str, str]:
+    """Settings still named V2T_* (environment, then .env), by field name.
+
+    A V2R_* name set anywhere wins over its V2T_* twin, so a half-renamed .env keeps the new
+    values.
+    """
+    file_values = _env_file_values(env_file)
+    new_names = {k.upper() for k in (*env, *file_values) if k.upper().startswith(PREFIX)}
+    out: dict[str, str] = {}
+    for source in (file_values, env):  # the environment overrides the .env file
+        for key, value in source.items():
+            name = key.upper()
+            if (
+                name.startswith(LEGACY_PREFIX)
+                and PREFIX + name[len(LEGACY_PREFIX) :] not in new_names
+            ):
+                out[name[len(LEGACY_PREFIX) :].lower()] = value
+    return out
 
 
 @lru_cache
 def get_settings() -> Settings:
-    """Return the cached settings instance."""
-    return Settings()
+    """Return the cached settings instance (V2T_* names still count; see main.py's warning)."""
+    legacy = {
+        k: v for k, v in legacy_prefix_values(os.environ).items() if k in Settings.model_fields
+    }
+    return Settings(**legacy)  # type: ignore[arg-type]

@@ -22,8 +22,8 @@ Pipelines, ``<provider>:<model>[+variant]``:
   gemini:<model>            generateContent with the audio inline and a transcription
                             instruction; +glossary adds the glossary to the instruction
 
-Keys come from .env (V2T_GROQ_API_KEY, V2T_ELEVENLABS_API_KEY, V2T_DEEPGRAM_API_KEY,
-V2T_GEMINI_API_KEY) and are never written anywhere. Only synthetic recordings are sent: free
+Keys come from .env (V2R_GROQ_API_KEY, V2R_ELEVENLABS_API_KEY, V2R_DEEPGRAM_API_KEY,
+V2R_GEMINI_API_KEY) and are never written anywhere. Only synthetic recordings are sent: free
 tiers may keep the data. Resumable: recordings already in the hyp file are skipped. A quota or
 rate-limit answer, or a network error, is waited out a few times; one that does not pass stops
 that pipeline (status "partial").
@@ -46,10 +46,10 @@ sys.path.insert(0, str(ROOT / "backend"))
 from app.adapters.asr.biasing import GLOSSARY_PROMPT, HOTWORDS  # noqa: E402
 
 KEYS = {
-    "groq": "V2T_GROQ_API_KEY",
-    "elevenlabs": "V2T_ELEVENLABS_API_KEY",
-    "deepgram": "V2T_DEEPGRAM_API_KEY",
-    "gemini": "V2T_GEMINI_API_KEY",
+    "groq": "V2R_GROQ_API_KEY",
+    "elevenlabs": "V2R_ELEVENLABS_API_KEY",
+    "deepgram": "V2R_DEEPGRAM_API_KEY",
+    "gemini": "V2R_GEMINI_API_KEY",
 }
 WAITS = 6  # 429/503 answers waited out per recording before the pipeline stops
 GEMINI_INSTRUCTION = (

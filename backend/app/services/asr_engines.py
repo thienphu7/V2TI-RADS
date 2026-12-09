@@ -202,7 +202,7 @@ def build_engine_manager(settings: Settings) -> AsrEngineManager:
     fast_reason = (
         ASR_ENGINE["missing_package"].format(package="sherpa-onnx")
         if _missing("sherpa_onnx")
-        else ASR_ENGINE["not_configured"].format(setting="V2T_ASR_ZIPFORMER_DIR")
+        else ASR_ENGINE["not_configured"].format(setting="V2R_ASR_ZIPFORMER_DIR")
         if not zip_dir
         else ASR_ENGINE["model_not_found"].format(file="model", path=zip_dir)
         if not Path(zip_dir).is_dir()
@@ -233,7 +233,7 @@ def build_engine_manager(settings: Settings) -> AsrEngineManager:
         else None,
         message=None
         if cloud_key
-        else ASR_ENGINE["not_configured"].format(setting="V2T_ASR_CLOUD_API_KEY"),
+        else ASR_ENGINE["not_configured"].format(setting="V2R_ASR_CLOUD_API_KEY"),
         cloud=True,
     )
     offered = offered_modes(settings.asr_modes)
@@ -253,11 +253,11 @@ def _mode(name: str) -> EngineMode:
 
 
 def offered_modes(value: str) -> set[EngineMode]:
-    """The modes named in V2T_ASR_MODES (at least one; unknown names are refused)."""
+    """The modes named in V2R_ASR_MODES (at least one; unknown names are refused)."""
     names = {part.strip() for part in value.split(",") if part.strip()}
     if not names:
-        raise ValueError("V2T_ASR_MODES names no mode; use fast and/or accurate")
+        raise ValueError("V2R_ASR_MODES names no mode; use fast and/or accurate")
     try:
         return {_mode(n) for n in names}
     except ValueError as err:
-        raise ValueError(f"V2T_ASR_MODES: {err}") from err
+        raise ValueError(f"V2R_ASR_MODES: {err}") from err

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "voice2tirads/tirads_assessment/1.1",
+  "$id": "voice2rads/tirads_assessment/1.1",
   "$comment": "GENERATED from app.schemas.assessment.TiradsAssessment by `make ontology`; do not edit. Rules ACR-TIRADS-2017/1.2.",
   "$defs": {
     "Issue": {

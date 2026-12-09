@@ -64,7 +64,7 @@ _PHRASES: dict[Command, tuple[str, ...]] = {
     # opens the finalize dialog, where the physician confirms by hand
     Command.FINISH: ("in báo cáo", "hoàn tất", "hoàn tất báo cáo"),
 }
-# What the physician says before a command, unless V2T_VOICE_WAKE_WORD names another. Plain
+# What the physician says before a command, unless V2R_VOICE_WAKE_WORD names another. Plain
 # Vietnamese words, which the ASR engines write reliably; a made-up name ("ViVi") was not.
 DEFAULT_WAKE_WORD = "trợ lý ơi"
 # the wake word is at most this many ASR words

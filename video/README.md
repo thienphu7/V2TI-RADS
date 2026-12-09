@@ -15,7 +15,7 @@ It is kept outside `ui/src`, so none of it ends up in the UI bundle; only the re
 | `timeline.mjs` | Stretches or tightens the picture so every narration line fits |
 | `audio.mjs` | Synthesises music and sound effects and mixes them with the narration |
 | `render.mjs` | Renders the page frame by frame and encodes picture and sound with ffmpeg |
-| `../ui/public/media/voice2tirads-intro.{mp4,webm}`, `-poster.jpg`, `.vi.vtt` | Rendered output (committed) |
+| `../ui/public/media/voice2rads-intro.{mp4,webm}`, `-poster.jpg`, `.vi.vtt` | Rendered output (committed) |
 | `preview/` | Contact sheet of the film and landing-page screenshots, linked from the PR |
 
 ## How it works

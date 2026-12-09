@@ -1,4 +1,4 @@
-"""Form packs: one folder per RADS system under data/forms/, enabled by V2T_FORMS."""
+"""Form packs: one folder per RADS system under data/forms/, enabled by V2R_FORMS."""
 
 from pathlib import Path
 
