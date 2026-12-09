@@ -48,7 +48,7 @@ one at startup, built with the rules of that day (event `view_frozen`).
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/reports` | Case list (summary rows); `?form=<form_id>` keeps one form's reports |
+| `GET` | `/reports` | Case list (summary rows); `?form=<form_id>` keeps one form's reports. Rows carry `category` (Lung-RADS printed category, without S) and `s`, both null on TI-RADS rows |
 | `POST` | `/reports` | Open a draft case `{patient_id, template_id, form_id?, order?}`; `form_id` defaults to the first form of `V2T_FORMS`, any form not offered is 422 `FORM_NOT_ENABLED`; a template of another form is 404 `TEMPLATE_NOT_FOUND` |
 | `GET` | `/reports/{report_id}` | Full case view (`ReportRead`) |
 | `PATCH` | `/reports/{report_id}` | Template, order, doctor / typist names, history answered for this case (`history`, replaces the patient record in this report) |
@@ -69,15 +69,15 @@ one at startup, built with the rules of that day (event `view_frozen`).
 | `DELETE` | `/voice-profiles/{profile_id}/variants/{variant_id}` | Turn a variant off (new version) |
 | `GET` | `/voice-enrollment/script` | The enrollment reading `{version, word_count, max_seconds, lines: [{text, chunks, phrases: [{field_key, value, text}]}]}`; `chunks` are the line's reading groups (same words as `text`); `max_seconds` is the longest reading the analysis accepts |
 | `POST` | `/voice-enrollment/analysis?script_version=` | Body: one reading as 16 kHz mono PCM16 (`application/octet-stream`). Needs the user's consent to the `voice_profile` purpose (403 `VOICE_CONSENT_REQUIRED`, before any audio is read). Returns `{script_version, engine, heard_text, reading_match, learnable, heard_count, total, phrases: [{field_key, value, expected, heard, status, problem}]}`; saves nothing. `learnable` is false when the reading does not match the script (nothing proposed; read again). 400 `EMPTY_AUDIO`, 413 `AUDIO_TOO_LONG` (over `V2T_ENROLLMENT_MAX_AUDIO_SECONDS`), 409 `ENROLLMENT_SCRIPT_CHANGED`, 503 `MODEL_NOT_READY` when no engine is loaded (never loads one), 502 `ASR_FAILED` |
-| `GET` | `/forms` | The forms a new report can be made with: `[{id, version, title, classification, standard: {name, version, release, reference}, modality, default}]`, default first |
+| `GET` | `/forms` | The forms a new report can be made with: `[{id, version, title, classification, standard: {name, version, release, reference}, modality, default, ready}]`, default first; `ready` is true when the form has field definitions and a layout |
 | `GET` | `/patient-directory` | Where patients come from: `{source, can_list, can_register}` (ADR 0008) |
 | `POST` | `/patients/lookup` | `{pid}` → the patient with this PID; 404 `PATIENT_NOT_FOUND` (the PID is not echoed). The PID is in the body so it stays out of URLs and access logs; every lookup is written to `patient_access_log` |
 | `POST` | `/patients` | Register `{pid, full_name, gender, date_of_birth}` (201); 409 `PATIENT_EXISTS`, 403 `PATIENT_REGISTRATION_DISABLED` when `V2T_PATIENT_REGISTRATION=false` |
 | `GET` | `/patients`, `/patients/{patient_id}` | All patients, for PID suggestions (404 when the directory cannot be listed) / one patient |
-| `GET` | `/patients/{patient_id}/reports` | The patient's ultrasound history (newest first, with conclusion lines) |
-| `GET` / `POST` | `/templates` | Built-in + custom templates / save custom; `?form=<form_id>` keeps one form's templates. Every template names its `form_id` (templates made before forms are `tirads-acr-2017`). A block of type `section` (`{type: "section", id, title, default_phrase?, fields: [path…]}`) prints the dictated text of its fields, else its default phrase (span `default`, key `section.<id>`, confirmable like the others; `phrases["section.<id>"]` rewords it); with neither, a missing span |
+| `GET` | `/patients/{patient_id}/reports` | The patient's ultrasound history (newest first, with conclusion lines; `category` and `s` as in the case list) |
+| `GET` / `POST` | `/templates` | Built-in + custom templates / save custom; `?form=<form_id>` keeps one form's templates; without it, templates of forms not in `V2T_FORMS` are left out. Every template names its `form_id` (templates made before forms are `tirads-acr-2017`). A block of type `section` (`{type: "section", id, title, default_phrase?, fields: [path…]}`) prints the dictated text of its fields, else its default phrase (span `default`, key `section.<id>`, confirmable like the others; `phrases["section.<id>"]` rewords it); with neither, a missing span. A block of type `lesions` (`{type: "lesions", title}`) prints one line per lesion of a form read per lesion (Lung-RADS nodules) |
 | `PUT` / `DELETE` | `/templates/{template_id}` | Update / delete custom (built-ins: 409 `TEMPLATE_READ_ONLY`). A finalized report keeps the template version it was finalized with; drafts follow the current version and keep their last copy if the template is deleted. Reports finalized before copies were kept get the current template once, at startup (event `template_frozen`); one whose template is already gone stays in `GET /reports` and the patient history, but `GET /reports/{id}` returns 409 `REPORT_TEMPLATE_MISSING` |
-| `GET` | `/field-definitions` | One form's fields and findings layout: `?form=<form_id>`, the default form when absent; `form_id` and `form_version` say which. A form not offered is 422 `FORM_NOT_ENABLED`; a form offered whose fields and layout are not built yet (Lung-RADS today) is 422 `FORM_NOT_READY`. Labels, options, ACR terms and points, thresholds, constraints, `ontology_version` and the department FNA rules in force, `department_rules` (empty when `V2T_DEPARTMENT_RULES=off`; all generated from `data/ontology/tirads.yaml`); each field's `unit` (`mm`, `ml` or `null`); `layout`, the findings column the UI draws: `sections` in order (`id`, `tab`, `short`, `title`, `prefixes`, `rows` of `{path, show_if?}`; the lesion section has `repeat: "nodules"`, `def_prefix` and a `non_mass` variant; `show_if` holds `has_value`, `template_kind` or `equals` conditions, any of which shows the row) and `score_categories` (see `backend/app/domain/findings/layout.py`) |
+| `GET` | `/field-definitions` | One form's fields and findings layout: `?form=<form_id>`, the default form when absent; `form_id` and `form_version` say which. A form not offered is 422 `FORM_NOT_ENABLED`; a form offered whose fields and layout are not built yet is 422 `FORM_NOT_READY`. Lung-RADS (`?form=lungrads-2022`): see "Lung-RADS reports" below. Labels, options, ACR terms and points, thresholds, constraints, `ontology_version` and the department FNA rules in force, `department_rules` (empty when `V2T_DEPARTMENT_RULES=off`; all generated from `data/ontology/tirads.yaml`); each field's `unit` (`mm`, `ml` or `null`); `layout`, the findings column the UI draws: `sections` in order (`id`, `tab`, `short`, `title`, `prefixes`, `rows` of `{path, show_if?}`; the lesion section has `repeat: "nodules"`, `def_prefix` and a `non_mass` variant; `show_if` holds `has_value`, `template_kind` or `equals` conditions, any of which shows the row) and `score_categories` (see `backend/app/domain/findings/layout.py`) |
 | `GET` | `/report-header` | Hospital header for the printout |
 | `GET` | `/asr/engines` | Engine states (`unavailable`, `idle`, `loading`, `ready`, `error`) |
 | `PUT` | `/asr/active-engine` | `{mode: "fast" \| "accurate"}`; instant when the engine is loaded, otherwise loads in the background (202) |
@@ -124,6 +124,43 @@ names another nodule, or none, the request fails with 409 `NODULE_MOVED` and not
 so a screen drawn before a sentence was edited or deleted cannot edit the wrong nodule. Without
 `nodule_anchor` the path is taken as it is now. An orphaned value is never overwritten or
 cleared by an edit on the nodule that now has its number.
+
+### Lung-RADS reports
+
+Offered only when `V2T_FORMS` lists `lungrads-2022`; the built-in template is
+`lungrads_screening`. A Lung-RADS report is read by ASR + LLM only: no rule reads its transcript,
+and there is no automatic template switch. Every addition below is absent or null on TI-RADS
+reports, so their responses are unchanged.
+
+- **Field definitions** (`?form=lungrads-2022`): the TI-RADS keys (`form_id`, `form_version`,
+  `rules_version` = `ACR-LungRADS-v2022`, `ontology_version`, `fields`, `layout`,
+  `constraints`, empty `default_phrases` / `default_labels`), built from
+  `data/forms/lungrads-2022/ontology.yaml`. Exam paths are the ontology keys (`exam.*`,
+  `lungs.*`, `airway.*`, `cyst.*`, `incidental.*`, `impression.*`, organ groups); nodule fields
+  are defined as `nodule.<key>` and used as `nodules.<id>.<key>`. A `dims` field carries
+  `axes: [{key: "long_mm", label}, {key: "short_mm", label}]`. `layout.score_categories` is
+  `[]`; the layout has no `non_mass` variant. The new key `lungrads` gives
+  `{category_path: "impression.category", s_path: "incidental.significant", categories:
+  [{code, label, management}]}`.
+- **Case view:** `lungrads` (`LungRadsView`): `applicable` (false for a known lung cancer),
+  `category` (printed: the physician's when set, else the computed one), `computed_category`,
+  `category_source` (`computed` / `physician`), `s`, `complete`, `recommendation` (ontology key)
+  and `recommendation_text`, `follow_up` (`months_min`, `months_max`, `earliest`, `latest`),
+  `suggest_0` / `zero_reasons`, `suggest_s` / `s_reasons`, `suggest_4x`, `consider_pet_ct`,
+  `missing` (field paths the table still needs), `notices`, `rules`, `rules_version`. Each
+  `nodules[i].lungrads` gives `{category, mean_diameter_mm, complete, rules, missing,
+  suggest_4x}`; `nodules[i].assessment` is a "not scored" TI-RADS assessment.
+- **Physician category and S** are plain overrides: `PUT /reports/{id}/overrides/impression.category`
+  with a category code (`DELETE` goes back to the computed one), `PUT …/incidental.significant`
+  with `true` / `false`. A category heard in dictation that differs from a complete computed
+  one is the only Lung-RADS error (`LUNGRADS_MISMATCH`, blocks Hoàn tất until the physician
+  sets the category); 0 for infection, 4X, S and the pack's constraints are reminders.
+- **LLM:** the same model and runner as TI-RADS, with the pack's own request (ADR 0013).
+  `slm.request_version` starts with `lungrads-2022-`. Values read by the LLM are `suggested`
+  with `evidence.source = "slm"` and the LLM's quote; without an answer for the current
+  transcript (off, error, queued, stale) the fields stay empty for the physician to fill.
+- **Draft pack:** while the pack version ends in `draft` (`0.1-draft`), Hoàn tất is blocked by
+  `FORM_DRAFT` unless `V2T_ENV=dev` or `V2T_DEMO_MODE=true`.
 
 ### Voice profiles
 
