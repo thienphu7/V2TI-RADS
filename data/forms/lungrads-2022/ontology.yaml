@@ -267,18 +267,18 @@ fields:
       solid:
         label: Đặc
         acr: Solid
-        report: nốt đặc
+        report: đặc
         say: [nốt đặc, tỷ trọng tổ chức, tỷ trọng mô mềm]
       part_solid:
         label: Bán đặc
         acr: Part solid
-        report: nốt bán đặc
+        report: bán đặc
         say: [nốt bán đặc, kính mờ hỗn hợp]
         asr: [bán đắc, bang đặc]
       ground_glass:
         label: Kính mờ
         acr: Non solid (ground glass, GGN)
-        report: nốt kính mờ
+        report: kính mờ
         say: [nốt kính mờ, kính mờ đơn thuần]
         # the department Vietnamese form itself writes "kinh mờ"
         asr: [kinh mờ, kính mở, kính mơ]
@@ -514,41 +514,41 @@ fields:
         label: Lan tỏa (toàn bộ)
         acr: Complete
         benign: true
-        report: vôi hóa lan tỏa
+        report: lan tỏa
         say: [vôi hóa lan tỏa, vôi hóa toàn bộ]
       central:
         label: Trung tâm
         acr: Central
         benign: true
-        report: vôi hóa trung tâm
+        report: trung tâm
         say: [vôi hóa trung tâm]
       laminar:
         label: Dạng lá / vòng đồng tâm
         acr: Concentric ring
         benign: true
-        report: vôi hóa dạng lá
+        report: dạng lá
         say: [vôi hóa dạng lá, vôi hóa đồng tâm]
       popcorn:
         label: Bỏng ngô
         acr: Popcorn
         benign: true
-        report: vôi hóa dạng bỏng ngô
+        report: dạng bỏng ngô
         say: [vôi hóa bỏng ngô]
         asr: [vôi hóa bổng ngô]
       punctate:
         label: Chấm tròn
         acr: Punctate
-        report: vôi hóa dạng chấm
+        report: dạng chấm
         say: [vôi hóa dạng chấm]
       eccentric:
         label: Lệch tâm
         acr: Eccentric
-        report: vôi hóa lệch tâm
+        report: lệch tâm
         say: [vôi hóa lệch tâm]
       amorphous:
         label: Vô định hình
         acr: Amorphous
-        report: vôi hóa vô định hình
+        report: vô định hình
         say: [vôi hóa vô định hình]
 
   nodule.evolution:
@@ -616,17 +616,17 @@ fields:
       perifissural:
         label: Cạnh rãnh liên thùy
         acr: Perifissural
-        report: nốt cạnh rãnh liên thùy
+        report: nằm cạnh rãnh liên thùy
         say: [nốt cạnh rãnh]
       costal_pleura:
         label: Cạnh màng phổi sườn
         acr: Costal pleura
-        report: nốt sát màng phổi thành
+        report: nằm sát màng phổi thành
         say: [sát màng phổi thành]
       mediastinal_pleura:
         label: Cạnh màng phổi trung thất
         acr: Mediastinal pleura
-        report: nốt sát màng phổi trung thất
+        report: nằm sát màng phổi trung thất
         say: [sát màng phổi trung thất]
 
   nodule.cavitary:
@@ -823,7 +823,7 @@ fields:
         say: [không thấy hạch bất thường trung thất]
       present:
         label: Có hạch bất thường
-        report: có hạch bất thường
+        report: có hạch bất thường trung thất, rốn phổi
         say: [hạch to trung thất]
 
   lymph.description:
@@ -842,6 +842,7 @@ fields:
         say: [tim và màng ngoài tim trong giới hạn bình thường]
       abnormal:
         label: Bất thường
+        report: có bất thường
 
   aorta.ascending_diameter_mm:
     label: Đường kính ngang động mạch chủ lên (mm)
@@ -859,11 +860,11 @@ fields:
     values:
       normal:
         label: Không giãn
-        report: không thấy giãn
+        report: động mạch chủ và thân chung động mạch phổi không thấy giãn
         say: [động mạch chủ không giãn]
       enlarged:
         label: Giãn
-        report: giãn
+        report: giãn động mạch chủ / thân chung động mạch phổi
         say: [giãn động mạch chủ]
 
   aorta.wall_calcification:
@@ -916,6 +917,7 @@ fields:
         say: [thực quản không giãn]
       abnormal:
         label: Bất thường
+        report: có bất thường
 
   bones.status:
     label: Xương
@@ -949,8 +951,10 @@ fields:
         say: [không thấy bất thường phần mềm]
       mass:
         label: Khối phần mềm
+        report: có khối phần mềm
       axillary_lymphadenopathy:
         label: Hạch bất thường hố nách
+        report: có hạch bất thường hố nách
       other:
         label: Khác
 
@@ -963,6 +967,7 @@ fields:
         report: không thấy khối bất thường
       mass:
         label: Có khối
+        report: có khối
 
   neck_base.status:
     label: Vùng nền cổ (tuyến giáp)
@@ -973,6 +978,7 @@ fields:
         report: tuyến giáp có kích thước bình thường
       abnormal:
         label: Bất thường
+        report: có bất thường
 
   adrenal.status:
     label: Tuyến thượng thận hai bên
@@ -983,6 +989,7 @@ fields:
         report: không có khối bất thường
       mass:
         label: Có khối
+        report: có khối
 
   upper_abdomen.description:
     label: Bụng trên (trong trường chụp)
@@ -1024,25 +1031,35 @@ fields:
     values:
       annual_ldct:
         label: CLVT liều thấp sàng lọc sau 12 tháng
+        report: CLVT liều thấp sàng lọc sau 12 tháng
       ldct_6m:
         label: CLVT liều thấp sau 6 tháng
+        report: CLVT liều thấp sau 6 tháng
       ldct_3m:
         label: CLVT liều thấp sau 3 tháng
+        report: CLVT liều thấp sau 3 tháng
       ldct_1_3m:
         label: CLVT liều thấp sau 1-3 tháng (nghi viêm nhiễm)
+        report: CLVT liều thấp sau 1-3 tháng
       ldct_1m:
         # department form lists it under 4B / 4X (Lung-RADS v1.1 wording, open Q8)
         label: CLVT liều thấp sau 1 tháng
+        report: CLVT liều thấp sau 1 tháng
       pet_ct:
         label: PET/CT (nốt đặc hoặc phần đặc >= 8 mm)
+        report: PET/CT
       diagnostic_ct:
         label: CLVT ngực chẩn đoán có / không tiêm thuốc cản quang
+        report: CLVT ngực chẩn đoán có hoặc không tiêm thuốc cản quang
       tissue_sampling:
         label: Sinh thiết
+        report: sinh thiết
       clinical_referral:
         label: Chuyển khám chuyên khoa (vd nội soi phế quản)
+        report: chuyển khám chuyên khoa
       comparison_prior:
         label: Đối chiếu phim chụp cũ
+        report: đối chiếu phim chụp cũ
       other:
         label: Khác
 
@@ -1080,20 +1097,28 @@ assessment:
       value: true
       note: ACR note 16 - đã chẩn đoán ung thư phổi, không còn là sàng lọc; không gợi ý mức.
 
+  # `conclusion` is the lead of the KẾT LUẬN line, worded as on the department's Vietnamese
+  # form ("<conclusion> – phân loại Lung-RADS <code> – <version>"); `management` is the default
+  # recommendation the report prints until the physician picks one (docs/lungrads-report.md).
   categories:
     - code: "0"
       rank: 0
       name: Incomplete
       label: Chưa hoàn chỉnh
+      conclusion: Chưa hoàn chỉnh
       screen: none
       management: >-
-        Đối chiếu phim CLVT ngực cũ; chụp bổ sung nếu chưa đánh giá được toàn bộ phổi. Nghi
-        viêm nhiễm: CLVT liều thấp sau 1-3 tháng.
+        Đối chiếu phim CLVT ngực cũ hoặc chụp bổ sung; nếu nghi viêm nhiễm: CLVT liều thấp sau
+        1-3 tháng.
       recommendations: [comparison_prior, ldct_1_3m]
     - code: "1"
       rank: 1
       name: Negative
       label: Âm tính
+      conclusion: Không có nốt nhu mô phổi
+      # category 1 also covers nodules with benign calcification or fat (ACR v2022); the form's
+      # "no nodule" wording would then contradict the description
+      conclusion_with_nodules: Nốt có đặc điểm lành tính điển hình
       screen: negative
       management: Tiếp tục sàng lọc CLVT liều thấp sau 12 tháng.
       recommendations: [annual_ldct]
@@ -1101,6 +1126,7 @@ assessment:
       rank: 2
       name: Benign
       label: Lành tính
+      conclusion: Nốt có đặc điểm lành tính
       screen: negative
       management: Tiếp tục sàng lọc CLVT liều thấp sau 12 tháng.
       recommendations: [annual_ldct]
@@ -1108,6 +1134,7 @@ assessment:
       rank: 3
       name: Probably benign
       label: Có thể lành tính
+      conclusion: Nốt nghi ngờ hoặc không xác định
       screen: positive
       management: CLVT liều thấp sau 6 tháng.
       recommendations: [ldct_6m]
@@ -1115,27 +1142,33 @@ assessment:
       rank: 4
       name: Suspicious
       label: Nghi ngờ
+      conclusion: Nốt nghi ngờ hoặc không xác định
       screen: positive
       management: >-
         CLVT liều thấp sau 3 tháng; có thể cân nhắc PET/CT nếu nốt đặc hoặc thành phần đặc
-        >= 8 mm.
+        ≥ 8 mm.
       recommendations: [ldct_3m, pet_ct]
+    # 4B / 4X: the choice depends on clinical evaluation, patient preference and the probability
+    # of malignancy (ACR note 13); the physician picks from `recommendations`
     - code: "4B"
       rank: 5
       name: Very suspicious
       label: Rất nghi ngờ
+      conclusion: Nốt nghi ngờ hoặc không xác định
       screen: positive
       management: >-
-        CLVT ngực chẩn đoán có hoặc không tiêm thuốc; có thể cân nhắc PET/CT nếu nốt đặc hoặc
-        thành phần đặc >= 8 mm; sinh thiết; và / hoặc chuyển khám chuyên khoa. Tùy lâm sàng,
-        mong muốn của bệnh nhân và xác suất ác tính (ACR note 13).
+        CLVT ngực chẩn đoán có hoặc không tiêm thuốc cản quang; có thể cân nhắc PET/CT nếu nốt
+        đặc hoặc thành phần đặc ≥ 8 mm; sinh thiết; và/hoặc chuyển khám chuyên khoa.
       recommendations: [diagnostic_ct, pet_ct, tissue_sampling, clinical_referral]
     - code: "4X"
       rank: 6
       name: Very suspicious, additional features
       label: Rất nghi ngờ (có đặc điểm bổ sung)
+      conclusion: Nốt nghi ngờ hoặc không xác định
       screen: positive
-      management: Như 4B.
+      management: >-
+        CLVT ngực chẩn đoán có hoặc không tiêm thuốc cản quang; có thể cân nhắc PET/CT nếu nốt
+        đặc hoặc thành phần đặc ≥ 8 mm; sinh thiết; và/hoặc chuyển khám chuyên khoa.
       recommendations: [diagnostic_ct, pet_ct, tissue_sampling, clinical_referral]
   modifiers:
     S:
