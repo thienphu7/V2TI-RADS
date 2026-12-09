@@ -215,7 +215,7 @@ export default function ReportPanel({
         <h2 className="rp-title">Báo cáo</h2>
         <Dropdown label="Mẫu báo cáo" value={r.template_id} disabled={readonly} onChange={onTemplateChange}
           options={templates.map((t) => ({ value: t.id, label: t.name, tag: t.builtin ? null : "tùy chỉnh" }))} />
-        <button className="link rp-edit" disabled={readonly} onClick={onTemplateEdit}>Tùy chỉnh mẫu</button>
+        {onTemplateEdit && <button className="link rp-edit" disabled={readonly} onClick={onTemplateEdit}>Tùy chỉnh mẫu</button>}
       </div>
       <div className="report-scroll" onScroll={menu ? closeMenu : undefined}>
         <div className="paper" onContextMenu={onContextMenu}>

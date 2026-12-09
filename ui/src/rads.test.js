@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEFAULT_RADS, PLANNED_SYSTEMS, RADS_SYSTEMS, formOf, radsOf, templatesOf } from "./rads.js";
+import {
+  DEFAULT_RADS, PLANNED_SYSTEMS, RADS_SYSTEMS, formOf, levelTone, liveSystems, radsOf, rowLevel, switchSystem, templatesEditable, templatesOf,
+} from "./rads.js";
 
-test("only TI-RADS can be used today, and it is the default", () => {
+test("without an answer from the server only TI-RADS can be used, and it is the default", () => {
   assert.deepEqual(RADS_SYSTEMS.filter((s) => s.live).map((s) => s.id), [DEFAULT_RADS]);
   assert.equal(DEFAULT_RADS, "tirads");
 });
@@ -59,4 +61,90 @@ test("a new case is opened with the system's form and only its templates", () =>
   ];
   assert.deepEqual(templatesOf(templates, tirads).map((t) => t.id), ["nodule", "old"]);
   assert.deepEqual(templatesOf(templates, radsOf("lungrads")).map((t) => t.id), ["lung"]);
+});
+
+const live = (forms) => liveSystems(forms).filter((s) => s.live).map((s) => s.id);
+
+test("a system is live when one of its forms is ready on the server", () => {
+  assert.deepEqual(live([
+    { id: "tirads-acr-2017", ready: true, default: true },
+    { id: "lungrads-2022", ready: true },
+  ]), ["tirads", "lungrads"]);
+  // listed but not ready (no field definitions or layout yet): not offered
+  assert.deepEqual(live([{ id: "tirads-acr-2017", ready: true }, { id: "lungrads-2022", ready: false }]), ["tirads"]);
+  // a form the server does not offer is not live, even TI-RADS
+  assert.deepEqual(live([{ id: "lungrads-2022", ready: true }]), ["lungrads"]);
+  // an unknown form id makes no system live
+  assert.deepEqual(live([{ id: "tirads-acr-2017", ready: true }, { id: "pirads-2.1", ready: true }]), ["tirads"]);
+});
+
+test("no usable /forms answer falls back to TI-RADS only", () => {
+  assert.deepEqual(live(null), ["tirads"]);
+  assert.deepEqual(live(undefined), ["tirads"]);
+  assert.deepEqual(live({ error: "x" }), ["tirads"]);
+  // a server from before `ready` existed: only TI-RADS is known to work
+  assert.deepEqual(live([{ id: "tirads-acr-2017" }, { id: "lungrads-2022" }]), ["tirads"]);
+});
+
+test("liveness keeps every system and its texts, and does not change the shared list", () => {
+  const systems = liveSystems([{ id: "lungrads-2022", ready: true }]);
+  assert.deepEqual(systems.map((s) => s.id), RADS_SYSTEMS.map((s) => s.id));
+  assert.equal(radsOf("lungrads").live, false);
+  assert.equal(radsOf("tirads").live, true);
+});
+
+test("Lung-RADS has its own order name and diagnosis hint; TI-RADS keeps its texts", () => {
+  assert.equal(radsOf("tirads").order, "Siêu âm tuyến giáp và hạch vùng cổ");
+  assert.equal(radsOf("tirads").diagnosis, "VD: Theo dõi bướu nhân tuyến giáp");
+  assert.equal(radsOf("lungrads").order, "CT liều thấp sàng lọc ung thư phổi");
+  assert.ok(radsOf("lungrads").diagnosis.startsWith("VD: "));
+});
+
+test("a list row shows the Lung-RADS category with S, else the highest TI-RADS level", () => {
+  assert.deepEqual(rowLevel({ category: "4A", s: true, highest_tr: null }), { text: "4A S", system: "lungrads", tone: "4" });
+  assert.deepEqual(rowLevel({ category: "2", s: false }), { text: "2", system: "lungrads", tone: "2" });
+  assert.deepEqual(rowLevel({ category: null, s: null, highest_tr: "TR4" }), { text: "TR4", system: "tirads", tone: "4" });
+  assert.equal(rowLevel({ highest_tr: null }), null);
+  assert.equal(rowLevel({ category: null, s: null, highest_tr: null }), null);
+});
+
+test("level tones: TI-RADS by its number, Lung-RADS by suspicion", () => {
+  assert.equal(levelTone("TR1"), "1");
+  assert.equal(levelTone("TR5"), "5");
+  assert.deepEqual(["0", "1", "2", "3", "4A", "4B", "4X"].map(levelTone), ["0", "1", "2", "3", "4", "5", "5"]);
+  assert.equal(levelTone(null), "0");
+});
+
+test("changing the system picks its first template and its order name, keeping what was typed", () => {
+  const templates = [
+    { id: "nodule", form_id: "tirads-acr-2017" }, { id: "diffuse", form_id: "tirads-acr-2017" },
+    { id: "lungrads-nodule", form_id: "lungrads-2022" },
+  ];
+  const form = { rads: "tirads", template: "diffuse", order_name: radsOf("tirads").order, diagnosis: "", exam_type: "Ngoại trú" };
+  const lung = switchSystem(form, "lungrads", templates);
+  assert.equal(lung.rads, "lungrads");
+  assert.equal(lung.template, "lungrads-nodule");
+  assert.equal(lung.order_name, "CT liều thấp sàng lọc ung thư phổi");
+  assert.equal(lung.exam_type, "Ngoại trú");
+  // back to TI-RADS: its first template, its order name
+  const back = switchSystem(lung, "tirads", templates);
+  assert.equal(back.template, "nodule");
+  assert.equal(back.order_name, "Siêu âm tuyến giáp và hạch vùng cổ");
+  // an order name the physician typed stays
+  const typed = switchSystem({ ...form, order_name: "CT ngực liều thấp" }, "lungrads", templates);
+  assert.equal(typed.order_name, "CT ngực liều thấp");
+  // a system without templates: no template rather than one of another form
+  assert.equal(switchSystem(form, "lungrads", templates.slice(0, 2)).template, null);
+});
+
+test("the template sent is one of the chosen system's templates", () => {
+  const templates = [{ id: "nodule", form_id: "tirads-acr-2017" }, { id: "lungrads-nodule", form_id: "lungrads-2022" }];
+  assert.equal(switchSystem({ rads: "tirads", template: "nodule", order_name: "" }, "tirads", templates).template, "nodule");
+  assert.equal(switchSystem({ rads: "tirads", template: "gone", order_name: "" }, "tirads", templates).template, "nodule");
+});
+
+test("only TI-RADS templates are edited in the app; a Lung-RADS case uses its pack's templates", () => {
+  assert.equal(templatesEditable({ form_id: "tirads-acr-2017" }), true);
+  assert.equal(templatesEditable({}), true); // a report from before forms is TI-RADS
+  assert.equal(templatesEditable({ form_id: "lungrads-2022" }), false);
 });

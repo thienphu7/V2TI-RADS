@@ -9,7 +9,7 @@ import NewCaseDialog from "../components/NewCaseDialog.jsx";
 import PatientHistory from "../components/PatientHistory.jsx";
 import PidChip from "../components/PidChip.jsx";
 import UserMenu from "../components/UserMenu.jsx";
-import { radsOf } from "../rads.js";
+import { radsOf, rowLevel } from "../rads.js";
 import { fmtDate, toast, workflowStatus } from "../util.js";
 
 const FILTERS = [["all", "Tất cả"], ["draft", "Đang soạn"], ["ready", "Chờ in"], ["printed", "Đã in"]];
@@ -164,6 +164,9 @@ function CaseRow({ r, visits, onOpen, onHistory }) {
   const p = r.patient;
   const st = workflowStatus(r);
   const rads = radsOf(r);
+  // a Lung-RADS case shows its exam category (with S); TI-RADS rows are unchanged
+  const level = rowLevel(r);
+  const lung = level?.system === "lungrads" ? level : null;
   const others = visits - 1;
   const ordered = new Date(r.order.ordered_at);
   const hm = `${String(ordered.getHours()).padStart(2, "0")}:${String(ordered.getMinutes()).padStart(2, "0")}`;
@@ -176,7 +179,9 @@ function CaseRow({ r, visits, onOpen, onHistory }) {
         <span className="cl-who"><PidChip pid={p.pid} label={false} /></span>
         <span className="cl-date"><b>{fmtDate(r.order.ordered_at)}</b> <span>{hm}</span></span>
         <span className="cl-order" title={`${rads.standard} ${rads.version} · ${r.order.order_name}`}>
-          <span className="rads-chip">{rads.name}</span>{r.order.order_name}</span>
+          <span className="rads-chip">{rads.name}</span>
+          {lung && <span className={`cl-tr tr${lung.tone}`} title={`Lung-RADS ${lung.text}`}>{lung.text}</span>}
+          {r.order.order_name}</span>
         <span className="cl-when"><span className={`cl-status ${st.cls}`}>{st.label}</span></span>
       </div>
       <span className="cl-side">

@@ -6,10 +6,12 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.domain.report.lungrads_template import LungReportTemplate
 from app.schemas.assessment import Issue, NoduleAssessment, ReportDocument
 from app.schemas.extraction import TiradsExtraction
 from app.schemas.findings import Evidence, FieldState, FieldValue, Override, Suggestion
 from app.schemas.forms import TIRADS_FORM_ID, TIRADS_FORM_VERSION
+from app.schemas.lungrads import LungExtraction, LungRadsView, NoduleLungRads
 from app.schemas.templates import ReportTemplate
 from app.schemas.voice_profiles import VoiceProfileRef
 
@@ -123,6 +125,8 @@ class SlmRecord(BaseModel):
     model: str
     request_version: str
     extraction: TiradsExtraction | None = None
+    # the answer for a Lung-RADS report (ADR 0013); absent from TI-RADS records
+    lungrads_extraction: LungExtraction | None = Field(default=None, exclude_if=lambda v: v is None)
     error_code: str | None = None
     error_message: str | None = None
     finished_at: datetime
@@ -173,6 +177,8 @@ class NoduleView(BaseModel):
     non_mass: bool = False
     # identity that survives renumbering; send it back as ``OverrideWrite.nodule_anchor``
     anchor: str | None = None
+    # Lung-RADS reports only; absent (not null) on TI-RADS nodules, so their output is unchanged
+    lungrads: NoduleLungRads | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class FinalizedView(BaseModel):
@@ -185,6 +191,8 @@ class FinalizedView(BaseModel):
     report: ReportDocument
     extraction: TiradsExtraction
     rules_version: str
+    # Lung-RADS reports only (absent on TI-RADS ones)
+    lungrads: LungRadsView | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class ReportState(BaseModel):
@@ -215,6 +223,9 @@ class ReportState(BaseModel):
     # change what was signed; a draft follows the current template and falls back to this
     # copy only if the template was deleted. None = saved before this field existed.
     template_snapshot: ReportTemplate | None = None
+    # the same copy for a Lung-RADS report, whose templates are the pack's (PR #92); a
+    # Lung-RADS report never has a template_snapshot
+    lung_template_snapshot: LungReportTemplate | None = None
     # the voice profile version the transcript is read with; a draft moves to the profile's
     # latest version when dictation continues with it, a finalized report keeps this one
     voice_profile: VoiceProfileRef | None = None
@@ -340,6 +351,9 @@ class ReportSummary(BaseModel):
     order: Order
     nodule_count: int
     highest_tr: str | None
+    # Lung-RADS printed category (without S) and S; null on TI-RADS rows
+    category: str | None = None
+    s: bool | None = None
 
 
 class PatientStudy(BaseModel):
@@ -355,6 +369,8 @@ class PatientStudy(BaseModel):
     nodule_count: int
     highest_tr: str | None
     conclusion: list[str]
+    category: str | None = None  # Lung-RADS only, as in ReportSummary
+    s: bool | None = None
 
 
 class SlmState(StrEnum):
@@ -409,3 +425,5 @@ class ReportRead(BaseModel):
     slm: SlmStatus = SlmStatus()
     template_switch: TemplateSwitch | None = None
     voice_profile: VoiceProfileRef | None = None
+    # Lung-RADS result of the exam; null on TI-RADS reports
+    lungrads: LungRadsView | None = None

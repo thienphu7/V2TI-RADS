@@ -30,9 +30,9 @@ from app.api.v1 import (
 from app.core.config import Settings, get_settings, legacy_slm_keys
 from app.core.errors import AppError
 from app.core.logging import configure_logging
-from app.forms import enabled_form_ids, load_form_packs
+from app.forms import LUNGRADS_FORM_ID, enabled_form_ids, load_form_packs
 from app.ontology import get_ontology
-from app.ontology.prompt import extraction_request
+from app.ontology.prompt import ExtractionRequest, extraction_request
 from app.services.asr_engines import (
     AsrEngineManager,
     DictationVad,
@@ -74,7 +74,14 @@ def build_slm(
             return None
     request = extraction_request(get_ontology(), settings.prompt_extraction_version)
     logger.info("SLM %s, request %s", client.model, request.version)
-    return SlmRunner(client, request, service.store_slm_result, settings.slm_debounce_s)
+    forms: dict[str, ExtractionRequest] = {}
+    if service.lungrads is not None:  # V2T_FORMS lists lungrads-2022: same model, own request
+        lung = service.lungrads.extraction_request(service.forms_root)
+        forms[LUNGRADS_FORM_ID] = lung
+        logger.info("SLM request %s for %s", lung.version, LUNGRADS_FORM_ID)
+    return SlmRunner(
+        client, request, service.store_slm_result, settings.slm_debounce_s, form_requests=forms
+    )
 
 
 def build_patient_directory(settings: Settings, store: SqlStore) -> LocalPatientDirectory:
@@ -111,6 +118,9 @@ def create_app(
             voices=voices,
             slm_sole_source=settings.slm_sole_source,
             forms=load_form_packs(settings.forms_dir, enabled_form_ids(settings)),
+            # a draft pack (Lung-RADS 0.1-draft) is signed only outside hospital deployments:
+            # local development (V2T_ENV=dev) and the online demo (owner decision 7)
+            allow_draft_forms=settings.env == "dev" or settings.demo_mode,
         )
         if settings.seed_demo:
             seed_demo(db, service)

@@ -243,10 +243,15 @@ def mean_diameter_mm(long_axis: float, short_axis: float) -> float:
 
 
 def dims_list(value: FieldValue) -> list[float]:
-    """Dimensions present in a dims value, in order."""
+    """Dimensions present in a dims value, in order.
+
+    The pack's sizes are "trục dài x trục ngắn" (``long_mm``, ``short_mm``, as the field
+    registry and the engine store them); the three TI-RADS axes are read too.
+    """
     if not isinstance(value, dict):
         return []
-    return [float(v) for k in ("length_mm", "width_mm", "ap_mm") if (v := value.get(k)) is not None]
+    keys = ("long_mm", "short_mm", "length_mm", "width_mm", "ap_mm")
+    return [float(v) for k in keys if (v := value.get(k)) is not None]
 
 
 def document_text(doc: ReportDocument) -> str:

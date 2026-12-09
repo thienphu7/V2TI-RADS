@@ -7,15 +7,18 @@ invalid or missing pack stops the start instead of failing a physician later.
 """
 
 from pathlib import Path
+from typing import Any
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.core.config import Settings
 from app.core.errors import FormNotEnabledError
-from app.schemas.forms import TIRADS_FORM_ID, TIRADS_FORM_VERSION
+from app.forms.ontology import PackOntology, read_pack_ontology
+from app.schemas.forms import LUNGRADS_FORM_ID, TIRADS_FORM_ID, TIRADS_FORM_VERSION
 
 __all__ = [
+    "LUNGRADS_FORM_ID",
     "TIRADS_FORM_ID",
     "TIRADS_FORM_VERSION",
     "FormPack",
@@ -25,6 +28,8 @@ __all__ = [
     "builtin_forms",
     "enabled_form_ids",
     "load_form_packs",
+    "pack_folder",
+    "pack_ontology",
 ]
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -63,11 +68,15 @@ class FormPack(BaseModel):
 class FormRegistry:
     """The forms enabled in this deployment, in V2T_FORMS order."""
 
-    def __init__(self, packs: list[FormPack]) -> None:
-        """Keep the packs in the order given; the first is the default."""
+    def __init__(self, packs: list[FormPack], root: Path | None = None) -> None:
+        """Keep the packs in the order given; the first is the default.
+
+        ``root`` is the folder the packs were read from (their ontologies are next to them).
+        """
         if not packs:
             raise FormPackError("V2T_FORMS names no form")
         self._packs = {p.id: p for p in packs}
+        self.root = root or _forms_root("data/forms")
 
     @property
     def ids(self) -> list[str]:
@@ -123,9 +132,19 @@ def load_form_pack(directory: Path) -> FormPack:
 def load_form_packs(forms_dir: str | Path, enabled: list[str]) -> FormRegistry:
     """The enabled packs from ``forms_dir`` (relative paths fall back to the repository)."""
     root = _forms_root(forms_dir)
-    return FormRegistry([load_form_pack(root / form_id) for form_id in enabled])
+    return FormRegistry([load_form_pack(root / form_id) for form_id in enabled], root)
 
 
 def builtin_forms() -> FormRegistry:
     """TI-RADS alone: what the app offered before forms could be chosen."""
     return load_form_packs("data/forms", [TIRADS_FORM_ID])
+
+
+def pack_folder(forms_dir: str | Path, form_id: str) -> Path:
+    """Folder of one pack (a relative ``forms_dir`` is read from the repository root)."""
+    return _forms_root(forms_dir) / form_id
+
+
+def pack_ontology(forms_dir: str | Path, form_id: str) -> tuple[PackOntology, dict[str, Any]]:
+    """The ontology of a pack and its raw mapping, read once per process."""
+    return read_pack_ontology(_forms_root(forms_dir) / form_id)

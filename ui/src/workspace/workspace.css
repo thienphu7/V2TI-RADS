@@ -193,6 +193,25 @@
 .score-rec { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 13.5px; color: var(--text); }
 .score-rec b { font: 600 15px/1.3 var(--font-display); color: var(--ink); }
 .score-rec .link { margin-left: auto; }
+/* Lung-RADS: one bar for the whole exam (0–4X) in the same colours, with S as its own switch */
+.lung-scale { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.lung-s { flex: none; min-width: 44px; padding: 0 12px; border-radius: 10px; border: 1.5px solid var(--line);
+  background: var(--panel); color: var(--faint); font: 700 15px/1 var(--font-display); cursor: pointer; }
+.lung-s:hover:not(:disabled) { border-color: var(--faint); color: var(--ink); }
+.lung-s:disabled { cursor: default; }
+.lung-s.on { background: var(--ink); border-color: var(--ink); color: var(--panel); }
+/* S suggested by the rules (never set by them): dashed blue frame until the physician decides */
+.lung-s.hint { border-style: dashed; border-color: var(--brand); color: var(--brand); }
+.lung-rec { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-top: 7px; font-size: 13.5px; color: var(--text); }
+.lung-rec b { font: 600 15px/1.3 var(--font-display); color: var(--lv); }
+.lung-rec-text { color: var(--ink); }
+.lung-fu { color: var(--muted); }
+.lung-na { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-weight: 600; color: var(--warn); }
+.lung-notes { margin: -4px 0 12px; }
+.lung-notes .rem { font-size: 13px; padding: 3px 0; }
+.lung-nod { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 8px; padding: 8px 12px;
+  border-radius: 10px; background: var(--lv-bg); color: var(--lv); font-size: 13.5px; }
+.lung-nod b { font: 600 14px/1.3 var(--font-display); }
 
 /* findings rows: missing ones are marked where they get fixed */
 /* rows get 14px of air on both sides for the focus tint; negative margins keep labels and chips aligned */

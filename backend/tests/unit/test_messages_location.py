@@ -28,6 +28,7 @@ ALLOWED = {
     # SLM request and generated schema text (CONVENTIONS §1: prompts are Vietnamese)
     "ontology/artifacts.py",
     "ontology/prompt.py",
+    "forms/extraction.py",
     # fictional demo patients, cases and order defaults
     "services/seed.py",
     "schemas/reports.py",

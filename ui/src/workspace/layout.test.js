@@ -83,3 +83,15 @@ test("checklist messages lose the lesion name under the lesion's tab", () => {
   assert.equal(stripLesionName("Vùng KTK 1: chưa rõ vị trí.", defs), "chưa rõ vị trí.");
   assert.equal(stripLesionName("Chưa đề cập hạch cổ phải.", defs), "Chưa đề cập hạch cổ phải.");
 });
+
+test("a Lung-RADS nodule's tab shows its category, never the TI-RADS level", () => {
+  const lung = { nodules: [
+    { id: 5, index: 1, lungrads: { category: "4A", complete: true }, assessment: { tr_level: null, tr_status: "not_scored" } },
+    { id: 6, index: 2, lungrads: { category: null, complete: false }, assessment: { tr_level: null, tr_status: "not_scored" } },
+  ] };
+  const tabs = findingTabs(lung, defs).filter((t) => t.id.startsWith("n"));
+  assert.deepEqual(tabs.map((t) => [t.tr, t.provisional]), [["4A", false], [null, false]]);
+  // TI-RADS nodules carry lungrads: null and keep their level
+  const ti = findingTabs({ nodules: [{ id: 3, index: 1, lungrads: null, assessment: { tr_level: "TR3", tr_status: "partial" } }] }, defs);
+  assert.deepEqual([ti[1].tr, ti[1].provisional], ["TR3", true]);
+});

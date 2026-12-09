@@ -69,6 +69,8 @@ export const api = {
   // the PID goes in the body, not the URL, so it stays out of access logs (ADR 0008)
   lookupPatient: (pid) => request("POST", "/patients/lookup", { pid }),
   registerPatient: (body) => request("POST", "/patients", body),
+  // the forms (RADS systems) a new report can be made with; `ready` says the UI can work with one
+  forms: () => request("GET", "/forms"),
   templates: (form) => request("GET", withForm("/templates", form)),
   createTemplate: (body) => request("POST", "/templates", body),
   updateTemplate: (id, body) => request("PUT", `/templates/${id}`, body),

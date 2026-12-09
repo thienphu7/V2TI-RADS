@@ -863,3 +863,13 @@ def assess_exam(exam: ExamInput, rules: LungRadsRules = LUNGRADS_2022) -> ExamAs
             "follow_up": _follow_up_window(recommendation, exam.exam_date, rules),
         }
     )
+
+
+def follow_up_window(
+    recommendation: RecommendationKey, exam_date: date | None, rules: LungRadsRules = LUNGRADS_2022
+) -> FollowUpWindow | None:
+    """Next low-dose CT for a recommendation, counted from this exam (ACR note 2).
+
+    For a category the physician set instead of the computed one.
+    """
+    return _follow_up_window(recommendation, exam_date, rules)

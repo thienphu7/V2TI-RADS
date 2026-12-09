@@ -20,6 +20,7 @@ def test_the_enabled_forms_are_listed_default_first(client) -> None:
             },
             "modality": "US",
             "default": True,
+            "ready": True,
         }
     ]
 
@@ -64,14 +65,75 @@ def test_a_form_that_is_not_enabled_has_no_lists(client) -> None:
         assert res.json()["error"]["code"] == "FORM_NOT_ENABLED"
 
 
-def test_an_enabled_form_without_a_layout_yet_says_so(make_client, fake_engine) -> None:
-    # Lung-RADS can be listed in V2T_FORMS before its fields and layout exist (plan phase F)
+def test_an_enabled_form_without_a_layout_yet_says_so(
+    make_client, fake_engine, monkeypatch
+) -> None:
+    from app.api.v1 import catalog
+
+    monkeypatch.delitem(catalog.FIELD_DEFINITIONS, "lungrads-2022")
     with make_client(fake_engine, forms="tirads-acr-2017,lungrads-2022") as c:
         res = c.get(f"{API}/field-definitions", params={"form": "lungrads-2022"})
         assert res.status_code == 422
         assert res.json()["error"]["code"] == "FORM_NOT_READY"
+        ready = {f["id"]: f["ready"] for f in c.get(f"{API}/forms").json()}
+        assert ready == {"tirads-acr-2017": True, "lungrads-2022": False}
+
+
+def test_lung_rads_is_offered_only_where_v2t_forms_lists_it(make_client, fake_engine) -> None:
+    with make_client(fake_engine, forms="tirads-acr-2017,lungrads-2022") as c:
+        forms = c.get(f"{API}/forms").json()
+        assert [(f["id"], f["ready"], f["default"]) for f in forms] == [
+            ("tirads-acr-2017", True, True),
+            ("lungrads-2022", True, False),
+        ]
         c.post(f"{API}/reports", json={"patient_id": "p-demo-01", "template_id": "nodule"})
         assert c.get(f"{API}/reports", params={"form": "lungrads-2022"}).json() == []
-        assert c.get(f"{API}/templates", params={"form": "lungrads-2022"}).json() == []
-        ids = [f["id"] for f in c.get(f"{API}/forms").json()]
-        assert ids == ["tirads-acr-2017", "lungrads-2022"]
+
+
+def test_lung_field_definitions_come_from_the_pack(make_client, fake_engine) -> None:
+    with make_client(fake_engine, forms="tirads-acr-2017,lungrads-2022") as c:
+        res = c.get(f"{API}/field-definitions", params={"form": "lungrads-2022"})
+        assert res.status_code == 200
+        body = res.json()
+    assert (body["form_id"], body["form_version"]) == ("lungrads-2022", "0.1-draft")
+    assert body["rules_version"] == "ACR-LungRADS-v2022"
+    assert body["ontology_version"].startswith("0.1-draft+")
+    size = body["fields"]["nodule.size"]
+    assert size["kind"] == "dims" and size["unit"] == "mm"
+    assert size["axes"] == [
+        {"key": "long_mm", "label": "Dài"},
+        {"key": "short_mm", "label": "Ngắn"},
+    ]
+    attenuation = body["fields"]["nodule.attenuation"]
+    assert [o["value"] for o in attenuation["options"]] == ["solid", "part_solid", "ground_glass"]
+    assert attenuation["options"][0]["label"] == "Đặc"
+    categories = body["fields"]["impression.category"]["options"]
+    assert [o["value"] for o in categories] == ["0", "1", "2", "3", "4A", "4B", "4X"]
+    assert [s["id"] for s in body["layout"]["sections"]] == [
+        "exam",
+        "lungs",
+        "lesion",
+        "airway_cyst",
+        "extrapulmonary",
+        "conclusion",
+    ]
+    assert body["layout"]["score_categories"] == []
+    lung = body["lungrads"]
+    assert (lung["category_path"], lung["s_path"]) == (
+        "impression.category",
+        "incidental.significant",
+    )
+    assert lung["categories"][4] == {
+        "code": "4A",
+        "label": "Nghi ngờ",
+        "management": (
+            "CLVT liều thấp sau 3 tháng; có thể cân nhắc PET/CT nếu nốt đặc hoặc thành phần đặc"
+            " ≥ 8 mm."
+        ),
+    }
+
+
+def test_tirads_field_definitions_carry_no_lung_keys(client) -> None:
+    body = client.get(f"{API}/field-definitions").json()
+    assert "lungrads" not in body
+    assert all("axes" not in f for f in body["fields"].values())

@@ -1,13 +1,13 @@
 // New case: the physician types the patient's PID and the record comes from the patient
 // directory (ADR 0008); nothing personal is typed here. Where the directory allows it (local
 // source, V2T_PATIENT_REGISTRATION), an unknown PID can be registered on the spot. The RADS box lists every
-// system; only the live ones (TI-RADS today) can be picked. The case is opened with the system's form and one
-// of that form's templates.
+// system; only the live ones (a form ready on the server, GET /forms; TI-RADS when that fails) can be picked.
+// The case is opened with the system's form and one of that form's templates.
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
 import { Modal } from "./common.jsx";
-import { DEFAULT_RADS, RADS_SYSTEMS, formOf, radsOf, templatesOf } from "../rads.js";
+import { DEFAULT_RADS, formOf, liveSystems, radsOf, switchSystem, templatesOf } from "../rads.js";
 import { age, fmtDate, genderLabel, toast } from "../util.js";
 
 const PID_RE = /^\d{1,12}$/;
@@ -20,6 +20,7 @@ export default function NewCaseDialog({ templates, onDone }) {
     rads: DEFAULT_RADS, template: "nodule", diagnosis: "",
     order_name: radsOf(DEFAULT_RADS).order, ordered_at: local, exam_type: "Ngoại trú",
   });
+  const [systems, setSystems] = useState(() => liveSystems(null));
   const [directory, setDirectory] = useState(null);
   const [suggestions, setSuggestions] = useState([]);
   const [pid, setPid] = useState("");
@@ -32,6 +33,22 @@ export default function NewCaseDialog({ templates, onDone }) {
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const patient = lookup.state === "found" ? lookup.patient : null;
   const system = radsOf(form.rads);
+  const live = systems.some((s) => s.id === form.rads && s.live);
+  const ownTemplates = templatesOf(templates, system);
+  // the template sent is always one of this system's (the default "nodule" is TI-RADS)
+  const templateId = ownTemplates.some((t) => t.id === form.template) ? form.template : ownTemplates[0]?.id;
+
+  // which systems the server is ready for; without an answer only TI-RADS
+  useEffect(() => {
+    api.forms().then((forms) => setSystems(liveSystems(forms))).catch(() => {});
+  }, []);
+
+  // the chosen system is no longer offered: move to the first one that is
+  useEffect(() => {
+    if (live) return;
+    const first = systems.find((s) => s.live);
+    if (first) setForm((f) => switchSystem(f, first.id, templates));
+  }, [systems, live, templates]);
 
   useEffect(() => {
     api.patientDirectory().then((d) => {
@@ -86,7 +103,7 @@ export default function NewCaseDialog({ templates, onDone }) {
       const r = await api.createReport({
         patient_id: patient.id,
         form_id: formOf(system),
-        template_id: form.template,
+        template_id: templateId,
         order: {
           ordered_at: new Date(form.ordered_at).toISOString(), exam_type: form.exam_type, service: system.modality,
           order_name: form.order_name, rpid: `RP${Date.now().toString().slice(-8)}`,
@@ -108,7 +125,7 @@ export default function NewCaseDialog({ templates, onDone }) {
     <Modal title="Tạo ca mới" onClose={close}
       footer={<>
         <button className="btn" value="cancel">Hủy</button>
-        <button className="btn primary" value="ok" disabled={!patient}>Tạo và mở</button>
+        <button className="btn primary" value="ok" disabled={!patient || !live || !templateId}>Tạo và mở</button>
       </>}>
       <label className="field"><span>PID bệnh nhân</span>
         <input value={pid} inputMode="numeric" autoFocus autoComplete="off" list="nc-pids"
@@ -171,16 +188,16 @@ export default function NewCaseDialog({ templates, onDone }) {
       )}
 
       <label className="field"><span>Hệ RADS</span>
-        <select value={form.rads} onChange={set("rads")}>
-          {RADS_SYSTEMS.map((s) => (
+        <select value={form.rads} onChange={(e) => setForm(switchSystem(form, e.target.value, templates))}>
+          {systems.map((s) => (
             <option key={s.id} value={s.id} disabled={!s.live}>
               {s.name} – {s.modality} {s.exam.toLowerCase()}{s.live ? "" : " (đang phát triển)"}
             </option>
           ))}
         </select></label>
       <label className="field"><span>Mẫu báo cáo</span>
-        <select value={form.template} onChange={set("template")}>
-          {templatesOf(templates, system).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+        <select value={templateId ?? ""} onChange={set("template")}>
+          {ownTemplates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select></label>
       <label className="field"><span>Chẩn đoán lâm sàng (mục CHẨN ĐOÁN)</span>
         <input value={form.diagnosis} onChange={set("diagnosis")} placeholder={system.diagnosis} /></label>

@@ -5,7 +5,8 @@ service asks for one run when a dictation session ends, and a run ``debounce_s``
 transcript change made outside dictation; requests for the same case collapse into one. Only
 one model call runs at a time, because the SLM shares the GPU with PhoWhisper. A finished run
 is handed to ``on_result``, which stores it with the case only if the transcript has not
-changed meanwhile.
+changed meanwhile. Each form has its own request (prompt, schema) and answer model; the model
+and the queue are shared (owner decision 8, 2026-12-09).
 """
 
 import asyncio
@@ -23,6 +24,8 @@ from app.core.errors import AppError
 from app.domain.dictation.text import with_digits
 from app.ontology.prompt import ExtractionRequest
 from app.schemas.extraction import TiradsExtraction
+from app.schemas.forms import LUNGRADS_FORM_ID, TIRADS_FORM_ID
+from app.schemas.lungrads import LungExtraction
 from app.schemas.reports import SlmRecord, SlmState
 from app.services.interfaces import SlmClient
 
@@ -71,6 +74,14 @@ class _Job:
     transcript_hash: str
     text: str
     due: float
+    form_id: str = TIRADS_FORM_ID
+
+
+# answer model of each form read by the LLM
+_ANSWERS: dict[str, type[TiradsExtraction] | type[LungExtraction]] = {
+    TIRADS_FORM_ID: TiradsExtraction,
+    LUNGRADS_FORM_ID: LungExtraction,
+}
 
 
 class SlmRunner:
@@ -82,10 +93,16 @@ class SlmRunner:
         request: ExtractionRequest,
         on_result: Callable[[str, SlmRecord], None],
         debounce_s: float = 1.5,
+        form_requests: dict[str, ExtractionRequest] | None = None,
     ) -> None:
-        """Create the runner; the worker starts with the first request."""
+        """Create the runner; the worker starts with the first request.
+
+        ``request`` is the TI-RADS request; ``form_requests`` those of the other enabled forms
+        read by the LLM (Lung-RADS).
+        """
         self.client = client
         self.request = request
+        self._requests = {TIRADS_FORM_ID: request, **(form_requests or {})}
         self._on_result = on_result
         self._debounce_s = debounce_s
         self._pending: dict[str, _Job] = {}
@@ -98,6 +115,10 @@ class SlmRunner:
         """Model name sent to the server."""
         return self.client.model
 
+    def request_for(self, form_id: str) -> ExtractionRequest | None:
+        """The request of a form; None when the LLM does not read that form."""
+        return self._requests.get(form_id) if form_id in _ANSWERS else None
+
     def state_of(self, report_id: str, digest: str) -> SlmState | None:
         """QUEUED or RUNNING when a run for this transcript is under way, else None."""
         if self._running == (report_id, digest):
@@ -105,18 +126,29 @@ class SlmRunner:
         job = self._pending.get(report_id)
         return SlmState.QUEUED if job and job.transcript_hash == digest else None
 
-    def submit(self, report_id: str, digest: str, text: str, delay_s: float | None = None) -> None:
+    def submit(
+        self,
+        report_id: str,
+        digest: str,
+        text: str,
+        delay_s: float | None = None,
+        form_id: str = TIRADS_FORM_ID,
+    ) -> None:
         """Ask for a run of this transcript (replaces an older pending one for the case).
 
-        It starts ``delay_s`` from now, or ``debounce_s`` when not given.
+        It starts ``delay_s`` from now, or ``debounce_s`` when not given; ``form_id`` picks the
+        request (a form without one is not run).
         """
+        if self.request_for(form_id) is None:
+            logger.warning("no SLM request for form %s; run skipped", form_id)
+            return
         try:
             loop = asyncio.get_running_loop()
         except RuntimeError:  # called outside the event loop (e.g. a plain unit test)
             logger.debug("no event loop; SLM run for %s skipped", report_id)
             return
         delay = self._debounce_s if delay_s is None else delay_s
-        self._pending[report_id] = _Job(digest, text, time.monotonic() + delay)
+        self._pending[report_id] = _Job(digest, text, time.monotonic() + delay, form_id)
         if self._worker is None or self._worker.done():
             self._wake = asyncio.Event()
             self._worker = loop.create_task(self._work(), name="slm-worker")
@@ -145,7 +177,7 @@ class SlmRunner:
             del self._pending[report_id]
             self._running = (report_id, job.transcript_hash)
             try:
-                record = await self.run(job.transcript_hash, job.text)
+                record = await self.run(job.transcript_hash, job.text, job.form_id)
             finally:
                 self._running = None
             try:
@@ -153,19 +185,19 @@ class SlmRunner:
             except Exception:
                 logger.exception("storing the SLM result of %s failed", report_id)
 
-    async def run(self, digest: str, text: str) -> SlmRecord:
+    async def run(self, digest: str, text: str, form_id: str = TIRADS_FORM_ID) -> SlmRecord:
         """One extraction; failures become a record with an error code, never an exception."""
         started = time.monotonic()
-        extraction: TiradsExtraction | None = None
+        request = self.request_for(form_id) or self.request
+        answer_model = _ANSWERS[form_id]
+        extraction: TiradsExtraction | LungExtraction | None = None
         code: str | None = None
         message: str | None = None
-        messages = self.request.messages(text)
+        messages = request.messages(text)
         for attempt in (1, 2):  # retry once when the answer does not fit the contract
             try:
-                raw = await self.client.complete_json(
-                    messages, self.request.schema, self.request.options
-                )
-                extraction = TiradsExtraction.model_validate_json(raw)
+                raw = await self.client.complete_json(messages, request.schema, request.options)
+                extraction = answer_model.model_validate_json(raw)
                 code = message = None
                 break
             except ValidationError as err:
@@ -183,8 +215,9 @@ class SlmRunner:
         return SlmRecord(
             transcript_hash=digest,
             model=self.model,
-            request_version=self.request.version,
-            extraction=extraction,
+            request_version=request.version,
+            extraction=extraction if isinstance(extraction, TiradsExtraction) else None,
+            lungrads_extraction=extraction if isinstance(extraction, LungExtraction) else None,
             error_code=code,
             error_message=message,
             finished_at=datetime.now(UTC),

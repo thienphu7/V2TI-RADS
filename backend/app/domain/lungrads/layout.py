@@ -1,0 +1,206 @@
+"""The Lung-RADS findings column: sections, rows and when a row shows.
+
+Same structure as the TI-RADS layout (``domain/findings/layout.py``), served in
+``GET /field-definitions?form=lungrads-2022``: Thông tin ca | Phổi | Nốt (one per nodule) |
+Đường thở / Nang | Ngoài phổi + S | Kết luận. Every path is a field of the Lung-RADS pack
+ontology; lesion rows are relative to one nodule (``attenuation`` is ``nodules.<id>.attenuation``,
+defined as ``nodule.attenuation``). There is no TI-RADS score strip: the UI draws the Lung-RADS
+category bar from ``CATEGORY_PATH`` and ``S_PATH`` instead.
+"""
+
+from typing import Any
+
+from app.messages.vi import LUNG_LAYOUT_TEXT as T
+
+# the exam category the physician reads, and the S modifier (ontology assessment.modifiers.S)
+CATEGORY_PATH = "impression.category"
+S_PATH = "incidental.significant"
+
+
+def _rows(*paths: str) -> list[dict[str, Any]]:
+    return [{"path": p} for p in paths]
+
+
+def _when(path: str, *conditions: dict[str, Any]) -> dict[str, Any]:
+    return {"path": path, "show_if": list(conditions)}
+
+
+def _equals(path: str, value: str) -> dict[str, Any]:
+    return {"equals": {"path": path, "value": value}}
+
+
+def _has(path: str) -> dict[str, Any]:
+    return {"has_value": path}
+
+
+def _section(sid: str, prefixes: list[str], rows: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "id": sid,
+        "tab": T[f"{sid}_tab"],
+        "short": T[f"{sid}_short"],
+        "title": T[f"{sid}_title"],
+        "prefixes": prefixes,
+        "rows": rows,
+    }
+
+
+_PART_SOLID = _equals("attenuation", "part_solid")
+_AIRWAY_NODULE = (
+    _equals("airway.nodule", "subsegmental"),
+    _equals("airway.nodule", "segmental_or_proximal"),
+)
+_EXTRAPULMONARY = (
+    "pleura.status",
+    "pleura.findings",
+    "pleura.description",
+    "lymph.mediastinal_hilar",
+    "lymph.description",
+    "heart.status",
+    "aorta.ascending_diameter_mm",
+    "pulmonary_artery.diameter_mm",
+    "aorta.status",
+    "aorta.wall_calcification",
+    "coronary.calcification",
+    "coronary.description",
+    "valve.description",
+    "esophagus.status",
+    "bones.status",
+    "bones.description",
+    "soft_tissue.status",
+    "breast.status",
+    "neck_base.status",
+    "adrenal.status",
+    "upper_abdomen.description",
+    "devices.description",
+    S_PATH,
+    "incidental.description",
+)
+
+LUNGRADS_LAYOUT: dict[str, Any] = {
+    "sections": [
+        _section(
+            "exam",
+            ["exam."],
+            [
+                *_rows(
+                    "exam.clinical_diagnosis",
+                    "exam.known_lung_cancer",
+                    "exam.age_50_80",
+                    "exam.smoking_status",
+                    "exam.pack_years",
+                ),
+                _when(
+                    "exam.years_since_quit",
+                    _equals("exam.smoking_status", "former"),
+                    _has("exam.years_since_quit"),
+                ),
+                *_rows("exam.uspstf_eligible", "exam.comparison"),
+                _when(
+                    "exam.comparison_date",
+                    _equals("exam.comparison", "available"),
+                    _has("exam.comparison_date"),
+                ),
+                *_rows("exam.dlp_mgy_cm", "exam.image_quality", "exam.image_quality_pct"),
+            ],
+        ),
+        _section(
+            "lungs",
+            ["lungs."],
+            _rows(
+                "lungs.fully_evaluable",
+                "lungs.nodule_count",
+                "lungs.other_findings",
+                "lungs.other_description",
+            ),
+        ),
+        {
+            "id": "lesion",
+            "repeat": "nodules",
+            "def_prefix": "nodule.",
+            "tab": T["nodule_tab"],
+            "short": T["nodule_short"],
+            "add": T["nodule_add"],
+            "delete": T["nodule_delete"],
+            "rows": [
+                *_rows("lobe", "series", "image", "attenuation", "size", "mean_diameter_mm"),
+                _when("solid_component_mm", _PART_SOLID, _has("solid_component_mm")),
+                *_rows("measurement", "volume_mm3"),
+                _when(
+                    "solid_component_volume_mm3", _PART_SOLID, _has("solid_component_volume_mm3")
+                ),
+                *_rows("shape_2d", "shape_3d", "margin", "fat", "calcification"),
+                _when(
+                    "calcification_pattern",
+                    _equals("calcification", "benign"),
+                    _equals("calcification", "nonspecific"),
+                    _has("calcification_pattern"),
+                ),
+                *_rows("evolution"),
+                _when("solid_component_evolution", _PART_SOLID, _has("solid_component_evolution")),
+                *_rows("prior_size", "prior_category", "juxtapleural", "cavitary"),
+                *_rows("suspicious_features"),
+                _when("proven_benign", _equals("prior_category", "4B"), _has("proven_benign")),
+                *_rows("physician_category", "other_description"),
+            ],
+        },
+        _section(
+            "airway_cyst",
+            ["airway.", "cyst."],
+            [
+                _rows("airway.nodule")[0],
+                _when("airway.evolution", *_AIRWAY_NODULE, _has("airway.evolution")),
+                _when(
+                    "airway.contains_air",
+                    _equals("airway.nodule", "segmental_or_proximal"),
+                    _has("airway.contains_air"),
+                ),
+                *_rows("cyst.type"),
+                _when("cyst.lobe", _has("cyst.type"), _has("cyst.lobe")),
+                _when("cyst.change", _has("cyst.type"), _has("cyst.change")),
+            ],
+        ),
+        _section(
+            "extrapulmonary",
+            [
+                "pleura.",
+                "lymph.",
+                "heart.",
+                "aorta.",
+                "pulmonary_artery.",
+                "coronary.",
+                "valve.",
+                "esophagus.",
+                "bones.",
+                "soft_tissue.",
+                "breast.",
+                "neck_base.",
+                "adrenal.",
+                "upper_abdomen.",
+                "devices.",
+                "incidental.",
+            ],
+            _rows(*_EXTRAPULMONARY),
+        ),
+        _section(
+            "conclusion",
+            ["impression.", "recommendation"],
+            _rows("impression.other", "recommendation"),
+        ),
+    ],
+    # Lung-RADS has no TI-RADS points: no score strip
+    "score_categories": [],
+}
+
+# fields not shown as a row: the exam category is the category bar (CATEGORY_PATH)
+HIDDEN_FIELDS = frozenset({CATEGORY_PATH})
+
+_UNIT_SUFFIXES = (("_mm3", "mm³"), ("_mm", "mm"), ("_mgy_cm", "mGy.cm"), ("_pct", "%"))
+
+
+def unit_of(key: str, kind: str) -> str | None:
+    """Unit printed next to a number or dims field, read from the field key's suffix."""
+    if kind == "dims":
+        return "mm"
+    if kind != "number":
+        return None
+    return next((unit for suffix, unit in _UNIT_SUFFIXES if key.endswith(suffix)), None)

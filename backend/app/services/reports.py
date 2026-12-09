@@ -43,6 +43,16 @@ from app.domain.findings.fields import (
     resolve_overrides,
     spec_for,
 )
+from app.domain.findings.registry import FieldRegistry
+from app.domain.lungrads.assess import assess_exam
+from app.domain.lungrads.checks import draft_form_issue, lung_issues, report_issues
+from app.domain.lungrads.extraction import AnswerSegment, lung_extraction_result
+from app.domain.lungrads.inputs import exam_input
+from app.domain.lungrads.models import ExamAssessment
+from app.domain.lungrads.view import LungResult, lung_view
+from app.domain.report.lungrads import DEFAULT_LABELS as LUNG_DEFAULT_LABELS
+from app.domain.report.lungrads import LungRadsSuggestion, LungReportContext, render_lung_report
+from app.domain.report.lungrads_template import LungReportTemplate, LungTemplateKind
 from app.domain.report.render import (
     SECTION_TITLES,
     ReportContext,
@@ -66,13 +76,14 @@ from app.domain.tirads.validation import (
     nodule_label,
     orphaned_override_issue,
 )
-from app.forms import FormPack, FormRegistry, builtin_forms
+from app.forms import LUNGRADS_FORM_ID, TIRADS_FORM_ID, FormPack, FormRegistry, builtin_forms
 from app.messages.vi import AUDIT, FIELD_LABELS, OPTION_LABELS, PATH_LABELS
 from app.ontology import get_ontology
 from app.schemas.assessment import Issue, NoduleAssessment, Severity, TrStatus
 from app.schemas.extraction import TiradsExtraction
 from app.schemas.findings import FieldState, FieldStatus, FieldValue, Override
 from app.schemas.forms import FormStandard, FormSummary
+from app.schemas.lungrads import LungRadsView
 from app.schemas.reports import (
     ConfirmationKind,
     FinalizedView,
@@ -96,9 +107,10 @@ from app.schemas.reports import (
     TemplateSwitch,
     TranscriptSegment,
 )
-from app.schemas.templates import ReportTemplate, TemplateKind, TemplateWrite
+from app.schemas.templates import AnyTemplate, ReportTemplate, TemplateKind, TemplateWrite
 from app.schemas.voice_profiles import VoiceProfileRef
 from app.services.interfaces import Extractor, ReportStore
+from app.services.lungrads import LungRadsForm
 from app.services.slm import SlmRunner, slm_input, transcript_hash
 from app.services.voice_profiles import VoiceProfileService
 
@@ -230,7 +242,9 @@ def _str(value: FieldValue) -> str | None:
     return value if isinstance(value, str) else None
 
 
-def _describe_value(path: str, value: FieldValue) -> str:
+def _describe_value(path: str, value: FieldValue, lung: LungRadsForm | None = None) -> str:
+    if lung is not None:
+        return lung.describe(path, value)
     spec = spec_for(path)
     if value is None:
         return AUDIT["value_unknown"]
@@ -246,10 +260,13 @@ def _describe_value(path: str, value: FieldValue) -> str:
     return str(value)
 
 
-def _field_title(path: str, label_of: dict[int, str]) -> str:
+def _field_title(path: str, label_of: dict[int, str], lung: LungRadsForm | None = None) -> str:
     parts = path.split(".")
     spec = spec_for(path)
-    label = PATH_LABELS.get(path) or (FIELD_LABELS.get(spec.key, path) if spec else path)
+    if lung is not None:
+        label = lung.label(path)
+    else:
+        label = PATH_LABELS.get(path) or (FIELD_LABELS.get(spec.key, path) if spec else path)
     if parts[0] == "nodules":
         return f"{label_of.get(int(parts[1]), nodule_label(int(parts[1])))} – {label}"  # noqa: RUF001
     return label
@@ -354,6 +371,18 @@ class _Findings:
     fields: dict[str, FieldState]
     ids: list[int]
     assessments: dict[int, NoduleAssessment]
+    # Lung-RADS reports only: the engine's assessment and the views built from it
+    lung: LungResult | None = None
+    lung_assessment: ExamAssessment | None = None
+
+
+def _lung_dims(fields: dict[str, FieldState], nid: int) -> tuple[float, ...]:
+    """Axes of a Lung-RADS nodule size, for its "not scored" TI-RADS assessment."""
+    st = fields.get(f"nodules.{nid}.size")
+    value = st.value if st else None
+    if not isinstance(value, dict):
+        return ()
+    return tuple(float(v) for v in value.values() if isinstance(v, int | float) and v > 0)
 
 
 def _freeze(extraction: ExtractionResult) -> FrozenExtraction:
@@ -384,6 +413,7 @@ def _kept(view: ReportRead) -> FinalizedView:
         report=view.report,
         extraction=view.extraction,
         rules_version=view.rules_version,
+        lungrads=view.lungrads,
     )
 
 
@@ -400,12 +430,15 @@ class ReportService:
         voices: VoiceProfileService | None = None,
         slm_sole_source: bool = True,
         forms: FormRegistry | None = None,
+        allow_draft_forms: bool = False,
     ) -> None:
         """Wire the service to its store, rule set, templates, extractor and voice profiles.
 
         ``slm_sole_source`` (ADR 0011): the SLM answer alone fills the draft; the rules' values
         are shown only while the SLM is off or after it failed. False: the rules fill its gaps.
         ``forms``: the enabled forms (V2T_FORMS); None = TI-RADS alone.
+        ``allow_draft_forms``: reports of a draft pack (version ``*-draft``) may be signed; only
+        outside hospital deployments (owner decision 7, 2026-12-09).
         """
         self._store = store
         self._rules = rules
@@ -415,6 +448,12 @@ class ReportService:
         self._voices = voices
         self._sole = slm_sole_source
         self._forms = forms or builtin_forms()
+        # Lung-RADS (ADR 0012): loaded only where V2T_FORMS lists it
+        self._lung = (
+            LungRadsForm.load(self._forms.root) if LUNGRADS_FORM_ID in self._forms.ids else None
+        )
+        self._lung_cache = self._lung
+        self._allow_draft = allow_draft_forms
         self._slm: SlmRunner | None = None
         # open dictation sessions per case; the SLM waits until the last one ends
         self._dictating: Counter[str] = Counter()
@@ -422,6 +461,28 @@ class ReportService:
     def use_slm(self, runner: SlmRunner | None) -> None:
         """Let an SLM fill the findings after dictation, the rules its gaps (None: off)."""
         self._slm = runner
+
+    @property
+    def lungrads(self) -> LungRadsForm | None:
+        """The Lung-RADS form, when this deployment offers it."""
+        return self._lung
+
+    @property
+    def forms_root(self) -> Path:
+        """Folder of the form packs."""
+        return self._forms.root
+
+    def _lung_of(self, report: StoredReport) -> LungRadsForm | None:
+        """The Lung-RADS form of a Lung-RADS report, even once it is no longer offered."""
+        if report.form_id != LUNGRADS_FORM_ID:
+            return None
+        if self._lung_cache is None:
+            self._lung_cache = LungRadsForm.load(self._forms.root)
+        return self._lung_cache
+
+    def _registry(self, report: StoredReport) -> FieldRegistry | None:
+        lung = self._lung_of(report)
+        return lung.registry if lung else None
 
     def list_forms(self) -> list[FormSummary]:
         """The forms a new report can be made with, the default first."""
@@ -444,23 +505,43 @@ class ReportService:
         """An enabled form, or the default one when none is named."""
         return self._forms.get(form_id) if form_id else self._forms.default
 
-    def list_templates(self, form_id: str | None = None) -> list[ReportTemplate]:
-        """Built-in templates first, then custom ones; only those of ``form_id`` when named."""
-        templates = [*self._builtin.values(), *self._store.list_templates()]
+    def list_templates(self, form_id: str | None = None) -> list[AnyTemplate]:
+        """Built-in templates first, then custom ones; only those of ``form_id`` when named.
+
+        The Lung-RADS form's templates are its pack's (PR #92), listed after the others.
+        """
+        templates: list[AnyTemplate] = [*self._all_templates(), *self._lung_templates()]
         if form_id is None:
-            return templates
+            enabled = set(self._forms.ids)
+            return [t for t in templates if t.form_id in enabled]
         form = self.form(form_id)
         return [t for t in templates if t.form_id == form.id]
 
-    def get_template(self, template_id: str) -> ReportTemplate:
-        """One template."""
-        for tpl in self.list_templates():
+    def _all_templates(self) -> list[ReportTemplate]:
+        """Every template, of enabled forms or not (a report keeps rendering with its own)."""
+        return [*self._builtin.values(), *self._store.list_templates()]
+
+    def _lung_templates(self) -> list[LungReportTemplate]:
+        """The Lung-RADS pack's templates, when this deployment offers the form."""
+        return list(self._lung.templates.values()) if self._lung else []
+
+    def get_template(self, template_id: str) -> AnyTemplate:
+        """One template, of any form (creating a report checks that its form is enabled)."""
+        templates: list[AnyTemplate] = [*self._all_templates(), *self._lung_templates()]
+        for tpl in templates:
             if tpl.id == template_id:
                 return tpl
         raise TemplateNotFoundError(f"Template {template_id} not found")
 
+    def _refuse_lung_template(self, form_id: str | None, template_id: str | None) -> None:
+        """Lung-RADS templates come from the pack: none is made, changed or deleted here."""
+        lung_ids = {t.id for t in self._lung_templates()}
+        if form_id == LUNGRADS_FORM_ID or template_id in lung_ids:
+            raise TemplateReadOnlyError("Lung-RADS templates come from the form pack")
+
     def save_template(self, body: TemplateWrite, template_id: str | None = None) -> ReportTemplate:
         """Create a custom template, or update one (built-ins are read-only)."""
+        self._refuse_lung_template(body.form_id, template_id)
         if template_id is not None:
             if template_id in self._builtin:
                 raise TemplateReadOnlyError("Built-in templates are read-only")
@@ -473,9 +554,12 @@ class ReportService:
 
     def delete_template(self, template_id: str) -> None:
         """Remove a custom template; reports that use it keep their copy of it."""
+        self._refuse_lung_template(None, template_id)
         if template_id in self._builtin:
             raise TemplateReadOnlyError("Built-in templates are read-only")
-        template = self.get_template(template_id)
+        template = self._find_template(template_id)
+        if template is None:
+            raise TemplateNotFoundError(f"Template {template_id} not found")
         for report in self._store.list_reports():
             if report.template_id == template_id and report.status is ReportStatus.DRAFT:
                 report.state.template_snapshot = template  # its latest version
@@ -483,7 +567,34 @@ class ReportService:
         self._store.delete_template(template_id)
 
     def _find_template(self, template_id: str) -> ReportTemplate | None:
-        return next((t for t in self.list_templates() if t.id == template_id), None)
+        return next((t for t in self._all_templates() if t.id == template_id), None)
+
+    def _lung_template_of(self, report: StoredReport, lung: LungRadsForm) -> LungReportTemplate:
+        """Template a Lung-RADS report is printed with; same rules as ``_template_of``."""
+        snapshot = report.state.lung_template_snapshot
+        if report.status is ReportStatus.FINALIZED and snapshot is not None:
+            return snapshot
+        current = lung.templates.get(report.template_id)
+        if current is not None:
+            return current
+        if snapshot is not None:
+            return snapshot
+        raise ReportTemplateMissingError(
+            f"Template {report.template_id} of report {report.id} no longer exists",
+            {"report_id": report.id, "template_id": report.template_id},
+        )
+
+    def _keep_template_copy(self, report: StoredReport) -> None:
+        """Copy the report's current template into it (a draft is saved, or it is signed)."""
+        lung = self._lung_of(report)
+        if lung is not None:
+            lung_current = lung.templates.get(report.template_id)
+            if lung_current is not None:
+                report.state.lung_template_snapshot = lung_current
+            return
+        current = self._find_template(report.template_id)
+        if current is not None:
+            report.state.template_snapshot = current
 
     def _template_of(self, report: StoredReport) -> ReportTemplate:
         """Template a report is rendered with.
@@ -519,6 +630,8 @@ class ReportService:
         for report in self._store.list_reports():
             if report.status is not ReportStatus.FINALIZED or report.state.template_snapshot:
                 continue
+            if report.form_id == LUNGRADS_FORM_ID:
+                continue  # signed with its copy from the start
             current = self._find_template(report.template_id)
             if current is None:
                 continue
@@ -603,36 +716,56 @@ class ReportService:
         if kind in _DATA_EVENTS:
             report.state.data_revision += 1
         if report.status is ReportStatus.DRAFT or kind == "finalized":
-            current = self._find_template(report.template_id)
-            if current is not None:
-                report.state.template_snapshot = current
-        switched = kind in _TRANSCRIPT_EVENTS and self._switch_to_nodule_template(report)
+            self._keep_template_copy(report)
+        switched = self._switch_to_nodule_template(report, kind)
         self._store.save_report(report)
         self._store.add_event(report.id, kind, summary, payload)
         if switched:
-            name = self._template_of(report).name
-            self._store.add_event(
-                report.id, "template_switched", AUDIT["template_switched"].format(template=name)
-            )
+            self._switched_event(report)
         if kind in _TRANSCRIPT_EVENTS:
             self._request_slm(report)
         return self.view(report)
 
-    def _switch_to_nodule_template(self, report: StoredReport) -> bool:
-        """Move a normal-template case to the nodule template once the rules hear a nodule.
+    def _switched_event(self, report: StoredReport) -> None:
+        tpl = self.get_template(report.template_id)
+        self._store.add_event(
+            report.id, "template_switched", AUDIT["template_switched"].format(template=tpl.name)
+        )
 
-        Only for a first examination (no earlier completed study of the patient), and never
-        again after the physician undid it or picked a template themselves.
+    def _switch_to_nodule_template(self, report: StoredReport, kind: str) -> bool:
+        """Move a normal-template case to the nodule template once it has a nodule.
+
+        TI-RADS: when the rules hear one in the transcript. Lung-RADS: when the case has one,
+        read by the LLM or added by hand (no rule reads its transcript, ADR 0012 §2). Only for a
+        first examination (no earlier completed study of the patient), and never again after
+        the physician undid it or picked a template themselves.
         """
         state = report.state
         if state.template_switch_declined or state.template_switch is not None:
             return False
-        if self._template_of(report).kind is not TemplateKind.NORMAL:
-            return False
-        if NODULE_TEMPLATE_ID not in self._builtin:
-            return False
-        segments = [SegmentInput(id=s.id, text=s.text) for s in state.transcript]
-        if not self._extract(segments, self._voice_rules(report)).nodule_ids:
+        lung = self._lung_of(report)
+        if lung is not None:
+            target = lung.nodule_template()
+            current = lung.templates.get(report.template_id)
+            if kind not in _DATA_EVENTS and kind != "slm_extracted":
+                return False
+            if target is None or current is None or current.kind is not LungTemplateKind.NORMAL:
+                return False
+            if not self._findings(report).ids:
+                return False
+            to_id = target.id
+        elif report.form_id == TIRADS_FORM_ID:
+            if kind not in _TRANSCRIPT_EVENTS:
+                return False
+            if self._template_of(report).kind is not TemplateKind.NORMAL:
+                return False
+            if NODULE_TEMPLATE_ID not in self._builtin:
+                return False
+            segments = [SegmentInput(id=s.id, text=s.text) for s in state.transcript]
+            if not self._extract(segments, self._voice_rules(report)).nodule_ids:
+                return False
+            to_id = NODULE_TEMPLATE_ID
+        else:
             return False
         if any(
             r.id != report.id and r.patient_id == report.patient_id and r.finalized_at is not None
@@ -640,9 +773,9 @@ class ReportService:
         ):
             return False
         state.template_switch = TemplateSwitch(
-            from_template_id=report.template_id, to_template_id=NODULE_TEMPLATE_ID, at=self._now()
+            from_template_id=report.template_id, to_template_id=to_id, at=self._now()
         )
-        report.template_id = NODULE_TEMPLATE_ID
+        report.template_id = to_id
         return True
 
     def create(self, body: ReportCreate) -> ReportRead:
@@ -681,7 +814,7 @@ class ReportService:
                 continue
             # findings and levels do not need the template, so a report whose template is gone
             # still has its row; only its text cannot be rebuilt
-            ids, assessments = self._assessments(report)
+            ids, assessments, lung = self._assessments(report)
             # a provisional level is a lower bound, shown as "≥TR4"
             levels = [
                 ("≥" if a.tr_status is not TrStatus.COMPLETE else "") + a.tr_level
@@ -703,6 +836,8 @@ class ReportService:
                     order=report.order,
                     nodule_count=len(ids),
                     highest_tr=max(levels, key=lambda t: t[-1], default=None),
+                    category=lung.category if lung else None,
+                    s=lung.s if lung else None,
                 )
             )
         return rows
@@ -713,6 +848,10 @@ class ReportService:
         changes = []
         if body.template_id is not None and body.template_id != report.template_id:
             tpl = self.get_template(body.template_id)
+            if tpl.form_id != report.form_id:
+                raise TemplateNotFoundError(
+                    f"Template {body.template_id} is not a {report.form_id} template"
+                )
             # a template the physician picks is final: no automatic switch after it
             switch = report.state.template_switch
             report.state.template_switch = None
@@ -834,7 +973,9 @@ class ReportService:
         """
         report = self._load_draft(report_id)
         value = None if body.unknown else body.value
-        if not is_valid_value(path, value) or (value is None and not body.unknown):
+        if not is_valid_value(path, value, self._registry(report)) or (
+            value is None and not body.unknown
+        ):
             raise InvalidFieldError(f"Invalid value for {path}", {"path": path})
         if path.endswith("._added") and value is True:
             # the id in the path is the client's guess; the server allocates manual ids
@@ -855,6 +996,7 @@ class ReportService:
             resolved,
         )
         label_of = {n.id: nodule_label(n.index, n.non_mass) for n in view.nodules}
+        lung = self._lung_of(report)
         if path.endswith("._added"):
             summary = AUDIT["nodule_added"]
         elif path.endswith("._removed"):
@@ -862,14 +1004,14 @@ class ReportService:
             summary = AUDIT["nodule_removed"].format(nodule=nodule)
         else:
             summary = AUDIT["override"].format(
-                field=_field_title(path, label_of), value=_describe_value(path, value)
+                field=_field_title(path, label_of, lung), value=_describe_value(path, value, lung)
             )
             if (
                 current is not None
                 and current.suggestion is not None
                 and current.suggestion != value
             ):
-                suggested = _describe_value(path, current.suggestion)
+                suggested = _describe_value(path, current.suggestion, lung)
                 summary += AUDIT["override_suggested"].format(value=suggested)
         return self._save(report, "override", summary, {"path": path, "value": value})
 
@@ -1032,9 +1174,7 @@ class ReportService:
         report.state.volumes_dictated = True
         report.status = ReportStatus.FINALIZED
         report.finalized_at = ts
-        current = self._find_template(report.template_id)
-        if current is not None:
-            report.state.template_snapshot = current  # as _save does; the view is built from it
+        self._keep_template_copy(report)  # as _save does; the view is built from it
         report.state.finalized_view = _kept(self._build_view(report))
         warnings = sum(1 for i in view.issues if i.severity is Severity.WARNING)
         return self._save(report, "finalized", AUDIT["finalized"].format(warnings=warnings))
@@ -1066,7 +1206,7 @@ class ReportService:
         for report in self._store.list_reports():
             if report.patient_id != patient_id:
                 continue
-            ids, assessments = self._assessments(report)
+            ids, assessments, lung = self._assessments(report)
             levels = [a.tr_level for a in assessments.values() if a.tr_level]
             try:
                 sections = self.view(report).report.sections
@@ -1086,6 +1226,8 @@ class ReportService:
                     nodule_count=len(ids),
                     highest_tr=max(levels, key=lambda t: t[-1], default=None),
                     conclusion=lines,
+                    category=lung.category if lung else None,
+                    s=lung.s if lung else None,
                 )
             )
         return sorted(studies, key=lambda s: s.ordered_at, reverse=True)
@@ -1108,17 +1250,44 @@ class ReportService:
     def _findings(self, report: StoredReport) -> "_Findings":
         """Findings and their assessment; the template plays no part in them."""
         extraction, slm_status, resolved = self._derive(report)
+        lung = self._lung_of(report)
+        if lung is not None:
+            return self._lung_findings(report, lung, extraction, slm_status, resolved)
         fields, ids = merge(extraction, resolved.effective)
         assessments = {nid: _assess(fields, nid, self._rules) for nid in ids}
         return _Findings(extraction, slm_status, resolved, fields, ids, assessments)
 
-    def _assessments(self, report: StoredReport) -> tuple[list[int], dict[int, NoduleAssessment]]:
-        """Nodule ids and assessments: as signed for a finalized report, else computed now."""
+    def _lung_findings(
+        self,
+        report: StoredReport,
+        lung: LungRadsForm,
+        extraction: ExtractionResult,
+        slm_status: SlmStatus,
+        resolved: ResolvedOverrides,
+    ) -> "_Findings":
+        """Lung-RADS findings scored by the Lung-RADS engine; nodules get no TI-RADS level."""
+        fields, ids = merge(extraction, resolved.effective, lung.registry)
+        assessments = {nid: not_scored(nid, _lung_dims(fields, nid)) for nid in ids}
+        patient = self._store.get_patient(report.patient_id)
+        exam_date = report.order.ordered_at.date()
+        exam = exam_input(fields, ids, exam_date, patient.date_of_birth if patient else None)
+        assessed = assess_exam(exam, lung.rules)
+        categories = {c.code: c for c in lung.ontology.categories()}
+        result = lung_view(assessed, fields, ids, categories, lung.rules, exam_date)
+        return _Findings(
+            extraction, slm_status, resolved, fields, ids, assessments, result, assessed
+        )
+
+    def _assessments(
+        self, report: StoredReport
+    ) -> tuple[list[int], dict[int, NoduleAssessment], LungRadsView | None]:
+        """Nodule ids, assessments and the Lung-RADS result: as signed, else computed now."""
         kept = report.state.finalized_view
         if report.status is ReportStatus.FINALIZED and kept is not None:
-            return [n.id for n in kept.nodules], {n.id: n.assessment for n in kept.nodules}
+            ids = [n.id for n in kept.nodules]
+            return ids, {n.id: n.assessment for n in kept.nodules}, kept.lungrads
         found = self._findings(report)
-        return found.ids, found.assessments
+        return found.ids, found.assessments, found.lung.exam if found.lung else None
 
     def view(self, report: StoredReport) -> ReportRead:
         """The case view; a finalized report shows what was signed, a draft is rebuilt."""
@@ -1152,11 +1321,18 @@ class ReportService:
             slm=slm_status,
             template_switch=state.template_switch,
             voice_profile=state.voice_profile,
+            lungrads=kept.lungrads,
         )
 
     def _build_view(self, report: StoredReport) -> ReportRead:
         """Rebuild everything derived from the stored physician input."""
         patient = self._patient_of(report)
+        lung = self._lung_of(report)
+        if lung is not None:
+            lung_template = self._lung_template_of(report, lung)
+            return self._build_lung_view(
+                report, lung, patient, lung_template, self._findings(report)
+            )
         template = self._template_of(report)
         state = report.state
         found = self._findings(report)
@@ -1251,6 +1427,86 @@ class ReportService:
             voice_profile=state.voice_profile,
         )
 
+    def _build_lung_view(
+        self,
+        report: StoredReport,
+        lung: LungRadsForm,
+        patient: Patient,
+        template: LungReportTemplate,
+        found: "_Findings",
+    ) -> ReportRead:
+        """The view of a Lung-RADS report: Lung-RADS result, checks and report text."""
+        state = report.state
+        fields, ids, result = found.fields, found.ids, found.lung
+        assert result is not None and found.lung_assessment is not None
+        exam = result.exam
+        # the engine's category is printed as a suggestion only once the exam is complete; S is
+        # never printed from a suggestion (the physician sets incidental.significant)
+        computed = exam.computed_category if exam.complete else None
+        doc = render_lung_report(
+            LungReportContext(
+                template=template,
+                order=report.order,
+                fields=fields,
+                nodule_ids=ids,
+                wording=lung.wording,
+                suggestion=LungRadsSuggestion(category=computed, s_modifier=False),
+                section_edits=state.section_edits,
+                confirmed_defaults=state.confirmed_defaults,
+            )
+        )
+        nodules = [
+            NoduleView(
+                id=nid,
+                index=index,
+                assessment=found.assessments[nid],
+                anchor=found.extraction.nodule_anchors.get(nid, manual_anchor(nid)),
+                lungrads=result.nodules.get(nid),
+            )
+            for index, nid in enumerate(ids, start=1)
+        ]
+        labels = [(n.id, nodule_label(n.index)) for n in nodules]
+        issues: list[Issue] = []
+        if not self._allow_draft and report.form_version.endswith("draft"):
+            issues.append(draft_form_issue(report.form_id, report.form_version))
+        issues += lung_issues(found.lung_assessment, result, fields, labels, lung.ontology)
+        issues += report_issues(
+            fields,
+            report.order.clinical_diagnosis,
+            self._stale_sections(report),
+            SECTION_TITLES,
+            doc.defaults_in_use,
+            LUNG_DEFAULT_LABELS,
+        )
+        issues += self._orphan_issues(state.overrides, found.resolved.orphaned, lung)
+        return ReportRead(
+            id=report.id,
+            status=report.status,
+            patient=patient,
+            template_id=template.id,
+            form_id=report.form_id,
+            form_version=report.form_version,
+            created_at=report.created_at,
+            updated_at=report.updated_at,
+            finalized_at=report.finalized_at,
+            printed_at=report.printed_at,
+            order=report.order,
+            doctor_name=state.doctor_name,
+            typist_name=state.typist_name,
+            transcript=state.transcript,
+            fields=fields,
+            nodules=nodules,
+            issues=issues,
+            checklist=list(issues),
+            report=doc,
+            extraction=to_contract({}, []),  # the TI-RADS contract has nothing of a Lung exam
+            rules_version=lung.rules.rules_version,
+            slm=found.slm_status,
+            template_switch=state.template_switch,
+            voice_profile=state.voice_profile,
+            lungrads=result.exam,
+        )
+
     def _derive(
         self, report: StoredReport
     ) -> tuple[ExtractionResult, SlmStatus, ResolvedOverrides]:
@@ -1262,12 +1518,20 @@ class ReportService:
         frozen = report.state.finalized_extraction
         if report.status is ReportStatus.FINALIZED and frozen is not None:
             extraction = _thaw(frozen)
-            _, slm_status = self._with_slm(report, extraction)  # status only; merge discarded
+            if report.form_id != TIRADS_FORM_ID:
+                _, slm_status = self._with_form_slm(report)  # status only
+            else:
+                _, slm_status = self._with_slm(report, extraction)  # status only; merge discarded
             return (
                 extraction,
                 slm_status,
                 resolve_overrides(report.state.overrides, extraction.nodule_anchors),
             )
+        if report.form_id != TIRADS_FORM_ID:
+            # read by the LLM only (ADR 0012 §2): no rule ever reads this transcript
+            extraction, slm_status = self._with_form_slm(report)
+            resolved = resolve_overrides(report.state.overrides, extraction.nodule_anchors)
+            return extraction, slm_status, resolved
         segments = [
             SegmentInput(id=s.id, text=s.text, at=s.started_at.isoformat())
             for s in report.state.transcript
@@ -1312,7 +1576,9 @@ class ReportService:
             overrides[path] = ov.model_copy(update={"anchor": anchor})
 
     @staticmethod
-    def _orphan_issues(overrides: dict[str, Override], orphaned: list[str]) -> list[Issue]:
+    def _orphan_issues(
+        overrides: dict[str, Override], orphaned: list[str], lung: LungRadsForm | None = None
+    ) -> list[Issue]:
         """One non-blocking reminder per physician value whose nodule left the transcript."""
         out = []
         for path in orphaned:
@@ -1320,10 +1586,12 @@ class ReportService:
             if parts is None or parts[1].startswith("_"):
                 continue  # an added / removed flag means nothing without its nodule
             spec = spec_for(path)
-            feature = FIELD_LABELS.get(spec.key, parts[1]) if spec else parts[1]
-            out.append(
-                orphaned_override_issue(path, feature, _describe_value(path, overrides[path].value))
-            )
+            if lung is not None:
+                feature = lung.label(path)
+            else:
+                feature = FIELD_LABELS.get(spec.key, parts[1]) if spec else parts[1]
+            value = _describe_value(path, overrides[path].value, lung)
+            out.append(orphaned_override_issue(path, feature, value))
         return out
 
     # -- SLM ---------------------------------------------------------------------
@@ -1350,7 +1618,7 @@ class ReportService:
         """
         if self._slm is None or report.status is not ReportStatus.DRAFT:
             return
-        if self._dictating[report.id] > 0:
+        if self._dictating[report.id] > 0 or self._slm.request_for(report.form_id) is None:
             return
         lines = [s.text for s in report.state.transcript]
         digest = transcript_hash(lines)
@@ -1358,7 +1626,7 @@ class ReportService:
         if digest is None or (record is not None and record.transcript_hash == digest):
             return
         if self._slm.state_of(report.id, digest) is None:
-            self._slm.submit(report.id, digest, slm_input(lines), delay_s)
+            self._slm.submit(report.id, digest, slm_input(lines), delay_s, report.form_id)
 
     def store_slm_result(self, report_id: str, record: SlmRecord) -> None:
         """Keep an SLM answer with its case, unless the transcript changed while it ran.
@@ -1390,6 +1658,7 @@ class ReportService:
         if not current:
             return
         report.state.slm = record
+        switched = self._switch_to_nodule_template(report, "slm_extracted")
         self._store.save_report(report)
         self._store.add_event(
             report.id,
@@ -1397,6 +1666,8 @@ class ReportService:
             AUDIT["slm_extracted"].format(model=record.model, result=result),
             {"request_version": record.request_version, "error": record.error_message},
         )
+        if switched:
+            self._switched_event(report)
 
     def _with_slm(
         self, report: StoredReport, rules: ExtractionResult
@@ -1452,6 +1723,53 @@ class ReportService:
             SlmSource(model=record.model, segment_id=last.id, at=last.started_at.isoformat()),
             sole=self._sole,
         )
+
+    def _with_form_slm(self, report: StoredReport) -> tuple[ExtractionResult, SlmStatus]:
+        """The LLM's reading of a report of a form read by the LLM only (no rules at all).
+
+        Only an answer for this exact transcript is used. Without one (LLM off, failed, still
+        running, or the transcript changed since) the draft has no LLM values: the physician
+        fills the fields by hand, and the physician's own values are kept either way.
+        """
+        empty = ExtractionResult(suggestions={}, nodule_ids=[], nodule_evidence={})
+        transcript = report.state.transcript
+        digest = transcript_hash([s.text for s in transcript])
+        record = report.state.slm
+        runner = self._slm
+        request = runner.request_for(report.form_id) if runner else None
+        status = SlmStatus(
+            state=SlmState.OFF,
+            model=runner.model if runner and request else None,
+            request_version=request.version if request else None,
+        )
+        lung = self._lung_of(report)
+        if digest is None:
+            status.state = SlmState.IDLE if request else SlmState.OFF
+            return empty, status
+        if record is None or record.transcript_hash != digest:
+            live = runner.state_of(report.id, digest) if runner and request else None
+            if live is not None:
+                status.state = live
+            elif request is not None and report.status is ReportStatus.DRAFT:
+                status.state = SlmState.QUEUED
+            return empty, status
+        status.model = record.model
+        status.request_version = record.request_version
+        status.finished_at = record.finished_at
+        status.duration_s = record.duration_s
+        if record.lungrads_extraction is None or lung is None:
+            status.state = SlmState.ERROR
+            status.error_code = record.error_code
+            return empty, status
+        segments = [
+            AnswerSegment(id=s.id, text=s.text, at=s.started_at.isoformat()) for s in transcript
+        ]
+        result = lung_extraction_result(
+            record.lungrads_extraction, segments, lung.registry, lung.label, record.model, digest
+        )
+        status.state = SlmState.READY
+        status.filled = len(result.suggestions)
+        return result, status
 
     def _waiting(
         self,

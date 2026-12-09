@@ -1,11 +1,14 @@
 // Findings workspace: a rail of sections (as the server lays them out: GET /field-definitions → layout)
-// with what still needs attention, the score strip for the selected lesion, and every finding as
-// one-click choices. The line under each choice explains where the suggestion came from.
+// with what still needs attention, the score strip for the selected lesion (TI-RADS) or the exam
+// category bar (Lung-RADS), and every finding as one-click choices. The line under each choice explains where the suggestion came from.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../components/common.jsx";
 import { readPref, writePref } from "../prefs.js";
+import { levelTone } from "../rads.js";
 import { capitalize, fmtClock, fmtNum, isCommitEnter } from "../util.js";
+import { dimsAxes, nextDims } from "./dims.js";
 import { findingTabs, lesionLabels, lesionSection, sectionRows, stripLesionName, tabFor } from "./layout.js";
+import { categoryClick, lungBar, sClick } from "./lungrads.js";
 
 export { findingTabs, tabFor };
 
@@ -155,14 +158,11 @@ function AttrRow({ path, def, fs, points, need, readonly, h }) {
   } else if (def.kind === "dims") {
     const v = fs.value || {};
     const cls = fs.status === "suggested" ? "s-suggested" : "";
-    const commit = (key) => (text) => {
-      const next = { length_mm: v.length_mm ?? null, width_mm: v.width_mm ?? null, ap_mm: v.ap_mm ?? null,
-        [key]: text === "" ? null : Number(text) };
-      h.setDims(path, next);
-    };
+    const axes = dimsAxes(def); // the server's axes (Lung-RADS: long × short), else the TI-RADS three
+    const commit = (key) => (text) => h.setDims(path, nextDims(axes, v, key, text));
     control = (
       <div className="dims">
-        {[["length_mm", "D"], ["width_mm", "R"], ["ap_mm", "C"]].map(([k, ph], i) => (
+        {axes.map(({ key: k, label: ph }, i) => (
           <span key={k}>{i > 0 && " × "}<DraftInput type="number" step="0.1" min="0" className={cls} placeholder={ph}
             aria-label={ph} disabled={readonly} value={fmtNum(v[k])} onCommit={commit(k)} /></span>
         ))}
@@ -266,7 +266,8 @@ export function FieldEditor({ path, report, defs, readonly, h, onClose, onShow }
   );
 }
 
-const trClass = (tr) => (tr ? `lv${tr.replace(/\D/g, "")}` : "lv0");
+// colour step of a TI-RADS level (TR1–TR5) or a Lung-RADS category (0–4X)
+const trClass = (tr) => `lv${levelTone(tr)}`;
 
 /** TI-RADS for one nodule, kept at the top of the findings while they scroll: a compact TR1–TR5 scale
  *  (the filled cell is the level printed on the report; a click picks the physician's level, a second
@@ -337,7 +338,73 @@ function Scoreboard({ n, f, defs, readonly, stated, onPick, onJump }) {
   );
 }
 
-export default function FindingsPanel({ report, defs, templates, tab, onTab, readonly, h, reminders }) {
+/** Lung-RADS for the whole exam, kept at the top of the findings: one cell per category (0–4X). The filled
+ *  cell is the category printed on the report; a click sets the physician's category, a second click on it
+ *  goes back to the computed one (shown with a dashed frame when it differs). S is a separate switch. */
+function LungBar({ bar, readonly, h }) {
+  if (!bar.applicable) {
+    return (
+      <div className="score lung-bar lv0" title={bar.rulesVersion}>
+        <div className="lung-na" role="note"><Icon name="alert" size={16} /><span>{bar.banner}</span></div>
+      </div>
+    );
+  }
+  const pick = (code) => {
+    const r = categoryClick(bar, code);
+    return r.clear ? h.revert(bar.categoryPath) : h.setValue(bar.categoryPath, r.set);
+  };
+  const sTitle = bar.s.on ? "S: có phát hiện có ý nghĩa ngoài ung thư phổi. Bấm để bỏ S"
+    : bar.s.hint ? `Gợi ý thêm S${bar.s.reasons.length ? `: ${bar.s.reasons.join("; ")}` : ""}. Bấm để thêm S`
+      : "Bấm để thêm S (phát hiện có ý nghĩa ngoài ung thư phổi)";
+  return (
+    <div className={`score lung-bar ${trClass(bar.printed?.code)}`} title={bar.rulesVersion}>
+      <div className="score-row">
+        <ol className="score-scale lung-scale" data-attr={bar.categoryPath}
+          aria-label={`Mức in trên báo cáo ${bar.printed?.code ?? "chưa có"}${bar.source === "physician" ? ", do bác sĩ chọn" : ""}; bấm một mức để chọn Lung-RADS`}>
+          {bar.cells.map((c) => {
+            const title = c.physician ? `${c.code}: bác sĩ chọn. Bấm lại để trở về mức tính được (${bar.computedCode ?? "chưa tính"})`
+              : c.computed ? `${c.code}: mức tính theo bảng Lung-RADS`
+                : c.heard ? `${c.code}: nghe được trong lời đọc, bấm để chọn`
+                  : `${c.code} – ${c.label}. ${c.management ? `${c.management} ` : ""}Bấm để in mức này trên báo cáo`;
+            return (
+              <li key={c.code} className={`${trClass(c.code)} ${c.printed ? "now" : ""} ${c.computed ? "calc" : ""} ${c.heard ? "heard" : ""}`}>
+                <button disabled={readonly} aria-pressed={c.physician} onClick={() => pick(c.code)} title={title} aria-label={title}>
+                  {c.physician && <Icon name="user" size={13} strokeWidth={2.4} className="who-doc" />}
+                  <b>{c.code}</b>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        <button className={`lung-s ${bar.s.on ? "on" : ""} ${bar.s.hint ? "hint" : ""}`} data-attr={bar.s.path}
+          disabled={readonly} aria-pressed={bar.s.on} title={sTitle} aria-label={sTitle}
+          onClick={() => h.setValue(bar.s.path, sClick(bar))}>S</button>
+      </div>
+      <div className="lung-rec">
+        <b>{bar.title}</b>
+        {bar.printed && <span>{bar.printed.label}</span>}
+        {bar.recommendation && <span className="lung-rec-text">{bar.recommendation}</span>}
+        {bar.followUp && <span className="lung-fu">{bar.followUp}</span>}
+      </div>
+    </div>
+  );
+}
+
+/** Lung-RADS reminders under the bar: suggestions (0, S) the physician may take, fields the table still needs. */
+function LungNotes({ notes, onFocus }) {
+  if (!notes.length) return null;
+  return (
+    <div className="lung-notes">
+      {notes.map((n, i) => (
+        <div key={i} className={`rem ${n.kind === "notice" ? "info" : "warning"}`}><i />
+          {n.field ? <span className="go" onClick={() => onFocus(n.field)}>{n.text}</span> : <span>{n.text}</span>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function FindingsPanel({ report, defs, templates, tab, onTab, readonly, h, reminders, onFocus }) {
   const tabs = findingTabs(report, defs);
   const lesions = lesionSection(defs);
   const f = report.fields;
@@ -371,6 +438,15 @@ export default function FindingsPanel({ report, defs, templates, tab, onTab, rea
     <AttrRow key={path} path={path} def={def} fs={f[path]} need={need[path]} readonly={readonly} h={h} {...extra} />
   );
   const templateKind = templates.find((t) => t.id === report.template_id)?.kind;
+  // a Lung-RADS report: the exam bar instead of the per-lesion TI-RADS strip (no bar without the form's categories)
+  const isLung = Boolean(report.lungrads);
+  const bar = lungBar(report, defs);
+  const lungHead = bar && (
+    <>
+      <LungBar bar={bar} readonly={readonly} h={h} />
+      <LungNotes notes={bar.notes} onFocus={onFocus ?? jump} />
+    </>
+  );
 
   let content;
   const section = defs.layout.sections.find((s) => !s.repeat && s.id === tab);
@@ -378,6 +454,7 @@ export default function FindingsPanel({ report, defs, templates, tab, onTab, rea
     const imp = section.impression;
     content = (
       <>
+        {lungHead}
         <h2 className="fx-title">{section.title}</h2>
         {sectionRows(section, { fields: f, templateKind }).map((r) => row(r.path, defs.fields[r.key]))}
         {imp && (
@@ -398,6 +475,7 @@ export default function FindingsPanel({ report, defs, templates, tab, onTab, rea
       const name = `${l.title ?? l.tab} ${n.index}`;
       content = (
         <>
+          {lungHead}
           {/* a lesion the system heard but the physician did not mean is deleted from here */}
           <div className="fx-nhead">
             <h2 className="fx-title">{name}</h2>
@@ -408,7 +486,16 @@ export default function FindingsPanel({ report, defs, templates, tab, onTab, rea
               </button>
             )}
           </div>
-          {n.non_mass ? (
+          {isLung ? (
+            n.lungrads && (
+              <div className={`lung-nod ${trClass(n.lungrads.category)}`}>
+                <b>Lung-RADS của nốt: {n.lungrads.category ?? "chưa đủ dữ liệu"}</b>
+                {n.lungrads.mean_diameter_mm !== null && n.lungrads.mean_diameter_mm !== undefined && (
+                  <span>Đường kính trung bình {fmtNum(n.lungrads.mean_diameter_mm)} mm</span>
+                )}
+              </div>
+            )
+          ) : n.non_mass ? (
             <div className="score lv0 score-nonmass">
               <div className="score-rec"><b>{l.title ?? l.tab}</b><span>{l.score_note}</span></div>
             </div>
@@ -425,7 +512,7 @@ export default function FindingsPanel({ report, defs, templates, tab, onTab, rea
           )}
           {sectionRows(lesions, { fields: f, templateKind, lesion: n }).map((r) => {
             const def = defs.fields[r.key];
-            return row(r.path, def, { points: def?.acr_category ? a.points[def.acr_category] : undefined });
+            return row(r.path, def, { points: def?.acr_category && !isLung ? a?.points?.[def.acr_category] : undefined });
           })}
         </>
       );

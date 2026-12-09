@@ -1,0 +1,121 @@
+"""The Lung-RADS LLM contract: prompt and schema from the pack, answer -> suggestions."""
+
+import json
+from pathlib import Path
+
+import jsonschema
+import pytest
+
+from app.domain.lungrads.extraction import AnswerSegment, lung_extraction_result
+from app.forms.extraction import NOT_ASKED, asked_fields
+from app.schemas.lungrads import LungExtraction
+from app.services.lungrads import LungRadsForm
+
+FORMS = Path("data/forms")
+SHOTS = FORMS / "lungrads-2022" / "prompts" / "extraction" / "v1" / "few_shots.jsonl"
+
+
+@pytest.fixture(scope="module")
+def lung() -> LungRadsForm:
+    return LungRadsForm.load(FORMS)
+
+
+def read(lung: LungRadsForm, answer: dict, *texts: str):
+    segments = [AnswerSegment(id=f"s{i}", text=t, at=None) for i, t in enumerate(texts, 1)]
+    parsed = LungExtraction.model_validate(answer)
+    return lung_extraction_result(parsed, segments, lung.registry, lung.label, "fake", "abc123")
+
+
+def test_the_prompt_and_schema_name_every_field_and_the_inference_hints(lung) -> None:
+    request = lung.extraction_request(FORMS)
+    assert request.schema["$id"] == "voice2tirads/lungrads_extraction/0.1"
+    assert request.version.startswith("lungrads-2022-onto0.1-draft-v1-")
+    exam, nodule = asked_fields(lung.ontology)
+    assert set(request.schema["properties"]["fields"]["properties"]) == set(exam)
+    item = request.schema["properties"]["nodules"]["items"]
+    assert set(item["properties"]["fields"]["properties"]) == set(nodule)
+    for key in [*exam, *nodule]:
+        assert f"- {key} (" in request.system
+    assert not NOT_ASKED & set(exam)
+    # I01 / I03 reach the model as hints (owner decision 9)
+    assert "- I01: " in request.system and "- I03: " in request.system
+    assert "{{" not in request.system
+
+
+def test_the_few_shot_answers_fit_the_schema_and_the_model(lung) -> None:
+    schema = lung.extraction_request(FORMS).schema
+    for line in SHOTS.read_text(encoding="utf-8").splitlines():
+        gold = json.loads(line)["gold"]
+        jsonschema.validate(gold, schema)
+        LungExtraction.model_validate(gold)
+
+
+def test_an_answer_becomes_llm_suggestions_with_quotes_and_segment_anchors(lung) -> None:
+    gold = json.loads(SHOTS.read_text(encoding="utf-8").splitlines()[0])["gold"]
+    result = read(
+        lung,
+        gold,
+        "không có phim cũ để so sánh",
+        "thùy trên phổi phải có một nốt đặc bờ đều kích thước chín nhân bảy mi li mét",
+        "không thấy bất thường khoang màng phổi hai bên. vôi hóa động mạch vành mức độ nhẹ.",
+    )
+    assert result.nodule_ids == [1]
+    assert result.nodule_anchors == {1: "seg:s2"}
+    size = result.suggestions["nodules.1.size"]
+    assert size.value == {"long_mm": 9, "short_mm": 7}
+    # the quote is found through the number reader: "9 x 7 mm" was dictated in words
+    assert (size.evidence.source, size.evidence.segment_id) == ("slm", "s2")
+    assert size.evidence.quote == "9 x 7 mm"
+    evolution = result.suggestions["nodules.1.evolution"]  # I01, inferred by the LLM
+    assert (evolution.value, evolution.evidence.segment_id) == ("baseline", "s1")
+    assert result.suggestions["exam.comparison"].value == "none"
+    assert result.suggestions["coronary.calcification"].evidence.segment_id == "s3"
+
+
+def test_values_the_form_does_not_accept_are_dropped(lung) -> None:
+    answer = {
+        "schema_version": "0.1",
+        "fields": {
+            "exam.comparison": {"value": "yesterday", "quote": "x"},
+            "gland.echotexture": {"value": "normal", "quote": "x"},
+            "exam.known_lung_cancer": {"value": "có", "quote": "x"},
+            "lungs.nodule_count": {"value": "none", "quote": "không thấy nốt"},
+        },
+        "nodules": [],
+    }
+    result = read(lung, answer, "không thấy nốt")
+    assert set(result.suggestions) == {"lungs.nodule_count"}
+
+
+def test_a_nodule_whose_quote_is_nowhere_is_anchored_to_this_answer(lung) -> None:
+    answer = {
+        "schema_version": "0.1",
+        "fields": {},
+        "nodules": [
+            {"quote": "nốt thùy lưỡi", "fields": {"lobe": {"value": "lingula", "quote": None}}},
+            {"quote": "nốt kính mờ", "fields": {}},
+        ],
+    }
+    result = read(lung, answer, "có nốt kính mờ ở thùy dưới phổi trái")
+    assert result.nodule_anchors == {1: "slm:abc123:0", 2: "seg:s1"}
+    assert result.suggestions["nodules.1.lobe"].evidence.segment_id == "s1"  # the last line
+
+
+def test_two_nodules_in_one_line_get_ordinal_anchors(lung) -> None:
+    answer = {
+        "schema_version": "0.1",
+        "fields": {},
+        "nodules": [{"quote": "nốt đặc", "fields": {}}, {"quote": "nốt kính mờ", "fields": {}}],
+    }
+    result = read(lung, answer, "một nốt đặc và một nốt kính mờ")
+    assert [a.split(":")[:3] for a in result.nodule_anchors.values()] == [
+        ["seg", "s1", "1"],
+        ["seg", "s1", "2"],
+    ]
+
+
+def test_an_answer_of_another_shape_is_refused() -> None:
+    with pytest.raises(ValueError):
+        LungExtraction.model_validate({"schema_version": "0.1", "lesions": []})
+    with pytest.raises(ValueError):
+        LungExtraction.model_validate({"schema_version": "1.2", "fields": {}})

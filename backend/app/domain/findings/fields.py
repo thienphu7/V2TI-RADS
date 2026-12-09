@@ -10,25 +10,13 @@ and are re-keyed to wherever that nodule is numbered now (``resolve_overrides``)
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import TypeGuard
 
 from app.domain.dictation.extraction import ExtractionResult
-from app.messages.vi import OPTION_LABELS
+from app.domain.findings.registry import FieldRegistry, FieldSpec
 from app.ontology import FieldKind, get_ontology
 from app.schemas.findings import FieldState, FieldStatus, FieldValue, Override
-
-
-@dataclass(frozen=True)
-class FieldSpec:
-    """Shape of one field; kind, ACR category and options come from the ontology."""
-
-    key: str
-    kind: FieldKind
-    acr_category: str | None = None
-
-    @property
-    def options(self) -> tuple[str, ...]:
-        """Allowed values for choice fields."""
-        return tuple(OPTION_LABELS.get(self.key, {}))
+from app.schemas.forms import TIRADS_FORM_ID
 
 
 def _spec(key: str) -> FieldSpec:
@@ -89,22 +77,31 @@ OTHER_FIELDS = {
 _NODULE_PATH = re.compile(r"^nodules\.(\d+)\.(\w+)$")
 MANUAL_ANCHOR_PREFIX = "manual:"
 _DIM_KEYS = ("length_mm", "width_mm", "ap_mm")
+# the default registry of every function below: TI-RADS, as it was before forms existed
+TIRADS_REGISTRY = FieldRegistry(
+    form_id=TIRADS_FORM_ID,
+    report={**GLAND_FIELDS, **OTHER_FIELDS},
+    lesion=NODULE_FIELDS,
+    dim_keys=_DIM_KEYS,
+)
 
 
-def spec_for(path: str) -> FieldSpec | None:
-    """Registry entry for a concrete path."""
+def spec_for(path: str, registry: FieldRegistry | None = None) -> FieldSpec | None:
+    """Registry entry for a concrete path (TI-RADS unless another registry is given)."""
+    registry = registry or TIRADS_REGISTRY
     m = _NODULE_PATH.match(path)
     if m:
-        return NODULE_FIELDS.get(m.group(2))
-    return GLAND_FIELDS.get(path) or OTHER_FIELDS.get(path)
+        return registry.lesion.get(m.group(2))
+    return registry.report.get(path)
 
 
-def is_valid_value(path: str, value: FieldValue) -> bool:
+def is_valid_value(path: str, value: FieldValue, registry: FieldRegistry | None = None) -> bool:
     """Whether a physician value fits the field (None = marked not determinable)."""
+    registry = registry or TIRADS_REGISTRY
     m = _NODULE_PATH.match(path)
     if m and m.group(2) in ("_added", "_removed"):
         return isinstance(value, bool)
-    spec = spec_for(path)
+    spec = spec_for(path, registry)
     if spec is None:
         return False
     if value is None:
@@ -116,16 +113,21 @@ def is_valid_value(path: str, value: FieldValue) -> bool:
     if spec.kind is FieldKind.DIMS:
         return (
             isinstance(value, dict)
-            and set(value) <= set(_DIM_KEYS)
+            and set(value) <= set(registry.dim_keys)
             and all(
-                v is None or (isinstance(v, int | float) and 0 < v < 1000) for v in value.values()
+                v is None or (_is_number(v) and registry.numbers.contains(v))
+                for v in value.values()
             )
         )
     if spec.kind is FieldKind.NUMBER:
-        return isinstance(value, int | float) and not isinstance(value, bool) and 0 < value < 1000
+        return _is_number(value) and registry.numbers.contains(value)
     if spec.kind is FieldKind.FLAG:
         return isinstance(value, bool | str)
     return isinstance(value, str)
+
+
+def _is_number(value: object) -> TypeGuard[float]:
+    return isinstance(value, int | float) and not isinstance(value, bool)
 
 
 def nodule_path_parts(path: str) -> tuple[int, str] | None:
@@ -211,21 +213,24 @@ def nodule_ids(extraction: ExtractionResult, overrides: Mapping[str, Override]) 
     return sorted(ids - removed)
 
 
-def all_paths(ids: list[int]) -> list[str]:
+def all_paths(ids: list[int], registry: FieldRegistry | None = None) -> list[str]:
     """Every field path of a case with the given nodules."""
-    paths = [*GLAND_FIELDS, *OTHER_FIELDS]
+    registry = registry or TIRADS_REGISTRY
+    paths = list(registry.report)
     for nid in ids:
-        paths.extend(f"nodules.{nid}.{key}" for key in NODULE_FIELDS)
+        paths.extend(f"nodules.{nid}.{key}" for key in registry.lesion)
     return paths
 
 
 def merge(
-    extraction: ExtractionResult, overrides: Mapping[str, Override]
+    extraction: ExtractionResult,
+    overrides: Mapping[str, Override],
+    registry: FieldRegistry | None = None,
 ) -> tuple[dict[str, FieldState], list[int]]:
     """Effective value per field: physician override, else suggestion, else missing."""
     ids = nodule_ids(extraction, overrides)
     states: dict[str, FieldState] = {}
-    for path in all_paths(ids):
+    for path in all_paths(ids, registry):
         sug = extraction.suggestions.get(path)
         ov = overrides.get(path)
         if ov is not None:

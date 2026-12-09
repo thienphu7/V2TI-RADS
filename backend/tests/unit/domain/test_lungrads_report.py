@@ -17,6 +17,7 @@ from app.domain.report.lungrads import (
     PHRASE_FIELDS,
     LungRadsSuggestion,
     LungReportContext,
+    dims_list,
     document_text,
     mean_diameter_mm,
     render_lung_report,
@@ -392,3 +393,9 @@ def test_pack_without_a_needed_phrase_is_refused() -> None:
         wording_from_pack(raw)
     assert "nodule.margin.spiculated" in str(err.value)
     assert "category 3" in str(err.value)
+
+
+def test_a_long_and_short_axis_size_is_read_like_the_other_dims() -> None:
+    # the pack's nodule.size is "trục dài x trục ngắn"; the app stores it as long_mm / short_mm
+    assert dims_list({"long_mm": 9.0, "short_mm": 7.0}) == [9.0, 7.0]
+    assert dims_list({"long_mm": 4.0, "short_mm": None}) == [4.0]
