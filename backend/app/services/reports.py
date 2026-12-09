@@ -29,9 +29,11 @@ from app.core.errors import (
     TemplateReadOnlyError,
     VoiceProfileNotFoundError,
 )
+from app.domain.dictation.dictated_order import in_dictated_order
 from app.domain.dictation.extraction import ExtractionResult, SegmentInput, extract
 from app.domain.dictation.lexicon import CompiledRule
 from app.domain.dictation.slm_merge import SlmSource, merge_slm
+from app.domain.dictation.text import with_digits
 from app.domain.findings.fields import (
     ResolvedOverrides,
     is_valid_value,
@@ -1276,8 +1278,9 @@ class ReportService:
     ) -> tuple[ExtractionResult, SlmStatus]:
         """Rule suggestions plus the stored SLM answer for this exact transcript.
 
-        As sole source, a draft waiting for the SLM shows no values yet (the rules' nodules
-        stay, so a physician's values keep their nodule), and stale rules never mix in.
+        As sole source, a draft waiting for a new SLM answer keeps showing the last one (the
+        nodules stay where they are while the physician re-reads a part), or no values before
+        the first; the rules never mix in.
         """
         transcript = report.state.transcript
         digest = transcript_hash([s.text for s in transcript])
@@ -1297,7 +1300,7 @@ class ReportService:
                 status.state = live
             elif runner is not None and report.status is ReportStatus.DRAFT:
                 status.state = SlmState.QUEUED
-            return self._waiting(rules, status), status
+            return self._waiting(rules, status, record, transcript), status
         status.model = record.model
         status.request_version = record.request_version
         status.finished_at = record.finished_at
@@ -1306,21 +1309,37 @@ class ReportService:
             status.state = SlmState.ERROR
             status.error_code = record.error_code
             return rules, status
-        last = transcript[-1]
-        merged, filled = merge_slm(
-            rules,
-            record.extraction,
-            SlmSource(model=record.model, segment_id=last.id, at=last.started_at.isoformat()),
-            sole=self._sole,
-        )
+        merged, filled = self._merged(rules, record, transcript)
         status.state = SlmState.READY
         status.filled = filled
         return merged, status
 
-    def _waiting(self, rules: ExtractionResult, status: SlmStatus) -> ExtractionResult:
+    def _merged(
+        self, rules: ExtractionResult, record: SlmRecord, transcript: list[TranscriptSegment]
+    ) -> tuple[ExtractionResult, int]:
+        """The rules and an SLM answer (with sizes in the dictated order) merged."""
+        assert record.extraction is not None
+        last = transcript[-1]
+        answer = in_dictated_order(record.extraction, [with_digits(s.text) for s in transcript])
+        return merge_slm(
+            rules,
+            answer,
+            SlmSource(model=record.model, segment_id=last.id, at=last.started_at.isoformat()),
+            sole=self._sole,
+        )
+
+    def _waiting(
+        self,
+        rules: ExtractionResult,
+        status: SlmStatus,
+        record: SlmRecord | None,
+        transcript: list[TranscriptSegment],
+    ) -> ExtractionResult:
         """What a draft shows while its SLM answer is queued or running."""
         if not self._sole or status.state not in (SlmState.QUEUED, SlmState.RUNNING):
             return rules
+        if record is not None and record.extraction is not None:
+            return self._merged(rules, record, transcript)[0]
         return replace(rules, suggestions={})
 
     @staticmethod

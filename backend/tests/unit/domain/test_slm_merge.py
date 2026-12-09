@@ -459,7 +459,7 @@ def test_as_sole_source_every_value_is_the_slms_and_the_rules_fill_nothing() -> 
     merged, _ = merge_slm(r, slm, SRC, sole=True)
     s = merged.suggestions
     assert s["nodules.1.margin"].value == "irregular"  # RULES_FIRST does not apply
-    assert s["nodules.1.margin"].alternative == "smooth"
+    assert s["nodules.1.margin"].alternative is None  # no "AI read X, rules read Y" choice
     assert "nodules.1.composition" not in s  # the rules read it, the SLM did not
     assert "gland.left_lobe" not in s
     # the paired nodule keeps the rules' anchor, so a physician's value stays on it

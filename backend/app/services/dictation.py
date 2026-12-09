@@ -14,6 +14,7 @@ import asyncio
 import contextlib
 import logging
 import math
+import time
 from collections import deque
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -363,11 +364,17 @@ class PassSession:
         self._pass_start += len(audio)
         self._buffer.clear()
         await self._on_state("transcribing")
+        engine = self._engine()
+        audio_s = len(audio) / BYTES_PER_S
+        began = time.monotonic()
         try:
-            lines = await self._engine().transcribe_lines(audio, SAMPLE_RATE)
+            lines = await engine.transcribe_lines(audio, SAMPLE_RATE)
         except AppError as err:
             logger.warning(
-                "Cloud ASR failed (%s); %s",
+                "ASR %s failed after %.1fs on %.1fs of audio (%s); %s",
+                getattr(engine, "name", "cloud"),
+                time.monotonic() - began,
+                audio_s,
                 err.code,
                 "local fallback" if self._fallback else "no fallback",
             )
@@ -377,6 +384,14 @@ class PassSession:
             else:
                 await self._on_error(err.code, err.message)
             return
+        # performance log (docker compose logs api): how long the physician waits for the text
+        logger.info(
+            "ASR %s ok in %.1fs: %.1fs of audio, %d lines",
+            getattr(engine, "name", "cloud"),
+            time.monotonic() - began,
+            audio_s,
+            len(lines),
+        )
         for line in lines:
             self._utt_id += 1
             await self._on_final(

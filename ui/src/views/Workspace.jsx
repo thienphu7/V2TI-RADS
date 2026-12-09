@@ -483,7 +483,7 @@ export default function Workspace({ id }) {
   const openItems = report.checklist.filter((i) => !i.done).length; // same count as the reminders list
   const lastSeg = report.transcript[report.transcript.length - 1];
   // whether the AI's reading is in, next to "Hoàn tất" (none once the report is final)
-  const aiBadge = readonly ? null : slmBadge(report.slm, dictState);
+  const aiBadge = readonly ? null : slmBadge(report.slm);
   const caption = partial || lastSeg?.text || "";
   const rads = radsOf(report); // TI-RADS until reports store their system
 

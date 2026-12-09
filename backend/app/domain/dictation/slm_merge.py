@@ -355,7 +355,8 @@ def merge_slm(
         elif rule is not None and key in RULES_FIRST and not sole:
             out[path] = rule.model_copy(update={"alternative": _other(key, value)})
         else:
-            other = _other(key, rule.value) if rule is not None else None
+            # as sole source the rules' reading is not offered: the SLM's value is the draft's
+            other = _other(key, rule.value) if rule is not None and not sole else None
             out[path] = Suggestion(
                 value=value, evidence=evidence(_label(key, value)), alternative=other
             )
