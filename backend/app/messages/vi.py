@@ -42,6 +42,39 @@ MSG: dict[str, str] = {
         "Lựa chọn của bác sĩ ({feature}: {value}) không còn được áp dụng vì câu mô tả nốt đó "
         "đã bị sửa hoặc xóa; chọn lại trên nốt tương ứng nếu cần."
     ),
+    # Lung-RADS (domain/lungrads/checks.py); owner decisions 4 and 5, 2026-12-09
+    "LUNGRADS_MISMATCH": (
+        "Lung-RADS bác sĩ đọc ({stated}) khác mức tính theo dữ liệu ({computed}); xác nhận mức "
+        "bác sĩ đọc hoặc sửa dữ liệu."
+    ),
+    "LUNGRADS_MISMATCH_PROVISIONAL": (
+        "Lung-RADS bác sĩ đọc {stated}; mức tạm tính {computed} vì còn thiếu {features}."
+    ),
+    "LUNGRADS_PHYSICIAN_CATEGORY": (
+        "Báo cáo dùng Lung-RADS bác sĩ xác nhận ({stated}); theo dữ liệu là {computed}."
+    ),
+    "LUNGRADS_NODULE_MISMATCH": (
+        "{nodule}: Lung-RADS bác sĩ đọc ({stated}) khác mức tính ({computed})."
+    ),
+    "LUNGRADS_INCOMPLETE": "{where}chưa có {features}; chưa phân loại Lung-RADS đầy đủ.",
+    "LUNGRADS_NOT_APPLICABLE": (
+        "Bệnh nhân đã chẩn đoán ung thư phổi: không phân loại Lung-RADS (ACR note 16)."
+    ),
+    "LUNGRADS_SUGGEST_0": (
+        "Có tổn thương nghĩ tới viêm nhiễm: có thể xếp Lung-RADS 0 (CLVT liều thấp sau 1-3 "
+        "tháng); bác sĩ quyết định."
+    ),
+    "LUNGRADS_SUGGEST_S": (
+        "Có phát hiện có thể có ý nghĩa ngoài ung thư phổi ({features}): cân nhắc thêm S; bác sĩ "
+        "quyết định."
+    ),
+    "LUNGRADS_SUGGEST_4X": (
+        "{nodule}: mức {category} kèm đặc điểm tăng nghi ngờ; có thể nâng lên 4X, bác sĩ xác nhận."
+    ),
+    "FORM_DRAFT": (
+        "Mẫu {form} đang là bản nháp ({version}): chưa được ký báo cáo trên bản triển khai bệnh "
+        "viện."
+    ),
 }
 
 # shown in TR_PHYSICIAN_LEVEL when the points do not give a level yet

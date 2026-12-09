@@ -1,0 +1,62 @@
+"""Lung-RADS results as the API shows them (additive blocks of ``ReportRead`` and ``NoduleView``).
+
+Computed on every read from the physician's values by the Lung-RADS engine
+(``domain/lungrads``); the SLM never sets a category. Keys are the engine's stable codes
+(categories, recommendation keys, rule ids, notices) and ontology field paths; the Vietnamese
+text comes from the pack ontology.
+"""
+
+from datetime import date
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+
+
+class LungFollowUp(BaseModel):
+    """When the next low-dose CT is due, counted from the exam date (ACR note 2)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    months_min: int
+    months_max: int
+    earliest: date | None
+    latest: date | None
+
+
+class NoduleLungRads(BaseModel):
+    """Lung-RADS result of one nodule (``NoduleView.lungrads``)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    category: str | None  # a lower bound when not complete
+    mean_diameter_mm: float | None
+    complete: bool
+    rules: list[str]
+    missing: list[str]  # field paths (nodules.<id>.<key>) the table still needs
+    suggest_4x: bool = False  # X-4X: the physician decides
+
+
+class LungRadsView(BaseModel):
+    """Lung-RADS result of the exam (``ReportRead.lungrads``)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    applicable: bool  # False for a known lung cancer (ACR note 16)
+    category: str | None  # printed: the physician's when confirmed, else the computed one
+    computed_category: str | None
+    category_source: Literal["computed", "physician"] | None
+    s: bool
+    complete: bool  # every input the table reads is present
+    recommendation: str | None  # engine recommendation key
+    recommendation_text: str | None  # management text of the printed category (ontology)
+    follow_up: LungFollowUp | None
+    suggest_0: bool  # E0-INFECTION: category 0 suggested, never set
+    zero_reasons: list[str]
+    suggest_s: bool  # S suggested from the findings, never set
+    s_reasons: list[str]  # field paths that suggest S
+    missing: list[str]
+    notices: list[str]
+    rules: list[str]
+    rules_version: str
+    consider_pet_ct: bool = False
+    suggest_4x: bool = False
