@@ -52,7 +52,7 @@ export default function Workspace({ id }) {
   const [micError, setMicError] = useState("");
   const [elapsed, setElapsed] = useState(0);
   const [loadingFor, setLoadingFor] = useState(0);
-  const [tab, setTab] = useState("gland");
+  const [tab, setTab] = useState(null); // null: the first section of the layout
   const [dialog, setDialog] = useState(null);
   const [switchNote, setSwitchNote] = useState(null); // automatic move to the nodule template
   const [pane, setPane] = useState("assist"); // which pane shows on tablets / phones
@@ -99,9 +99,11 @@ export default function Workspace({ id }) {
   const root = useRef(null);
   const dictation = useRef(null);
   const reportRef = useRef(null);
+  const defsRef = useRef(null); // the findings layout, for callbacks made before a re-render
   const lastTabClick = useRef(0);
   const resumeAfterLoad = useRef(false);
   reportRef.current = report;
+  defsRef.current = ref?.defs ?? null;
   const readonly = report?.status === "finalized";
 
   /** Apply a new case view and highlight the fields whose value changed. */
@@ -111,7 +113,7 @@ export default function Workspace({ id }) {
       const changed = Object.keys(next.fields).filter((p) => !sameValue(prev.fields[p]?.value, next.fields[p].value)
         || prev.fields[p]?.status !== next.fields[p].status);
       if (fromVoice && changed.length && Date.now() - lastTabClick.current > AUTO_FOLLOW_MS) {
-        const target = tabFor(changed.find((p) => p.startsWith("nodules.")) || changed[0]);
+        const target = tabFor(changed.find((p) => p.startsWith("nodules.")) || changed[0], defsRef.current);
         if (target) setTab(target);
       }
       setFlash((f) => ({ paths: changed, rows: fromVoice, n: f.n + 1 }));
@@ -149,7 +151,10 @@ export default function Workspace({ id }) {
   // initial load
   useEffect(() => {
     // dictation opens with this account's voice profile, or none when there is no consent for it
-    Promise.all([api.report(id), api.fieldDefinitions(), api.templates(), api.engines(), syncProfile()])
+    // the findings layout and the templates are those of the report's form (RADS system)
+    const loading = api.report(id);
+    const ofForm = (load) => loading.then((r) => load(r.form_id));
+    Promise.all([loading, ofForm(api.fieldDefinitions), ofForm(api.templates), api.engines(), syncProfile()])
       .then(([r, defs, templates, eng]) => {
         setReport(r);
         setRef({ defs, templates });
@@ -316,7 +321,7 @@ export default function Workspace({ id }) {
     }
     setPane("assist");
     const path = field.replace(/\.tirads$/, ".physician_tirads");
-    const t = tabFor(path);
+    const t = tabFor(path, ref.defs);
     if (t) { setTab(t); lastTabClick.current = Date.now(); }
     setTimeout(() => {
       const row = root.current?.querySelector(`[data-attr="${path}"]`);
@@ -428,18 +433,18 @@ export default function Workspace({ id }) {
         await api.updateReport(id, { template_id: saved.id });
         toast(`Đã lưu mẫu “${saved.name}”`);
       } else return;
-      setRef({ ...ref, templates: await api.templates() });
+      setRef({ ...ref, templates: await api.templates(report.form_id) });
       applyReport(await api.report(id));
     } catch (err) {
       toast(err.message);
     }
   }
 
-  const tabs = findingTabs(report);
+  const tabs = findingTabs(report, ref.defs);
   keyActions.current = {
     section: (i) => { if (tabs[i]) { setTab(tabs[i].id); setPane("assist"); lastTabClick.current = Date.now(); } },
   };
-  const currentTab = tabs.some((t) => t.id === tab) ? tab : "gland";
+  const currentTab = tabs.some((t) => t.id === tab) ? tab : tabs[0]?.id;
   const assistant = wake.replace(/\s+ơi$/i, ""); // who answers: "Trợ lý"
   const stepNodule = (step) => {
     const target = stepNoduleTab(tabs, currentTab, step);
@@ -485,7 +490,7 @@ export default function Workspace({ id }) {
   // whether the AI's reading is in, next to "Hoàn tất" (none once the report is final)
   const aiBadge = readonly ? null : slmBadge(report.slm);
   const caption = partial || lastSeg?.text || "";
-  const rads = radsOf(report); // TI-RADS until reports store their system
+  const rads = radsOf(report); // by form_id; reports made before forms existed are TI-RADS
 
   return (
     <div className="ws wsx" ref={root}>

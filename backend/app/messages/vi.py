@@ -49,6 +49,36 @@ COMPUTED_LEVEL_UNKNOWN = "chưa đủ đặc điểm để tính"
 NODULE_LABEL = "Nốt {index}"
 NON_MASS_LABEL = "Vùng không tạo khối {index}"
 
+# The findings column (domain/findings/layout.py): section tabs, titles and the score strip.
+FINDINGS_LAYOUT_TEXT: dict[str, str] = {
+    "gland_tab": "Tuyến giáp",
+    "gland_short": "TG",
+    "gland_title": "Nhu mô tuyến giáp",
+    "nodule_tab": "Nốt",
+    "nodule_short": "N",
+    "nodule_add": "Thêm nốt",
+    "nodule_delete": "Xóa nốt",
+    "non_mass_tab": "Vùng KTK",
+    "non_mass_short": "K",
+    "non_mass_title": "Vùng không tạo khối",
+    "non_mass_delete": "Xóa vùng",
+    "non_mass_score_note": "Không chấm TI-RADS cho vùng này.",
+    "other_tab": "Hạch & khác",
+    "other_short": "H",
+    "other_title": "Hạch cổ và nhận xét khác",
+    "impression_label": "Lời kết luận bác sĩ đọc",
+    "impression_empty": "Chưa đọc kết luận",
+    "impression_note": (
+        "KẾT LUẬN trong báo cáo được tạo từ các đặc điểm đã xác nhận; câu bác sĩ đọc về hạch "
+        "hoặc nhận xét khác được giữ nguyên."
+    ),
+    "score_composition": "Thành phần",
+    "score_echogenicity": "Hồi âm",
+    "score_shape": "Hình dạng",
+    "score_margin": "Bờ",
+    "score_echogenic_foci": "Ổ tăng âm",
+}
+
 _ONTOLOGY = get_ontology()
 
 # Vocabulary comes from the ontology (data/ontology/tirads.yaml); edit it there.
@@ -108,6 +138,10 @@ AUDIT: dict[str, str] = {
     "extraction_frozen": (
         "Cố định kết quả đọc transcript theo quy tắc hiện có "
         "(báo cáo hoàn tất trước khi lưu bản sao kết quả đọc)"
+    ),
+    "view_frozen": (
+        "Cố định điểm, mức TI-RADS, khuyến nghị và nội dung báo cáo theo quy tắc hiện có "
+        "(báo cáo hoàn tất trước khi lưu bản đã ký)"
     ),
     "segment_added": "Thêm câu từ {source}: “{text}”",
     "source_asr": "giọng nói",

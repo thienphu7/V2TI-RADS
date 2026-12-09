@@ -110,6 +110,20 @@ class FinalizationBlockedError(AppError):
     http_status = 409
 
 
+class FormNotEnabledError(AppError):
+    """The report names a form (RADS system) this deployment does not offer (V2T_FORMS)."""
+
+    code = "FORM_NOT_ENABLED"
+    http_status = 422
+
+
+class FormNotReadyError(AppError):
+    """The form is enabled, but its fields and findings layout are not built yet."""
+
+    code = "FORM_NOT_READY"
+    http_status = 422
+
+
 class InvalidFieldError(AppError):
     """Unknown field path or a value outside the field's options."""
 

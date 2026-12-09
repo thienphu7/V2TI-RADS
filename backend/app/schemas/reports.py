@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.schemas.assessment import Issue, NoduleAssessment, ReportDocument
 from app.schemas.extraction import TiradsExtraction
 from app.schemas.findings import Evidence, FieldState, FieldValue, Override, Suggestion
+from app.schemas.forms import TIRADS_FORM_ID, TIRADS_FORM_VERSION
 from app.schemas.templates import ReportTemplate
 from app.schemas.voice_profiles import VoiceProfileRef
 
@@ -163,6 +164,29 @@ class FrozenExtraction(BaseModel):
     nodule_anchors: dict[int, str] = {}
 
 
+class NoduleView(BaseModel):
+    """Nodule identity plus rule-engine result."""
+
+    id: int
+    index: int  # counted separately for nodules and non-mass lesions
+    assessment: NoduleAssessment
+    non_mass: bool = False
+    # identity that survives renumbering; send it back as ``OverrideWrite.nodule_anchor``
+    anchor: str | None = None
+
+
+class FinalizedView(BaseModel):
+    """The derived part of a report as it was signed (see ``ReportState.finalized_view``)."""
+
+    fields: dict[str, FieldState]
+    nodules: list[NoduleView]
+    issues: list[Issue]
+    checklist: list[Issue]
+    report: ReportDocument
+    extraction: TiradsExtraction
+    rules_version: str
+
+
 class ReportState(BaseModel):
     """Everything the physician produced for one case; derived data is recomputed."""
 
@@ -202,6 +226,12 @@ class ReportState(BaseModel):
     # signed with dictated volumes; a report finalized before (False) keeps printing the volume
     # the app computed from the sizes, as it was signed
     volumes_dictated: bool = False
+    # what the physician read when signing: findings, assessments (points, levels,
+    # recommendations), checks, the rendered report and the rules version. A finalized report is
+    # shown from it, so a later change of TI-RADS points, thresholds, recommendations or report
+    # wording never changes what was signed. Cleared on reopening. None = a draft, or a report
+    # finalized before this field existed (given a copy once at start).
+    finalized_view: FinalizedView | None = None
 
 
 class StoredReport(BaseModel):
@@ -210,6 +240,9 @@ class StoredReport(BaseModel):
     id: str
     patient_id: str
     template_id: str
+    # the form and its version the report was made with (rows saved before then: TI-RADS 1.0)
+    form_id: str = TIRADS_FORM_ID
+    form_version: str = TIRADS_FORM_VERSION
     status: ReportStatus = ReportStatus.DRAFT
     created_at: datetime
     updated_at: datetime
@@ -224,6 +257,7 @@ class ReportCreate(BaseModel):
 
     patient_id: str
     template_id: str = "nodule"
+    form_id: str | None = None  # an enabled form (V2T_FORMS); None = the default one
     order: Order | None = None
 
 
@@ -297,6 +331,8 @@ class ReportSummary(BaseModel):
     status: ReportStatus
     patient: Patient
     template_id: str
+    form_id: str
+    form_version: str
     created_at: datetime
     updated_at: datetime
     finalized_at: datetime | None
@@ -344,17 +380,6 @@ class SlmStatus(BaseModel):
     duration_s: float | None = None
 
 
-class NoduleView(BaseModel):
-    """Nodule identity plus rule-engine result."""
-
-    id: int
-    index: int  # counted separately for nodules and non-mass lesions
-    assessment: NoduleAssessment
-    non_mass: bool = False
-    # identity that survives renumbering; send it back as ``OverrideWrite.nodule_anchor``
-    anchor: str | None = None
-
-
 class ReportRead(BaseModel):
     """Full case view: stored state plus everything derived from it."""
 
@@ -364,6 +389,8 @@ class ReportRead(BaseModel):
     status: ReportStatus
     patient: Patient
     template_id: str
+    form_id: str
+    form_version: str
     created_at: datetime
     updated_at: datetime
     finalized_at: datetime | None

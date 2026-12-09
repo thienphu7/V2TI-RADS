@@ -57,12 +57,16 @@ def make_client(store) -> Callable[..., AbstractContextManager[TestClient]]:
     """A running app on ``store`` with one fake ASR engine, signed in as a physician.
 
     ``preload=False`` leaves the engine unloaded. ``signed_in=False`` turns sign-in off, for a
-    second app on a store whose test user already exists.
+    second app on a store whose test user already exists. ``forms`` overrides V2T_FORMS.
     """
 
     @contextmanager
     def make(
-        engine: FakeAsrEngine, *, preload: bool = True, signed_in: bool = True
+        engine: FakeAsrEngine,
+        *,
+        preload: bool = True,
+        signed_in: bool = True,
+        forms: str = "tirads-acr-2017",
     ) -> Iterator[TestClient]:
         engines = AsrEngineManager(
             [
@@ -85,6 +89,7 @@ def make_client(store) -> Callable[..., AbstractContextManager[TestClient]]:
             env="dev",
             signup_code="",
             auth_scrypt_n=2**4,  # the real work factor would add seconds to every test
+            forms=forms,
         )
         with TestClient(create_app(settings=settings, store=store, engines=engines)) as c:
             if signed_in:

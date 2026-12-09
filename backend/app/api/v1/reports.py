@@ -26,9 +26,12 @@ Service = Annotated[ReportService, Depends(get_reports)]
 
 
 @router.get("")
-async def list_reports(service: Service) -> list[ReportSummary]:
+async def list_reports(
+    service: Service,
+    form: Annotated[str | None, Query(description="Only this form's reports")] = None,
+) -> list[ReportSummary]:
     """Case list, most recently updated first."""
-    return service.list_reports()
+    return service.list_reports(form)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

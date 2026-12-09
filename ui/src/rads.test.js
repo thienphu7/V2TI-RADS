@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEFAULT_RADS, PLANNED_SYSTEMS, RADS_SYSTEMS, radsOf } from "./rads.js";
+import { DEFAULT_RADS, PLANNED_SYSTEMS, RADS_SYSTEMS, formOf, radsOf, templatesOf } from "./rads.js";
 
 test("only TI-RADS can be used today, and it is the default", () => {
   assert.deepEqual(RADS_SYSTEMS.filter((s) => s.live).map((s) => s.id), [DEFAULT_RADS]);
@@ -15,7 +15,17 @@ test("a report without a system is TI-RADS", () => {
 
 test("a known id or report system is found", () => {
   assert.equal(radsOf("pirads").name, "PI-RADS");
-  assert.equal(radsOf({ form_id: "lungrads" }).name, "Lung-RADS");
+  assert.equal(radsOf({ form_id: "lungrads-2022" }).name, "Lung-RADS");
+  assert.equal(radsOf({ form_id: "tirads-acr-2017" }).id, "tirads");
+});
+
+test("a report's form id is the backend form pack id, not the short system id", () => {
+  // Reports store data/forms/<form_id> (ADR 0012): one id per standard version.
+  assert.deepEqual(radsOf("tirads").forms, ["tirads-acr-2017"]);
+  assert.deepEqual(radsOf("lungrads").forms, ["lungrads-2022"]);
+  assert.equal(radsOf({ form_id: "lungrads" }).id, DEFAULT_RADS);
+  const forms = RADS_SYSTEMS.flatMap((s) => s.forms);
+  assert.equal(new Set(forms).size, forms.length);
 });
 
 test("every system says what it is", () => {
@@ -36,4 +46,17 @@ test("planned systems are never live and never a report's system", () => {
   }
   const ids = [...RADS_SYSTEMS, ...PLANNED_SYSTEMS].map((s) => s.id);
   assert.equal(new Set(ids).size, ids.length);
+});
+
+test("a new case is opened with the system's form and only its templates", () => {
+  const tirads = radsOf("tirads");
+  assert.equal(formOf(tirads), "tirads-acr-2017");
+  assert.equal(formOf(radsOf("pirads")), undefined);
+  const templates = [
+    { id: "nodule", form_id: "tirads-acr-2017" },
+    { id: "lung", form_id: "lungrads-2022" },
+    { id: "old" }, // a template from before forms is TI-RADS
+  ];
+  assert.deepEqual(templatesOf(templates, tirads).map((t) => t.id), ["nodule", "old"]);
+  assert.deepEqual(templatesOf(templates, radsOf("lungrads")).map((t) => t.id), ["lung"]);
 });

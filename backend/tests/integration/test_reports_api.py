@@ -171,6 +171,15 @@ def test_field_definitions_carry_acr_points(client) -> None:
     assert defs["rules_version"].startswith("ACR-TIRADS-2017")
 
 
+def test_field_definitions_carry_the_findings_layout(client) -> None:
+    defs = client.get(f"{API}/field-definitions").json()
+    assert [s["id"] for s in defs["layout"]["sections"]] == ["gland", "lesion", "other"]
+    assert defs["layout"]["sections"][1]["repeat"] == "nodules"
+    assert defs["fields"]["gland.right_lobe_volume"]["unit"] == "ml"
+    assert defs["fields"]["nodule.size"]["unit"] == "mm"
+    assert defs["fields"]["nodule.margin"]["unit"] is None
+
+
 @pytest.mark.filterwarnings("ignore::DeprecationWarning")
 def test_websocket_dictation_stores_final_segments(client) -> None:
     rid = create(client)["id"]

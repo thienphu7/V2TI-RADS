@@ -87,6 +87,7 @@ def test_template_deletion_keeps_finalized_report_and_case_list_readable(client)
 def make_legacy(store, rid: str) -> None:
     report = store.get_report(rid)
     report.state.template_snapshot = None
+    report.state.finalized_view = None  # kept views came later still
     store.save_report(report)
 
 

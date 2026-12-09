@@ -1,20 +1,26 @@
-"""Reference data for the UI: patients, templates, field definitions, report header."""
+"""Reference data for the UI: forms, patients, templates, field definitions, report header."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Query, Request, status
 
 from app.api.deps import get_app_settings, get_patients, get_reports
 from app.core.errors import (
+    FormNotReadyError,
     PatientNotFoundError,
     PatientRegistrationDisabledError,
 )
 from app.domain.findings.fields import GLAND_FIELDS, NODULE_FIELDS, OTHER_FIELDS
+from app.domain.findings.layout import TIRADS_LAYOUT, unit_of
 from app.domain.report.render import DEFAULT_LABELS, DEFAULT_PHRASES
+from app.domain.tirads.rules import TiradsRules
+from app.forms import TIRADS_FORM_ID
 from app.messages.vi import ACR_REFERENCE, ACR_TERMS, FIELD_LABELS, OPTION_LABELS, PATH_LABELS
 from app.ontology import get_ontology
+from app.schemas.forms import FormSummary
 from app.schemas.reports import (
     Patient,
     PatientCreate,
@@ -29,6 +35,15 @@ from app.services.reports import ReportService
 router = APIRouter(tags=["catalog"])
 Service = Annotated[ReportService, Depends(get_reports)]
 Directory = Annotated[PatientDirectory, Depends(get_patients)]
+FormQuery = Annotated[
+    str | None, Query(description="A form id (V2T_FORMS); the default when absent")
+]
+
+
+@router.get("/forms")
+async def list_forms(service: Service) -> list[FormSummary]:
+    """The forms (RADS systems) a new report can be made with, the default first."""
+    return service.list_forms()
 
 
 @router.get("/patient-directory")
@@ -82,9 +97,9 @@ async def list_patient_reports(patient_id: str, service: Service) -> list[Patien
 
 
 @router.get("/templates")
-async def list_templates(service: Service) -> list[ReportTemplate]:
-    """Built-in and custom report templates."""
-    return service.list_templates()
+async def list_templates(service: Service, form: FormQuery = None) -> list[ReportTemplate]:
+    """Built-in and custom report templates; only those of ``form`` when named."""
+    return service.list_templates(form)
 
 
 @router.post("/templates", status_code=status.HTTP_201_CREATED)
@@ -108,9 +123,19 @@ async def delete_template(template_id: str, service: Service) -> None:
 
 
 @router.get("/field-definitions")
-async def list_field_definitions(request: Request) -> dict[str, Any]:
-    """Labels, options, ACR terms, points and constraints, all from the ontology."""
-    rules = request.app.state.rules
+async def list_field_definitions(
+    request: Request, service: Service, form: FormQuery = None
+) -> dict[str, Any]:
+    """Fields, findings layout and scoring reference of one form (the default when not named)."""
+    pack = service.form(form)
+    build = FIELD_DEFINITIONS.get(pack.id)
+    if build is None:
+        raise FormNotReadyError(f"Form {pack.id} has no fields or layout yet", {"form_id": pack.id})
+    return {"form_id": pack.id, "form_version": pack.version, **build(request.app.state.rules)}
+
+
+def tirads_field_definitions(rules: TiradsRules) -> dict[str, Any]:
+    """Labels, options, ACR terms, points and constraints of TI-RADS, all from the ontology."""
     onto = get_ontology()
     specs = {**GLAND_FIELDS, **{f"nodule.{k}": v for k, v in NODULE_FIELDS.items()}, **OTHER_FIELDS}
     out = {}
@@ -131,9 +156,12 @@ async def list_field_definitions(request: Request) -> dict[str, Any]:
             "acr_category": cat,
             "label": PATH_LABELS.get(key) or FIELD_LABELS.get(spec.key, key),
             "options": options,
+            "unit": unit_of(key, spec.kind.value),
         }
     return {
         "fields": out,
+        # sections and rows of the findings column (domain/findings/layout.py)
+        "layout": TIRADS_LAYOUT,
         "acr_reference": ACR_REFERENCE,
         "rules_version": rules.rules_version,
         "ontology_version": f"{onto.ontology_version}+{onto.content_hash()}",
@@ -148,6 +176,12 @@ async def list_field_definitions(request: Request) -> dict[str, Any]:
         "default_phrases": DEFAULT_PHRASES,
         "default_labels": DEFAULT_LABELS,
     }
+
+
+# The fields and findings layout of each form; a form missing here is enabled but not built yet.
+FIELD_DEFINITIONS: dict[str, Callable[[TiradsRules], dict[str, Any]]] = {
+    TIRADS_FORM_ID: tirads_field_definitions,
+}
 
 
 @router.get("/report-header")

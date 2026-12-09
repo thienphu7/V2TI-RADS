@@ -154,6 +154,7 @@ def make_legacy(store: SqlStore, rid: str) -> None:
     """Remove the template copy, as in a report finalized by the code before this fix."""
     report = store.get_report(rid)
     report.state.template_snapshot = None
+    report.state.finalized_view = None  # kept views came later still
     store.save_report(report)
 
 

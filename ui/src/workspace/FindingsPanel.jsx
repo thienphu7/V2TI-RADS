@@ -1,37 +1,13 @@
-// Findings workspace: a rail of sections (gland, each nodule, lymph & other) with what still needs
-// attention, the TI-RADS score strip for the selected nodule, and every finding as one-click choices.
-// The line under each choice explains where the suggestion came from.
+// Findings workspace: a rail of sections (as the server lays them out: GET /field-definitions → layout)
+// with what still needs attention, the score strip for the selected lesion, and every finding as
+// one-click choices. The line under each choice explains where the suggestion came from.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../components/common.jsx";
 import { readPref, writePref } from "../prefs.js";
 import { capitalize, fmtClock, fmtNum, isCommitEnter } from "../util.js";
+import { findingTabs, lesionLabels, lesionSection, sectionRows, stripLesionName, tabFor } from "./layout.js";
 
-const NODULE_ROWS = ["lobe", "segment", "detail", "size", "volume", "composition", "predominant", "echogenicity",
-  "shape", "margin", "definition", "echogenic_foci", "other_description", "kind"];
-// A non-mass lesion is read in full (location, size, definition, margin) but never scored.
-const NON_MASS_ROWS = ["kind", "lobe", "segment", "detail", "size", "margin", "definition"];
-const GLAND_ROWS = ["gland.right_lobe", "gland.right_lobe_volume", "gland.left_lobe", "gland.left_lobe_volume",
-  "gland.echotexture", "gland.vascularity", "gland.isthmus_thickness_mm"];
-// volumes are read from the ultrasound machine in ml; every other number is in mm
-const unitOf = (path) => (/volume$/.test(path) ? "ml" : "mm");
-
-export function tabFor(path) {
-  if (!path) return null;
-  const m = path.match(/^nodules\.(\d+)\./);
-  if (m) return `n${m[1]}`;
-  if (path.startsWith("gland.")) return "gland";
-  if (/^(lymph|comparison|postop|impression)/.test(path)) return "other";
-  return null;
-}
-
-export function findingTabs(report) {
-  return [
-    { id: "gland", label: "Tuyến giáp" },
-    ...report.nodules.map((n) => ({ id: `n${n.id}`, label: n.non_mass ? `Vùng KTK ${n.index}` : `Nốt ${n.index}`,
-      tr: n.assessment.tr_level, provisional: n.assessment.tr_status !== "complete" })),
-    { id: "other", label: "Hạch & khác" },
-  ];
-}
+export { findingTabs, tabFor };
 
 function optionLabel(def, value) {
   if (value === null || value === undefined) return "chưa xác định";
@@ -190,12 +166,12 @@ function AttrRow({ path, def, fs, points, need, readonly, h }) {
           <span key={k}>{i > 0 && " × "}<DraftInput type="number" step="0.1" min="0" className={cls} placeholder={ph}
             aria-label={ph} disabled={readonly} value={fmtNum(v[k])} onCommit={commit(k)} /></span>
         ))}
-        <span className="muted small"> mm</span>
+        <span className="muted small"> {def.unit}</span>
       </div>
     );
   } else if (def.kind === "number") {
     control = <div className="dims"><DraftInput type="number" step="0.1" min="0" disabled={readonly}
-      value={fmtNum(fs.value)} onCommit={(t) => h.setValue(path, t === "" ? null : Number(t))} /> <span className="muted small">{unitOf(path)}</span></div>;
+      value={fmtNum(fs.value)} onCommit={(t) => h.setValue(path, t === "" ? null : Number(t))} /> <span className="muted small">{def.unit}</span></div>;
   } else if (def.kind === "flag") {
     const on = fs.value === true || fs.value === "normal";
     control = <div className="chips"><button className={`chip ${on ? (fs.status === "suggested" ? "on-suggested" : "on-confirmed") : ""}`}
@@ -290,8 +266,6 @@ export function FieldEditor({ path, report, defs, readonly, h, onClose, onShow }
   );
 }
 
-const CATS = [["composition", "Thành phần"], ["echogenicity", "Hồi âm"], ["shape", "Hình dạng"],
-  ["margin", "Bờ"], ["echogenic_foci", "Ổ tăng âm"]];
 const trClass = (tr) => (tr ? `lv${tr.replace(/\D/g, "")}` : "lv0");
 
 /** TI-RADS for one nodule, kept at the top of the findings while they scroll: a compact TR1–TR5 scale
@@ -337,7 +311,7 @@ function Scoreboard({ n, f, defs, readonly, stated, onPick, onJump }) {
         </div>
       </div>
       <div className="score-cats">
-        {CATS.map(([k, label]) => {
+        {defs.layout.score_categories.map(({ key: k, label }) => {
           const pts = a.points[k];
           const scored = pts !== null && pts !== undefined;
           const fs = f[`nodules.${n.id}.${k}`];
@@ -364,7 +338,8 @@ function Scoreboard({ n, f, defs, readonly, stated, onPick, onJump }) {
 }
 
 export default function FindingsPanel({ report, defs, templates, tab, onTab, readonly, h, reminders }) {
-  const tabs = findingTabs(report);
+  const tabs = findingTabs(report, defs);
+  const lesions = lesionSection(defs);
   const f = report.fields;
   const body = useRef(null);
   // the sections rail can be folded to a narrow strip; the choice is remembered on this computer
@@ -375,15 +350,14 @@ export default function FindingsPanel({ report, defs, templates, tab, onTab, rea
       return !open;
     });
   };
-  const short = (t) => (t.id === "gland" ? "TG" : t.id === "other" ? "H" : `${t.label.startsWith("Nốt") ? "N" : "K"}${t.label.replace(/\D/g, "")}`);
 
   // open checklist items, keyed by field and counted per section, so gaps show where they are fixed
   const need = {};
   const needPerTab = {};
   for (const item of report.checklist) {
     if (item.done || item.severity === "info") continue;
-    need[item.field] = item.message.replace(/^(Nốt|Vùng KTK) \d+: /, "");
-    const t = tabFor(item.field);
+    need[item.field] = stripLesionName(item.message, defs);
+    const t = tabFor(item.field, defs);
     if (t) needPerTab[t] = (needPerTab[t] || 0) + 1;
   }
 
@@ -396,50 +370,47 @@ export default function FindingsPanel({ report, defs, templates, tab, onTab, rea
   const row = (path, def, extra = {}) => (
     <AttrRow key={path} path={path} def={def} fs={f[path]} need={need[path]} readonly={readonly} h={h} {...extra} />
   );
+  const templateKind = templates.find((t) => t.id === report.template_id)?.kind;
 
   let content;
-  if (tab === "gland") {
-    content = <><h2 className="fx-title">Nhu mô tuyến giáp</h2>{GLAND_ROWS.map((p) => row(p, defs.fields[p]))}</>;
-  } else if (tab === "other") {
-    const kind = templates.find((t) => t.id === report.template_id)?.kind;
-    const rows = ["lymph.right.status", "lymph.right.description", "lymph.left.status", "lymph.left.description"];
-    if (f["lymph.unsided.description"]?.value) rows.push("lymph.unsided.description");
-    if (kind === "follow_up" || f.comparison?.value) rows.push("comparison");
-    if (kind === "postop" || f["postop.procedure"]?.value || f["postop.bed"]?.value) rows.push("postop.procedure", "postop.remnant", "postop.bed");
+  const section = defs.layout.sections.find((s) => !s.repeat && s.id === tab);
+  if (section) {
+    const imp = section.impression;
     content = (
       <>
-        <h2 className="fx-title">Hạch cổ và nhận xét khác</h2>
-        {rows.map((p) => row(p, defs.fields[p]))}
-        <div className="attr">
-          <div className="attr-label">Lời kết luận bác sĩ đọc</div>
-          <div>{f.impression?.value ? <q>{f.impression.value}</q> : <span className="muted">Chưa đọc kết luận</span>}</div>
-          <div className="why">KẾT LUẬN trong báo cáo được tạo từ các đặc điểm đã xác nhận; câu bác sĩ đọc về hạch hoặc nhận xét khác được giữ nguyên.</div>
-        </div>
+        <h2 className="fx-title">{section.title}</h2>
+        {sectionRows(section, { fields: f, templateKind }).map((r) => row(r.path, defs.fields[r.key]))}
+        {imp && (
+          <div className="attr">
+            <div className="attr-label">{imp.label}</div>
+            <div>{f[imp.path]?.value ? <q>{f[imp.path].value}</q> : <span className="muted">{imp.empty}</span>}</div>
+            <div className="why">{imp.note}</div>
+          </div>
+        )}
       </>
     );
-  } else {
+  } else if (lesions && /^n\d+$/.test(tab)) {
     const nid = Number(tab.slice(1));
-    const n = report.nodules.find((x) => x.id === nid);
+    const n = report[lesions.repeat].find((x) => x.id === nid);
     if (n) {
       const a = n.assessment;
-      const comp = f[`nodules.${nid}.composition`]?.value;
-      const rows = n.non_mass ? NON_MASS_ROWS : NODULE_ROWS.filter((k) => k !== "predominant" || comp === "mixed_cystic_solid");
-      const name = n.non_mass ? `Vùng không tạo khối ${n.index}` : `Nốt ${n.index}`;
+      const l = lesionLabels(lesions, n);
+      const name = `${l.title ?? l.tab} ${n.index}`;
       content = (
         <>
-          {/* a nodule the system heard but the physician did not mean is deleted from here */}
+          {/* a lesion the system heard but the physician did not mean is deleted from here */}
           <div className="fx-nhead">
             <h2 className="fx-title">{name}</h2>
             {!readonly && (
               <button type="button" className="fx-del" onClick={() => h.removeNodule(nid)}
                 title={`Xóa ${name.toLowerCase()} khỏi báo cáo (lời đọc giữ nguyên)`}>
-                <Icon name="trash" size={16} />{n.non_mass ? "Xóa vùng" : "Xóa nốt"}
+                <Icon name="trash" size={16} />{l.delete}
               </button>
             )}
           </div>
           {n.non_mass ? (
             <div className="score lv0 score-nonmass">
-              <div className="score-rec"><b>Vùng không tạo khối</b><span>Không chấm TI-RADS cho vùng này.</span></div>
+              <div className="score-rec"><b>{l.title ?? l.tab}</b><span>{l.score_note}</span></div>
             </div>
           ) : (
             <Scoreboard n={n} defs={defs} readonly={readonly} onJump={jump}
@@ -452,10 +423,9 @@ export default function FindingsPanel({ report, defs, templates, tab, onTab, rea
                 return h.choose(path, "choice", level, fs);
               }} />
           )}
-          {rows.map((k) => {
-            const path = `nodules.${nid}.${k}`;
-            const def = defs.fields[`nodule.${k}`];
-            return row(path, def, { points: def?.acr_category ? a.points[def.acr_category] : undefined });
+          {sectionRows(lesions, { fields: f, templateKind, lesion: n }).map((r) => {
+            const def = defs.fields[r.key];
+            return row(r.path, def, { points: def?.acr_category ? a.points[def.acr_category] : undefined });
           })}
         </>
       );
@@ -473,13 +443,15 @@ export default function FindingsPanel({ report, defs, templates, tab, onTab, rea
           {tabs.map((t) => (
             <button key={t.id} role="tab" aria-selected={t.id === tab} onClick={() => onTab(t.id)}
               className={t.tr ? trClass(t.tr) : ""}>
-              <span className="fx-tab-short" aria-hidden="true">{short(t)}</span>
+              <span className="fx-tab-short" aria-hidden="true">{t.short}</span>
               <span className="fx-tab-name">{t.label}</span>
               {t.tr && <span className="fx-tr">{t.provisional ? "≥" : ""}{t.tr}</span>}
               {needPerTab[t.id] > 0 && <span className="fx-need" title={`${needPerTab[t.id]} mục cần xem`}>{needPerTab[t.id]}</span>}
             </button>
           ))}
-          {!readonly && <button className="fx-add" onClick={h.addNodule} title="Thêm nốt">+<span> Thêm nốt</span></button>}
+          {!readonly && lesions?.add && (
+            <button className="fx-add" onClick={h.addNodule} title={lesions.add}>+<span> {lesions.add}</span></button>
+          )}
         </div>
         {reminders}
       </nav>

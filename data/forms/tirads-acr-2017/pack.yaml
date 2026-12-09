@@ -1,0 +1,17 @@
+# Form pack: what one RADS system brings to the app (plan phase D). Loaded at start for every
+# form named in V2T_FORMS; the folder name is the form id.
+#
+# For TI-RADS the knowledge still lives where it always has (data/ontology/tirads.yaml, the
+# extraction prompt and data/templates/); a later step moves it into this folder. The version
+# is recorded on every report made with this form.
+
+id: tirads-acr-2017
+version: "1.0"
+title: Siêu âm tuyến giáp
+classification: TI-RADS
+standard:
+  name: ACR TI-RADS
+  version: "2017"
+  reference: ACR TI-RADS White Paper (Tessler et al., JACR 2017)
+modality: US
+locale: vi-VN

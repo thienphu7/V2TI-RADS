@@ -44,9 +44,9 @@ from app.domain.findings.fields import (
     spec_for,
 )
 from app.domain.report.render import (
-    DEFAULT_LABELS,
     SECTION_TITLES,
     ReportContext,
+    default_labels,
     dims_list,
     render_report,
 )
@@ -66,13 +66,16 @@ from app.domain.tirads.validation import (
     nodule_label,
     orphaned_override_issue,
 )
+from app.forms import FormPack, FormRegistry, builtin_forms
 from app.messages.vi import AUDIT, FIELD_LABELS, OPTION_LABELS, PATH_LABELS
 from app.ontology import get_ontology
 from app.schemas.assessment import Issue, NoduleAssessment, Severity, TrStatus
 from app.schemas.extraction import TiradsExtraction
 from app.schemas.findings import FieldState, FieldStatus, FieldValue, Override
+from app.schemas.forms import FormStandard, FormSummary
 from app.schemas.reports import (
     ConfirmationKind,
+    FinalizedView,
     FrozenExtraction,
     NoduleView,
     Order,
@@ -371,6 +374,19 @@ def _thaw(frozen: FrozenExtraction) -> ExtractionResult:
     )
 
 
+def _kept(view: ReportRead) -> FinalizedView:
+    """The derived part of a view, kept when a report is finalized."""
+    return FinalizedView(
+        fields=view.fields,
+        nodules=view.nodules,
+        issues=view.issues,
+        checklist=view.checklist,
+        report=view.report,
+        extraction=view.extraction,
+        rules_version=view.rules_version,
+    )
+
+
 class ReportService:
     """Case management and the derivation pipeline."""
 
@@ -383,11 +399,13 @@ class ReportService:
         clock: Callable[[], datetime] = now,
         voices: VoiceProfileService | None = None,
         slm_sole_source: bool = True,
+        forms: FormRegistry | None = None,
     ) -> None:
         """Wire the service to its store, rule set, templates, extractor and voice profiles.
 
         ``slm_sole_source`` (ADR 0011): the SLM answer alone fills the draft; the rules' values
         are shown only while the SLM is off or after it failed. False: the rules fill its gaps.
+        ``forms``: the enabled forms (V2T_FORMS); None = TI-RADS alone.
         """
         self._store = store
         self._rules = rules
@@ -396,6 +414,7 @@ class ReportService:
         self._now = clock
         self._voices = voices
         self._sole = slm_sole_source
+        self._forms = forms or builtin_forms()
         self._slm: SlmRunner | None = None
         # open dictation sessions per case; the SLM waits until the last one ends
         self._dictating: Counter[str] = Counter()
@@ -404,10 +423,34 @@ class ReportService:
         """Let an SLM fill the findings after dictation, the rules its gaps (None: off)."""
         self._slm = runner
 
+    def list_forms(self) -> list[FormSummary]:
+        """The forms a new report can be made with, the default first."""
+        default = self._forms.default.id
+        return [
+            FormSummary(
+                id=p.id,
+                version=p.version,
+                title=p.title,
+                classification=p.classification,
+                standard=FormStandard(**p.standard.model_dump()),
+                modality=p.modality,
+                default=p.id == default,
+            )
+            for p in self._forms.packs()
+        ]
+
     # -- templates -------------------------------------------------------------
-    def list_templates(self) -> list[ReportTemplate]:
-        """Built-in templates first, then custom ones."""
-        return [*self._builtin.values(), *self._store.list_templates()]
+    def form(self, form_id: str | None = None) -> FormPack:
+        """An enabled form, or the default one when none is named."""
+        return self._forms.get(form_id) if form_id else self._forms.default
+
+    def list_templates(self, form_id: str | None = None) -> list[ReportTemplate]:
+        """Built-in templates first, then custom ones; only those of ``form_id`` when named."""
+        templates = [*self._builtin.values(), *self._store.list_templates()]
+        if form_id is None:
+            return templates
+        form = self.form(form_id)
+        return [t for t in templates if t.form_id == form.id]
 
     def get_template(self, template_id: str) -> ReportTemplate:
         """One template."""
@@ -511,6 +554,31 @@ class ReportService:
             frozen += 1
         return frozen
 
+    def freeze_legacy_finalized_views(self) -> int:
+        """Keep reports finalized before their view was kept from changing any further.
+
+        Their view is the one today's rules and wording produce, which may already differ from
+        what was signed; the event says so. Run after the template and extraction copies, so the
+        view is built from those. Reports whose template is gone are left as they are (their
+        text cannot be rebuilt). Safe to run on every start: reports that already have one are
+        skipped.
+
+        Returns:
+            How many reports received a kept view.
+        """
+        frozen = 0
+        for report in self._store.list_reports():
+            if report.status is not ReportStatus.FINALIZED or report.state.finalized_view:
+                continue
+            try:
+                report.state.finalized_view = _kept(self._build_view(report))
+            except ReportTemplateMissingError:
+                continue
+            self._store.save_report(report)
+            self._store.add_event(report.id, "view_frozen", AUDIT["view_frozen"])
+            frozen += 1
+        return frozen
+
     # -- cases -----------------------------------------------------------------
     def _load(self, report_id: str) -> StoredReport:
         report = self._store.get_report(report_id)
@@ -579,15 +647,19 @@ class ReportService:
 
     def create(self, body: ReportCreate) -> ReportRead:
         """Open a new draft case."""
+        form = self.form(body.form_id)
         if self._store.get_patient(body.patient_id) is None:
             raise PatientNotFoundError(f"Patient {body.patient_id} not found")
-        self.get_template(body.template_id)
+        if self.get_template(body.template_id).form_id != form.id:
+            raise TemplateNotFoundError(f"Template {body.template_id} is not a {form.id} template")
         ts = self._now()
         order = body.order or Order(ordered_at=ts)
         report = StoredReport(
             id=str(uuid.uuid4()),
             patient_id=body.patient_id,
             template_id=body.template_id,
+            form_id=form.id,
+            form_version=form.version,
             created_at=ts,
             updated_at=ts,
             order=order,
@@ -600,14 +672,16 @@ class ReportService:
         self._request_slm(report)
         return self.view(report)
 
-    def list_reports(self) -> list[ReportSummary]:
-        """Case list rows."""
+    def list_reports(self, form_id: str | None = None) -> list[ReportSummary]:
+        """Case list rows; only those made with ``form_id`` when named."""
+        only = self.form(form_id).id if form_id else None
         rows = []
         for report in self._store.list_reports():
+            if only is not None and report.form_id != only:
+                continue
             # findings and levels do not need the template, so a report whose template is gone
             # still has its row; only its text cannot be rebuilt
-            found = self._findings(report)
-            ids, assessments = found.ids, found.assessments
+            ids, assessments = self._assessments(report)
             # a provisional level is a lower bound, shown as "≥TR4"
             levels = [
                 ("≥" if a.tr_status is not TrStatus.COMPLETE else "") + a.tr_level
@@ -620,6 +694,8 @@ class ReportService:
                     status=report.status,
                     patient=self._patient_of(report),
                     template_id=report.template_id,
+                    form_id=report.form_id,
+                    form_version=report.form_version,
                     created_at=report.created_at,
                     updated_at=report.updated_at,
                     finalized_at=report.finalized_at,
@@ -897,8 +973,9 @@ class ReportService:
         else:
             keys = view.report.defaults_in_use
             report.state.confirmed_defaults = sorted({*report.state.confirmed_defaults, *keys})
+            labels = default_labels(self._template_of(report))
             summary = AUDIT["confirmed_defaults"].format(
-                items=", ".join(DEFAULT_LABELS.get(k, k) for k in keys)
+                items=", ".join(labels.get(k, k) for k in keys)
             )
         return self._save(report, "confirmed", summary)
 
@@ -955,6 +1032,10 @@ class ReportService:
         report.state.volumes_dictated = True
         report.status = ReportStatus.FINALIZED
         report.finalized_at = ts
+        current = self._find_template(report.template_id)
+        if current is not None:
+            report.state.template_snapshot = current  # as _save does; the view is built from it
+        report.state.finalized_view = _kept(self._build_view(report))
         warnings = sum(1 for i in view.issues if i.severity is Severity.WARNING)
         return self._save(report, "finalized", AUDIT["finalized"].format(warnings=warnings))
 
@@ -964,6 +1045,7 @@ class ReportService:
         report.status = ReportStatus.DRAFT
         report.finalized_at = None
         report.state.finalized_extraction = None  # the draft is read with the current rules
+        report.state.finalized_view = None
         report.printed_at = None  # the printed copy no longer matches once edited
         return self._save(report, "reopened", AUDIT["reopened"])
 
@@ -984,8 +1066,7 @@ class ReportService:
         for report in self._store.list_reports():
             if report.patient_id != patient_id:
                 continue
-            found = self._findings(report)
-            ids, assessments = found.ids, found.assessments
+            ids, assessments = self._assessments(report)
             levels = [a.tr_level for a in assessments.values() if a.tr_level]
             try:
                 sections = self.view(report).report.sections
@@ -1031,7 +1112,49 @@ class ReportService:
         assessments = {nid: _assess(fields, nid, self._rules) for nid in ids}
         return _Findings(extraction, slm_status, resolved, fields, ids, assessments)
 
+    def _assessments(self, report: StoredReport) -> tuple[list[int], dict[int, NoduleAssessment]]:
+        """Nodule ids and assessments: as signed for a finalized report, else computed now."""
+        kept = report.state.finalized_view
+        if report.status is ReportStatus.FINALIZED and kept is not None:
+            return [n.id for n in kept.nodules], {n.id: n.assessment for n in kept.nodules}
+        found = self._findings(report)
+        return found.ids, found.assessments
+
     def view(self, report: StoredReport) -> ReportRead:
+        """The case view; a finalized report shows what was signed, a draft is rebuilt."""
+        kept = report.state.finalized_view
+        if report.status is not ReportStatus.FINALIZED or kept is None:
+            return self._build_view(report)
+        state = report.state
+        _, slm_status, _ = self._derive(report)
+        return ReportRead(
+            id=report.id,
+            status=report.status,
+            patient=self._patient_of(report),
+            template_id=report.template_id,
+            form_id=report.form_id,
+            form_version=report.form_version,
+            created_at=report.created_at,
+            updated_at=report.updated_at,
+            finalized_at=report.finalized_at,
+            printed_at=report.printed_at,
+            order=report.order,
+            doctor_name=state.doctor_name,
+            typist_name=state.typist_name,
+            transcript=state.transcript,
+            fields=kept.fields,
+            nodules=kept.nodules,
+            issues=kept.issues,
+            checklist=kept.checklist,
+            report=kept.report,
+            extraction=kept.extraction,
+            rules_version=kept.rules_version,
+            slm=slm_status,
+            template_switch=state.template_switch,
+            voice_profile=state.voice_profile,
+        )
+
+    def _build_view(self, report: StoredReport) -> ReportRead:
         """Rebuild everything derived from the stored physician input."""
         patient = self._patient_of(report)
         template = self._template_of(report)
@@ -1088,7 +1211,7 @@ class ReportService:
             fields=fields,
             nodule_ids=ids,
             defaults_in_use=doc.defaults_in_use,
-            default_labels=DEFAULT_LABELS,
+            default_labels=default_labels(template),
             stale_sections=self._stale_sections(report),
             section_titles=SECTION_TITLES,
             clinical_diagnosis=report.order.clinical_diagnosis,
@@ -1106,6 +1229,8 @@ class ReportService:
             status=report.status,
             patient=patient,
             template_id=template.id,
+            form_id=report.form_id,
+            form_version=report.form_version,
             created_at=report.created_at,
             updated_at=report.updated_at,
             finalized_at=report.finalized_at,
