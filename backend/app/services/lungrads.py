@@ -9,9 +9,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.domain.findings.registry import FieldRegistry, registry_from_pack
+from app.domain.lungrads.checks import field_key
 from app.domain.lungrads.rules import LungRadsRules, rules_from_ontology
 from app.forms import LUNGRADS_FORM_ID, pack_ontology
 from app.forms.ontology import PackOntology
+from app.messages.vi import AUDIT
+from app.schemas.findings import FieldValue
 
 
 @dataclass(frozen=True)
@@ -36,3 +39,23 @@ class LungRadsForm:
     def ontology_version(self) -> str:
         """Version and content hash of the ontology, as field definitions report it."""
         return f"{self.ontology.ontology_version}+{self.ontology.content_hash()}"
+
+    def label(self, path: str) -> str:
+        """Label of a concrete path (``nodules.3.size`` is labelled as ``nodule.size``)."""
+        key = field_key(path)
+        field = self.ontology.fields.get(key)
+        return field.label if field else path
+
+    def describe(self, path: str, value: FieldValue) -> str:
+        """A value as the audit trail and reminders print it."""
+        if value is None:
+            return AUDIT["value_unknown"]
+        key = field_key(path)
+        options = self.ontology.values_of(key) if key in self.ontology.fields else {}
+        if isinstance(value, list):
+            return ", ".join(options[v].label if v in options else v for v in value)
+        if isinstance(value, dict):
+            return " x ".join(f"{d:g}" for d in value.values() if d is not None) + " mm"
+        if isinstance(value, str):
+            return options[value].label if value in options else value
+        return str(value)

@@ -111,6 +111,9 @@ def create_app(
             voices=voices,
             slm_sole_source=settings.slm_sole_source,
             forms=load_form_packs(settings.forms_dir, enabled_form_ids(settings)),
+            # a draft pack (Lung-RADS 0.1-draft) is signed only outside hospital deployments:
+            # local development (V2T_ENV=dev) and the online demo (owner decision 7)
+            allow_draft_forms=settings.env == "dev" or settings.demo_mode,
         )
         if settings.seed_demo:
             seed_demo(db, service)
