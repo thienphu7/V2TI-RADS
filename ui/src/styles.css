@@ -164,8 +164,10 @@ table.cases tbody tr:hover { background: var(--hover); }
 .cl-tabs.cl-systems { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: max-content; }
 /* with the system row the toolbar holds three groups: the button groups keep their width and wrap
    to a second line on narrow screens instead of scrolling */
-.cl-toolbar:has(.cl-systems) .cl-search { flex: 1 1 220px; }
-.cl-toolbar:has(.cl-systems) .cl-tabs { flex: 0 0 auto; min-width: max-content; }
+.cl-toolbar.with-systems .cl-search { flex: 1 1 220px; }
+.cl-toolbar.with-systems .cl-tabs { flex: 0 0 auto; min-width: max-content; }
+/* a PID search looks in every system: the system buttons step back */
+.cl-tabs.cl-systems.searching { opacity: .55; }
 .cl-tabs button:hover { background: var(--hover); color: var(--ink); }
 .cl-tabs button[aria-pressed="true"] { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
 .cl-count { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--hover); font-size: 12px; font-weight: 600;

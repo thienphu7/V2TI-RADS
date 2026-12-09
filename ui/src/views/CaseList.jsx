@@ -10,7 +10,9 @@ import PatientHistory from "../components/PatientHistory.jsx";
 import PidChip from "../components/PidChip.jsx";
 import UserMenu from "../components/UserMenu.jsx";
 import { useSession } from "../auth.js";
-import { ALL_SYSTEMS, listedRows, startingSystem, statusCounts, systemChoices, systemPrefKey } from "../caselist.js";
+import {
+  ALL_SYSTEMS, listedRows, searchesAllSystems, shownSystem, statusCounts, systemChoices, systemPrefKey,
+} from "../caselist.js";
 import { readPref, writePref } from "../prefs.js";
 import { liveSystems, radsOf } from "../rads.js";
 import { fmtDate, toast, workflowStatus } from "../util.js";
@@ -25,8 +27,13 @@ export default function CaseList() {
   // the RADS system shown: remembered per account, offered only when the server runs several
   const { user } = useSession();
   const prefKey = systemPrefKey(user?.username);
-  const [choices, setChoices] = useState([]);
-  const [system, setSystem] = useState(ALL_SYSTEMS);
+  // live systems from GET /forms (null until it answers), shared with the new-case dialog
+  const [systems, setSystems] = useState(null);
+  const choices = useMemo(() => systemChoices(systems), [systems]);
+  // the system clicked on this visit; until then the remembered one
+  const [picked, setPicked] = useState(null);
+  const system = picked ?? shownSystem(readPref(prefKey), systems);
+  const allSystems = searchesAllSystems(query);
   const [history, setHistory] = useState(null);
   const [creating, setCreating] = useState(false);
   const searchRef = useRef(null);
@@ -38,15 +45,11 @@ export default function CaseList() {
   }, []);
 
   useEffect(() => {
-    api.forms().catch(() => null).then((forms) => {
-      const offered = systemChoices(liveSystems(forms));
-      setChoices(offered);
-      setSystem(startingSystem(readPref(prefKey), offered));
-    });
-  }, [prefKey]);
+    api.forms().catch(() => null).then((forms) => setSystems(liveSystems(forms)));
+  }, []);
 
   const chooseSystem = (id) => {
-    setSystem(id);
+    setPicked(id);
     writePref(prefKey, id === ALL_SYSTEMS ? "" : id);
   };
 
@@ -125,16 +128,17 @@ export default function CaseList() {
         </div>
       )}
 
-      <div className="cl-toolbar">
+      <div className={`cl-toolbar${choices.length > 0 ? " with-systems" : ""}`}>
         <label className="cl-search">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
             strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
           <input ref={searchRef} type="search" placeholder="Tìm theo PID" aria-label="Tìm theo PID" inputMode="numeric"
             value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onSearchKey} />        </label>
         {choices.length > 0 && (
-          <div className="cl-tabs cl-systems" role="group" aria-label="Lọc theo hệ RADS">
+          <div className={`cl-tabs cl-systems${allSystems ? " searching" : ""}`} role="group" aria-label="Lọc theo hệ RADS"
+            title={allSystems ? "Đang tìm PID trên tất cả hệ" : undefined}>
             {[{ id: ALL_SYSTEMS, name: "Tất cả hệ" }, ...choices].map((s) => (
-              <button key={s.id} aria-pressed={system === s.id} onClick={() => chooseSystem(s.id)}>{s.name}</button>
+              <button key={s.id} aria-pressed={!allSystems && system === s.id} onClick={() => chooseSystem(s.id)}>{s.name}</button>
             ))}
           </div>
         )}
@@ -180,7 +184,7 @@ export default function CaseList() {
 
       {history && <PatientHistory patient={history.patient} currentId={history.id} onClose={() => setHistory(null)} />}
       {creating && (
-        <NewCaseDialog templates={data.templates} initialRads={system === ALL_SYSTEMS ? null : system}
+        <NewCaseDialog templates={data.templates} systems={systems} initialRads={system === ALL_SYSTEMS ? null : system}
           onDone={() => setCreating(false)} />
       )}
     </div>

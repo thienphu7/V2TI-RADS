@@ -23,12 +23,26 @@ export function startingSystem(stored, choices) {
   return choices.some((s) => s.id === stored) ? stored : ALL_SYSTEMS;
 }
 
+/** The system the list shows, before any click: the remembered one, trusted until GET /forms answers
+ *  (`systems` from liveSystems, null meanwhile) so the list does not flash every case first. */
+export function shownSystem(stored, systems) {
+  if (!systems) return stored || ALL_SYSTEMS;
+  return startingSystem(stored, systemChoices(systems));
+}
+
+const pidDigits = (query) => String(query ?? "").replace(/\D/g, "");
+
+/** A PID being searched: the list then looks in every system, whatever system is chosen. */
+export function searchesAllSystems(query) {
+  return pidDigits(query) !== "";
+}
+
 const inSystem = (report, system) => system === ALL_SYSTEMS || radsOf(report).id === system;
 
 /** The rows to list. A PID search ignores the system, so a patient's cases are never hidden;
  *  the status filter applies either way. `statusOf(report)` gives "draft" | "ready" | "printed". */
 export function listedRows(reports, { system, status, query }, statusOf) {
-  const q = String(query ?? "").replace(/\D/g, "");
+  const q = pidDigits(query);
   return reports
     .filter((r) => (q ? String(r.patient.pid).includes(q) : inSystem(r, system)))
     .filter((r) => status === "all" || statusOf(r) === status);

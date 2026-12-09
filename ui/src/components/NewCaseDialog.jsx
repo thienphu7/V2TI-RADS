@@ -13,8 +13,9 @@ import { age, fmtDate, genderLabel, toast } from "../util.js";
 const PID_RE = /^\d{1,12}$/;
 const today = () => new Date().toISOString().slice(0, 10);
 
-/** `initialRads`: the system to start on (the one the case list shows), else TI-RADS. */
-export default function NewCaseDialog({ templates, onDone, initialRads = null }) {
+/** `initialRads`: the system to start on (the one the case list shows), else TI-RADS.
+ *  `systems`: live systems the caller already has from GET /forms (liveSystems); asked here when absent. */
+export default function NewCaseDialog({ templates, onDone, initialRads = null, systems: known = null }) {
   const now = new Date();
   const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   const [form, setForm] = useState(() => {
@@ -25,7 +26,7 @@ export default function NewCaseDialog({ templates, onDone, initialRads = null })
     return initialRads ? switchSystem(base, initialRads, templates) : base;
   });
   // null until GET /forms answers; meanwhile only TI-RADS can be used, but the chosen system is kept
-  const [answered, setAnswered] = useState(null);
+  const [answered, setAnswered] = useState(known);
   const systems = answered ?? liveSystems(null);
   const [directory, setDirectory] = useState(null);
   const [suggestions, setSuggestions] = useState([]);
@@ -46,8 +47,9 @@ export default function NewCaseDialog({ templates, onDone, initialRads = null })
 
   // which systems the server is ready for; without an answer only TI-RADS
   useEffect(() => {
+    if (known) return;
     api.forms().then((forms) => setAnswered(liveSystems(forms))).catch(() => setAnswered(liveSystems(null)));
-  }, []);
+  }, [known]);
 
   // the chosen system is no longer offered: move to the first one that is
   useEffect(() => {

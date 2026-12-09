@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ALL_SYSTEMS, listedRows, startingSystem, statusCounts, systemChoices, systemPrefKey } from "./caselist.js";
+import {
+  ALL_SYSTEMS, listedRows, searchesAllSystems, shownSystem, startingSystem, statusCounts, systemChoices, systemPrefKey,
+} from "./caselist.js";
 import { liveSystems } from "./rads.js";
 
 const tirads = (id, pid, status = "draft") => ({ id, form_id: "tirads-acr-2017", status, patient: { pid } });
@@ -52,4 +54,17 @@ test("the status counts are those of the chosen system", () => {
   const reports = [tirads("a", 1, "draft"), lung("b", 2, "draft"), lung("c", 3, "printed")];
   assert.deepEqual(statusCounts(reports, "lungrads", status), { all: 2, draft: 1, ready: 0, printed: 1 });
   assert.deepEqual(statusCounts(reports, ALL_SYSTEMS, status), { all: 3, draft: 2, ready: 0, printed: 1 });
+});
+
+test("before GET /forms answers, the list already shows the remembered system", () => {
+  assert.equal(shownSystem("lungrads", null), "lungrads");
+  assert.equal(shownSystem("", null), ALL_SYSTEMS);
+  assert.equal(shownSystem("lungrads", BOTH), "lungrads");
+  assert.equal(shownSystem("lungrads", TIRADS_ONLY), ALL_SYSTEMS);
+});
+
+test("a PID search is a search across every system", () => {
+  assert.equal(searchesAllSystems("2401 0501"), true);
+  assert.equal(searchesAllSystems(""), false);
+  assert.equal(searchesAllSystems("  "), false);
 });
