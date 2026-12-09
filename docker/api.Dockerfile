@@ -1,10 +1,10 @@
-# Voice2TI-RADS: one image serving the API, the built React UI and the local ASR engines.
+# Voice2RADS: one image serving the API, the built React UI and the local ASR engines.
 #
 # Targets:
 #   api (default)  hospital image, both engines; models are mounted (docker-compose.yml)
 #   cloud-demo     CPU-only online demo (deploy/cloudrun): Zipformer baked in, no CUDA wheels
 #                  docker build -f docker/api.Dockerfile --target cloud-demo \
-#                    --build-arg ASR_EXTRA=asr-cpu -t v2t-demo .
+#                    --build-arg ASR_EXTRA=asr-cpu -t v2r-demo .
 
 # --- UI build ---------------------------------------------------------------
 FROM node:22-slim AS ui
@@ -39,11 +39,11 @@ COPY data ./data
 COPY --from=ui /ui/dist ./ui/dist
 # CTranslate2 (PhoWhisper on GPU) loads cuBLAS / cuDNN from the nvidia-* wheels
 ENV LD_LIBRARY_PATH=/srv/.venv/lib/python3.11/site-packages/nvidia/cublas/lib:/srv/.venv/lib/python3.11/site-packages/nvidia/cudnn/lib \
-    V2T_UI_DIR=/srv/ui/dist \
+    V2R_UI_DIR=/srv/ui/dist \
     PYTHONPATH=/srv/backend \
     PORT=8000
 EXPOSE 8000
-# apply pending migrations (V2T_DATABASE_URL), then serve; the API refuses an outdated schema.
+# apply pending migrations (V2R_DATABASE_URL), then serve; the API refuses an outdated schema.
 # PORT is set by Cloud Run; 8000 elsewhere.
 CMD ["sh", "-c", "/srv/.venv/bin/python -m app.manage migrate && exec /srv/.venv/bin/uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port ${PORT}"]
 
@@ -52,10 +52,10 @@ FROM runtime AS cloud-demo
 COPY --from=zipformer /models/zipformer /models/zipformer
 # FORWARDED_ALLOW_IPS: Cloud Run's front end is the only peer, so uvicorn trusts its
 # X-Forwarded-For (the client address recorded with consents) and X-Forwarded-Proto
-ENV V2T_ASR_ZIPFORMER_DIR=/models/zipformer \
-    V2T_ASR_MODES=fast \
-    V2T_ASR_DEFAULT_ENGINE=fast \
-    V2T_ASR_ZIPFORMER_THREADS=2 \
+ENV V2R_ASR_ZIPFORMER_DIR=/models/zipformer \
+    V2R_ASR_MODES=fast \
+    V2R_ASR_DEFAULT_ENGINE=fast \
+    V2R_ASR_ZIPFORMER_THREADS=2 \
     FORWARDED_ALLOW_IPS=*
 
 # --- hospital image (default target) ------------------------------------------

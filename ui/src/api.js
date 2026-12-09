@@ -10,7 +10,7 @@ export class ApiError extends Error {
   }
 }
 
-export const SIGNED_OUT_EVENT = "v2t:signed-out";
+export const SIGNED_OUT_EVENT = "v2r:signed-out";
 
 /** One backend call. `body` is sent as JSON, or as it is (audio) when `binary` is set. */
 async function request(method, path, body, binary = false) {

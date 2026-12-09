@@ -1,4 +1,4 @@
-# Voice2TI-RADS ontology: the single home of ACR TI-RADS knowledge in this project.
+# Voice2RADS ontology: the single home of ACR TI-RADS knowledge in this project.
 #
 # Everything below is read by app/ontology (backend) and drives:
 #   - scoring and recommendations (points, TR levels, size thresholds, defaults)
@@ -766,7 +766,7 @@ scoring:
     note: >-
       Quy định khoa, chặt hơn ACR: yêu cầu ngày 07/11/2026 của bác sĩ nội trú chuyên khoa
       Chẩn đoán hình ảnh, Bệnh viện Vinmec Times City; chưa đối chiếu với bác sĩ khác (ADR
-      0005). Bật / tắt bằng V2T_DEPARTMENT_RULES. Các trường hợp dưới đây luôn
+      0005). Bật / tắt bằng V2R_DEPARTMENT_RULES. Các trường hợp dưới đây luôn
       chọc hút FNA, không xét ngưỡng kích thước. Mức tạm tính là cận dưới nên vẫn áp dụng khi
       thiếu đặc điểm. Vị trí: isthmus = nốt ở eo tuyến; subcapsular = phần "liên quan" có
       "sát bao" / "sát vỏ bao".

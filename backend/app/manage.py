@@ -4,7 +4,7 @@
   python -m app.manage reset-demo    migrate, empty every table, reseed the demo (make reset-demo)
   python -m app.manage edit-rate     physicians' edit rate on finalized cases, per pipeline (CSV)
 
-All use V2T_DATABASE_URL. Run from the repository root or inside the API container.
+All use V2R_DATABASE_URL. Run from the repository root or inside the API container.
 """
 
 import argparse

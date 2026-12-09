@@ -52,8 +52,8 @@ Two facts settle the open points:
      `tirads-acr-2017` or `lungrads-2022`. The folder holds `pack.yaml` (id, version, title,
      classification, standard, modality, locale) and `ontology.yaml`. Prompts, templates, `asr.yaml` and
      eval cases join it later.
-   - `V2T_FORMS` lists the forms a deployment offers, the first being the default, and
-     `V2T_FORMS_DIR` names the root folder. A missing or invalid pack stops the start.
+   - `V2R_FORMS` lists the forms a deployment offers, the first being the default, and
+     `V2R_FORMS_DIR` names the root folder. A missing or invalid pack stops the start.
    - Every report stores `form_id` and `form_version` in its JSON body. Rows from before read
      `tirads-acr-2017` / `1.0`. There is no `module` column and no migration.
    - A new standard version is a new form id, so a report keeps the version it was made with.

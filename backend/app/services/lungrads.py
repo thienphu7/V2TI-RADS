@@ -1,6 +1,6 @@
 """The Lung-RADS form as the case service uses it: pack ontology, field registry, rule set.
 
-Read once at start from the pack folder (``data/forms/lungrads-2022/``) when ``V2T_FORMS`` lists
+Read once at start from the pack folder (``data/forms/lungrads-2022/``) when ``V2R_FORMS`` lists
 it. Lung-RADS is read by ASR + LLM only (ADR 0011 §6, ADR 0012 §2): nothing here reads the
 transcript.
 """

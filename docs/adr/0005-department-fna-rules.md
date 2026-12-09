@@ -23,7 +23,7 @@ physicians.
    - F02: TR4 at the isthmus or against the capsule ("sát bao") always gets FNA (ACR: FNA
      >= 15 mm only). The location comes from the nodule's lobe (`isthmus`) and its "Liên quan"
      text (`subcapsular` when it mentions "bao").
-2. The rules are switched per deployment with `V2T_DEPARTMENT_RULES` (`on` by default for this
+2. The rules are switched per deployment with `V2R_DEPARTMENT_RULES` (`on` by default for this
    department; `off` gives pure ACR TI-RADS 2017 without editing the ontology). The rules in
    force are logged at start-up and listed in `GET /api/v1/field-definitions`
    (`department_rules`).
@@ -38,7 +38,7 @@ physicians.
 - With the rules on, recommendations differ from ACR for small TR5 nodules and for TR4 nodules
   at the isthmus or against the capsule; the handoff test cases cover both settings.
 - Review the rules with at least one other physician before the product is used by another
-  department (deploy that department with `V2T_DEPARTMENT_RULES=off` until then), and record
+  department (deploy that department with `V2R_DEPARTMENT_RULES=off` until then), and record
   the outcome in a new ADR.
 - Follow-up (not done here): show the ACR recommendation next to the department one, so the
   review can compare both on real cases.

@@ -1,4 +1,4 @@
-/* Voice2TI-RADS intro film. Every motion is a CSS animation whose delay is an absolute time on the
+/* Voice2RADS intro film. Every motion is a CSS animation whose delay is an absolute time on the
    film's timeline (--at / --out, in seconds), so render.mjs can seek all of them to one instant. */
 :root {
   --bg: #070f1c; --panel: #0f1c32; --panel-2: #16263f; --line: #24385a;

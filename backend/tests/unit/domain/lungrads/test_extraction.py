@@ -28,7 +28,7 @@ def read(lung: LungRadsForm, answer: dict, *texts: str):
 
 def test_the_prompt_and_schema_name_every_field_and_the_inference_hints(lung) -> None:
     request = lung.extraction_request(FORMS)
-    assert request.schema["$id"] == "voice2tirads/lungrads_extraction/0.1"
+    assert request.schema["$id"] == "voice2rads/lungrads_extraction/0.1"
     assert request.version.startswith("lungrads-2022-onto0.1-draft-v1-")
     exam, nodule = asked_fields(lung.ontology)
     assert set(request.schema["properties"]["fields"]["properties"]) == set(exam)

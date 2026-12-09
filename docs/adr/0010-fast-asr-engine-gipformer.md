@@ -33,7 +33,7 @@ suggestive, not proven.
 
 1. The fast engine runs gipformer1.5-68M in fp32 with the same hotword list, at score 2
    (re-tuned for this model; see below).
-   `V2T_ASR_ZIPFORMER_DIR` (and `ZIPFORMER_HOST_DIR` in Docker) points at the folder written by
+   `V2R_ASR_ZIPFORMER_DIR` (and `ZIPFORMER_HOST_DIR` in Docker) points at the folder written by
    `eval/asr/download.py --only gipformer1.5-68m`, which pins the revision.
 2. The adapter is unchanged apart from its name: `ZipformerAsrEngine` loads any sherpa-onnx
    transducer folder, and was checked to reproduce the benchmark transcripts token for token,

@@ -1,6 +1,6 @@
 // New case: the physician types the patient's PID and the record comes from the patient
 // directory (ADR 0008); nothing personal is typed here. Where the directory allows it (local
-// source, V2T_PATIENT_REGISTRATION), an unknown PID can be registered on the spot. The RADS box lists every
+// source, V2R_PATIENT_REGISTRATION), an unknown PID can be registered on the spot. The RADS box lists every
 // system; only the live ones (a form ready on the server, GET /forms; TI-RADS when that fails) can be picked.
 // The case is opened with the system's form and one of that form's templates.
 import { useEffect, useRef, useState } from "react";

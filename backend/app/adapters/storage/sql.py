@@ -41,7 +41,7 @@ from app.schemas.voice_profiles import VoiceProfileRead, VoiceProfileVersion
 def build_engine(url: str) -> Engine:
     """Engine for a database URL; `sqlite://` (in memory) shares one connection across threads."""
     if not url:
-        raise ValueError("V2T_DATABASE_URL is not set (see .env.example)")
+        raise ValueError("V2R_DATABASE_URL is not set (see .env.example)")
     if url.startswith("sqlite"):
         memory = url in ("sqlite://", "sqlite:///:memory:")
         engine = create_engine(

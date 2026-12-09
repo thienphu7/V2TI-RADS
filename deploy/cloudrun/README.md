@@ -1,6 +1,6 @@
 # Online demo on Google Cloud Run
 
-A public trial of Voice2TI-RADS for willing testers, at close to zero cost and with no GPU.
+A public trial of Voice2RADS for willing testers, at close to zero cost and with no GPU.
 It is **not** the hospital deployment: that stays fully local (`docker-compose.yml`).
 
 | Part | Demo | Hospital |
@@ -37,12 +37,18 @@ In the Cloud Console → Security → Secret Manager → *Create secret*, paste 
 
 | Secret | Value |
 |---|---|
-| `v2t-slm-api-key` | the OpenAI API key |
-| `v2t-asr-cloud-api-key` | the ElevenLabs API key |
-| `v2t-database-url` | the Neon URL from step 1 |
-| `v2t-signup-code` | the registration code you give testers (new accounts need it) |
+| `v2r-slm-api-key` | the OpenAI API key |
+| `v2r-asr-cloud-api-key` | the ElevenLabs API key |
+| `v2r-database-url` | the Neon URL from step 1 |
+| `v2r-signup-code` | the registration code you give testers (new accounts need it) |
 
 Never put these in `.env` files that are committed, in chat, or in the deploy script.
+
+**Deployed before the rename to Voice2RADS (2026-12-09)?** The secrets were named `v2t-*`, the
+service `v2t-demo` and the image repository `v2t`. Create the four `v2r-*` secrets with the same
+values; the next deploy then makes a new service `v2r-demo` with a new URL. Pass
+`-Service v2t-demo -Repo v2t` to keep the old service and its URL instead (the secrets must still
+be the `v2r-*` ones). Delete the old service and secrets once nothing uses them.
 
 ## 3. Deploy
 
@@ -54,7 +60,7 @@ From the repository root:
 
 The script enables the APIs, builds the image on Cloud Build (no local Docker needed; target
 `cloud-demo` of `docker/api.Dockerfile`), lets the service read the secrets and deploys. It
-prints the service URL (`https://v2t-demo-....run.app`). Re-run it to ship a new version;
+prints the service URL (`https://v2r-demo-....run.app`). Re-run it to ship a new version;
 `-SlmModel` / `-SlmBaseUrl` / `-AsrCloudModel` switch the models without a code change.
 
 Why these settings:
@@ -75,7 +81,7 @@ Check the current numbers on the pricing pages before relying on them (they chan
   request. A few test sessions a week stay inside it.
 - Cloud Build: a free allowance of build minutes a month; one build takes ~10 minutes.
 - Artifact Registry: 0.5 GB free; the image is larger (~1.5 GB), so a few cents a month.
-  Delete old images now and then (Console → Artifact Registry → `v2t`).
+  Delete old images now and then (Console → Artifact Registry → `v2r`).
 - Neon free: one project, storage and compute hours enough for a trial; it suspends when idle
   (the first query after a pause takes a second).
 - Speech and SLM APIs, paid per use (benchmark of 2026-12-08, list prices): about 250 ₫ per
@@ -88,8 +94,8 @@ Check the current numbers on the pricing pages before relying on them (they chan
 
 - Testers open the URL, register with the code from step 2, read the cloud consent notice and
   try the fictional patients (or add their own fictional patient).
-- Reset the cases between rounds: run `make reset-demo` locally with `V2T_DATABASE_URL` set to
+- Reset the cases between rounds: run `make reset-demo` locally with `V2R_DATABASE_URL` set to
   the Neon URL in your shell (not in a committed file). It empties patients, cases and their
   audit trail; accounts, voice profiles and consent records stay.
-- Logs: Console → Cloud Run → `v2t-demo` → Logs. The API key is never logged.
-- Stop the demo: `gcloud run services delete v2t-demo --region asia-southeast1`.
+- Logs: Console → Cloud Run → `v2r-demo` → Logs. The API key is never logged.
+- Stop the demo: `gcloud run services delete v2r-demo --region asia-southeast1`.

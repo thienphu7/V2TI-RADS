@@ -233,7 +233,7 @@ Differences from the samples are deliberate:
 After a deliberate wording change, regenerate the golden files and review the diff:
 
 ```bash
-V2T_UPDATE_GOLDEN=1 uv run pytest backend/tests/unit/domain/test_lungrads_report.py
+V2R_UPDATE_GOLDEN=1 uv run pytest backend/tests/unit/domain/test_lungrads_report.py
 git diff backend/tests/fixtures/lungrads/
 ```
 

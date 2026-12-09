@@ -147,7 +147,7 @@ rules, computed from the ontology, and is not in question.
 ## Confirmation through the app (Part 2, 2026-12-08)
 
 `eval/e2e/replay_app.py` ran the 38 test recordings through the running app (ADR 0011: `cloud`
-mode, `V2T_SLM_SOLE_SOURCE=true`, `gpt-6-luna` effort low). For each case it created a case,
+mode, `V2R_SLM_SOLE_SOURCE=true`, `gpt-6-luna` effort low). For each case it created a case,
 sent the 16 kHz audio over the dictation WebSocket as the browser does, sent `stop`, waited
 for the SLM answer and scored the case's `extraction` as above. Latency is from `stop` to
 the SLM answer, as the physician waits.
@@ -210,7 +210,7 @@ apart against the gold (they were empty under schema 1.2 as sole source):
 
 ```bash
 uv run --all-extras python eval/slm/run_benchmark.py --api https://api.openai.com/v1 \
-    --key-env V2T_OPENAI_API_KEY --reasoning-effort low --models gpt-6-luna gpt-6.1-terra ...
+    --key-env V2R_OPENAI_API_KEY --reasoning-effort low --models gpt-6-luna gpt-6.1-terra ...
 uv run --all-extras python eval/slm/score.py
 uv run --all-extras python eval/e2e/asr_api.py --work-dir <bench>/work-app-r2 \
     --only elevenlabs:scribe_v2_medical+keyterms elevenlabs:scribe_v3+keyterms \

@@ -14,8 +14,8 @@ Usage:
   uv run --all-extras python eval/slm/run_benchmark.py --models qwen3:4b --layer clean
   uv run --all-extras python eval/slm/run_benchmark.py --all --layer asr:phowhisper-large
 
-API models (no GPU; the app's V2T_SLM_BACKEND=openai sends the same request, built by
-app.adapters.slm.openai_compat.chat_body). The key is read from V2T_SLM_API_KEY, or the variable
+API models (no GPU; the app's V2R_SLM_BACKEND=openai sends the same request, built by
+app.adapters.slm.openai_compat.chat_body). The key is read from V2R_SLM_API_KEY, or the variable
 named by --key-env (environment or .env), and never written to a prediction file. The weights
 are the provider's, so the digest part of the file name is "api". --rpm keeps a free tier's
 requests-per-minute limit, and a 429 answer waits for Retry-After and tries again:
@@ -376,8 +376,8 @@ def main() -> None:
     ap.add_argument("--rpm", type=float, default=0, help="API only: requests per minute at most")
     ap.add_argument(
         "--key-env",
-        default="V2T_SLM_API_KEY",
-        help="API only: variable (environment or .env) holding the key, e.g. V2T_GEMINI_API_KEY",
+        default="V2R_SLM_API_KEY",
+        help="API only: variable (environment or .env) holding the key, e.g. V2R_GEMINI_API_KEY",
     )
     a = ap.parse_args()
     models = a.models or (

@@ -228,9 +228,9 @@ def extraction_schema(onto: Ontology) -> JsonDict:
     )
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": f"voice2tirads/tirads_extraction/{version}",
+        "$id": f"voice2rads/tirads_extraction/{version}",
         "$comment": GENERATED_NOTE,
-        "title": "Voice2TI-RADS – Kết quả trích xuất (output của LLM)",  # noqa: RUF001
+        "title": "Voice2RADS – Kết quả trích xuất (output của LLM)",  # noqa: RUF001
         "description": (
             "Đầu ra của LLM khi đọc transcript lời bác sĩ. QUY ƯỚC: (1) Mọi key đều bắt buộc có"
             " mặt; giá trị null = bác sĩ KHÔNG nhắc tới, giá trị tường minh (vd 'none', 'smooth')"
@@ -249,7 +249,7 @@ def assessment_schema(onto: Ontology) -> JsonDict:
     schema = TiradsAssessment.model_json_schema(mode="serialization")
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "voice2tirads/tirads_assessment/1.1",
+        "$id": "voice2rads/tirads_assessment/1.1",
         "$comment": (
             "GENERATED from app.schemas.assessment.TiradsAssessment by `make ontology`;"
             f" do not edit. Rules {onto.standard.rules_version}."

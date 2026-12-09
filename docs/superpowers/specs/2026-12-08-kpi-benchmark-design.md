@@ -109,7 +109,7 @@ on its transcript if it returns one, else on nothing.
 **Candidates (owner decisions 2026-12-08).** Exact models and limits are checked against each
 provider's official docs and price page at build time (not from memory or aggregator sites).
 
-- **LLM (SLM step): OpenAI API only** — the owner's one paid key (`V2T_OPENAI_API_KEY`). Large
+- **LLM (SLM step): OpenAI API only** — the owner's one paid key (`V2R_OPENAI_API_KEY`). Large
   models are in scope. Candidates come from the models the key lists (`/v1/models`); screen on the
   157 clean scripts with `eval/slm/run_benchmark.py --api https://api.openai.com/v1`, against the
   stored `gemini-3.1-flash-lite` and `qwen3.5:4b` rows as references. Single-call audio→JSON
@@ -120,12 +120,12 @@ provider's official docs and price page at build time (not from memory or aggreg
 
   | Provider | Free offer (lead) | Key variable |
   | --- | --- | --- |
-  | Groq — `whisper-large-v3` / `-turbo` | free tier, limited by audio seconds per hour/day | `V2T_GROQ_API_KEY` |
-  | ElevenLabs — Scribe | free plan, monthly credits | `V2T_ELEVENLABS_API_KEY` |
-  | Deepgram — Nova-3 (Vietnamese added) | one-time sign-up credit | `V2T_DEEPGRAM_API_KEY` |
-  | Azure AI Speech (F0) | 5 audio hours/month, real-time only | `V2T_AZURE_SPEECH_KEY`, `_REGION` |
-  | Google Cloud Speech-to-Text | monthly free minutes | `V2T_GOOGLE_STT_CREDENTIALS`, `_PROJECT` |
-  | Gemini API (audio input) | free tier; key already in `.env` (`V2T_GEMINI_API_KEY`) | existing |
+  | Groq — `whisper-large-v3` / `-turbo` | free tier, limited by audio seconds per hour/day | `V2R_GROQ_API_KEY` |
+  | ElevenLabs — Scribe | free plan, monthly credits | `V2R_ELEVENLABS_API_KEY` |
+  | Deepgram — Nova-3 (Vietnamese added) | one-time sign-up credit | `V2R_DEEPGRAM_API_KEY` |
+  | Azure AI Speech (F0) | 5 audio hours/month, real-time only | `V2R_AZURE_SPEECH_KEY`, `_REGION` |
+  | Google Cloud Speech-to-Text | monthly free minutes | `V2R_GOOGLE_STT_CREDENTIALS`, `_PROJECT` |
+  | Gemini API (audio input) | free tier; key already in `.env` (`V2R_GEMINI_API_KEY`) | existing |
 
   Use each provider's vocabulary/biasing feature with the app's hotword list where offered.
   A provider with no key in `.env` is skipped, not an error.
@@ -149,8 +149,8 @@ round of work.
 
 ### Part 2 — confirm in the app
 
-- Wire the 1–2 best pipelines into the app behind config (existing `V2T_ASR_MODES`,
-  `V2T_SLM_BACKEND`/model settings; new adapter only where an ASR API or single-call model needs
+- Wire the 1–2 best pipelines into the app behind config (existing `V2R_ASR_MODES`,
+  `V2R_SLM_BACKEND`/model settings; new adapter only where an ASR API or single-call model needs
   one).
 - Replay the same recordings through the deployed demo (`deploy/cloudrun`) with a script that
   calls the app's API, and record stop→draft time and the provider-billed cost. Report next to the

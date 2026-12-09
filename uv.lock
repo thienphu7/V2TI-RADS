@@ -2370,7 +2370,7 @@ wheels = [
 ]
 
 [[package]]
-name = "voice2tirads"
+name = "voice2rads"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
@@ -2437,7 +2437,7 @@ requires-dist = [
     { name = "sqlalchemy", specifier = ">=2.0.36" },
     { name = "types-pyyaml", marker = "extra == 'dev'", specifier = ">=6.0" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.30" },
-    { name = "voice2tirads", extras = ["asr-cpu"], marker = "extra == 'asr'" },
+    { name = "voice2rads", extras = ["asr-cpu"], marker = "extra == 'asr'" },
 ]
 provides-extras = ["asr-cpu", "asr", "dev"]
 

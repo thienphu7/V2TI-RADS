@@ -107,7 +107,7 @@ def test_unsupported_source_fails_at_start(store) -> None:
         patient_source="his",
     )
     with (
-        pytest.raises(ValueError, match="V2T_PATIENT_SOURCE"),
+        pytest.raises(ValueError, match="V2R_PATIENT_SOURCE"),
         TestClient(create_app(settings=settings, store=store)),
     ):
         pass

@@ -55,14 +55,14 @@ def get_current_user(conn: HTTPConnection) -> UserRead:
 
 
 def require_user(conn: HTTPConnection) -> None:
-    """Guard for the data endpoints; passes everything when V2T_AUTH_REQUIRED is off."""
+    """Guard for the data endpoints; passes everything when V2R_AUTH_REQUIRED is off."""
     auth = get_auth(conn)
     if auth.is_required:
         auth.authenticate(conn.cookies.get(SESSION_COOKIE))
 
 
 def get_session_user(conn: HTTPConnection) -> UserRead | None:
-    """The signed-in user; None only when V2T_AUTH_REQUIRED is off and nobody is signed in."""
+    """The signed-in user; None only when V2R_AUTH_REQUIRED is off and nobody is signed in."""
     auth = get_auth(conn)
     token = conn.cookies.get(SESSION_COOKIE)
     return auth.authenticate(token) if auth.is_required else auth.find_user(token)

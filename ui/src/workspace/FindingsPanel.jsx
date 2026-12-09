@@ -410,10 +410,10 @@ export default function FindingsPanel({ report, defs, templates, tab, onTab, rea
   const f = report.fields;
   const body = useRef(null);
   // the sections rail can be folded to a narrow strip; the choice is remembered on this computer
-  const [railOpen, setRailOpen] = useState(() => readPref("v2t-rail") !== "closed");
+  const [railOpen, setRailOpen] = useState(() => readPref("v2r-rail") !== "closed");
   const toggleRail = () => {
     setRailOpen((open) => {
-      writePref("v2t-rail", open ? "closed" : "open");
+      writePref("v2r-rail", open ? "closed" : "open");
       return !open;
     });
   };
