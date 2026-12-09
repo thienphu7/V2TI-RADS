@@ -36,10 +36,12 @@ Two facts settle the open points:
 
 - **ADR 0011.** With a strong SLM, the rule extraction adds no accuracy (0–0.7 points, inside
   every CI), and new systems are to be API-only.
-- **A Lung-RADS v2022 scoring engine already exists** (branch `feat/lungrads-rules`,
-  `backend/app/domain/lungrads/`). It has 106 tests, among them 21 rows of the review spec that
+- **A Lung-RADS v2022 scoring engine was written on 2026-12-08**, before this ADR, in
+  `backend/app/domain/lungrads/` on the branch `feat/lungrads-rules`. That branch was local
+  when this ADR was opened; it goes to review in its own PR, not in this one. On 2026-12-08 the
+  engine had 106 tests, among them 21 rows of the review spec that
   were checked by hand against the RAD at Hand v2022 calculator (about 40 entries, no
-  difference). Its thresholds are Python constants. PR #90 encodes the same
+  difference). Its thresholds were Python constants. PR #90 encodes the same
   numbers in YAML: sizes, growth > 1.5 mm or > 2 mm³ in 12 months, USPSTF, and aorta and
   pulmonary artery levels.
 
