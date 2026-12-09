@@ -389,8 +389,26 @@ def test_slm_answer_stored_under_schema_1_1_still_loads() -> None:
         }
     )
     assert record.extraction is not None
-    assert record.extraction.schema_version == "1.2"
+    assert record.extraction.schema_version == "1.3"
     assert record.extraction.gland.isthmus_thickness_mm == 3.0
+
+
+def test_slm_answer_stored_under_schema_1_2_loads_without_the_new_fields() -> None:
+    from app.schemas.reports import SlmRecord
+
+    record = SlmRecord.model_validate(
+        {
+            "transcript_hash": "h",
+            "model": "m",
+            "request_version": "old",
+            "finished_at": "2026-12-08T00:00:00+00:00",
+            "duration_s": 1.0,
+            "extraction": {"schema_version": "1.2", "gland": {"isthmus_thickness_mm": 3.0}},
+        }
+    )
+    assert record.extraction is not None
+    assert record.extraction.schema_version == "1.3"
+    assert record.extraction.gland.right_lobe_volume_ml is None
 
 
 # A nodule word opens a new nodule only when it says so (ordinal, "khác", "thêm", "có nhân"

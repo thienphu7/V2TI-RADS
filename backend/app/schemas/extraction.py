@@ -1,4 +1,4 @@
-"""Pydantic mirror of data/schemas/tirads_extraction.schema.json (version 1.1).
+"""Pydantic mirror of data/schemas/tirads_extraction.schema.json (version 1.3).
 
 The rule-based extractor and a future SLM extractor both produce this contract. The schema file
 and every enum come from the ontology (data/ontology/tirads.yaml); the Literal types are kept
@@ -34,6 +34,8 @@ EchogenicFocus = Literal[
 TrLevel = Literal["TR1", "TR2", "TR3", "TR4", "TR5"]
 NonMassKind = Literal["hypoechoic_band", "hypoechoic_area"]
 LymphImpression = Literal["normal", "reactive", "indeterminate", "suspicious"]
+PostopProcedure = Literal["total", "right_lobectomy", "left_lobectomy"]
+PostopRemnant = Literal["none", "present"]
 
 
 class _Strict(BaseModel):
@@ -53,9 +55,12 @@ class Gland(_Strict):
 
     right_lobe: LobeSize = LobeSize()
     left_lobe: LobeSize = LobeSize()
+    right_lobe_volume_ml: float | None = None
+    left_lobe_volume_ml: float | None = None
     isthmus_thickness_mm: float | None = None
     echotexture: Literal["homogeneous", "hypo_heterogeneous", "heterogeneous"] | None = None
     vascularity: Literal["normal", "increased", "markedly_increased"] | None = None
+    moves_on_swallowing: bool | None = None
 
 
 class Location(_Strict):
@@ -63,6 +68,7 @@ class Location(_Strict):
 
     lobe: Lobe | None = None
     segment: Segment | None = None
+    relation: str | None = None
     evidence: str | None = None
 
 
@@ -137,6 +143,7 @@ class Nodule(_Strict):
     nodule_id: int
     location: Location = Location()
     size: NoduleSize = NoduleSize()
+    volume_ml: float | None = None
     composition: CompositionField = CompositionField()
     predominant: PredominantField = PredominantField()
     echogenicity: EchogenicityField = EchogenicityField()
@@ -144,6 +151,7 @@ class Nodule(_Strict):
     margin: MarginField = MarginField()
     definition: DefinitionField = DefinitionField()
     echogenic_foci: EchogenicFociField = EchogenicFociField()
+    foci_unspecified: bool | None = None
     physician_tirads: PhysicianTiradsField = PhysicianTiradsField()
     other_description: str | None = None
 
@@ -173,13 +181,23 @@ class LymphNodes(_Strict):
     unsided_description: str | None = None
 
 
-class TiradsExtraction(_Strict):
-    """Extraction contract, schema version 1.2."""
+class Postop(_Strict):
+    """Thyroid surgery the physician reports (a post-operative exam)."""
 
-    schema_version: Literal["1.2"] = "1.2"
+    procedure: PostopProcedure | None = None
+    remnant: PostopRemnant | None = None
+    bed: str | None = None
+
+
+class TiradsExtraction(_Strict):
+    """Extraction contract, schema version 1.3: every field of the TI-RADS form (ADR 0011)."""
+
+    schema_version: Literal["1.3"] = "1.3"
     gland: Gland = Gland()
     nodules: list[Nodule] = []
     non_mass_lesions: list[NonMassLesion] = []
     lymph_nodes: LymphNodes = LymphNodes()
+    comparison: str | None = None
+    postop: Postop = Postop()
     other_findings: str | None = None
     physician_impression: str | None = None

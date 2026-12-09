@@ -17,7 +17,7 @@
 # value's own patterns (a test checks this), so the prompt and the normalizer cannot disagree.
 
 ontology_version: "1.0"
-extraction_schema_version: "1.2"
+extraction_schema_version: "1.3"
 
 standard:
   rules_version: ACR-TIRADS-2017/1.2
@@ -45,6 +45,14 @@ fields:
     label: Thể tích thùy phải
     kind: number
     description: Thể tích thùy phải (ml) bác sĩ đọc từ máy siêu âm.
+    prompt:
+      title: Thể tích thùy
+      target: gland.right_lobe_volume_ml / gland.left_lobe_volume_ml
+      notes:
+        - >-
+          Số thứ tư đọc ngay sau ba kích thước của thùy (thường có phần thập phân, có thể kèm
+          "thể tích", "mL") là thể tích (ml) máy siêu âm tính sẵn: "thùy phải 21 12 60 7 chấm 9"
+          -> right_lobe_volume_ml 7.9. Chép đúng số bác sĩ đọc, KHÔNG tự tính.
   gland.left_lobe_volume:
     label: Thể tích thùy trái
     kind: number
@@ -115,6 +123,14 @@ fields:
   gland.mobility:
     label: Di động khi nuốt
     kind: flag
+    description: >-
+      true = bác sĩ nói tuyến giáp di động theo nhịp nuốt (di động tốt, di động khi nuốt);
+      null = không nhắc tới
+    prompt:
+      title: Di động khi nuốt
+      target: gland.moves_on_swallowing
+      notes:
+        - '"di động theo nhịp nuốt" / "di động tốt" / "di động khi nuốt" -> true.'
 
   nodule.kind:
     label: Loại tổn thương
@@ -199,6 +215,14 @@ fields:
   nodule.detail:
     label: Liên quan
     kind: text
+    description: >-
+      Liên quan của nốt với cấu trúc lân cận, chép đúng lời bác sĩ (vd "sát eo", "sát bao giáp
+      phía trước")
+    prompt:
+      title: Liên quan của nốt
+      target: nodules[].location.relation
+      notes:
+        - Đặt ở đây, không chép lại vào other_description.
 
   nodule.size:
     label: Kích thước
@@ -208,6 +232,14 @@ fields:
     label: Thể tích
     kind: number
     description: Thể tích nốt (ml) bác sĩ đọc từ máy siêu âm.
+    prompt:
+      title: Thể tích nốt
+      target: nodules[].volume_ml
+      notes:
+        - >-
+          Số đọc ngay sau ba kích thước của nốt (thường nhỏ, có phần thập phân, vd "0 chấm 6",
+          "3 phẩy 65") là thể tích (ml) máy tính sẵn, KHÔNG phải kích thước thứ tư. Chép đúng
+          số bác sĩ đọc, KHÔNG tự tính.
 
   nodule.composition:
     label: thành phần
@@ -549,6 +581,16 @@ fields:
   nodule.foci_unspecified:
     label: Vôi hóa chưa rõ loại
     kind: flag
+    description: >-
+      true = bác sĩ nói nốt có vôi hóa nhưng không nói loại nào (vd "có vôi hóa"), khi đó
+      echogenic_foci để null; null = không nhắc tới hoặc đã nói rõ loại
+    prompt:
+      title: Vôi hóa chưa rõ loại
+      target: nodules[].foci_unspecified
+      notes:
+        - >-
+          "có vôi hóa" không nói thô / viền / vi vôi hóa / lấm tấm -> true và echogenic_foci =
+          null. Đã nói rõ loại hoặc "không vôi hóa" -> null.
 
   nodule.physician_tirads:
     label: TI-RADS bác sĩ đọc
@@ -617,10 +659,24 @@ fields:
   comparison:
     label: So với lần trước
     kind: text
+    description: >-
+      So sánh với lần khám trước, chép đúng lời bác sĩ (vd "tăng nhẹ so với lần trước", "thay đổi
+      không đáng kể so với lần trước")
+    prompt:
+      title: So với lần trước
+      target: comparison
+      notes:
+        - Đặt ở đây, không chép lại vào other_description của nốt.
 
   postop.procedure:
     label: Phẫu thuật
     kind: choice
+    description: Phẫu thuật tuyến giáp đã làm, theo lời bác sĩ
+    prompt:
+      title: Phẫu thuật
+      target: postop.procedure
+      notes:
+        - '"đã cắt thùy phải" -> right_lobectomy; "đã cắt thùy trái" -> left_lobectomy.'
     values:
       total:
         label: Cắt toàn bộ
@@ -636,6 +692,10 @@ fields:
   postop.remnant:
     label: Mô giáp còn lại
     kind: choice
+    description: Còn hay không còn mô giáp sau phẫu thuật
+    prompt:
+      title: Mô giáp còn lại
+      target: postop.remnant
     values:
       none:
         label: Không còn mô giáp
@@ -649,6 +709,12 @@ fields:
   postop.bed:
     label: Giường tuyến giáp
     kind: text
+    description: Mô tả giường tuyến giáp sau phẫu thuật, chép đúng lời bác sĩ
+    prompt:
+      title: Giường tuyến giáp
+      target: postop.bed
+      notes:
+        - Chép lời bác sĩ mô tả giường tuyến giáp sau mổ (vd "không thấy tổ chức bất thường").
   impression:
     label: Kết luận
     kind: text

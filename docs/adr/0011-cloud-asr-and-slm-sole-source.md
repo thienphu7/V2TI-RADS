@@ -47,9 +47,15 @@ and SLM answers, "rules + SLM" and "SLM alone" differed by 0–0.7 points, insid
    - pair nodules, so a physician's value stays on its nodule across readings;
    - give the quoted words as evidence when they read the same value.
 
-   While the SLM is queued or running, the draft shows no values. If the SLM is off or failed,
-   the rules fill the draft as before. `false` restores the earlier merge, where the rules fill
-   the SLM's gaps.
+   The SLM contract holds every field of the TI-RADS form (extraction schema 1.3, 2026-12-09):
+   lobe and nodule volumes, swallowing, the nodule's relation ("sát bao giáp", which FNA rule
+   F02 reads), unspecified calcification, the comparison with the last exam and the post-op
+   fields. Schema 1.2 had no place for them, so in this mode they stayed empty and F02 never
+   fired; a stored 1.2 answer still loads, with those fields empty.
+
+   While the SLM is queued or running, the draft keeps its last SLM answer (none before the
+   first). If the SLM is off or failed, the rules fill the draft as before: they are the
+   fallback. `false` restores the earlier merge, where the rules fill the SLM's gaps.
 4. **The deployed demo** offers `cloud,fast`, defaulting to `cloud`. It uses OpenAI `gpt-6-luna`
    with reasoning effort `low`. The keys are the secrets `v2r-asr-cloud-api-key` and
    `v2r-slm-api-key`, and they are never logged. The cloud consent notice says that the audio
