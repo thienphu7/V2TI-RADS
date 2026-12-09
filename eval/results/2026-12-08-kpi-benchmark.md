@@ -166,6 +166,26 @@ the SLM answer, as the physician waits.
 - The physicians' own edit rate on real cases comes from `python -m app.manage edit-rate`
   (finalized cases, per ASR engine and SLM model).
 
+### Rerun with extraction schema 1.3 (2026-12-09)
+
+Schema 1.3 gives the SLM every field of the form (volumes, the nodule's relation, comparison,
+post-op; ADR 0011). Same 38 recordings, same app setup, request `onto1.0-99a2729b`:
+
+| Pipeline | Edit rate | Strict | Clean | ASR after stop p95 | Lat. p95 | Cost p95 | Met |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| App, schema 1.3 | **3.6 %** [1.3–6.3] | 7.6 % | 28 | 7.0 s | **17.0 s** (p50 8.0 s) | **~243 ₫** | **ELC** |
+
+The edit rate scores the same slots as above, so it is comparable. The new fields, scored
+apart against the gold (they were empty under schema 1.2 as sole source):
+
+| Field | Right | Notes |
+| --- | --- | --- |
+| Lobe volume | 64 / 76 | All 12 misses are ASR: a lost decimal point ("3 chấm 6" → "36"), or numbers as words |
+| Nodule volume | 52 / 55 | Same cause |
+| Nodule relation ("sát bao giáp", "sát eo") | 15 / 16 | ASR "sát 3 giáp"; F02 (TR4 near the capsule → FNA) now fires |
+| Comparison | 3 / 3 in meaning | Word order differs from the gold text |
+| Unspecified calcification | 0 false negatives, 2 extra | The ASR dropped "thô" from "vôi hóa thô" |
+
 ## Caveats
 
 - **Data:** 44 synthetic recordings of one reader, scored on 38 cases. Real dictation will have

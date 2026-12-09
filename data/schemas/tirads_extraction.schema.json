@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "voice2tirads/tirads_extraction/1.2",
+  "$id": "voice2tirads/tirads_extraction/1.3",
   "$comment": "GENERATED from data/ontology/tirads.yaml by `make ontology`; do not edit.",
   "title": "Voice2TI-RADS – Kết quả trích xuất (output của LLM)",
   "description": "Đầu ra của LLM khi đọc transcript lời bác sĩ. QUY ƯỚC: (1) Mọi key đều bắt buộc có mặt; giá trị null = bác sĩ KHÔNG nhắc tới, giá trị tường minh (vd 'none', 'smooth') = bác sĩ CÓ nói. (2) LLM chỉ trích xuất, KHÔNG tính điểm, KHÔNG suy diễn đặc điểm bác sĩ không nói. Điểm TR do rule engine tính. (3) Kích thước luôn quy về mm. (4) 'evidence' là đoạn nguyên văn trong transcript làm căn cứ. Mọi enum sinh từ ontology 1.0. Schema cố ý không dùng $ref để truyền thẳng vào tham số 'format' của Ollama.",
@@ -12,12 +12,14 @@
     "nodules",
     "non_mass_lesions",
     "lymph_nodes",
+    "comparison",
+    "postop",
     "other_findings",
     "physician_impression"
   ],
   "properties": {
     "schema_version": {
-      "const": "1.2"
+      "const": "1.3"
     },
     "gland": {
       "description": "Đánh giá chung tuyến giáp.",
@@ -26,9 +28,12 @@
       "required": [
         "right_lobe",
         "left_lobe",
+        "right_lobe_volume_ml",
+        "left_lobe_volume_ml",
         "isthmus_thickness_mm",
         "echotexture",
-        "vascularity"
+        "vascularity",
+        "moves_on_swallowing"
       ],
       "properties": {
         "right_lobe": {
@@ -95,6 +100,22 @@
             }
           }
         },
+        "right_lobe_volume_ml": {
+          "description": "Thể tích thùy phải (ml) bác sĩ đọc từ máy siêu âm..",
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "left_lobe_volume_ml": {
+          "description": "Thể tích thùy trái (ml) bác sĩ đọc từ máy siêu âm..",
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
         "isthmus_thickness_mm": {
           "type": [
             "number",
@@ -127,6 +148,13 @@
             "markedly_increased",
             null
           ]
+        },
+        "moves_on_swallowing": {
+          "description": "true = bác sĩ nói tuyến giáp di động theo nhịp nuốt (di động tốt, di động khi nuốt); null = không nhắc tới.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         }
       }
     },
@@ -140,6 +168,7 @@
           "nodule_id",
           "location",
           "size",
+          "volume_ml",
           "composition",
           "predominant",
           "echogenicity",
@@ -147,6 +176,7 @@
           "margin",
           "definition",
           "echogenic_foci",
+          "foci_unspecified",
           "physician_tirads",
           "other_description"
         ],
@@ -162,6 +192,7 @@
             "required": [
               "lobe",
               "segment",
+              "relation",
               "evidence"
             ],
             "properties": {
@@ -189,6 +220,13 @@
                   "lower",
                   "scattered",
                   null
+                ]
+              },
+              "relation": {
+                "description": "Liên quan của nốt với cấu trúc lân cận, chép đúng lời bác sĩ (vd \"sát eo\", \"sát bao giáp phía trước\").",
+                "type": [
+                  "string",
+                  "null"
                 ]
               },
               "evidence": {
@@ -238,6 +276,14 @@
                 ]
               }
             }
+          },
+          "volume_ml": {
+            "description": "Thể tích nốt (ml) bác sĩ đọc từ máy siêu âm..",
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
           },
           "composition": {
             "description": "Thành phần. cystic = nang hoàn toàn; spongiform = dạng bọt biển; mixed_cystic_solid = hỗn hợp nang–đặc; solid = đặc hoặc gần như đặc; indeterminate_calcification = không xác định được do vôi hóa.",
@@ -453,6 +499,13 @@
               }
             }
           },
+          "foci_unspecified": {
+            "description": "true = bác sĩ nói nốt có vôi hóa nhưng không nói loại nào (vd \"có vôi hóa\"), khi đó echogenic_foci để null; null = không nhắc tới hoặc đã nói rõ loại.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "physician_tirads": {
             "description": "Mức TI-RADS do CHÍNH bác sĩ nói ra (nếu có). Giữ lại để rule engine so với điểm tính được và cảnh báo mâu thuẫn. LLM không tự điền nếu bác sĩ không nói.",
             "type": "object",
@@ -522,6 +575,7 @@
             "required": [
               "lobe",
               "segment",
+              "relation",
               "evidence"
             ],
             "properties": {
@@ -549,6 +603,13 @@
                   "lower",
                   "scattered",
                   null
+                ]
+              },
+              "relation": {
+                "description": "Liên quan của nốt với cấu trúc lân cận, chép đúng lời bác sĩ (vd \"sát eo\", \"sát bao giáp phía trước\").",
+                "type": [
+                  "string",
+                  "null"
                 ]
               },
               "evidence": {
@@ -735,6 +796,57 @@
         },
         "unsided_description": {
           "description": "Mô tả hạch không nói rõ bên.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "comparison": {
+      "description": "So sánh với lần khám trước, chép đúng lời bác sĩ (vd \"tăng nhẹ so với lần trước\", \"thay đổi không đáng kể so với lần trước\").",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "postop": {
+      "description": "Sau phẫu thuật tuyến giáp; mọi trường null nếu không nói.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "procedure",
+        "remnant",
+        "bed"
+      ],
+      "properties": {
+        "procedure": {
+          "description": "Phẫu thuật tuyến giáp đã làm, theo lời bác sĩ.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "total",
+            "right_lobectomy",
+            "left_lobectomy",
+            null
+          ]
+        },
+        "remnant": {
+          "description": "Còn hay không còn mô giáp sau phẫu thuật.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "none",
+            "present",
+            null
+          ]
+        },
+        "bed": {
+          "description": "Mô tả giường tuyến giáp sau phẫu thuật, chép đúng lời bác sĩ.",
           "type": [
             "string",
             "null"

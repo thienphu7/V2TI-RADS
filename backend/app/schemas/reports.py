@@ -135,20 +135,24 @@ class SlmRecord(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _upgrade_stored_extraction(cls, data: Any) -> Any:
-        """Read answers stored under extraction schema 1.1.
+        """Read answers stored under extraction schemas 1.1 and 1.2.
 
         Schema 1.2 dropped ``gland.isthmus_thickness`` (department convention: the isthmus is
-        given in mm only), so an older answer upgrades by dropping that one key.
+        given in mm only), so a 1.1 answer drops that one key. Schema 1.3 only added fields
+        (volumes, relation, comparison, post-op; ADR 0011), which an older answer leaves null.
         """
         if not isinstance(data, dict) or not isinstance(data.get("extraction"), dict):
             return data
         extraction = data["extraction"]
-        if extraction.get("schema_version") != "1.1":
+        version = extraction.get("schema_version")
+        if version == "1.1":
+            gland = {
+                k: v for k, v in (extraction.get("gland") or {}).items() if k != "isthmus_thickness"
+            }
+            extraction = {**extraction, "gland": gland}
+        elif version != "1.2":
             return data
-        gland = {
-            k: v for k, v in (extraction.get("gland") or {}).items() if k != "isthmus_thickness"
-        }
-        return {**data, "extraction": {**extraction, "schema_version": "1.2", "gland": gland}}
+        return {**data, "extraction": {**extraction, "schema_version": "1.3"}}
 
 
 class TemplateSwitch(BaseModel):

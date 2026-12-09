@@ -73,6 +73,8 @@ LITERALS = {
     "nodule.echogenic_foci": contract.EchogenicFocus,
     "nodule.physician_tirads": contract.TrLevel,
     "lymph.status": contract.LymphImpression,
+    "postop.procedure": contract.PostopProcedure,
+    "postop.remnant": contract.PostopRemnant,
 }
 
 

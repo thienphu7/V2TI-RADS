@@ -464,3 +464,63 @@ def test_as_sole_source_every_value_is_the_slms_and_the_rules_fill_nothing() -> 
     assert "gland.left_lobe" not in s
     # the paired nodule keeps the rules' anchor, so a physician's value stays on it
     assert merged.nodule_anchors[1] == r.nodule_anchors[r.nodule_ids[0]]
+
+
+# Seen in the app, 2026-12-09: "thể tích 8.6 mL" was heard but no volume was filled, because
+# the contract had no volume. Schema 1.3 holds every field of the form, so the SLM alone fills
+# the whole draft and the rules stay the fallback for when it fails (ADR 0011).
+def test_as_sole_source_the_slm_fills_every_field_of_the_form() -> None:
+    from app.ontology import get_ontology
+    from app.schemas.extraction import DefinitionField, NonMassLesion, Postop, PredominantField
+
+    answer = TiradsExtraction(
+        gland=Gland(
+            right_lobe=LobeSize(length_mm=14, width_mm=15, ap_mm=16),
+            left_lobe=LobeSize(length_mm=18, width_mm=19, ap_mm=20),
+            right_lobe_volume_ml=8.6,
+            left_lobe_volume_ml=3.4,
+            isthmus_thickness_mm=8,
+            echotexture="hypo_heterogeneous",
+            vascularity="increased",
+            moves_on_swallowing=True,
+        ),
+        nodules=[
+            Nodule(
+                nodule_id=1,
+                location=Location(lobe="left", segment="upper", relation="sát bao giáp"),
+                size=NoduleSize(length_mm=8, width_mm=7, ap_mm=9),
+                volume_ml=0.3,
+                composition=CompositionField(value="mixed_cystic_solid"),
+                predominant=PredominantField(value="solid"),
+                echogenicity=EchogenicityField(value="hypoechoic"),
+                shape=ShapeField(value="taller_than_wide"),
+                margin=MarginField(value="smooth"),
+                definition=DefinitionField(value="well_defined"),
+                echogenic_foci=EchogenicFociField(value=["none"]),
+                foci_unspecified=True,
+                physician_tirads=PhysicianTiradsField(value="TR4"),
+                other_description="tăng sinh mạch",
+            )
+        ],
+        non_mass_lesions=[NonMassLesion(kind="hypoechoic_area", location=Location(lobe="right"))],
+        lymph_nodes=LymphNodes(
+            right=LymphSide(impression="normal", description="nhóm III"), unsided_description="x"
+        ),
+        comparison="so với lần trước tăng nhẹ",
+        postop=Postop(procedure="right_lobectomy", remnant="none", bed="không thấy tổ chức"),
+        physician_impression="nhân thùy trái TR4",
+    )
+    s = merge_slm(rules("kích thước thùy phải 14x15x16"), answer, SRC, sole=True)[0].suggestions
+
+    assert s["gland.right_lobe_volume"].value == 8.6
+    assert s["gland.left_lobe_volume"].value == 3.4
+    assert s["gland.mobility"].value == "normal"
+    assert s["nodules.1.volume"].value == 0.3
+    assert s["nodules.1.detail"].value == "sát bao giáp"
+    assert s["nodules.1.foci_unspecified"].value is True
+    assert s["comparison"].value == "so với lần trước tăng nhẹ"
+    assert s["postop.procedure"].value == "right_lobectomy"
+    form = {"nodule." + p.split(".", 2)[2] if p.startswith("nodules.") else p for p in s} | {
+        "lymph." + p.split(".", 2)[2] for p in s if p.startswith("lymph.")
+    }
+    assert {key for key in get_ontology().fields if key not in form} == set()

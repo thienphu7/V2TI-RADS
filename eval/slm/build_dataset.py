@@ -60,7 +60,8 @@ def replay_generator(src: Path) -> tuple[list[dict], list[dict]]:
         # capture without consuming any random numbers
         (
             "    return [w,d,l],v\n",
-            "    _CUR['lobes'].append([w,d,l])\n    return [w,d,l],v\n",
+            "    _CUR['lobes'].append([w,d,l]); _CUR['lobe_volumes'].append(v)\n"
+            "    return [w,d,l],v\n",
         ),
         (
             "    return side,rep,sp,concl\n",
@@ -69,7 +70,8 @@ def replay_generator(src: Path) -> tuple[list[dict], list[dict]]:
         ),
         (
             "    hashi = kind==",
-            "    _CUR.clear(); _CUR.update(lobes=[], lymph=None)\n    hashi = kind==",
+            "    _CUR.clear(); _CUR.update(lobes=[], lobe_volumes=[], lymph=None)\n"
+            "    hashi = kind==",
         ),
         (
             "    return sp,rep\n",
@@ -89,12 +91,20 @@ def replay_generator(src: Path) -> tuple[list[dict], list[dict]]:
 def nodule_gold(i: int, side: str, n: dict) -> dict:
     """One nodule dict from gen.py -> contract nodule (only dictated fields set)."""
     blank = {"value": None, "evidence": None}
-    loc = {"lobe": LOBE[side], "segment": term("nodule.segment", n["loc"]), "evidence": None}
+    # "thùy trái 1/3 dưới sát eo có nhân": the relation is dictated with the location
+    relation = n.get("extra", "").strip() or None
+    loc = {
+        "lobe": LOBE[side],
+        "segment": term("nodule.segment", n["loc"]),
+        "relation": relation,
+        "evidence": None,
+    }
     if n["comp"] == "nang":  # cyst: only composition, diameter and TR1 are dictated
         return {
             "nodule_id": i,
             "location": loc,
             "size": {"length_mm": n["d"], "width_mm": None, "ap_mm": None, "evidence": None},
+            "volume_ml": None,
             "composition": {"value": term("nodule.composition", "nang"), "evidence": None},
             "predominant": dict(blank),
             "echogenicity": dict(blank),
@@ -102,17 +112,17 @@ def nodule_gold(i: int, side: str, n: dict) -> dict:
             "margin": dict(blank),
             "definition": dict(blank),
             "echogenic_foci": dict(blank),
+            "foci_unspecified": None,
             "physician_tirads": {"value": "TR1", "evidence": None},
             "other_description": None,
         }
     w, ap, length = n["dims"]
-    extra = n["extra"].strip() or None
-    fu = {"up": "tăng nhẹ so với lần trước", "same": "thay đổi không đáng kể so với lần trước"}
-    other = "; ".join(x for x in (extra, fu.get(n.get("fu"))) if x) or None
     return {
         "nodule_id": i,
         "location": loc,
         "size": {"length_mm": length, "width_mm": w, "ap_mm": ap, "evidence": None},
+        # the number read right after the sizes, as the machine computed it
+        "volume_ml": n["vol"],
         "composition": {"value": term("nodule.composition", n["comp"]), "evidence": None},
         # mixed nodules are dictated "chủ yếu (tổ chức) đặc <hồi âm>"
         "predominant": {
@@ -139,9 +149,14 @@ def nodule_gold(i: int, side: str, n: dict) -> dict:
             "value": [term("nodule.echogenic_foci", FOCI_PHRASE[n["foci"]])],
             "evidence": None,
         },
+        "foci_unspecified": None,
         "physician_tirads": {"value": f"TR{n['tr']}", "evidence": None},
-        "other_description": other,
+        "other_description": None,
     }
+
+
+# "so với lần trước tăng nhẹ" is dictated after the follow-up nodule
+COMPARISON = {"up": "so với lần trước tăng nhẹ", "same": "so với lần trước thay đổi không đáng kể"}
 
 
 def case_gold(c: dict) -> dict:
@@ -168,21 +183,29 @@ def case_gold(c: dict) -> dict:
             + " và ".join(" x ".join(f"{v:g}" for v in s) for s in lymph["sizes"])
             + " mm",
         }
+    rv, lv = c["lobe_volumes"]
+    follow_up = [n["fu"] for side in c["nodules"].values() for n in side if n.get("fu")]
     gold = {
         "schema_version": ONTOLOGY.extraction_schema_version,
         "gland": {
             "right_lobe": {"length_mm": rl, "width_mm": rw, "ap_mm": rap},
             "left_lobe": {"length_mm": ll, "width_mm": lw, "ap_mm": lap},
+            # "thùy phải 21 12 60 7 chấm 9": the fourth number is the machine's volume
+            "right_lobe_volume_ml": rv,
+            "left_lobe_volume_ml": lv,
             "isthmus_thickness_mm": None,
             # always dictated "nhu mô (hai thùy) giảm âm không đồng nhất"
             "echotexture": term("gland.echotexture", "nhu mô hai thùy giảm âm không đồng nhất")
             if c["hashi"]
             else None,
             "vascularity": None,
+            "moves_on_swallowing": None,  # a template sentence, never dictated
         },
         "nodules": nodules,
         "non_mass_lesions": [],
         "lymph_nodes": {**sides, "unsided_description": None},
+        "comparison": COMPARISON[follow_up[0]] if follow_up else None,
+        "postop": {"procedure": None, "remnant": None, "bed": None},
         "other_findings": None,
         "physician_impression": None,
     }

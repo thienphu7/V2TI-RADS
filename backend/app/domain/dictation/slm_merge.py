@@ -93,6 +93,8 @@ def _other(key: str, value: FieldValue) -> FieldValue:
 
 def _label(key: str, value: FieldValue) -> str:
     options = OPTION_LABELS.get(key, {})
+    if value is True or (key == "gland.mobility" and value == "normal"):  # a flag: its name
+        return FIELD_LABELS.get(key, key)
     if isinstance(value, list):
         return ", ".join(options.get(v, v) for v in value)
     if isinstance(value, dict):
@@ -109,7 +111,10 @@ def _slm_items(ex: TiradsExtraction) -> list[_Item]:
         values: dict[str, FieldValue] = {
             "lobe": n.location.lobe,
             "segment": n.location.segment,
+            "detail": n.location.relation,
             "size": size,
+            "volume": n.volume_ml,
+            "foci_unspecified": True if n.foci_unspecified else None,
             "other_description": n.other_description,
         }
         for key in _VALUE_KEYS:
@@ -122,6 +127,7 @@ def _slm_items(ex: TiradsExtraction) -> list[_Item]:
             "kind": m.kind,
             "lobe": m.location.lobe,
             "segment": m.location.segment,
+            "detail": m.location.relation,
             "size": size,
             "margin": m.margin.value,
             "definition": m.definition.value,
@@ -135,10 +141,18 @@ def _slm_flat(ex: TiradsExtraction) -> dict[str, FieldValue]:
     out: dict[str, FieldValue] = {
         "gland.right_lobe": _dims(g.right_lobe),
         "gland.left_lobe": _dims(g.left_lobe),
+        "gland.right_lobe_volume": g.right_lobe_volume_ml,
+        "gland.left_lobe_volume": g.left_lobe_volume_ml,
         "gland.isthmus_thickness_mm": g.isthmus_thickness_mm,
         "gland.echotexture": g.echotexture,
         "gland.vascularity": g.vascularity,
+        # the form's flag is "normal" when the gland moves on swallowing (as the rules read it)
+        "gland.mobility": "normal" if g.moves_on_swallowing else None,
         "lymph.unsided.description": ex.lymph_nodes.unsided_description,
+        "comparison": ex.comparison,
+        "postop.procedure": ex.postop.procedure,
+        "postop.remnant": ex.postop.remnant,
+        "postop.bed": ex.postop.bed,
         "impression": ex.physician_impression,
     }
     for side in ("right", "left"):
@@ -363,7 +377,7 @@ def merge_slm(
         filled += 1
 
     for path, value in _slm_flat(ex).items():
-        key = path if path.startswith("gland.") or path == "impression" else _lymph_key(path)
+        key = _lymph_key(path) if path.startswith("lymph.") else path
         put(path, key, value, rules.suggestions.get(path))
 
     def new_nodule(i: int) -> tuple[str, Evidence]:

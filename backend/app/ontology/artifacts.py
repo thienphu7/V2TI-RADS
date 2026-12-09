@@ -17,6 +17,13 @@ GENERATED_NOTE = "GENERATED from data/ontology/tirads.yaml by `make ontology`; d
 _NULLABLE_NUMBER: JsonDict = {"type": ["number", "null"], "minimum": 0}
 _EVIDENCE: JsonDict = {"type": ["string", "null"]}
 _TEXT: JsonDict = {"type": ["string", "null"]}
+_FLAG: JsonDict = {"type": ["boolean", "null"]}
+
+
+def _described(onto: Ontology, key: str, base: JsonDict) -> JsonDict:
+    """``base`` with the ontology's description of ``key`` (label when it has none)."""
+    spec = onto.field(key)
+    return {"description": _describe(onto, key) or spec.label, **base}
 
 
 def _describe(onto: Ontology, key: str) -> str | None:
@@ -80,6 +87,7 @@ def _location(onto: Ontology) -> JsonDict:
         {
             "lobe": {"type": ["string", "null"], "enum": _enum(onto, "nodule.lobe")},
             "segment": _choice(onto, "nodule.segment"),
+            "relation": _described(onto, "nodule.detail", _TEXT),
             "evidence": _EVIDENCE,
         }
     )
@@ -100,6 +108,7 @@ def _nodule(onto: Ontology) -> JsonDict:
                 "length = dọc (trên–dưới), width = ngang, ap = trước–sau. Quy về mm (1,2 cm → 12)."  # noqa: RUF001
                 " Nếu bác sĩ chỉ nói một kích thước thì điền vào length_mm.",
             ),
+            "volume_ml": _described(onto, "nodule.volume", _NULLABLE_NUMBER),
             **{
                 name: _valued(onto, n + name, multi=onto.field(n + name).kind == "multi")
                 for name in (
@@ -110,9 +119,10 @@ def _nodule(onto: Ontology) -> JsonDict:
                     "margin",
                     "definition",
                     "echogenic_foci",
-                    "physician_tirads",
                 )
             },
+            "foci_unspecified": _described(onto, "nodule.foci_unspecified", _FLAG),
+            "physician_tirads": _valued(onto, n + "physician_tirads"),
             "other_description": {
                 "description": "Mô tả khác của nốt ngoài 5 nhóm ACR (vd tăng sinh mạch, viền halo)."
                 " Văn bản tự do.",
@@ -169,9 +179,19 @@ def extraction_schema(onto: Ontology) -> JsonDict:
         {
             "right_lobe": _dims(False),
             "left_lobe": _dims(False),
+            "right_lobe_volume_ml": _described(onto, "gland.right_lobe_volume", _NULLABLE_NUMBER),
+            "left_lobe_volume_ml": _described(onto, "gland.left_lobe_volume", _NULLABLE_NUMBER),
             "isthmus_thickness_mm": dict(_NULLABLE_NUMBER),
             "echotexture": _choice(onto, "gland.echotexture"),
             "vascularity": _choice(onto, "gland.vascularity"),
+            "moves_on_swallowing": _described(onto, "gland.mobility", _FLAG),
+        }
+    )
+    postop = _object(
+        {
+            "procedure": _choice(onto, "postop.procedure"),
+            "remnant": _choice(onto, "postop.remnant"),
+            "bed": _described(onto, "postop.bed", _TEXT),
         }
     )
     body = _object(
@@ -190,6 +210,11 @@ def extraction_schema(onto: Ontology) -> JsonDict:
                 "items": _non_mass(onto),
             },
             "lymph_nodes": _lymph(onto),
+            "comparison": _described(onto, "comparison", _TEXT),
+            "postop": {
+                "description": "Sau phẫu thuật tuyến giáp; mọi trường null nếu không nói.",
+                **postop,
+            },
             "other_findings": {
                 "description": "Phát hiện khác ngoài nốt và hạch (vd tuyến giáp to lan tỏa, nghi"
                 " viêm giáp).",
