@@ -20,6 +20,11 @@ export function findingTabs(report, defs) {
     if (!s.repeat) return [{ id: s.id, label: s.tab, short: s.short }];
     return (report?.[s.repeat] ?? []).map((n) => {
       const l = lesionLabels(s, n);
+      // a lesion with its own Lung-RADS category shows that (not a lower bound, so never "≥")
+      if (n.lungrads) {
+        return { id: `n${n.id}`, label: `${l.tab} ${n.index}`, short: `${l.short}${n.index}`,
+          tr: n.lungrads.category ?? null, provisional: false };
+      }
       return { id: `n${n.id}`, label: `${l.tab} ${n.index}`, short: `${l.short}${n.index}`,
         tr: n.assessment?.tr_level, provisional: n.assessment?.tr_status !== "complete" };
     });
