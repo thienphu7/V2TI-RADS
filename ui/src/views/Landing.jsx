@@ -7,7 +7,7 @@ import { useSession } from "../auth.js";
 import { Icon, Logo, ThemeToggle } from "../components/common.jsx";
 import NewCaseDialog from "../components/NewCaseDialog.jsx";
 import { useDeployment } from "../deployment.js";
-import { PLANNED_SYSTEMS, RADS_SYSTEMS } from "../rads.js";
+import { PLANNED_SYSTEMS, liveSystems } from "../rads.js";
 import UserMenu from "../components/UserMenu.jsx";
 import { fmtOrderTime, printStatus, toast } from "../util.js";
 import "./landing.css";
@@ -23,8 +23,6 @@ const DEMO_DATA_FEATURE = ["lock", "Bản thử nghiệm trực tuyến",
   "Ở đây, máy chủ đám mây nhận dạng giọng nói và văn bản được gửi tới mô hình ngôn ngữ qua API. "
   + "Bản triển khai tại bệnh viện chạy hoàn toàn nội bộ."];
 
-// every system as a card: in use, in development, then planned
-const SYSTEM_CARDS = [...RADS_SYSTEMS, ...PLANNED_SYSTEMS];
 const STATUS = (s) => (s.live ? ["live", "Đang dùng"] : s.planned ? ["planned", "Dự kiến"] : ["dev", "Đang phát triển"]);
 
 // what dictating changes against click-through score calculators
@@ -54,11 +52,13 @@ function useRotation(count, ms) {
 /** The systems as a looping strip: the list is drawn twice and slides by one list's width, so the loop has no
  *  seam. The second copy is hidden from assistive tech and the keyboard. The strip stops while pointed at or
  *  focused; on phones and with reduced motion it becomes a row to swipe (landing.css). */
-function SystemMarquee() {
+function SystemMarquee({ systems }) {
+  // every system as a card: in use, in development, then planned
+  const cards = [...systems, ...PLANNED_SYSTEMS];
   return (
-    <div className="c-marquee" style={{ "--n": SYSTEM_CARDS.length }}>
+    <div className="c-marquee" style={{ "--n": cards.length }}>
       <ul className="c-marquee-track" aria-label="Các hệ RADS">
-        {[0, 1].map((copy) => SYSTEM_CARDS.map((s) => {
+        {[0, 1].map((copy) => cards.map((s) => {
           const [cls, label] = STATUS(s);
           return (
             <li key={`${copy}-${s.id}`} className={`c-card c-system ${cls}`}
@@ -115,7 +115,9 @@ export default function Landing() {
   const [creating, setCreating] = useState(false);
   const { user, consentPending } = useSession();
   const { demo } = useDeployment();
-  const example = RADS_SYSTEMS[useRotation(RADS_SYSTEMS.length, 4500)];
+  // which systems are in use: the server's ready forms once signed in, else TI-RADS only
+  const [systems, setSystems] = useState(() => liveSystems(null));
+  const example = systems[useRotation(systems.length, 4500)];
   // the page is public; cases are read only for a signed-in user who has answered the consent screen
   const ready = Boolean(user) && !consentPending;
 
@@ -125,6 +127,7 @@ export default function Landing() {
     Promise.all([api.reports(), api.templates()])
       .then(([reports, templates]) => setData({ reports, templates }))
       .catch((err) => toast(err.message));
+    api.forms().then((forms) => setSystems(liveSystems(forms))).catch(() => {});
   }, [ready]);
 
   const latest = data
@@ -195,7 +198,7 @@ export default function Landing() {
 
       <section className="c-section" id="c-rads">
         <h2>Một cách đọc, <em className="c-em blue">nhiều hệ RADS</em></h2>
-        <SystemMarquee />
+        <SystemMarquee systems={systems} />
       </section>
 
       <section className="c-section" id="c-compare">
