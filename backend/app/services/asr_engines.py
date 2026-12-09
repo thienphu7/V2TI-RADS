@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.adapters.asr.elevenlabs import ElevenLabsAsrEngine
-from app.adapters.asr.phowhisper import PhoWhisperAsrEngine
 from app.adapters.asr.speech_gate import SileroSpeechGate, SileroStream
 from app.adapters.asr.zipformer import ZipformerAsrEngine
 from app.core.config import Settings
@@ -199,7 +198,7 @@ def build_dictation_vad(settings: Settings) -> DictationVad:
 
 def build_engine_manager(settings: Settings) -> AsrEngineManager:
     """Create the two engines from settings, marking missing ones as unavailable."""
-    zip_dir, pho_dir = settings.asr_zipformer_dir, settings.asr_phowhisper_dir
+    zip_dir = settings.asr_zipformer_dir
     fast_reason = (
         ASR_ENGINE["missing_package"].format(package="sherpa-onnx")
         if _missing("sherpa_onnx")
@@ -207,15 +206,6 @@ def build_engine_manager(settings: Settings) -> AsrEngineManager:
         if not zip_dir
         else ASR_ENGINE["model_not_found"].format(file="model", path=zip_dir)
         if not Path(zip_dir).is_dir()
-        else None
-    )
-    accurate_reason = (
-        ASR_ENGINE["missing_package"].format(package="faster-whisper")
-        if _missing("faster_whisper")
-        else ASR_ENGINE["not_configured"].format(setting="V2R_ASR_PHOWHISPER_DIR")
-        if not pho_dir
-        else ASR_ENGINE["model_not_found"].format(file="model.bin", path=pho_dir)
-        if not (Path(pho_dir) / "model.bin").is_file()
         else None
     )
     fast = EngineSlot(
@@ -232,27 +222,10 @@ def build_engine_manager(settings: Settings) -> AsrEngineManager:
         ),
         message=fast_reason,
     )
+    cloud_key, cloud_model = settings.asr_cloud_api_key, settings.asr_cloud_model
     accurate = EngineSlot(
         mode=EngineMode.ACCURATE,
         label=ASR_ENGINE["accurate_label"],
-        model=PhoWhisperAsrEngine.name,
-        device=f"{settings.asr_phowhisper_device.upper()} · {settings.asr_phowhisper_compute_type}",
-        factory=None
-        if accurate_reason
-        else (
-            lambda: PhoWhisperAsrEngine(
-                pho_dir,
-                settings.asr_phowhisper_device,
-                settings.asr_phowhisper_compute_type,
-                prompt=settings.asr_biasing,
-            )
-        ),
-        message=accurate_reason,
-    )
-    cloud_key, cloud_model = settings.asr_cloud_api_key, settings.asr_cloud_model
-    cloud = EngineSlot(
-        mode=EngineMode.CLOUD,
-        label=ASR_ENGINE["cloud_label"],
         model=f"elevenlabs-{cloud_model}",
         device="API · ElevenLabs",
         factory=(lambda: ElevenLabsAsrEngine(cloud_key, cloud_model, settings.asr_cloud_timeout_s))
@@ -264,19 +237,27 @@ def build_engine_manager(settings: Settings) -> AsrEngineManager:
         cloud=True,
     )
     offered = offered_modes(settings.asr_modes)
-    slots = [s for s in (cloud, fast, accurate) if s.mode in offered]
-    default = EngineMode(settings.asr_default_engine)
+    slots = [s for s in (fast, accurate) if s.mode in offered]
+    default = _mode(settings.asr_default_engine)
     if default not in offered:
         default = slots[0].mode
     return AsrEngineManager(slots, default, keep_loaded=settings.asr_keep_loaded)
+
+
+# "cloud" was its own mode until 2026-12-09, when it became "accurate"; older .env files say it
+_RENAMED = {"cloud": EngineMode.ACCURATE}
+
+
+def _mode(name: str) -> EngineMode:
+    return _RENAMED.get(name.strip()) or EngineMode(name.strip())
 
 
 def offered_modes(value: str) -> set[EngineMode]:
     """The modes named in V2R_ASR_MODES (at least one; unknown names are refused)."""
     names = {part.strip() for part in value.split(",") if part.strip()}
     if not names:
-        raise ValueError("V2R_ASR_MODES names no mode; use cloud, fast and/or accurate")
+        raise ValueError("V2R_ASR_MODES names no mode; use fast and/or accurate")
     try:
-        return {EngineMode(n) for n in names}
+        return {_mode(n) for n in names}
     except ValueError as err:
         raise ValueError(f"V2R_ASR_MODES: {err}") from err

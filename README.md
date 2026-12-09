@@ -166,7 +166,7 @@ right-hand image is Chrome's print rendering of the same page (print stylesheet,
 
 | Feature | What the physician gets | Built by ([evidence](#feature-to-contributor-traceability)) |
 | --- | --- | --- |
-| **Vietnamese dictation, on the machine** | Two local ASR engines (Nhanh: gipformer1.5 Zipformer on CPU; Tối ưu: PhoWhisper-large on GPU), switchable mid-dictation; Silero VAD; TI-RADS vocabulary biasing | Phú · Cường · Hoàng |
+| **Vietnamese dictation, on the machine** | Two ASR modes (Nhanh: gipformer1.5 Zipformer on CPU, live text; Tối ưu: ElevenLabs `scribe_v2_medical` API, text at stop), switchable mid-dictation; Silero VAD; TI-RADS vocabulary biasing | Phú · Cường · Hoàng |
 | **Rule-based extraction with evidence** | Every value keeps the transcript line and the lexicon rule that produced it; corrections and re-reads are folded into the right nodule | Phú · Cường |
 | **Local SLM for the gaps** | `qwen3.5:4b` on Ollama reads the transcript once the session ends and fills what the rules left empty, labelled *AI* until confirmed | Phú · Cường |
 | **ACR TI-RADS scoring from one ontology** | Points, TR level, FNA / follow-up thresholds and department FNA rules from `data/ontology/tirads.yaml`; a level the physician states is compared, never used | Phú · Hoàng |
@@ -186,7 +186,7 @@ right-hand image is Chrome's print rendering of the same page (print stylesheet,
 | Web UI | React 18, Vite 5, plain CSS (light and dark themes), Web Audio worklet (16 kHz PCM) | `ui/` |
 | API | FastAPI (REST under `/api/v1` + dictation WebSocket), Pydantic v2, pydantic-settings | `backend/app/api`, `schemas`, `core` |
 | Domain | Pure Python: dictation extraction, ACR TI-RADS scoring and validation, report rendering | `backend/app/domain` |
-| Speech | sherpa-onnx (gipformer1.5-68M Zipformer, CPU), faster-whisper / CTranslate2 (PhoWhisper-large, GPU), Silero VAD | `backend/app/adapters/asr` |
+| Speech | sherpa-onnx (gipformer1.5-68M Zipformer, CPU), ElevenLabs speech-to-text API, Silero VAD (via faster-whisper) | `backend/app/adapters/asr` |
 | Language model | Ollama 0.40.15 serving `qwen3.5:4b`, prompt generated from the ontology | `backend/app/adapters/slm`, `prompts/` |
 | Knowledge | ACR TI-RADS ontology (YAML) → JSON schemas, rules, prompts | `data/ontology`, `backend/app/ontology` |
 | Storage | PostgreSQL 18, SQLAlchemy Core, Alembic (SQLite in unit tests) | `backend/app/adapters/storage`, `backend/migrations` |
@@ -212,7 +212,7 @@ flowchart TB
     end
 
     subgraph Adapters["Adapters"]
-        ASR["ASR engines<br/>Zipformer (CPU) · PhoWhisper (GPU) · Silero VAD"]
+        ASR["ASR engines<br/>Zipformer (CPU) · ElevenLabs API · Silero VAD"]
         SLM["SLM client<br/>Ollama"]
         DB["Report store<br/>SQLAlchemy Core"]
         PD["Patient directory<br/>local (by PID)"]
@@ -327,7 +327,7 @@ V2TI-RADS/
 │  │  ├─ api/v1/        # routers: reports, patients, templates, auth, consents, asr, voice-*
 │  │  ├─ services/      # reports, dictation (WebSocket), slm, auth, voice profiles, enrollment, seed
 │  │  ├─ domain/        # dictation/ (extraction, lexicon, commands, voice), tirads/, report/, findings/
-│  │  ├─ adapters/      # asr/ (zipformer, phowhisper, VAD, biasing), slm/ (ollama), storage/, patients/
+│  │  ├─ adapters/      # asr/ (zipformer, elevenlabs, VAD, biasing), slm/ (ollama), storage/, patients/
 │  │  ├─ ontology/      # loads tirads.yaml, exports schemas, rules and the prompt
 │  │  ├─ prompts/       # extraction/v2 (template + generated prompt + few-shot cases)
 │  │  ├─ messages/      # all physician-facing Vietnamese text
@@ -446,12 +446,11 @@ engine is ready. Point `.env` at the local models produced by `eval/asr/`:
 | Mode | Setting | Folder |
 | --- | --- | --- |
 | Nhanh (Zipformer, CPU) | `V2R_ASR_ZIPFORMER_DIR` | `g-group-ai-lab/gipformer1.5-68M-rnnt` (MIT) at a pinned revision: `eval/asr/download.py --only gipformer1.5-68m` (encoder/decoder/joiner `.onnx`, `tokens.txt`, `bpe.model`; ADR 0010) |
-| Tối ưu (PhoWhisper, GPU) | `V2R_ASR_PHOWHISPER_DIR` | CTranslate2 export of `vinai/PhoWhisper-large` (`eval/asr/convert.py`) |
-| Đám mây (ElevenLabs API) | `V2R_ASR_CLOUD_API_KEY`, add `cloud` to `V2R_ASR_MODES` | no local model: the pass is sent once at stop to `scribe_v2_medical`; **the audio leaves the machine**, and the SLM alone fills the draft (`V2R_SLM_SOLE_SOURCE`; ADR 0011) |
+| Tối ưu (ElevenLabs API) | `V2R_ASR_CLOUD_API_KEY` | no local model: the pass is sent once at stop to `scribe_v2_medical`; **the audio leaves the machine**, and the SLM alone fills the draft (`V2R_SLM_SOLE_SOURCE`; ADR 0011) |
 
-Both models are loaded at start-up and kept in memory (~4.5 GB RAM, ~2 GB VRAM), so switching
-between Nhanh and Tối ưu is instant, even mid-dictation. PhoWhisper-large takes ~20 s to load the
-first time. Set `V2R_ASR_KEEP_LOADED=false` to keep only the active model on smaller machines.
+Zipformer is loaded at start-up and stays in memory while Tối ưu is active: it decodes a pass the
+API could not, so switching between the two modes is instant. `V2R_ASR_MODES=fast` keeps all audio
+on the machine. PhoWhisper is no longer an app mode (2026-12-09); it remains in the ASR benchmark.
 
 ### Demo patients and workflow
 

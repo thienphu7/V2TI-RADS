@@ -233,8 +233,7 @@ AUDIT: dict[str, str] = {
 # ASR engines in the dictation panel (GET /asr/engines)
 ASR_ENGINE: dict[str, str] = {
     "fast_label": "Nhanh (Zipformer)",
-    "accurate_label": "Tối ưu (PhoWhisper)",
-    "cloud_label": "Đám mây (ElevenLabs)",
+    "accurate_label": "Tối ưu (ElevenLabs)",
     "cloud_failed": (
         "Không chuyển được giọng nói qua máy chủ đám mây và máy này không có bộ nhận diện "
         "dự phòng. Vui lòng đọc lại."

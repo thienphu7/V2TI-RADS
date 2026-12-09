@@ -1,6 +1,6 @@
 """Measure the cloud pipeline through the running app: the KPI benchmark's pick, confirmed in place.
 
-Usage (project venv), against an app started with V2R_ASR_MODES=cloud, the OpenAI SLM and, for
+Usage (project venv), against an app started with V2R_ASR_MODES=accurate, the OpenAI SLM and, for
 this local measurement only, V2R_AUTH_REQUIRED=false on 127.0.0.1:
   uv run --all-extras python eval/e2e/replay_app.py --url http://127.0.0.1:8765 \
       --work-dir <bench>/work-app-r2 --out eval/results/e2e/app
@@ -97,8 +97,8 @@ def main() -> None:
 
     rows = []
     with httpx.Client(base_url=a.url, timeout=30) as http:
-        # what the UI does when the physician picks "Đám mây"
-        http.put("/api/v1/asr/active-engine", json={"mode": "cloud"}).raise_for_status()
+        # what the UI does when the physician picks "Tối ưu" (ElevenLabs, ADR 0011)
+        http.put("/api/v1/asr/active-engine", json={"mode": "accurate"}).raise_for_status()
         for n, cid in enumerate(ids, 1):
             with wave.open(str(raw / f"{cid}.wav"), "rb") as w:
                 assert (w.getnchannels(), w.getsampwidth(), w.getframerate()) == (1, 2, 16000)

@@ -80,7 +80,8 @@ async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None
         return
     engine_name = engine.name
     mode = engines.status().active or EngineMode.FAST
-    cloud = mode is EngineMode.CLOUD
+    # an API engine (ADR 0011) transcribes the whole pass once, at stop
+    cloud = bool(getattr(engine, "is_cloud", False))
     current = {"name": engine_name}
 
     def active_engine() -> LocalAsrEngine:

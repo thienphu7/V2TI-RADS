@@ -291,8 +291,8 @@ export default function Workspace({ id }) {
     if (mode === engines.active) return;
     setMicError("");
     const target = engines.engines.find((e) => e.mode === mode);
-    // a cloud session sends its pass whole at the end: close it, then reopen in the new mode
-    if ((mode === "cloud" || engines.active === "cloud") && dictation.current.state !== "off") {
+    // an "accurate" session sends its pass whole at the end (ADR 0011): close it, then reopen in the new mode
+    if ((mode === "accurate" || engines.active === "accurate") && dictation.current.state !== "off") {
       await dictation.current.stop();
       const next = await api.setEngine(mode);
       setEngines(next);

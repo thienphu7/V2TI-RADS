@@ -1,13 +1,12 @@
 // One control for dictation: microphone state, live level, elapsed time and the two modes.
-// Model names stay out of sight; the physician only chooses "Đám mây", "Nhanh" or "Tối ưu".
+// Model names stay out of sight; the physician only chooses "Nhanh" or "Tối ưu".
 import { Icon, Spinner } from "../components/common.jsx";
 import { fmtDuration } from "../util.js";
 
 const MODES = {
-  // ADR 0011: the pass is sent whole to the ASR API after "Kết thúc đọc", so no words show while reading
-  cloud: { label: "Đám mây", hint: "Chính xác nhất, có chữ sau khi dừng", icon: "cloud", loadSeconds: 1 },
   fast: { label: "Nhanh", hint: "Hiện chữ gần như tức thì", icon: "bolt", loadSeconds: 3 },
-  accurate: { label: "Tối ưu", hint: "Chính xác hơn, chậm hơn vài giây", icon: "target", loadSeconds: 20 },
+  // ADR 0011: the pass is sent whole to the ASR API after "Kết thúc đọc", so no words show while reading
+  accurate: { label: "Tối ưu", hint: "Chính xác nhất, có chữ sau khi dừng", icon: "target", loadSeconds: 1 },
 };
 
 function modeNote(engine) {
@@ -43,7 +42,7 @@ export default function DictationControl({
     sub = "Dịch vụ đám mây không phản hồi, máy chủ tự nhận diện thay";
   } else if (dictState === "listening") {
     status = `Đang nghe · ${fmtDuration(elapsed)}`;
-    sub = engines?.active === "cloud" ? "Chữ hiện sau khi bấm Kết thúc đọc" : "F9 hoặc bấm micro để tạm dừng";
+    sub = engines?.active === "accurate" ? "Chữ hiện sau khi bấm Kết thúc đọc" : "F9 hoặc bấm micro để tạm dừng";
   } else if (dictState === "muted") {
     status = "Đã dừng ghi theo lệnh";
     sub = `Nói “${wake}, tiếp tục ghi” hoặc bấm micro`;
