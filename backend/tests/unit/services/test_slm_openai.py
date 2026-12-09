@@ -195,7 +195,7 @@ async def test_error_body_and_key_are_not_kept() -> None:
 
 def test_openai_backend_needs_a_key() -> None:
     settings = Settings(slm_backend="openai", slm_api_key="")
-    with pytest.raises(ValueError, match="V2T_SLM_API_KEY"):
+    with pytest.raises(ValueError, match="V2R_SLM_API_KEY"):
         build_slm(settings, service=None)  # type: ignore[arg-type]
 
 

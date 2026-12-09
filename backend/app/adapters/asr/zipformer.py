@@ -49,7 +49,7 @@ class ZipformerAsrEngine:
         biasing: dict[str, Any] = {}
         bpe_model = self._dir / "bpe.model"
         if self._hotwords and bpe_model.is_file():
-            work = Path(tempfile.mkdtemp(prefix="v2t-hotwords-"))  # the model folder is read-only
+            work = Path(tempfile.mkdtemp(prefix="v2r-hotwords-"))  # the model folder is read-only
             biasing = {
                 "hotwords_file": str(write_hotwords(work)),
                 "hotwords_score": HOTWORDS_SCORE,

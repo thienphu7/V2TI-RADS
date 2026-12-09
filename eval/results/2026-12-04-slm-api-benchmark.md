@@ -1,7 +1,7 @@
 # SLM over an API for the online demo
 
 Goal: pick a model for the online demo (`deploy/cloudrun`), which has no GPU and calls an
-OpenAI-compatible API (`V2T_SLM_BACKEND=openai`) instead of Ollama. Same request as the app
+OpenAI-compatible API (`V2R_SLM_BACKEND=openai`) instead of Ollama. Same request as the app
 (ontology prompt `onto1.0-30d177a7`, 3 few-shot turns, JSON schema, `temperature=0`; `seed=0`
 except on Gemini, whose OpenAI endpoint refuses it), `clean` layer (157 test cases), scored
 with `eval/slm/score.py`. Runs on 2026-12-04/05, free tiers only.

@@ -276,7 +276,7 @@ def main() -> None:
     with open(work / "manifest.jsonl", encoding="utf-8") as f:
         ids = [j["id"] for j in map(json.loads, f) if cases[j["id"]]["split"] == "test"]
     ids = ids[: a.limit]
-    key = dotenv_values(ROOT / ".env").get("V2T_OPENAI_API_KEY") or ""
+    key = dotenv_values(ROOT / ".env").get("V2R_OPENAI_API_KEY") or ""
     slm = Slm(key, a.effort, out / "calls.jsonl") if any(m != "none" for m in a.slm) else None
 
     summary, per_case = [], []

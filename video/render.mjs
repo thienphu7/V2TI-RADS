@@ -21,7 +21,7 @@ const FPS = 30;
 const POSTER_AT_S = 20.5;  // on the page's own timeline
 const WIDTH = 1920;
 const HEIGHT = 1080;
-const NAME = "voice2tirads-intro";
+const NAME = "voice2rads-intro";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, "..");

@@ -65,7 +65,7 @@ def test_a_mode_not_offered_cannot_be_activated() -> None:
     demo = build_engine_manager(Settings(_env_file=None, asr_modes="fast"))
     with pytest.raises(ModelNotReadyError):
         demo.activate_in_background(EngineMode.ACCURATE)
-    with pytest.raises(ValueError, match="V2T_ASR_MODES"):
+    with pytest.raises(ValueError, match="V2R_ASR_MODES"):
         build_engine_manager(Settings(_env_file=None, asr_modes="slow"))
 
 
@@ -80,7 +80,7 @@ def test_cloud_mode_is_offered_only_when_named_and_needs_a_key() -> None:
     )
     cloud = next(e for e in no_key.status().engines if e.mode is EngineMode.CLOUD)
     assert cloud.state is EngineState.UNAVAILABLE
-    assert "V2T_ASR_CLOUD_API_KEY" in (cloud.message or "")
+    assert "V2R_ASR_CLOUD_API_KEY" in (cloud.message or "")
     keyed = build_engine_manager(
         Settings(
             _env_file=None,

@@ -357,7 +357,7 @@ timestamps (25.6% vs 28.3%, CIs overlap).
 - Cost: +70 ms per utterance (0.28 → 0.36 s p50), 0.6-1.8 GB RAM.
 - Licence: MIT, instead of CC BY-NC-ND.
 - Integration needs no new adapter. `ZipformerAsrEngine` (`backend/app/adapters/asr/zipformer.py`)
-  loads it as is: point `V2T_ASR_ZIPFORMER_DIR` at the folder. This was checked: the app adapter
+  loads it as is: point `V2R_ASR_ZIPFORMER_DIR` at the folder. This was checked: the app adapter
   reproduces the benchmark transcripts token for token, hotwords included. Two small follow-ups
   in the app:
   1. Make `ZipformerAsrEngine.name` come from configuration or the model folder, not the

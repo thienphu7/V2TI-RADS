@@ -1,4 +1,4 @@
-"""Alembic environment: migrates the database in V2T_DATABASE_URL, or a connection passed in."""
+"""Alembic environment: migrates the database in V2R_DATABASE_URL, or a connection passed in."""
 
 from logging.config import fileConfig
 

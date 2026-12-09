@@ -94,7 +94,7 @@ class ElevenLabsAsrEngine:
     def load(self) -> None:
         """Nothing to load; refuse to start without a key."""
         if not self._key:
-            raise ValueError("V2T_ASR_CLOUD_API_KEY is empty")
+            raise ValueError("V2R_ASR_CLOUD_API_KEY is empty")
 
     def unload(self) -> None:
         """Nothing to release."""

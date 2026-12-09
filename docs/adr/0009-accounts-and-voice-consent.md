@@ -37,15 +37,15 @@ this design assumes they do.
 1. **Accounts are local.** `users` holds a username, the full name and a salted scrypt hash
    (`core/passwords.py`, standard library only). Passwords need 10 characters. Five failed
    sign-ins lock a username for 15 minutes (in memory, per process).
-2. **The session is an HttpOnly cookie.** `v2t_session` holds a random token; `sessions` stores
-   only its SHA-256 and an expiry (`V2T_AUTH_SESSION_HOURS`, 12). `SameSite=Strict` keeps it off
+2. **The session is an HttpOnly cookie.** `v2r_session` holds a random token; `sessions` stores
+   only its SHA-256 and an expiry (`V2R_AUTH_SESSION_HOURS`, 12). `SameSite=Strict` keeps it off
    cross-site requests, which is the CSRF protection; the browser also sends it with the
-   dictation WebSocket handshake. `V2T_AUTH_COOKIE_SECURE=true` wherever the app is served
+   dictation WebSocket handshake. `V2R_AUTH_COOKIE_SECURE=true` wherever the app is served
    over TLS.
 3. **Every data endpoint needs a session**; only `/health`, `/version` and `/auth/*` do not.
-   `V2T_AUTH_REQUIRED=false` is for tests and scripts.
-4. **Sign-up needs the department code.** With `V2T_SIGNUP_CODE` set, a new account must give
-   it. Without it, sign-up is open only when `V2T_ENV=dev` and closed everywhere else.
+   `V2R_AUTH_REQUIRED=false` is for tests and scripts.
+4. **Sign-up needs the department code.** With `V2R_SIGNUP_CODE` set, a new account must give
+   it. Without it, sign-up is open only when `V2R_ENV=dev` and closed everywhere else.
 5. **Consent is its own screen, after sign-up.** Creating an account records nothing about
    consent. The next screen shows the notice and asks for an answer per purpose
    (`voice_profile`, `voice_model_training`). A user who has not answered the notice in force
@@ -64,7 +64,7 @@ this design assumes they do.
    `VOICE_CONSENT_REQUIRED`); reading it and turning variants off do not, so a physician
    who withdrew can still see and clear what is kept.
 8. **A changed notice asks again.** The hash covers the version, every sentence and the
-   controller's name (`V2T_DATA_CONTROLLER`). Earlier decisions stay on record.
+   controller's name (`V2R_DATA_CONTROLLER`). Earlier decisions stay on record.
 
 ## Consequences
 

@@ -1,4 +1,4 @@
-/* Voice2TI-RADS — second-screen layout for the ultrasound room; also usable on tablets/phones.
+/* Voice2RADS — second-screen layout for the ultrasound room; also usable on tablets/phones.
    Light theme by default (high contrast); [data-theme="dark"] for dim rooms. */
 :root {
   --bg: #eef1f5;
@@ -484,7 +484,7 @@ dialog::backdrop { background: rgba(15, 20, 30, .4); }
 .block-row input[type=text] { border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 9px; background: var(--panel); min-width: 0; }
 .block-row textarea { grid-column: 2 / -1; border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 9px; min-height: 52px; background: var(--panel); }
 
-/* ---------- online demo (V2T_DEMO_MODE) ---------- */
+/* ---------- online demo (V2R_DEMO_MODE) ---------- */
 .demo-banner { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap;
   padding: 7px 14px; background: #fff4d6; color: #5c4400; border-bottom: 1px solid #f0d58a; font-size: 13.5px; }
 :root[data-theme="dark"] .demo-banner { background: #3a2f10; color: #f3dd9a; border-color: #5c4a17; }

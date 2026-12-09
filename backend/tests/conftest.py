@@ -33,7 +33,7 @@ def rules():
 @pytest.fixture
 def store() -> Iterator[SqlStore]:
     # in-memory SQLite built by the real migrations; tests/integration/test_postgres.py runs the
-    # same store on PostgreSQL when V2T_TEST_DATABASE_URL is set (CI does)
+    # same store on PostgreSQL when V2R_TEST_DATABASE_URL is set (CI does)
     db = SqlStore.from_url("sqlite://")
     migrations.upgrade(db.engine)
     for p in PATIENTS:
@@ -57,7 +57,7 @@ def make_client(store) -> Callable[..., AbstractContextManager[TestClient]]:
     """A running app on ``store`` with one fake ASR engine, signed in as a physician.
 
     ``preload=False`` leaves the engine unloaded. ``signed_in=False`` turns sign-in off, for a
-    second app on a store whose test user already exists. ``forms`` overrides V2T_FORMS.
+    second app on a store whose test user already exists. ``forms`` overrides V2R_FORMS.
     """
 
     @contextmanager

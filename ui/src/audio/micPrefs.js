@@ -2,7 +2,7 @@
 // browser issued is stored ("" = system default); it never goes to the backend or into a report.
 import { prefsAvailable, readPref, writePref } from "../prefs.js";
 
-const KEY = "v2t-mic";
+const KEY = "v2r-mic";
 export const DEFAULT_MIC = "";
 /** Shortcut that opens the audio settings (case list and workspace). */
 export const SETTINGS_SHORTCUT = { label: "Ctrl+Shift+M", match: (e) => e.ctrlKey && e.shiftKey && !e.altKey && e.code === "KeyM" };

@@ -1,5 +1,5 @@
 # Form pack: what one RADS system brings to the app (plan phase D). Loaded at start for every
-# form named in V2T_FORMS; the folder name is the form id.
+# form named in V2R_FORMS; the folder name is the form id.
 #
 # For TI-RADS the knowledge still lives where it always has (data/ontology/tirads.yaml, the
 # extraction prompt and data/templates/); a later step moves it into this folder. The version

@@ -1,7 +1,7 @@
 """Measure the cloud pipeline through the running app: the KPI benchmark's pick, confirmed in place.
 
-Usage (project venv), against an app started with V2T_ASR_MODES=cloud, the OpenAI SLM and, for
-this local measurement only, V2T_AUTH_REQUIRED=false on 127.0.0.1:
+Usage (project venv), against an app started with V2R_ASR_MODES=cloud, the OpenAI SLM and, for
+this local measurement only, V2R_AUTH_REQUIRED=false on 127.0.0.1:
   uv run --all-extras python eval/e2e/replay_app.py --url http://127.0.0.1:8765 \
       --work-dir <bench>/work-app-r2 --out eval/results/e2e/app
 

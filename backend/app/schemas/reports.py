@@ -268,7 +268,7 @@ class ReportCreate(BaseModel):
 
     patient_id: str
     template_id: str = "nodule"
-    form_id: str | None = None  # an enabled form (V2T_FORMS); None = the default one
+    form_id: str | None = None  # an enabled form (V2R_FORMS); None = the default one
     order: Order | None = None
 
 

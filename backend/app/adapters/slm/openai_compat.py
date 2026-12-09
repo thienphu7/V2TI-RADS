@@ -32,7 +32,7 @@ def provider_options(base_url: str, options: Mapping[str, int | float]) -> dict[
 
 
 def schema_name(schema: Mapping[str, Any]) -> str:
-    """Name of the answer schema: ``voice2tirads/lungrads_extraction/0.1`` -> the middle part."""
+    """Name of the answer schema: ``voice2rads/lungrads_extraction/0.1`` -> the middle part."""
     parts = str(schema.get("$id", "")).split("/")
     return parts[1] if len(parts) == 3 and parts[1] else "tirads_extraction"
 

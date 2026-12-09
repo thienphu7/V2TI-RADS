@@ -57,13 +57,13 @@ export function AgentLogo({ size = 26 }) {
 }
 
 /** The hospital logo (public/assets/logo.svg), or the product's own in the online demo, which
- *  names no hospital (v2t-logo.svg, same frame). The files have wide empty margins, so they are
+ *  names no hospital (v2r-logo.svg, same frame). The files have wide empty margins, so they are
  *  shown through a window cropped to the drawing; --logo-h sets the visible height. */
 export function Logo({ className = "" }) {
   const { demo } = useDeployment();
   return (
     <span className={`logo-box ${className}`}>
-      {demo ? <img src="/assets/v2t-logo.svg" alt="Voice2RADS" />
+      {demo ? <img src="/assets/v2r-logo.svg" alt="Voice2RADS" />
         : <img src="/assets/logo.svg" alt="Vinmec" />}
     </span>
   );
@@ -90,10 +90,10 @@ export function Spinner({ size = 16 }) {
 }
 
 export function ThemeToggle() {
-  const [theme, setTheme] = useState(() => readPref("v2t-theme") || "light");
+  const [theme, setTheme] = useState(() => readPref("v2r-theme") || "light");
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    writePref("v2t-theme", theme);
+    writePref("v2r-theme", theme);
   }, [theme]);
   const next = theme === "light" ? "dark" : "light";
   return (

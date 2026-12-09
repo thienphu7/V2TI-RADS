@@ -1,8 +1,8 @@
 """SqlStore and the migrations, on SQLite and on PostgreSQL.
 
-The PostgreSQL runs need V2T_TEST_DATABASE_URL (CI starts a postgres service). Each run works in
+The PostgreSQL runs need V2R_TEST_DATABASE_URL (CI starts a postgres service). Each run works in
 its own throwaway schema, so the development database can be used safely:
-  V2T_TEST_DATABASE_URL=postgresql+psycopg://voice2tirads:<password>@127.0.0.1:5432/voice2tirads
+  V2R_TEST_DATABASE_URL=postgresql+psycopg://voice2rads:<password>@127.0.0.1:5432/voice2rads
 """
 
 import os
@@ -29,7 +29,7 @@ from app.services.seed import PATIENTS, REGISTRY
 patients_0001 = Table(
     "patients", MetaData(), Column("id", String, primary_key=True), Column("body", JSON)
 )
-PG_URL = os.environ.get("V2T_TEST_DATABASE_URL", "")
+PG_URL = os.environ.get("V2R_TEST_DATABASE_URL", "")
 
 
 @pytest.fixture(params=["sqlite", "postgres"])
@@ -41,7 +41,7 @@ def bare_store(request: pytest.FixtureRequest) -> Iterator[SqlStore]:
         db.close()
         return
     if not PG_URL:
-        pytest.skip("set V2T_TEST_DATABASE_URL to run on PostgreSQL")
+        pytest.skip("set V2R_TEST_DATABASE_URL to run on PostgreSQL")
     schema = f"test_{uuid.uuid4().hex[:12]}"
     admin = create_engine(PG_URL)
     with admin.begin() as conn:

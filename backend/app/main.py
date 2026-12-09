@@ -27,7 +27,7 @@ from app.api.v1 import (
     voice_enrollment,
     voice_profiles,
 )
-from app.core.config import Settings, get_settings, legacy_slm_keys
+from app.core.config import Settings, get_settings, legacy_prefix_values, legacy_slm_keys
 from app.core.errors import AppError
 from app.core.logging import configure_logging
 from app.forms import LUNGRADS_FORM_ID, enabled_form_ids, load_form_packs
@@ -56,13 +56,19 @@ def build_slm(
     """SLM runner for the configured backend; None when the SLM is off."""
     legacy = legacy_slm_keys(os.environ)
     if legacy:
-        logger.warning("Ignored %s: rename them to V2T_SLM_* in .env", ", ".join(legacy))
+        logger.warning("Ignored %s: rename them to V2R_SLM_* in .env", ", ".join(legacy))
+    renamed = legacy_prefix_values(os.environ)
+    if renamed:
+        logger.warning(
+            "%d settings still use the old V2T_ prefix; rename them to V2R_ in .env",
+            len(renamed),
+        )
     if client is None:
         if settings.slm_backend == "ollama":
             client = OllamaClient(settings.slm_base_url, settings.slm_model, settings.slm_timeout_s)
         elif settings.slm_backend == "openai":
             if not settings.slm_api_key:
-                raise ValueError("V2T_SLM_BACKEND=openai needs V2T_SLM_API_KEY")
+                raise ValueError("V2R_SLM_BACKEND=openai needs V2R_SLM_API_KEY")
             client = OpenAICompatClient(
                 settings.slm_base_url,
                 settings.slm_model,
@@ -75,7 +81,7 @@ def build_slm(
     request = extraction_request(get_ontology(), settings.prompt_extraction_version)
     logger.info("SLM %s, request %s", client.model, request.version)
     forms: dict[str, ExtractionRequest] = {}
-    if service.lungrads is not None:  # V2T_FORMS lists lungrads-2022: same model, own request
+    if service.lungrads is not None:  # V2R_FORMS lists lungrads-2022: same model, own request
         lung = service.lungrads.extraction_request(service.forms_root)
         forms[LUNGRADS_FORM_ID] = lung
         logger.info("SLM request %s for %s", lung.version, LUNGRADS_FORM_ID)
@@ -88,7 +94,7 @@ def build_patient_directory(settings: Settings, store: SqlStore) -> LocalPatient
     """Patient directory for the configured source (ADR 0008)."""
     if settings.patient_source != "local":
         raise ValueError(
-            f"V2T_PATIENT_SOURCE={settings.patient_source!r} is not supported yet; use 'local'"
+            f"V2R_PATIENT_SOURCE={settings.patient_source!r} is not supported yet; use 'local'"
         )
     return LocalPatientDirectory(store, can_register=settings.patient_registration)
 
@@ -119,7 +125,7 @@ def create_app(
             slm_sole_source=settings.slm_sole_source,
             forms=load_form_packs(settings.forms_dir, enabled_form_ids(settings)),
             # a draft pack (Lung-RADS 0.1-draft) is signed only outside hospital deployments:
-            # local development (V2T_ENV=dev) and the online demo (owner decision 7)
+            # local development (V2R_ENV=dev) and the online demo (owner decision 7)
             allow_draft_forms=settings.env == "dev" or settings.demo_mode,
         )
         if settings.seed_demo:
@@ -152,7 +158,7 @@ def create_app(
         if store is None:
             db.close()
 
-    app = FastAPI(title="Voice2TI-RADS API", version=settings.app_version, lifespan=lifespan)
+    app = FastAPI(title="Voice2RADS API", version=settings.app_version, lifespan=lifespan)
     # the settings this app was built with; endpoints read them through deps.get_app_settings
     app.state.settings = settings
 

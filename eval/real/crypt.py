@@ -6,7 +6,7 @@ as the ASR heard it), so the team keeps that file encrypted: only the AES-256 co
 committed; the plain ``cases.jsonl`` is git-ignored and never needs to exist on disk. The key is
 a random file outside the repository, shared with the team out of band (never by git):
 
-    %USERPROFILE%\\.v2t\\real-cases.key      (or the path in V2T_REAL_CASES_KEY)
+    %USERPROFILE%\\.v2r\\real-cases.key      (or the path in V2R_REAL_CASES_KEY)
 
     uv run --all-extras python eval/real/crypt.py new-key          # once, on the first machine
     uv run --all-extras python eval/real/crypt.py encrypt          # cases.jsonl -> .gpg, removes it
@@ -30,8 +30,8 @@ _GIT_GPG = Path(r"C:\Program Files\Git\usr\bin\gpg.exe")
 
 
 def key_path() -> Path:
-    env = os.environ.get("V2T_REAL_CASES_KEY")
-    return Path(env) if env else Path.home() / ".v2t" / "real-cases.key"
+    env = os.environ.get("V2R_REAL_CASES_KEY")
+    return Path(env) if env else Path.home() / ".v2r" / "real-cases.key"
 
 
 def has_key() -> bool:

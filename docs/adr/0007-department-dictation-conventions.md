@@ -32,7 +32,7 @@ dictation that differ from the ACR TI-RADS 2017 lexicon or from how the app read
 2. Both phrasings give the margin `extrathyroidal_extension` (3 points, as in ACR), labelled
    "Xâm lấn ngoài tuyến giáp (phá vỡ vỏ bao)". Since the capsule is broken, such a nodule also
    counts as against the capsule (`subcapsular`) for the department FNA rule F02 (ADR 0005).
-   That part follows `V2T_DEPARTMENT_RULES`; with the rules off, nothing changes for ACR.
+   That part follows `V2R_DEPARTMENT_RULES`; with the rules off, nothing changes for ACR.
 3. "Không (kèm / có) đuôi sao chổi (lớn)" only qualifies the focus before it and sets nothing,
    so "nốt tăng âm (lấm tấm) không kèm đuôi sao chổi lớn" is `punctate_echogenic_foci`. Heard
    on its own, it still sets nothing and echogenic foci stay unanswered for the physician. "Nốt
@@ -40,7 +40,7 @@ dictation that differ from the ACR TI-RADS 2017 lexicon or from how the app read
    as well. Two foci named apart ("vi vôi hóa và đuôi sao chổi lớn") are both kept.
 
 Conventions 1 and 3 change how dictation is read, so they apply whatever the value of
-`V2T_DEPARTMENT_RULES`.
+`V2R_DEPARTMENT_RULES`.
 
 ## Consequences
 
