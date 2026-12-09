@@ -57,10 +57,12 @@ class _Values:
         self._fields = fields
 
     def raw(self, path: str) -> FieldValue:
+        """The effective value at the path, or None when the field is absent."""
         st = self._fields.get(path)
         return st.value if st else None
 
     def choice(self, path: str, enum: type[_E]) -> _E | None:
+        """The value as a member of the enum, or None when it is not one of its values."""
         v = self.raw(path)
         if not isinstance(v, str):
             return None
@@ -70,6 +72,7 @@ class _Values:
             return None
 
     def many(self, path: str, enum: type[_E]) -> tuple[_E, ...]:
+        """The list value as enum members, unknown items dropped and duplicates removed."""
         v = self.raw(path)
         if not isinstance(v, list):
             return ()
@@ -82,10 +85,12 @@ class _Values:
         return tuple(dict.fromkeys(out))
 
     def flag(self, path: str) -> bool | None:
+        """The value when it is a boolean, else None."""
         v = self.raw(path)
         return v if isinstance(v, bool) else None
 
     def number(self, path: str, positive: bool = True) -> float | None:
+        """The numeric value; None when negative, or zero while `positive` is set."""
         v = self.raw(path)
         if isinstance(v, bool) or not isinstance(v, int | float):
             return None
@@ -94,6 +99,7 @@ class _Values:
         return float(v)
 
     def dims(self, path: str) -> Dims | None:
+        """The positive long/short axes, longest first, or None when no axis is usable."""
         v = self.raw(path)
         if not isinstance(v, dict):
             return None
@@ -105,6 +111,7 @@ class _Values:
         return Dims(long_mm=float(axes[0]), short_mm=float(axes[1]) if len(axes) > 1 else None)
 
     def text_date(self, path: str) -> date | None:
+        """The string value read as a date (ISO or day/month/year), else None."""
         v = self.raw(path)
         return parse_date(v) if isinstance(v, str) else None
 

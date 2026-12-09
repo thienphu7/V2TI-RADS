@@ -47,6 +47,7 @@ class _Quotes:
         self._texts = [(s, _norm(s.text), _norm(with_digits(s.text))) for s in segments]
 
     def find(self, quote: str | None) -> AnswerSegment | None:
+        """The first segment containing the quote, or None when the quote is empty or not found."""
         q = _norm(quote or "")
         if not q:
             return None
