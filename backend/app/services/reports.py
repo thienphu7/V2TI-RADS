@@ -46,6 +46,7 @@ from app.domain.findings.fields import (
 from app.domain.findings.registry import FieldRegistry
 from app.domain.lungrads.assess import assess_exam
 from app.domain.lungrads.checks import draft_form_issue, lung_issues, report_issues
+from app.domain.lungrads.extraction import AnswerSegment, lung_extraction_result
 from app.domain.lungrads.inputs import exam_input
 from app.domain.lungrads.models import ExamAssessment
 from app.domain.lungrads.view import LungResult, lung_view
@@ -462,6 +463,11 @@ class ReportService:
     def lungrads(self) -> LungRadsForm | None:
         """The Lung-RADS form, when this deployment offers it."""
         return self._lung
+
+    @property
+    def forms_root(self) -> Path:
+        """Folder of the form packs."""
+        return self._forms.root
 
     def _lung_of(self, report: StoredReport) -> LungRadsForm | None:
         """The Lung-RADS form of a Lung-RADS report, even once it is no longer offered."""
@@ -1535,7 +1541,7 @@ class ReportService:
         """
         if self._slm is None or report.status is not ReportStatus.DRAFT:
             return
-        if self._dictating[report.id] > 0:
+        if self._dictating[report.id] > 0 or self._slm.request_for(report.form_id) is None:
             return
         lines = [s.text for s in report.state.transcript]
         digest = transcript_hash(lines)
@@ -1543,7 +1549,7 @@ class ReportService:
         if digest is None or (record is not None and record.transcript_hash == digest):
             return
         if self._slm.state_of(report.id, digest) is None:
-            self._slm.submit(report.id, digest, slm_input(lines), delay_s)
+            self._slm.submit(report.id, digest, slm_input(lines), delay_s, report.form_id)
 
     def store_slm_result(self, report_id: str, record: SlmRecord) -> None:
         """Keep an SLM answer with its case, unless the transcript changed while it ran.
@@ -1641,10 +1647,49 @@ class ReportService:
     def _with_form_slm(self, report: StoredReport) -> tuple[ExtractionResult, SlmStatus]:
         """The LLM's reading of a report of a form read by the LLM only (no rules at all).
 
-        Without an answer the draft has no values: the physician fills the fields by hand.
+        Only an answer for this exact transcript is used. Without one (LLM off, failed, still
+        running, or the transcript changed since) the draft has no LLM values: the physician
+        fills the fields by hand, and the physician's own values are kept either way.
         """
         empty = ExtractionResult(suggestions={}, nodule_ids=[], nodule_evidence={})
-        return empty, SlmStatus(state=SlmState.OFF)
+        transcript = report.state.transcript
+        digest = transcript_hash([s.text for s in transcript])
+        record = report.state.slm
+        runner = self._slm
+        request = runner.request_for(report.form_id) if runner else None
+        status = SlmStatus(
+            state=SlmState.OFF,
+            model=runner.model if runner and request else None,
+            request_version=request.version if request else None,
+        )
+        lung = self._lung_of(report)
+        if digest is None:
+            status.state = SlmState.IDLE if request else SlmState.OFF
+            return empty, status
+        if record is None or record.transcript_hash != digest:
+            live = runner.state_of(report.id, digest) if runner and request else None
+            if live is not None:
+                status.state = live
+            elif request is not None and report.status is ReportStatus.DRAFT:
+                status.state = SlmState.QUEUED
+            return empty, status
+        status.model = record.model
+        status.request_version = record.request_version
+        status.finished_at = record.finished_at
+        status.duration_s = record.duration_s
+        if record.lungrads_extraction is None or lung is None:
+            status.state = SlmState.ERROR
+            status.error_code = record.error_code
+            return empty, status
+        segments = [
+            AnswerSegment(id=s.id, text=s.text, at=s.started_at.isoformat()) for s in transcript
+        ]
+        result = lung_extraction_result(
+            record.lungrads_extraction, segments, lung.registry, lung.label, record.model, digest
+        )
+        status.state = SlmState.READY
+        status.filled = len(result.suggestions)
+        return result, status
 
     def _waiting(
         self,

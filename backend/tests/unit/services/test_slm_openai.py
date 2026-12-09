@@ -210,6 +210,7 @@ async def test_openai_backend_is_built_from_settings() -> None:
 
     class Service:
         store_slm_result = None
+        lungrads = None  # Lung-RADS not enabled
 
     runner = build_slm(settings, Service())  # type: ignore[arg-type]
     assert runner is not None

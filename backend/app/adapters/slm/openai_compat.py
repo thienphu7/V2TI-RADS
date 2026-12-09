@@ -31,6 +31,12 @@ def provider_options(base_url: str, options: Mapping[str, int | float]) -> dict[
     return {k: v for k, v in options.items() if k not in refused}
 
 
+def schema_name(schema: Mapping[str, Any]) -> str:
+    """Name of the answer schema: ``voice2tirads/lungrads_extraction/0.1`` -> the middle part."""
+    parts = str(schema.get("$id", "")).split("/")
+    return parts[1] if len(parts) == 3 and parts[1] else "tirads_extraction"
+
+
 def chat_body(
     model: str,
     messages: Sequence[Mapping[str, str]],
@@ -59,7 +65,7 @@ def chat_body(
     if structured:
         body["response_format"] = {
             "type": "json_schema",
-            "json_schema": {"name": "tirads_extraction", "schema": dict(schema)},
+            "json_schema": {"name": schema_name(schema), "schema": dict(schema)},
         }
     else:
         body["response_format"] = {"type": "json_object"}

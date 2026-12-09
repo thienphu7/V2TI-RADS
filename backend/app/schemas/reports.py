@@ -10,7 +10,7 @@ from app.schemas.assessment import Issue, NoduleAssessment, ReportDocument
 from app.schemas.extraction import TiradsExtraction
 from app.schemas.findings import Evidence, FieldState, FieldValue, Override, Suggestion
 from app.schemas.forms import TIRADS_FORM_ID, TIRADS_FORM_VERSION
-from app.schemas.lungrads import LungRadsView, NoduleLungRads
+from app.schemas.lungrads import LungExtraction, LungRadsView, NoduleLungRads
 from app.schemas.templates import ReportTemplate
 from app.schemas.voice_profiles import VoiceProfileRef
 
@@ -124,6 +124,8 @@ class SlmRecord(BaseModel):
     model: str
     request_version: str
     extraction: TiradsExtraction | None = None
+    # the answer for a Lung-RADS report (ADR 0013); absent from TI-RADS records
+    lungrads_extraction: LungExtraction | None = Field(default=None, exclude_if=lambda v: v is None)
     error_code: str | None = None
     error_message: str | None = None
     finished_at: datetime
