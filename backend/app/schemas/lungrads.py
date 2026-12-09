@@ -1,9 +1,9 @@
 """Lung-RADS results as the API shows them (additive blocks of ``ReportRead`` and ``NoduleView``).
 
-Computed on every read from the physician's values by the Lung-RADS engine
-(``domain/lungrads``); the SLM never sets a category. Keys are the engine's stable codes
-(categories, recommendation keys, rule ids, notices) and ontology field paths; the Vietnamese
-text comes from the pack ontology.
+Computed on every read from the effective values (LLM suggestions and physician values) by the
+Lung-RADS engine (``domain/lungrads``); the LLM never computes a category. Keys are the engine's
+stable codes (categories, recommendation keys, rule ids, notices) and ontology field paths; the
+Vietnamese text comes from the pack ontology. The LLM's answer model is at the end.
 """
 
 from datetime import date
@@ -60,3 +60,42 @@ class LungRadsView(BaseModel):
     rules_version: str
     consider_pet_ct: bool = False
     suggest_4x: bool = False
+
+
+# -- the LLM's answer (ADR 0013) ---------------------------------------------------------------
+
+LUNG_EXTRACTION_SCHEMA_VERSION = "0.1"
+LungAnswerValue = bool | float | str | list[str] | dict[str, float]
+
+
+class LungAnswerField(BaseModel):
+    """One value the LLM read, with the shortest dictated phrase that says it."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    value: LungAnswerValue
+    quote: str | None = None
+
+
+class LungAnswerNodule(BaseModel):
+    """One lung nodule the LLM read: the phrase that introduced it and its values."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    quote: str | None = None
+    fields: dict[str, LungAnswerField] = {}
+
+
+class LungExtraction(BaseModel):
+    """The LLM's answer for a Lung-RADS transcript (owner decision 1, 2026-12-09).
+
+    ``fields`` are keyed by exam paths (``exam.comparison``), a nodule's by its key without the
+    ``nodule.`` prefix (``attenuation``). Keys or values the form does not know are dropped when
+    the answer is read (``domain/lungrads/extraction.py``), never stored as findings.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: Literal["0.1"]
+    fields: dict[str, LungAnswerField] = {}
+    nodules: list[LungAnswerNodule] = []

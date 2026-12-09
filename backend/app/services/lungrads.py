@@ -12,8 +12,10 @@ from app.domain.findings.registry import FieldRegistry, registry_from_pack
 from app.domain.lungrads.checks import field_key
 from app.domain.lungrads.rules import LungRadsRules, rules_from_ontology
 from app.forms import LUNGRADS_FORM_ID, pack_ontology
+from app.forms.extraction import form_extraction_request
 from app.forms.ontology import PackOntology
-from app.messages.vi import AUDIT
+from app.messages.vi import AUDIT, LUNG_LAYOUT_TEXT
+from app.ontology.prompt import ExtractionRequest
 from app.schemas.findings import FieldValue
 
 
@@ -42,6 +44,9 @@ class LungRadsForm:
 
     def label(self, path: str) -> str:
         """Label of a concrete path (``nodules.3.size`` is labelled as ``nodule.size``)."""
+        parts = path.split(".")
+        if len(parts) == 2 and parts[0] == "nodules":
+            return LUNG_LAYOUT_TEXT["nodule_tab"]
         key = field_key(path)
         field = self.ontology.fields.get(key)
         return field.label if field else path
@@ -59,3 +64,9 @@ class LungRadsForm:
         if isinstance(value, str):
             return options[value].label if value in options else value
         return str(value)
+
+    def extraction_request(self, forms_dir: Path) -> ExtractionRequest:
+        """The LLM request of the Lung-RADS pack (prompt in the pack, owner decision 1)."""
+        return form_extraction_request(
+            self.ontology, forms_dir / LUNGRADS_FORM_ID, LUNGRADS_FORM_ID
+        )
