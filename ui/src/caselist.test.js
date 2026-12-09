@@ -19,7 +19,7 @@ test("the system filter is offered only when the server runs more than one syste
 
 test("each physician account remembers its own system", () => {
   assert.notEqual(systemPrefKey("bs_giap"), systemPrefKey("bs_phoi"));
-  assert.match(systemPrefKey("bs_phoi"), /^v2t-/);
+  assert.match(systemPrefKey("bs_phoi"), /^v2r-/);
 });
 
 test("the list starts on the remembered system while the server still offers it, else on all systems", () => {

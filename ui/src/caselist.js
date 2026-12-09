@@ -15,7 +15,7 @@ export function systemChoices(systems) {
 
 /** Storage key of the system an account last chose (prefs.js). */
 export function systemPrefKey(username) {
-  return username ? `v2t-list-system:${username}` : "v2t-list-system";
+  return username ? `v2r-list-system:${username}` : "v2r-list-system";
 }
 
 /** Where the list starts: the remembered system while it is still offered, else all systems. */
