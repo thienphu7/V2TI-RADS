@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../components/common.jsx";
 import { readPref, writePref } from "../prefs.js";
 import { capitalize, fmtClock, fmtNum, isCommitEnter } from "../util.js";
+import { dimsAxes, nextDims } from "./dims.js";
 import { findingTabs, lesionLabels, lesionSection, sectionRows, stripLesionName, tabFor } from "./layout.js";
 
 export { findingTabs, tabFor };
@@ -155,14 +156,11 @@ function AttrRow({ path, def, fs, points, need, readonly, h }) {
   } else if (def.kind === "dims") {
     const v = fs.value || {};
     const cls = fs.status === "suggested" ? "s-suggested" : "";
-    const commit = (key) => (text) => {
-      const next = { length_mm: v.length_mm ?? null, width_mm: v.width_mm ?? null, ap_mm: v.ap_mm ?? null,
-        [key]: text === "" ? null : Number(text) };
-      h.setDims(path, next);
-    };
+    const axes = dimsAxes(def); // the server's axes (Lung-RADS: long × short), else the TI-RADS three
+    const commit = (key) => (text) => h.setDims(path, nextDims(axes, v, key, text));
     control = (
       <div className="dims">
-        {[["length_mm", "D"], ["width_mm", "R"], ["ap_mm", "C"]].map(([k, ph], i) => (
+        {axes.map(({ key: k, label: ph }, i) => (
           <span key={k}>{i > 0 && " × "}<DraftInput type="number" step="0.1" min="0" className={cls} placeholder={ph}
             aria-label={ph} disabled={readonly} value={fmtNum(v[k])} onCommit={commit(k)} /></span>
         ))}
