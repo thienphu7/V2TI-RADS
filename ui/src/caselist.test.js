@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { ALL_SYSTEMS, listedRows, startingSystem, statusCounts, systemChoices, systemPrefKey } from "./caselist.js";
+import { liveSystems } from "./rads.js";
+
+const tirads = (id, pid, status = "draft") => ({ id, form_id: "tirads-acr-2017", status, patient: { pid } });
+const lung = (id, pid, status = "draft") => ({ id, form_id: "lungrads-2022", status, patient: { pid } });
+const legacy = (id, pid) => ({ id, status: "draft", patient: { pid } }); // made before forms: TI-RADS
+const BOTH = liveSystems([{ id: "tirads-acr-2017", ready: true }, { id: "lungrads-2022", ready: true }]);
+const TIRADS_ONLY = liveSystems([{ id: "tirads-acr-2017", ready: true }, { id: "lungrads-2022", ready: false }]);
+const status = (r) => r.status;
+
+test("the system filter is offered only when the server runs more than one system", () => {
+  assert.deepEqual(systemChoices(BOTH).map((s) => s.id), ["tirads", "lungrads"]);
+  assert.deepEqual(systemChoices(TIRADS_ONLY), []);
+});
+
+test("each physician account remembers its own system", () => {
+  assert.notEqual(systemPrefKey("bs_giap"), systemPrefKey("bs_phoi"));
+  assert.match(systemPrefKey("bs_phoi"), /^v2t-/);
+});
+
+test("the list starts on the remembered system while the server still offers it, else on all systems", () => {
+  assert.equal(startingSystem("lungrads", systemChoices(BOTH)), "lungrads");
+  assert.equal(startingSystem("lungrads", systemChoices(TIRADS_ONLY)), ALL_SYSTEMS);
+  assert.equal(startingSystem("", systemChoices(BOTH)), ALL_SYSTEMS);
+  assert.equal(startingSystem("pirads", systemChoices(BOTH)), ALL_SYSTEMS);
+});
+
+test("a system shows its own cases; a report from before forms is TI-RADS", () => {
+  const reports = [tirads("a", 1), lung("b", 2), legacy("c", 3)];
+  const ids = (system) => listedRows(reports, { system, status: "all", query: "" }, status).map((r) => r.id);
+  assert.deepEqual(ids("tirads"), ["a", "c"]);
+  assert.deepEqual(ids("lungrads"), ["b"]);
+  assert.deepEqual(ids(ALL_SYSTEMS), ["a", "b", "c"]);
+});
+
+test("a PID search finds the patient's cases in every system", () => {
+  const reports = [tirads("a", 24010501), lung("b", 24010501), lung("c", 24010503)];
+  const found = listedRows(reports, { system: "tirads", status: "all", query: "2401 0501" }, status);
+  assert.deepEqual(found.map((r) => r.id), ["a", "b"]);
+});
+
+test("the status filter still applies, with or without a PID", () => {
+  const reports = [tirads("a", 1, "draft"), tirads("b", 1, "printed"), lung("c", 1, "printed")];
+  const rows = (opts) => listedRows(reports, opts, status).map((r) => r.id);
+  assert.deepEqual(rows({ system: "tirads", status: "printed", query: "" }), ["b"]);
+  assert.deepEqual(rows({ system: "tirads", status: "printed", query: "1" }), ["b", "c"]);
+});
+
+test("the status counts are those of the chosen system", () => {
+  const reports = [tirads("a", 1, "draft"), lung("b", 2, "draft"), lung("c", 3, "printed")];
+  assert.deepEqual(statusCounts(reports, "lungrads", status), { all: 2, draft: 1, ready: 0, printed: 1 });
+  assert.deepEqual(statusCounts(reports, ALL_SYSTEMS, status), { all: 3, draft: 2, ready: 0, printed: 1 });
+});

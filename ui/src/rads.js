@@ -111,3 +111,10 @@ export function switchSystem(form, systemId, templates) {
   const typed = form.order_name && form.order_name !== prev.order;
   return { ...form, rads: next.id, template, order_name: typed ? form.order_name : next.order ?? "" };
 }
+
+/** Where a new-case form must move once the server has said which systems are live (`systems`, from
+ *  liveSystems; null while unanswered): null to stay, else the first live system. */
+export function systemToMoveTo(chosen, systems) {
+  if (!systems || systems.some((s) => s.id === chosen && s.live)) return null;
+  return systems.find((s) => s.live)?.id ?? null;
+}
