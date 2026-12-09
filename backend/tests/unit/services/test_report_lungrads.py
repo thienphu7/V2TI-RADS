@@ -17,7 +17,7 @@ def lung_service(store, rules, **kw) -> ReportService:
 
 def new_case(service: ReportService) -> str:
     body = ReportCreate(
-        patient_id="p-demo-01", template_id="lungrads_screening", form_id="lungrads-2022"
+        patient_id="p-demo-01", template_id="lungrads-nodule", form_id="lungrads-2022"
     )
     return service.create(body).id
 

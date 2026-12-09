@@ -28,6 +28,7 @@ __all__ = [
     "builtin_forms",
     "enabled_form_ids",
     "load_form_packs",
+    "pack_folder",
     "pack_ontology",
 ]
 
@@ -137,6 +138,11 @@ def load_form_packs(forms_dir: str | Path, enabled: list[str]) -> FormRegistry:
 def builtin_forms() -> FormRegistry:
     """TI-RADS alone: what the app offered before forms could be chosen."""
     return load_form_packs("data/forms", [TIRADS_FORM_ID])
+
+
+def pack_folder(forms_dir: str | Path, form_id: str) -> Path:
+    """Folder of one pack (a relative ``forms_dir`` is read from the repository root)."""
+    return _forms_root(forms_dir) / form_id
 
 
 def pack_ontology(forms_dir: str | Path, form_id: str) -> tuple[PackOntology, dict[str, Any]]:

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  DEFAULT_RADS, PLANNED_SYSTEMS, RADS_SYSTEMS, formOf, levelTone, liveSystems, radsOf, rowLevel, switchSystem, templatesOf,
+  DEFAULT_RADS, PLANNED_SYSTEMS, RADS_SYSTEMS, formOf, levelTone, liveSystems, radsOf, rowLevel, switchSystem, templatesEditable, templatesOf,
 } from "./rads.js";
 
 test("without an answer from the server only TI-RADS can be used, and it is the default", () => {
@@ -118,12 +118,12 @@ test("level tones: TI-RADS by its number, Lung-RADS by suspicion", () => {
 test("changing the system picks its first template and its order name, keeping what was typed", () => {
   const templates = [
     { id: "nodule", form_id: "tirads-acr-2017" }, { id: "diffuse", form_id: "tirads-acr-2017" },
-    { id: "lungrads_screening", form_id: "lungrads-2022" },
+    { id: "lungrads-nodule", form_id: "lungrads-2022" },
   ];
   const form = { rads: "tirads", template: "diffuse", order_name: radsOf("tirads").order, diagnosis: "", exam_type: "Ngoại trú" };
   const lung = switchSystem(form, "lungrads", templates);
   assert.equal(lung.rads, "lungrads");
-  assert.equal(lung.template, "lungrads_screening");
+  assert.equal(lung.template, "lungrads-nodule");
   assert.equal(lung.order_name, "CT liều thấp sàng lọc ung thư phổi");
   assert.equal(lung.exam_type, "Ngoại trú");
   // back to TI-RADS: its first template, its order name
@@ -138,7 +138,13 @@ test("changing the system picks its first template and its order name, keeping w
 });
 
 test("the template sent is one of the chosen system's templates", () => {
-  const templates = [{ id: "nodule", form_id: "tirads-acr-2017" }, { id: "lungrads_screening", form_id: "lungrads-2022" }];
+  const templates = [{ id: "nodule", form_id: "tirads-acr-2017" }, { id: "lungrads-nodule", form_id: "lungrads-2022" }];
   assert.equal(switchSystem({ rads: "tirads", template: "nodule", order_name: "" }, "tirads", templates).template, "nodule");
   assert.equal(switchSystem({ rads: "tirads", template: "gone", order_name: "" }, "tirads", templates).template, "nodule");
+});
+
+test("only TI-RADS templates are edited in the app; a Lung-RADS case uses its pack's templates", () => {
+  assert.equal(templatesEditable({ form_id: "tirads-acr-2017" }), true);
+  assert.equal(templatesEditable({}), true); // a report from before forms is TI-RADS
+  assert.equal(templatesEditable({ form_id: "lungrads-2022" }), false);
 });

@@ -70,7 +70,7 @@ def api(store, fake) -> Iterator[TestClient]:
 def new_case(c: TestClient) -> str:
     body = {
         "patient_id": PATIENTS[0].id,
-        "template_id": "lungrads_screening",
+        "template_id": "lungrads-nodule",
         "form_id": "lungrads-2022",
     }
     return c.post(API, json=body).json()["id"]
@@ -208,3 +208,22 @@ def test_the_openai_schema_name_follows_the_schema_id() -> None:
         "tirads_extraction",
         "tirads_extraction",
     )
+
+
+def test_a_normal_case_moves_to_the_nodule_template_when_the_llm_reads_a_nodule(api) -> None:
+    body = {
+        "patient_id": PATIENTS[0].id,
+        "template_id": "lungrads-normal",
+        "form_id": "lungrads-2022",
+    }
+    rid = api.post(API, json=body).json()["id"]
+    dictate(api, rid, *LINES)
+    view = wait_slm(api, rid)
+    assert view["template_id"] == "lungrads-nodule"
+    assert view["template_switch"]["from_template_id"] == "lungrads-normal"
+    kinds = [e["kind"] for e in api.get(f"{API}/{rid}/events").json()]
+    assert kinds.index("template_switched") > kinds.index("slm_extracted")
+    text = "".join(
+        sp["text"] for s in view["report"]["sections"] for ln in s["lines"] for sp in ln["spans"]
+    )
+    assert "kích thước ~ 9 x 7 mm (đường kính trung bình ~ 8 mm)" in text

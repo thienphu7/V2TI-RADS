@@ -7,7 +7,7 @@ import pytest
 from tests.helpers import API
 
 FORMS = "tirads-acr-2017,lungrads-2022"
-TEMPLATE = "lungrads_screening"
+TEMPLATE = "lungrads-nodule"
 
 
 @pytest.fixture
@@ -183,9 +183,43 @@ def test_templates_of_forms_not_enabled_are_hidden(lung_client) -> None:
     ids = {t["id"] for t in lung_client.get(f"{API}/templates").json()}
     assert TEMPLATE in ids
     lung_only = lung_client.get(f"{API}/templates", params={"form": "lungrads-2022"}).json()
-    assert [t["id"] for t in lung_only] == [TEMPLATE]
+    assert sorted(t["id"] for t in lung_only) == ["lungrads-nodule", "lungrads-normal"]
 
 
 def test_the_default_deployment_offers_no_lung_template(client) -> None:
     ids = {t["id"] for t in client.get(f"{API}/templates").json()}
     assert TEMPLATE not in ids and "nodule" in ids
+
+
+def test_the_lung_templates_are_the_packs(lung_client) -> None:
+    c = lung_client
+    body = c.get(f"{API}/templates", params={"form": "lungrads-2022"}).json()
+    assert sorted(t["id"] for t in body) == ["lungrads-nodule", "lungrads-normal"]
+    assert {t["form_id"] for t in body} == {"lungrads-2022"}
+    assert body[0]["blocks"][0]["type"] in {"comparison", "lungs_airways"}
+    tirads = c.get(f"{API}/templates", params={"form": "tirads-acr-2017"}).json()
+    assert not {t["id"] for t in tirads} & {"lungrads-nodule", "lungrads-normal"}
+    refused = c.post(
+        f"{API}/templates",
+        json={
+            "name": "x",
+            "kind": "custom",
+            "technique": "x",
+            "blocks": [],
+            "form_id": "lungrads-2022",
+        },
+    )
+    assert refused.status_code == 409, refused.text
+
+
+def test_a_lung_report_reads_as_the_pack_prints_it(lung_client) -> None:
+    c = lung_client
+    rid = new_case(c)
+    body = solid_8mm(c, rid)
+    lines = [
+        "".join(sp["text"] for sp in ln["spans"])
+        for s in body["report"]["sections"]
+        for ln in s["lines"]
+    ]
+    assert any("kích thước ~ 9 x 7 mm (đường kính trung bình ~ 8 mm)" in ln for ln in lines)
+    assert any("phân loại Lung-RADS 4A" in ln for ln in lines)

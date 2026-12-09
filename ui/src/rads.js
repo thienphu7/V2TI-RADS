@@ -7,7 +7,7 @@
 export const RADS_SYSTEMS = [
   {
     id: "tirads", forms: ["tirads-acr-2017"], name: "TI-RADS", standard: "ACR TI-RADS", version: "2017",
-    modality: "Siêu âm", exam: "Tuyến giáp", live: true,
+    modality: "Siêu âm", exam: "Tuyến giáp", live: true, customTemplates: true,
     scores: "Từng nốt: điểm 5 nhóm đặc điểm, mức TR1–TR5, chỉ định chọc hút hoặc theo dõi",
     example: "Nhân thùy phải, giảm âm…",
     order: "Siêu âm tuyến giáp và hạch vùng cổ", diagnosis: "VD: Theo dõi bướu nhân tuyến giáp",
@@ -57,6 +57,12 @@ export function formOf(system) {
 /** The templates of a system: a template names its form; one without a form is TI-RADS. */
 export function templatesOf(templates, system) {
   return templates.filter((t) => system.forms.includes(t.form_id || DEFAULT_FORM));
+}
+
+/** Whether the physician can make and edit templates for this report's system in the app. Lung-RADS
+ *  templates are the form pack's (read-only on the server), so a Lung-RADS case only picks one. */
+export function templatesEditable(report) {
+  return radsOf(report).customTemplates === true;
 }
 
 /** The system of a report (by its form_id; TI-RADS when it has none), or of a system id. */

@@ -75,8 +75,8 @@ one at startup, built with the rules of that day (event `view_frozen`).
 | `POST` | `/patients` | Register `{pid, full_name, gender, date_of_birth}` (201); 409 `PATIENT_EXISTS`, 403 `PATIENT_REGISTRATION_DISABLED` when `V2T_PATIENT_REGISTRATION=false` |
 | `GET` | `/patients`, `/patients/{patient_id}` | All patients, for PID suggestions (404 when the directory cannot be listed) / one patient |
 | `GET` | `/patients/{patient_id}/reports` | The patient's ultrasound history (newest first, with conclusion lines; `category` and `s` as in the case list) |
-| `GET` / `POST` | `/templates` | Built-in + custom templates / save custom; `?form=<form_id>` keeps one form's templates; without it, templates of forms not in `V2T_FORMS` are left out. Every template names its `form_id` (templates made before forms are `tirads-acr-2017`). A block of type `section` (`{type: "section", id, title, default_phrase?, fields: [path…]}`) prints the dictated text of its fields, else its default phrase (span `default`, key `section.<id>`, confirmable like the others; `phrases["section.<id>"]` rewords it); with neither, a missing span. A block of type `lesions` (`{type: "lesions", title}`) prints one line per lesion of a form read per lesion (Lung-RADS nodules) |
-| `PUT` / `DELETE` | `/templates/{template_id}` | Update / delete custom (built-ins: 409 `TEMPLATE_READ_ONLY`). A finalized report keeps the template version it was finalized with; drafts follow the current version and keep their last copy if the template is deleted. Reports finalized before copies were kept get the current template once, at startup (event `template_frozen`); one whose template is already gone stays in `GET /reports` and the patient history, but `GET /reports/{id}` returns 409 `REPORT_TEMPLATE_MISSING` |
+| `GET` / `POST` | `/templates` | Built-in + custom templates / save custom; `?form=<form_id>` keeps one form's templates; without it, templates of forms not in `V2T_FORMS` are left out. Every template names its `form_id` (templates made before forms are `tirads-acr-2017`). A block of type `section` (`{type: "section", id, title, default_phrase?, fields: [path…]}`) prints the dictated text of its fields, else its default phrase (span `default`, key `section.<id>`, confirmable like the others; `phrases["section.<id>"]` rewords it); with neither, a missing span. Lung-RADS templates are the pack's (`LungReportTemplate`, see "Lung-RADS reports"): listed, never made or changed here (`POST` with `form_id: "lungrads-2022"` is 409 `TEMPLATE_READ_ONLY`) |
+| `PUT` / `DELETE` | `/templates/{template_id}` | Update / delete custom (built-ins and Lung-RADS templates: 409 `TEMPLATE_READ_ONLY`). A finalized report keeps the template version it was finalized with; drafts follow the current version and keep their last copy if the template is deleted. Reports finalized before copies were kept get the current template once, at startup (event `template_frozen`); one whose template is already gone stays in `GET /reports` and the patient history, but `GET /reports/{id}` returns 409 `REPORT_TEMPLATE_MISSING` |
 | `GET` | `/field-definitions` | One form's fields and findings layout: `?form=<form_id>`, the default form when absent; `form_id` and `form_version` say which. A form not offered is 422 `FORM_NOT_ENABLED`; a form offered whose fields and layout are not built yet is 422 `FORM_NOT_READY`. Lung-RADS (`?form=lungrads-2022`): see "Lung-RADS reports" below. Labels, options, ACR terms and points, thresholds, constraints, `ontology_version` and the department FNA rules in force, `department_rules` (empty when `V2T_DEPARTMENT_RULES=off`; all generated from `data/ontology/tirads.yaml`); each field's `unit` (`mm`, `ml` or `null`); `layout`, the findings column the UI draws: `sections` in order (`id`, `tab`, `short`, `title`, `prefixes`, `rows` of `{path, show_if?}`; the lesion section has `repeat: "nodules"`, `def_prefix` and a `non_mass` variant; `show_if` holds `has_value`, `template_kind` or `equals` conditions, any of which shows the row) and `score_categories` (see `backend/app/domain/findings/layout.py`) |
 | `GET` | `/report-header` | Hospital header for the printout |
 | `GET` | `/asr/engines` | Engine states (`unavailable`, `idle`, `loading`, `ready`, `error`) |
@@ -127,10 +127,23 @@ cleared by an edit on the nodule that now has its number.
 
 ### Lung-RADS reports
 
-Offered only when `V2T_FORMS` lists `lungrads-2022`; the built-in template is
-`lungrads_screening`. A Lung-RADS report is read by ASR + LLM only: no rule reads its transcript,
-and there is no automatic template switch. Every addition below is absent or null on TI-RADS
-reports, so their responses are unchanged.
+Offered only when `V2T_FORMS` lists `lungrads-2022`. A Lung-RADS report is read by ASR + LLM
+only: no rule reads its transcript. Every addition below is absent or null on TI-RADS reports,
+so their responses are unchanged.
+
+- **Templates and report text:** the pack's templates (`data/forms/lungrads-2022/templates/`,
+  PR #92): `lungrads-normal` and `lungrads-nodule`, listed by `GET /templates` as
+  `LungReportTemplate` (`id`, `name`, `form_id`, `kind`, `builtin: true`, `technique`, `blocks`
+  of the MÔ TẢ section, `phrases`; see docs/lungrads-report.md). They are read-only. The report
+  body is written by the pack's renderer (`domain/report/lungrads.py`, PR #97) from the field
+  values and the ontology wording, in the same `ReportDocument` shape as TI-RADS. The printed
+  category is the one in `impression.category` (dictated: `suggested`; set by hand: `confirmed`),
+  else the computed one once the exam is `complete` (span `suggested`), else a missing span; S
+  is printed only when `incidental.significant` is `true`. A case on `lungrads-normal` moves to
+  `lungrads-nodule` once it has a nodule (read by the LLM or added by hand), with the same
+  `template_switch` and `template_switched` event as TI-RADS and the same conditions (first
+  examination, no template picked by the physician). A report keeps a copy of its Lung-RADS
+  template like TI-RADS reports do.
 
 - **Field definitions** (`?form=lungrads-2022`): the TI-RADS keys (`form_id`, `form_version`,
   `rules_version` = `ACR-LungRADS-v2022`, `ontology_version`, `fields`, `layout`,

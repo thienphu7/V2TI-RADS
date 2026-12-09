@@ -6,6 +6,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.domain.report.lungrads_template import LungReportTemplate
 from app.schemas.assessment import Issue, NoduleAssessment, ReportDocument
 from app.schemas.extraction import TiradsExtraction
 from app.schemas.findings import Evidence, FieldState, FieldValue, Override, Suggestion
@@ -222,6 +223,9 @@ class ReportState(BaseModel):
     # change what was signed; a draft follows the current template and falls back to this
     # copy only if the template was deleted. None = saved before this field existed.
     template_snapshot: ReportTemplate | None = None
+    # the same copy for a Lung-RADS report, whose templates are the pack's (PR #92); a
+    # Lung-RADS report never has a template_snapshot
+    lung_template_snapshot: LungReportTemplate | None = None
     # the voice profile version the transcript is read with; a draft moves to the profile's
     # latest version when dictation continues with it, a finalized report keeps this one
     voice_profile: VoiceProfileRef | None = None

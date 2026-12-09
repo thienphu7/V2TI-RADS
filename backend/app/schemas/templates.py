@@ -4,6 +4,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.domain.report.lungrads_template import LungReportTemplate
 from app.schemas.forms import TIRADS_FORM_ID
 
 
@@ -79,3 +80,7 @@ class TemplateWrite(BaseModel):
     technique: str
     blocks: list[TemplateBlock]
     phrases: dict[str, str] = Field(default_factory=dict)
+
+
+# what GET /templates lists: TI-RADS-style templates, and the Lung-RADS pack's own (PR #92)
+AnyTemplate = ReportTemplate | LungReportTemplate

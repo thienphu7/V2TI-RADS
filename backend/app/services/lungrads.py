@@ -11,12 +11,15 @@ from pathlib import Path
 from app.domain.findings.registry import FieldRegistry, registry_from_pack
 from app.domain.lungrads.checks import field_key
 from app.domain.lungrads.rules import LungRadsRules, rules_from_ontology
-from app.forms import LUNGRADS_FORM_ID, pack_ontology
+from app.domain.report.lungrads import LungPackWording, wording_from_pack
+from app.domain.report.lungrads_template import LungReportTemplate, LungTemplateKind
+from app.forms import LUNGRADS_FORM_ID, pack_folder, pack_ontology
 from app.forms.extraction import form_extraction_request
 from app.forms.ontology import PackOntology
 from app.messages.vi import AUDIT, LUNG_LAYOUT_TEXT
 from app.ontology.prompt import ExtractionRequest
 from app.schemas.findings import FieldValue
+from app.services.lungrads_templates import load_lung_templates
 
 
 @dataclass(frozen=True)
@@ -26,16 +29,25 @@ class LungRadsForm:
     ontology: PackOntology
     registry: FieldRegistry
     rules: LungRadsRules
+    # the report: wording of the pack ontology and the pack's templates (PR #92, #97)
+    wording: LungPackWording
+    templates: dict[str, LungReportTemplate]
 
     @classmethod
     def load(cls, forms_dir: str | Path) -> "LungRadsForm":
-        """Read the pack's ontology and build the registry and the engine's rule set."""
+        """Read the pack: ontology, registry, the engine's rule set, report wording, templates."""
         onto, raw = pack_ontology(forms_dir, LUNGRADS_FORM_ID)
         return cls(
             ontology=onto,
             registry=registry_from_pack(onto, LUNGRADS_FORM_ID),
             rules=rules_from_ontology(raw),
+            wording=wording_from_pack(raw),
+            templates=load_lung_templates(pack_folder(forms_dir, LUNGRADS_FORM_ID) / "templates"),
         )
+
+    def nodule_template(self) -> LungReportTemplate | None:
+        """The built-in template a normal case moves to once it has a nodule."""
+        return next((t for t in self.templates.values() if t.kind is LungTemplateKind.NODULE), None)
 
     @property
     def ontology_version(self) -> str:

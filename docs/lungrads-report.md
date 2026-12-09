@@ -10,8 +10,8 @@ Lung-RADS counterpart of the TI-RADS report (`domain/report/render.py`, ADR 0003
 | Pack knowledge: fields, Vietnamese wording, Lung-RADS table, open questions | `data/forms/lungrads-2022/ontology.yaml` | Pack author | On develop (PR #90); report phrases in this change |
 | Report templates | `data/forms/lungrads-2022/templates/` | Pack author | This document |
 | Report renderer | `backend/app/domain/report/lungrads.py` | Pack author | This document |
-| Lung-RADS engine (category, 4X, S, growth) | `backend/app/domain/lungrads/` | Core work | Not on the remote yet |
-| Form-pack loader, `form_id` on reports, LLM wiring, API, UI | Core | Core work | Not on the remote yet |
+| Lung-RADS engine (category, 4X, S, growth) | `backend/app/domain/lungrads/` | Core work | On develop (PR #95) |
+| Form-pack loader, `form_id` on reports, LLM wiring, API, UI | Core | Core work | Branch `feat/lungrads-form` |
 
 The report part does not need the engine or the LLM. It turns field values (`FieldState`, the
 same type TI-RADS uses) into the report body (`ReportDocument`). The core work then connects it.
@@ -263,13 +263,21 @@ a golden-file diff.
 
 ## Follow-ups
 
-These are left for later on purpose; they need code that is not on develop yet:
+Done by the core work (branch `feat/lungrads-form`):
 
-- **Pack loader.** `load_lung_wording()` reads `ontology.yaml` directly. When the core
-  form-pack loader lands, it hands the parsed ontology to `wording_from_pack` instead.
-- **Engine.** The core work fills `LungRadsSuggestion` from `backend/app/domain/lungrads/`.
-- **Service, API and UI.** The report service picks the lung renderer by `form_id` and the UI
-  shows lung fields. Both are core work under ADR 0012.
+- **Pack loader.** `LungRadsForm.load` (`services/lungrads.py`) hands the parsed ontology to
+  `wording_from_pack` and reads the templates with `load_lung_templates` from the pack folder.
+- **Engine.** `LungRadsSuggestion.category` is the engine's category once the exam is complete;
+  `s_modifier` is always false, since S is printed only when the physician sets it.
+- **Sizes.** The pack's `nodule.size` is "trục dài x trục ngắn", stored as `long_mm` /
+  `short_mm`; `dims_list` reads those keys as well as the TI-RADS ones.
+- **Service, API and UI.** The report service prints Lung-RADS cases with this renderer and
+  these templates, keeps a copy of the template on signing, and moves a normal case to the
+  nodule template once it has a nodule. `GET /templates?form=lungrads-2022` lists them; the UI
+  offers no template editing for Lung-RADS cases.
+
+Still open: the renderer reads `airway.description`, `cyst.description` and `devices.status`,
+which the ontology does not define, so those lines always print their default phrase.
 
 ## Template tests
 

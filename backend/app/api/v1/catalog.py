@@ -38,7 +38,7 @@ from app.schemas.reports import (
     PatientLookup,
     PatientStudy,
 )
-from app.schemas.templates import ReportTemplate, TemplateWrite
+from app.schemas.templates import AnyTemplate, ReportTemplate, TemplateWrite
 from app.services.interfaces import PatientDirectory
 from app.services.lungrads import LungRadsForm
 from app.services.reports import ReportService
@@ -111,8 +111,11 @@ async def list_patient_reports(patient_id: str, service: Service) -> list[Patien
 
 
 @router.get("/templates")
-async def list_templates(service: Service, form: FormQuery = None) -> list[ReportTemplate]:
-    """Built-in and custom report templates; only those of ``form`` when named."""
+async def list_templates(service: Service, form: FormQuery = None) -> list[AnyTemplate]:
+    """Built-in and custom report templates; only those of ``form`` when named.
+
+    Lung-RADS templates are the pack's (``LungReportTemplate``): read-only, other blocks.
+    """
     return service.list_templates(form)
 
 
