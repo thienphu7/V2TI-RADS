@@ -5,7 +5,7 @@ Written against the Personal Data Protection Law 91/2025/QH15 (Article 9) and De
 a DRAFT until the hospital's legal department approves it: change VOICE_NOTICE_VERSION with every
 edit. A new version (or controller name) changes the notice hash, and every user is asked again.
 
-The online demo (deploy/cloudrun) shows its own variant, V2T_CONSENT_NOTICE=cloud_demo: there the
+The online demo (deploy/cloudrun) shows its own variant, V2R_CONSENT_NOTICE=cloud_demo: there the
 data sits on cloud servers and transcripts go to an SLM provider, which the hospital text denies.
 The hospital notice must stay byte for byte as it is (tests pin its hash).
 """
@@ -17,12 +17,12 @@ from typing import Any
 
 from app.schemas.auth import ConsentNotice
 
-VOICE_NOTICE_VERSION = "2026-11-16-draft1"
+VOICE_NOTICE_VERSION = "2026-12-09-draft2"
 
-CLOUD_DEMO_NOTICE_VERSION = "2026-12-08-demo2"
+CLOUD_DEMO_NOTICE_VERSION = "2026-12-09-demo3"
 
 DEFAULT_CONTROLLER = "Hệ thống Y tế Vinmec"
-DEMO_CONTROLLER = "Nhóm phát triển Voice2TI-RADS"
+DEMO_CONTROLLER = "Nhóm phát triển Voice2RADS"
 
 NOTICE_HOSPITAL = "hospital"
 NOTICE_CLOUD_DEMO = "cloud_demo"
@@ -35,7 +35,7 @@ PURPOSE_MODEL_TRAINING = "voice_model_training"
 def build_voice_notice(controller: str, variant: str = NOTICE_HOSPITAL) -> ConsentNotice:
     """The current notice, with the hash of exactly what the physician is shown."""
     if variant not in NOTICE_VARIANTS:
-        raise ValueError(f"V2T_CONSENT_NOTICE={variant!r}: use one of {', '.join(NOTICE_VARIANTS)}")
+        raise ValueError(f"V2R_CONSENT_NOTICE={variant!r}: use one of {', '.join(NOTICE_VARIANTS)}")
     if variant == NOTICE_CLOUD_DEMO:
         content = _cloud_demo_content(controller.strip() or DEMO_CONTROLLER)
     else:
@@ -51,7 +51,7 @@ def _hospital_content(controller: str) -> dict[str, Any]:
         "version": VOICE_NOTICE_VERSION,
         "title": "Đồng ý xử lý dữ liệu giọng nói",
         "intro": (
-            "Voice2TI-RADS có thể điều chỉnh nhận dạng giọng nói theo giọng đọc của từng bác sĩ. "
+            "Voice2RADS có thể điều chỉnh nhận dạng giọng nói theo giọng đọc của từng bác sĩ. "
             "Để làm việc đó, hệ thống cần lưu và xử lý bản ghi giọng nói của anh/chị. "
             "Anh/chị quyết định riêng cho từng mục đích dưới đây."
         ),
@@ -103,7 +103,7 @@ def _hospital_content(controller: str) -> dict[str, Any]:
             {
                 "heading": "Nếu anh/chị không đồng ý",
                 "body": (
-                    "Anh/chị vẫn dùng đầy đủ Voice2TI-RADS. Hệ thống nhận dạng với thiết lập "
+                    "Anh/chị vẫn dùng đầy đủ Voice2RADS. Hệ thống nhận dạng với thiết lập "
                     "chung của khoa và không lưu giọng nói của anh/chị cho các mục đích này."
                 ),
             },
@@ -152,7 +152,7 @@ def _cloud_demo_content(controller: str) -> dict[str, Any]:
     content = copy.deepcopy(_hospital_content(controller))
     content["version"] = CLOUD_DEMO_NOTICE_VERSION
     content["intro"] = (
-        "Đây là bản thử nghiệm trực tuyến của Voice2TI-RADS, chỉ dùng với dữ liệu giả lập: "
+        "Đây là bản thử nghiệm trực tuyến của Voice2RADS, chỉ dùng với dữ liệu giả lập: "
         "không nhập thông tin bệnh nhân thật. " + content["intro"]
     )
     for section in content["sections"]:
@@ -173,7 +173,7 @@ def _cloud_demo_content(controller: str) -> dict[str, Any]:
             purpose["title"] = "Cải thiện mô hình nhận dạng"
             purpose["description"] = (
                 "Dùng bản ghi giọng đọc và văn bản tôi đã sửa để đánh giá và cải thiện mô hình "
-                "nhận dạng giọng nói của Voice2TI-RADS."
+                "nhận dạng giọng nói của Voice2RADS."
             )
     return content
 

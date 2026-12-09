@@ -200,8 +200,8 @@ def store_record(c: TestClient, rid: str) -> dict:
 
 
 def test_the_openai_schema_name_follows_the_schema_id() -> None:
-    lung = {"$id": "voice2tirads/lungrads_extraction/0.1"}
-    tirads = {"$id": "voice2tirads/tirads_extraction/1.2"}
+    lung = {"$id": "voice2rads/lungrads_extraction/0.1"}
+    tirads = {"$id": "voice2rads/tirads_extraction/1.2"}
     name = lambda s: chat_body("m", [], s, {})["response_format"]["json_schema"]["name"]  # noqa: E731
     assert (name(lung), name(tirads), name({})) == (
         "lungrads_extraction",

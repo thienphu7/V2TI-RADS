@@ -3,7 +3,7 @@
 // On/off and loudness are a personal choice kept in this browser, like the microphone.
 import { readPref, writePref } from "../prefs.js";
 
-const KEY = "v2t-cue";
+const KEY = "v2r-cue";
 const TONES = { ok: [660, 880], waiting: [880], unknown: [330, 330] };
 const MAX_GAIN = 0.4; // at volume 1; the default 0.3 is the level the cues were first tuned at
 const DEFAULTS = { on: true, volume: 0.3 };

@@ -84,7 +84,7 @@ def extraction_schema(onto: PackOntology, form_id: str) -> dict[str, Any]:
     name = form_id.split("-")[0]
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": f"voice2tirads/{name}_extraction/{version}",
+        "$id": f"voice2rads/{name}_extraction/{version}",
         "type": "object",
         "properties": {
             "schema_version": {"type": "string", "const": version},

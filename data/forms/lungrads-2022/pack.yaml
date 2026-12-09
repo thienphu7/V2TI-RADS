@@ -1,4 +1,4 @@
-# Lung-RADS 2022 form pack (ADR 0012). Draft: not listed in V2T_FORMS yet, so no deployment
+# Lung-RADS 2022 form pack (ADR 0012). Draft: not listed in V2R_FORMS yet, so no deployment
 # offers it. Field names follow ADR 0012 §1; align them with the form-pack loader when it lands.
 id: lungrads-2022
 version: "0.1-draft"

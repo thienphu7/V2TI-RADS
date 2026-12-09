@@ -28,7 +28,7 @@ Volatile values are kept out: the service runs on a fixed clock (so created/upda
 times and segment times are constant and never recorded), report ids are never recorded,
 segment ids (``uuid4``) are replaced by their position in the transcript (``seg0``, ...) where
 they appear (evidence, nodule anchors), and the SLM record's time and duration are fixed.
-The configuration is pinned to the app's defaults, except ``V2T_ONTOLOGY_PATH`` (the ontology
+The configuration is pinned to the app's defaults, except ``V2R_ONTOLOGY_PATH`` (the ontology
 is the subject of the snapshot): keep it unset when generating.
 
 Usage (repository root, project venv):

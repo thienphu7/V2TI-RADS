@@ -253,4 +253,4 @@ def test_the_online_demo_shows_its_own_notice_banner_and_header(store) -> None:
         assert notice["sha256"] == build_voice_notice("", "cloud_demo").sha256
         header = c.get(f"{API}/report-header").json()
         assert "THỬ NGHIỆM" in header["hospital"] and "TIMES CITY" not in header["hospital"]
-        assert header["logo"] == "assets/v2t-logo.svg"
+        assert header["logo"] == "assets/v2r-logo.svg"

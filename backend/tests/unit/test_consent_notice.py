@@ -9,7 +9,7 @@ from app.messages.consent import (
 
 # The hospital notice users already consented to. A change here means every physician is asked
 # again: only on purpose, with a new VOICE_NOTICE_VERSION.
-HOSPITAL_SHA256 = "8a27a1601b113eae39669b699aa113890461943ba3b52b7dbf2839bfbda7cec8"
+HOSPITAL_SHA256 = "1086ee602f284cdaa67ae78b728c6eab9389c3e922e88247c3b28fec1ee43eb2"
 
 
 def test_the_hospital_notice_is_unchanged() -> None:
@@ -36,5 +36,5 @@ def test_the_cloud_demo_notice_says_where_the_data_goes() -> None:
 
 
 def test_an_unknown_notice_variant_is_refused() -> None:
-    with pytest.raises(ValueError, match="V2T_CONSENT_NOTICE"):
+    with pytest.raises(ValueError, match="V2R_CONSENT_NOTICE"):
         build_voice_notice("", "staging")

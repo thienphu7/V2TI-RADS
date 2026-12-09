@@ -1,8 +1,8 @@
-# Voice2TI-RADS Engineering Standards
+# Voice2RADS Engineering Standards
 
 ## 1. Purpose and Scope
 
-This document defines the engineering standards for the Voice2TI-RADS repository. It applies to every contributor and every change merged into `main`; non-compliant code is not merged.
+This document defines the engineering standards for the Voice2RADS repository. It applies to every contributor and every change merged into `main`; non-compliant code is not merged.
 
 **Core principles**
 
@@ -26,10 +26,10 @@ This document defines the engineering standards for the Voice2TI-RADS repository
 
 ## 2. Repository Structure
 
-A single repository, `voice2tirads`, organized by responsibility rather than by person. New top-level directories MUST NOT be added without updating this section.
+A single repository, `voice2rads`, organized by responsibility rather than by person. New top-level directories MUST NOT be added without updating this section.
 
 ```
-voice2tirads/
+voice2rads/
 ├─ .github/
 │  ├─ workflows/ci.yml          # lint, type check and tests on every PR
 │  └─ PULL_REQUEST_TEMPLATE.md
@@ -138,7 +138,7 @@ Python 3.11 (pinned in `.python-version`) with `uv` for dependencies, `ruff` for
 - Domain errors subclass `AppError` (`app/core/errors.py`) and carry a stable `code`. A single exception handler in `main.py` maps them to HTTP; services never raise `HTTPException`.
 - Bare `except:` and swallowed exceptions are forbidden; re-raise with `raise ... from err`.
 - Use `logging.getLogger(__name__)` with JSON output; every record starts with `ts` (UTC ISO 8601 with milliseconds, `2026-11-02T07:16:00.123Z`) and includes the `request_id`.
-- Configuration comes from one `Settings` class (pydantic-settings) with the `V2T_` prefix. No hard-coded URLs, paths, model names or thresholds; every new variable goes into `.env.example`.
+- Configuration comes from one `Settings` class (pydantic-settings) with the `V2R_` prefix. No hard-coded URLs, paths, model names or thresholds; every new variable goes into `.env.example`.
 - Endpoints are `async`; blocking model inference runs in a thread pool, and outbound HTTP uses a shared `httpx.AsyncClient` with timeouts.
 
 **Physician-facing text** is imported only from `app/messages/vi.py` (domain labels and constraint messages originate in the ontology and are exposed there) and is referenced by code (e.g. `MSG["TR_MISMATCH"]`), never inlined in logic. This covers validation messages, audit-trail summaries (`AUDIT`), evidence labels (`EVIDENCE`) and UI status text (`ASR_ENGINE`). Vietnamese that is not a message may stay in code: dictation vocabulary the parser matches, the report wording composed by `domain/report/render.py`, SLM prompts, and demo seed data. `tests/unit/test_messages_location.py` lists these files and fails on any other inline Vietnamese.
@@ -242,7 +242,7 @@ Prompts, schemas and rules are treated as code: versioned, tested and measured. 
 
 **Prompts and SLM calls**
 
-- Prompts are templates under `app/prompts/<task>/v<N>/` (`system.template.md`), rendered with the ontology vocabulary into `system.md`; never inline strings. A changed prompt becomes a new version, selected via `V2T_PROMPT_EXTRACTION_VERSION`.
+- Prompts are templates under `app/prompts/<task>/v<N>/` (`system.template.md`), rendered with the ontology vocabulary into `system.md`; never inline strings. A changed prompt becomes a new version, selected via `V2R_PROMPT_EXTRACTION_VERSION`.
 - Few-shot examples come from the train split only.
 - `temperature = 0` with structured JSON output. Output is validated against the schema; on failure, retry once with the error, then return `SLM_INVALID_OUTPUT`.
 - Scores or TR levels stated by the SLM are never used.
@@ -277,7 +277,7 @@ CI MUST be green to merge, and it runs without a GPU: ASR and SLM are replaced b
 
 - PostgreSQL is the only database of every deployment. Queries use SQLAlchemy Core and stay portable, so unit tests run on in-memory SQLite built by the same migrations.
 - The schema changes only through an Alembic revision in `backend/migrations/` (`uv run alembic revision --autogenerate`, then review it by hand). The app never creates or alters tables; it refuses to start on an outdated schema. A merged migration is never edited: fix it with a new one.
-- `backend/tests/integration/test_storage.py` runs on PostgreSQL when `V2T_TEST_DATABASE_URL` is set; CI sets it with a `postgres` service.
+- `backend/tests/integration/test_storage.py` runs on PostgreSQL when `V2R_TEST_DATABASE_URL` is set; CI sets it with a `postgres` service.
 
 **CI pipeline** (`.github/workflows/ci.yml`, on every PR and push to `main`): `ruff format --check` → `ruff check` → `mypy` → `pytest -m "not model"` with coverage → schema/Pydantic consistency check.
 

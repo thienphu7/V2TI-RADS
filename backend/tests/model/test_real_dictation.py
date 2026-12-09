@@ -1,7 +1,7 @@
 """End-to-end dictation with the real local engines (excluded from CI).
 
 Needs the models configured in .env and a recording:
-  V2T_TEST_AUDIO=D:/VinAI/Vinmec/dataset/audio/SYN-003.m4a uv run pytest -m model -s
+  V2R_TEST_AUDIO=D:/VinAI/Vinmec/dataset/audio/SYN-003.m4a uv run pytest -m model -s
 """
 
 import os
@@ -16,10 +16,10 @@ from app.core.config import Settings
 from app.main import create_app
 from app.services.seed import PATIENTS
 
-AUDIO = os.environ.get("V2T_TEST_AUDIO", "")
+AUDIO = os.environ.get("V2R_TEST_AUDIO", "")
 pytestmark = [
     pytest.mark.model,
-    pytest.mark.skipif(not AUDIO or not os.path.exists(AUDIO), reason="set V2T_TEST_AUDIO"),
+    pytest.mark.skipif(not AUDIO or not os.path.exists(AUDIO), reason="set V2R_TEST_AUDIO"),
 ]
 
 

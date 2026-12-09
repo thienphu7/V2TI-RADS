@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/branding/banner.svg" alt="Voice2TI-RADS: Vietnamese dictation to a structured ACR TI-RADS thyroid ultrasound report, on the local machine" width="100%">
+  <img src="docs/assets/branding/banner.svg" alt="Voice2RADS: Vietnamese dictation to a structured ACR TI-RADS thyroid ultrasound report, on the local machine" width="100%">
 </p>
 
 <p align="center">
@@ -11,7 +11,7 @@
   <img alt="Runs offline" src="https://img.shields.io/badge/data-stays%20on%20the%20machine-2E7D32">
 </p>
 
-**Voice2TI-RADS** is voice-to-structured thyroid ultrasound reporting for a second screen next to
+**Voice2RADS** is voice-to-structured thyroid ultrasound reporting for a second screen next to
 the ultrasound machine: the physician dictates in Vietnamese, a local ASR model transcribes,
 findings are extracted into the ACR TI-RADS structure, the report fills in, missing or
 conflicting items are flagged, and the physician confirms, previews and prints. It assists; the
@@ -66,14 +66,14 @@ Everything runs on the local machine: audio, transcripts and reports never leave
 
 ### Video demo
 
-<a href="ui/public/media/voice2tirads-intro.mp4" title="Play the 1:26 product demo (MP4)">
-  <img src="docs/assets/demo/demo-video-thumbnail.jpg" alt="Play the Voice2TI-RADS product demo video, 1 minute 26 seconds" width="100%">
+<a href="ui/public/media/voice2rads-intro.mp4" title="Play the 1:26 product demo (MP4)">
+  <img src="docs/assets/demo/demo-video-thumbnail.jpg" alt="Play the Voice2RADS product demo video, 1 minute 26 seconds" width="100%">
 </a>
 
 The project's intro film (**1:26**, Vietnamese narration and captions, mock demo case, no
 patient data) walks through one case from dictation to the printed report. It is the same film
-the app plays on its landing page (`#/`). Files: [MP4](ui/public/media/voice2tirads-intro.mp4) ·
-[WebM](ui/public/media/voice2tirads-intro.webm) · [Vietnamese captions](ui/public/media/voice2tirads-intro.vi.vtt) ·
+the app plays on its landing page (`#/`). Files: [MP4](ui/public/media/voice2rads-intro.mp4) ·
+[WebM](ui/public/media/voice2rads-intro.webm) · [Vietnamese captions](ui/public/media/voice2rads-intro.vi.vtt) ·
 [how it is made](video/README.md).
 
 | Time | Chapter |
@@ -291,7 +291,7 @@ sequenceDiagram
   schema and the SLM benchmark are all derived from it (`make ontology`, see
   [docs/ontology.md](docs/ontology.md)). A TI-RADS level the physician states is compared, never used.
 - Department FNA rules stricter than ACR (TR5 always, TR4 at the isthmus or against the capsule;
-  ADR 0005) are on by default; `V2T_DEPARTMENT_RULES=off` gives pure ACR TI-RADS 2017.
+  ADR 0005) are on by default; `V2R_DEPARTMENT_RULES=off` gives pure ACR TI-RADS 2017.
 - Department dictation conventions (ADR 0007): the isthmus is given in mm only, with no
   default sentence; "phá vỡ vỏ bao" is extra-thyroidal extension (and counts as against the
   capsule for FNA); "nốt tăng âm (lấm tấm) không kèm đuôi sao chổi lớn" is punctate foci and
@@ -363,11 +363,11 @@ See [docs/CONVENTIONS.md](docs/CONVENTIONS.md) §2 for the structure and team co
 ### Docker (recommended)
 
 ```bash
-cp .env.example .env       # set POSTGRES_PASSWORD, ZIPFORMER_HOST_DIR / PHOWHISPER_HOST_DIR (and V2T_PORT if 8000 is taken)
+cp .env.example .env       # set POSTGRES_PASSWORD, ZIPFORMER_HOST_DIR / PHOWHISPER_HOST_DIR (and V2R_PORT if 8000 is taken)
 make up                    # docker compose up -d --build: API + UI + local ASR + PostgreSQL + Ollama
 ```
 
-Open http://localhost:8000 (or your `V2T_PORT`) in Chrome or Edge. The first build downloads
+Open http://localhost:8000 (or your `V2R_PORT`) in Chrome or Edge. The first build downloads
 the CUDA libraries (~2 GB); later starts take seconds. Requires Docker Desktop with WSL2 and an
 NVIDIA driver on Windows. `make down` stops it; cases persist in the `pgdata` volume.
 
@@ -375,8 +375,8 @@ NVIDIA driver on Windows. `make down` stops it; cases persist in the `pgdata` vo
 
 ```bash
 make setup                 # once: uv sync --all-extras, pre-commit hooks, build the UI
-cp .env.example .env       # then set V2T_ASR_ZIPFORMER_DIR / V2T_ASR_PHOWHISPER_DIR and the passwords
-make db                    # PostgreSQL in Docker (or point V2T_DATABASE_URL at your own server)
+cp .env.example .env       # then set V2R_ASR_ZIPFORMER_DIR / V2R_ASR_PHOWHISPER_DIR and the passwords
+make db                    # PostgreSQL in Docker (or point V2R_DATABASE_URL at your own server)
 make run                   # migrations, then API + UI on http://localhost:8000 (API docs at /docs)
 make ui-dev                # optional: hot-reload UI on http://localhost:5173
 ```
@@ -385,18 +385,24 @@ make ui-dev                # optional: hot-reload UI on http://localhost:5173
 pass `--all-extras`): a plain `uv run` or `uv sync` removes the ASR extras from the venv, and the
 next `uv sync --extra asr` reinstalls them.
 
-The first start seeds a fictional patient registry and two earlier studies (`V2T_SEED_DEMO`);
+The first start seeds a fictional patient registry and two earlier studies (`V2R_SEED_DEMO`);
 `make reset-demo` empties the database and restores them without restarting the app. The app
 runs without ASR models (typed transcript) and without the SLM.
 
 ## Configuration and usage
+
+> **Renamed from Voice2TI-RADS (2026-12-09).** Settings now use the prefix `V2R_` instead of
+> `V2T_`. An old `.env` still works: `V2T_*` names are read when no `V2R_*` twin is set, and the
+> API logs a warning until they are renamed. Browser preferences (theme, layout, microphone) move
+> over on their own; the session cookie is new, so everyone signs in once more, and the consent
+> notice has a new version, so each physician confirms it again.
 
 ### Database
 
 Patients, cases, the audit trail and custom templates live in PostgreSQL ([ADR 0006](docs/adr/0006-postgresql-database.md)).
 `make up` runs it as the `postgres` service (pinned image, named volume `pgdata`, health check,
 published on `127.0.0.1:${POSTGRES_PORT:-5432}` only); the API waits until it is healthy and
-applies the Alembic migrations before it starts. In production, point `V2T_DATABASE_URL` at a
+applies the Alembic migrations before it starts. In production, point `V2R_DATABASE_URL` at a
 managed or dedicated PostgreSQL and run `make migrate` (or the image's start command) against it.
 
 ```bash
@@ -407,7 +413,7 @@ uv run alembic revision --autogenerate -m "add x"   # new migration after editin
 ```
 
 pgAdmin logs in with `PGADMIN_EMAIL` / `PGADMIN_PASSWORD` from `.env`; the database is already
-registered under *Voice2TI-RADS* and asks for `POSTGRES_PASSWORD` the first time (tick *Save
+registered under *Voice2RADS* and asks for `POSTGRES_PASSWORD` the first time (tick *Save
 password*). It is never started by `make up`. Passwords in `.env` must be URL-safe (letters,
 digits, `-`, `_`, `.`) because the API builds its database URL from them.
 
@@ -426,7 +432,7 @@ host (and remove it from start-up). To reuse the host's models instead of downlo
 again, set `OLLAMA_MODELS_DIR` in `.env` to the host's model folder (its `OLLAMA_MODELS`); the
 `ollama` CLI and the SLM benchmark then talk to the container on localhost:11434.
 
-Set `V2T_SLM_BACKEND=ollama` and `V2T_SLM_MODEL` in `.env` (`off` disables it). The app sends
+Set `V2R_SLM_BACKEND=ollama` and `V2R_SLM_MODEL` in `.env` (`off` disables it). The app sends
 exactly the request the SLM benchmark measures (same prompt, few-shot cases, schema and
 options; the version is logged at start-up), so switching to the model the benchmark picks is
 a one-line change. The SLM shares the GPU with PhoWhisper: on a 4 GB card prefer a model of
@@ -439,13 +445,13 @@ engine is ready. Point `.env` at the local models produced by `eval/asr/`:
 
 | Mode | Setting | Folder |
 | --- | --- | --- |
-| Nhanh (Zipformer, CPU) | `V2T_ASR_ZIPFORMER_DIR` | `g-group-ai-lab/gipformer1.5-68M-rnnt` (MIT) at a pinned revision: `eval/asr/download.py --only gipformer1.5-68m` (encoder/decoder/joiner `.onnx`, `tokens.txt`, `bpe.model`; ADR 0010) |
-| Tối ưu (PhoWhisper, GPU) | `V2T_ASR_PHOWHISPER_DIR` | CTranslate2 export of `vinai/PhoWhisper-large` (`eval/asr/convert.py`) |
-| Đám mây (ElevenLabs API) | `V2T_ASR_CLOUD_API_KEY`, add `cloud` to `V2T_ASR_MODES` | no local model: the pass is sent once at stop to `scribe_v2_medical`; **the audio leaves the machine**, and the SLM alone fills the draft (`V2T_SLM_SOLE_SOURCE`; ADR 0011) |
+| Nhanh (Zipformer, CPU) | `V2R_ASR_ZIPFORMER_DIR` | `g-group-ai-lab/gipformer1.5-68M-rnnt` (MIT) at a pinned revision: `eval/asr/download.py --only gipformer1.5-68m` (encoder/decoder/joiner `.onnx`, `tokens.txt`, `bpe.model`; ADR 0010) |
+| Tối ưu (PhoWhisper, GPU) | `V2R_ASR_PHOWHISPER_DIR` | CTranslate2 export of `vinai/PhoWhisper-large` (`eval/asr/convert.py`) |
+| Đám mây (ElevenLabs API) | `V2R_ASR_CLOUD_API_KEY`, add `cloud` to `V2R_ASR_MODES` | no local model: the pass is sent once at stop to `scribe_v2_medical`; **the audio leaves the machine**, and the SLM alone fills the draft (`V2R_SLM_SOLE_SOURCE`; ADR 0011) |
 
 Both models are loaded at start-up and kept in memory (~4.5 GB RAM, ~2 GB VRAM), so switching
 between Nhanh and Tối ưu is instant, even mid-dictation. PhoWhisper-large takes ~20 s to load the
-first time. Set `V2T_ASR_KEEP_LOADED=false` to keep only the active model on smaller machines.
+first time. Set `V2R_ASR_KEEP_LOADED=false` to keep only the active model on smaller machines.
 
 ### Demo patients and workflow
 
@@ -459,7 +465,7 @@ connected, the directory is this database, seeded with 20 fictional patients:
 | 24010503 | Lê Thị Hoa | Earlier printed study, 1 year ago |
 | 24010502, 24010504 – 24010520 | Trần Văn Minh, Phạm Quốc Bảo, … | No earlier study |
 
-An unknown PID can be registered from the dialog while `V2T_PATIENT_REGISTRATION=true` (set it
+An unknown PID can be registered from the dialog while `V2R_PATIENT_REGISTRATION=true` (set it
 to `false` in production).
 
 Workflow: **Tạo ca mới** → type the PID → **Tạo và mở** → choose Nhanh or Tối ưu → turn on the microphone (or F9) → dictate → watch the transcript and
@@ -470,22 +476,22 @@ Dictation scripts with their expected results, one per template, are in
 [docs/manual-tests/three-templates.md](docs/manual-tests/three-templates.md).
 
 <details>
-<summary><b>Configuration reference</b> (most-used <code>V2T_</code> variables; the full list with comments is <code>.env.example</code>)</summary>
+<summary><b>Configuration reference</b> (most-used <code>V2R_</code> variables; the full list with comments is <code>.env.example</code>)</summary>
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `V2T_DATABASE_URL` | built from `POSTGRES_*` in Docker | PostgreSQL URL (`postgresql+psycopg://…`) |
-| `V2T_SEED_DEMO` | `true` | Seed fictional patients and earlier studies on first start |
-| `V2T_PATIENT_REGISTRATION` | `true` | Allow registering an unknown PID (set `false` in production) |
-| `V2T_ASR_ZIPFORMER_DIR`, `V2T_ASR_PHOWHISPER_DIR` | empty | Local ASR model folders (Nhanh / Tối ưu) |
-| `V2T_ASR_DEFAULT_ENGINE` | `fast` | Engine active at start-up |
-| `V2T_ASR_KEEP_LOADED` | `true` | Keep both engines in memory |
-| `V2T_ASR_MODES` | `fast,accurate` | Dictation modes offered (`fast` alone without a GPU) |
-| `V2T_SLM_BACKEND`, `V2T_SLM_MODEL` | `off`, `qwen3.5:4b` | SLM: `ollama` (local) or `openai` (OpenAI-compatible API, needs `V2T_SLM_API_KEY`) |
-| `V2T_DEMO_MODE`, `V2T_CONSENT_NOTICE` | `false`, `hospital` | Online demo: banner, neutral header, `cloud_demo` consent notice |
-| `V2T_DEPARTMENT_RULES` | `true` | Department FNA rules (`off` = pure ACR TI-RADS 2017) |
-| `V2T_VOICE_COMMANDS`, `V2T_VOICE_WAKE_WORD` | `true`, empty (= "trợ lý ơi") | Voice command routing and wake word |
-| `V2T_AUTH_REQUIRED`, `V2T_SIGNUP_CODE` | `true`, empty | Sign-in; department code for new accounts (empty: sign-up open only when `V2T_ENV=dev`) |
+| `V2R_DATABASE_URL` | built from `POSTGRES_*` in Docker | PostgreSQL URL (`postgresql+psycopg://…`) |
+| `V2R_SEED_DEMO` | `true` | Seed fictional patients and earlier studies on first start |
+| `V2R_PATIENT_REGISTRATION` | `true` | Allow registering an unknown PID (set `false` in production) |
+| `V2R_ASR_ZIPFORMER_DIR`, `V2R_ASR_PHOWHISPER_DIR` | empty | Local ASR model folders (Nhanh / Tối ưu) |
+| `V2R_ASR_DEFAULT_ENGINE` | `fast` | Engine active at start-up |
+| `V2R_ASR_KEEP_LOADED` | `true` | Keep both engines in memory |
+| `V2R_ASR_MODES` | `fast,accurate` | Dictation modes offered (`fast` alone without a GPU) |
+| `V2R_SLM_BACKEND`, `V2R_SLM_MODEL` | `off`, `qwen3.5:4b` | SLM: `ollama` (local) or `openai` (OpenAI-compatible API, needs `V2R_SLM_API_KEY`) |
+| `V2R_DEMO_MODE`, `V2R_CONSENT_NOTICE` | `false`, `hospital` | Online demo: banner, neutral header, `cloud_demo` consent notice |
+| `V2R_DEPARTMENT_RULES` | `true` | Department FNA rules (`off` = pure ACR TI-RADS 2017) |
+| `V2R_VOICE_COMMANDS`, `V2R_VOICE_WAKE_WORD` | `true`, empty (= "trợ lý ơi") | Voice command routing and wake word |
+| `V2R_AUTH_REQUIRED`, `V2R_SIGNUP_CODE` | `true`, empty | Sign-in; department code for new accounts (empty: sign-up open only when `V2R_ENV=dev`) |
 </details>
 
 ## Development and deployment
@@ -496,8 +502,8 @@ within seconds (the ASR models reload too), UI edits show after `make ui-build` 
 refresh. Rebuild only when dependencies change. `make up` switches back to the baked image.
 
 Read [docs/CONVENTIONS.md](docs/CONVENTIONS.md) before opening a PR. `make check` runs ruff,
-mypy and the tests; `uv run pytest -m model` runs the real-model test (set `V2T_TEST_AUDIO`).
-Unit tests use in-memory SQLite built by the same migrations; set `V2T_TEST_DATABASE_URL` (for
+mypy and the tests; `uv run pytest -m model` runs the real-model test (set `V2R_TEST_AUDIO`).
+Unit tests use in-memory SQLite built by the same migrations; set `V2R_TEST_DATABASE_URL` (for
 example to the `make db` database) to also run the storage tests on PostgreSQL, as CI does. They
 work in a throwaway schema and leave the data alone.
 
@@ -515,22 +521,22 @@ branches → pull request into `develop` (one approval, CI green, merge commit) 
 `pytest -m "not model"` with a PostgreSQL service on every PR.
 
 **Deployment.** The app is designed for a workstation next to the ultrasound machine: `make up` (Docker Compose) or the
-API image with `V2T_DATABASE_URL` pointing at a managed PostgreSQL and `make migrate` run against
-it. Before production: set `V2T_PATIENT_REGISTRATION=false`, a `V2T_SIGNUP_CODE`, real header
-data in `data/templates/report_header.json`, and `V2T_AUTH_COOKIE_SECURE=true` behind HTTPS.
+API image with `V2R_DATABASE_URL` pointing at a managed PostgreSQL and `make migrate` run against
+it. Before production: set `V2R_PATIENT_REGISTRATION=false`, a `V2R_SIGNUP_CODE`, real header
+data in `data/templates/report_header.json`, and `V2R_AUTH_COOKIE_SECURE=true` behind HTTPS.
 The online demo for testers (Cloud Run + Neon, CPU only) is in [deploy/cloudrun](deploy/cloudrun/README.md);
 it is not a hospital deployment.
 
 <details>
 <summary><b>Troubleshooting</b></summary>
 
-- **Port 8000 is taken**: set `V2T_PORT` in `.env` (Docker publishes the API there).
+- **Port 8000 is taken**: set `V2R_PORT` in `.env` (Docker publishes the API there).
 - **ASR libraries disappeared from the venv**: a plain `uv run` / `uv sync` removed the extras;
   use `make run` / `make check`, or `uv sync --all-extras`.
 - **Ollama port 11434 in use**: quit the host Ollama app (Docker's `ollama` service publishes the
   port) or reuse the host's models with `OLLAMA_MODELS_DIR`.
 - **SLM is slow or times out**: on a 4 GB GPU Ollama runs part of `qwen3.5:4b` on the CPU while
-  PhoWhisper holds VRAM; prefer a ≤ 2 GB model or the Nhanh engine, or raise `V2T_SLM_TIMEOUT_S`.
+  PhoWhisper holds VRAM; prefer a ≤ 2 GB model or the Nhanh engine, or raise `V2R_SLM_TIMEOUT_S`.
 - **Microphone stays disabled**: no ASR engine is loaded; check the model folders in `.env` and
   `GET /api/v1/asr/engines`.
 - **Database password errors**: passwords in `.env` must be URL-safe (letters, digits, `-`, `_`, `.`).
