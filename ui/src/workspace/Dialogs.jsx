@@ -33,7 +33,7 @@ export function WaitSlmDialog({ report, onClose }) {
         <div>
           <div>AI{model ? ` (${model})` : ""} đang đọc lại toàn bộ lời đọc để kiểm tra số nốt và các đặc điểm.
             Thường mất 10–20 giây trên máy có GPU, lâu hơn trên máy chỉ có CPU.</div>
-          <div className="muted small">Khi xong, bước hoàn tất tự mở; chỗ nào AI đọc khác bộ quy tắc sẽ được đánh dấu để anh/chị chọn.</div>
+          <div className="muted small">Khi xong, bước hoàn tất tự mở.</div>
         </div>
       </div>
     </Modal>

@@ -182,7 +182,13 @@ def test_physician_choice_beats_the_slm(api) -> None:
     assert view["fields"]["nodules.1.margin"]["status"] == "confirmed"
 
 
-def test_answer_for_an_old_transcript_is_not_used(api) -> None:
+def test_answer_for_an_old_transcript_is_not_used(store, fake) -> None:
+    # rules + SLM mode; as sole source the last answer stays until the next (test below)
+    for api in make_client(store, fake, sole=False):
+        _old_answer_is_not_used(api)
+
+
+def _old_answer_is_not_used(api) -> None:
     rid = new_case(api)
     api.post(f"/api/v1/reports/{rid}/transcript-segments", json={"text": ASR_LINE})
     wait_slm(api, rid)
@@ -404,3 +410,23 @@ def test_as_sole_source_without_an_slm_the_rules_fill_the_draft(store) -> None:
         view = c.post(f"/api/v1/reports/{rid}/transcript-segments", json={"text": ASR_LINE}).json()
         assert view["slm"]["state"] == "off"
         assert view["fields"]["nodules.1.composition"]["value"] == "solid"
+
+
+# Seen in the app, 2026-12-09: re-reading the gland emptied the nodule tabs until the new answer
+# came. The last answer stays on screen while the next one is read.
+def test_as_sole_source_the_last_answer_stays_while_the_next_is_read(gated_api, gated) -> None:
+    c = gated_api
+    rid = new_case(c)
+    c.post(f"/api/v1/reports/{rid}/transcript-segments", json={"text": ASR_LINE})
+    gated.gate.set()
+    first = wait_slm(c, rid)
+    assert first["fields"]["nodules.1.margin"]["value"] == "smooth"
+    gated.gate.clear()
+    again = c.post(
+        f"/api/v1/reports/{rid}/transcript-segments", json={"text": "thùy phải 18 16 45"}
+    ).json()
+    assert again["slm"]["state"] in ("queued", "running")
+    assert again["fields"]["nodules.1.margin"]["value"] == "smooth"
+    assert [n["anchor"] for n in again["nodules"]] == [n["anchor"] for n in first["nodules"]]
+    gated.gate.set()
+    assert wait_slm(c, rid)["fields"]["nodules.1.margin"]["value"] == "smooth"
