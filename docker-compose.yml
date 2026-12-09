@@ -4,9 +4,8 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      # container paths; the host folders are set in .env (ZIPFORMER_HOST_DIR, PHOWHISPER_HOST_DIR)
+      # container path; the host folder is set in .env (ZIPFORMER_HOST_DIR)
       V2T_ASR_ZIPFORMER_DIR: /models/zipformer
-      V2T_ASR_PHOWHISPER_DIR: /models/phowhisper
       # the SLM server: the ollama service below, reached over the compose network, unless
       # SLM_DOCKER_BASE_URL in .env names an API (e.g. https://api.openai.com/v1, ADR 0011)
       V2T_SLM_BASE_URL: ${SLM_DOCKER_BASE_URL:-http://ollama:11434}
@@ -14,7 +13,6 @@ services:
       V2T_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-voice2tirads}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-voice2tirads}
     volumes:
       - ${ZIPFORMER_HOST_DIR:-./models/zipformer}:/models/zipformer:ro
-      - ${PHOWHISPER_HOST_DIR:-./models/phowhisper}:/models/phowhisper:ro
     ports: ["127.0.0.1:${V2T_PORT:-8000}:8000"]
     # the container runs the migrations before the API starts (docker/api.Dockerfile)
     depends_on:

@@ -26,7 +26,7 @@ and SLM answers, "rules + SLM" and "SLM alone" differed by 0–0.7 points, insid
 
 ## Decision
 
-1. **A `cloud` ASR mode** ("Đám mây"). It sends the whole dictation pass once, when the
+1. **A `cloud` ASR mode** ("Đám mây"; since 2026-12-09 it is the `accurate` mode, see Amendment). It sends the whole dictation pass once, when the
    physician stops, to the ElevenLabs speech-to-text API. The request uses model
    `scribe_v2_medical`, language `vi`, and the app's TI-RADS hotwords as keyterms (at most 100).
    This is the configuration the benchmark measured. The answer's word timestamps cut the text
@@ -63,9 +63,19 @@ and SLM answers, "rules + SLM" and "SLM alone" differed by 0–0.7 points, insid
 
 - **The audio and the transcript leave the machine.** A hospital deployment needs the hospital's
   agreement and paid API terms that exclude training. Until then, the hospital configuration
-  keeps the local modes (`V2T_ASR_MODES=fast,accurate`).
+  keeps the local mode (`V2T_ASR_MODES=fast`).
 - **About 250 ₫ per case** at list prices (p95), mostly the speech API.
 - **Waiting after "Kết thúc đọc":** about 16 s at p95 for the API ASR and the SLM together. The
   UI shows "Đang chuyển giọng nói…" and waits up to 90 s.
 - **The evidence is synthetic dictation by one reader.** The in-app edit rate
   (`manage.py edit-rate`, from the physicians' changes) must confirm it on real dictation.
+
+## Amendment 2026-12-09: the API pipeline is "Tối ưu"
+
+At the owner's request the UI offers two modes, not three. `accurate` ("Tối ưu") is now the
+ElevenLabs + SLM pipeline above, and the `cloud` mode is gone; PhoWhisper is no longer an app
+engine (its adapter and `V2T_ASR_PHOWHISPER_*` settings are removed; it stays in the ASR
+benchmark). `fast` ("Nhanh", Zipformer) is unchanged and still decodes a pass the API could not.
+An older `.env` that still names `cloud` in `V2T_ASR_MODES` or `V2T_ASR_DEFAULT_ENGINE` is read as
+`accurate`. The hospital configuration that must keep audio on the machine sets
+`V2T_ASR_MODES=fast`.

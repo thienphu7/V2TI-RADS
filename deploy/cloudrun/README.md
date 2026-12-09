@@ -5,7 +5,7 @@ It is **not** the hospital deployment: that stays fully local (`docker-compose.y
 
 | Part | Demo | Hospital |
 |---|---|---|
-| Dictation (ASR) | "Đám mây" (default): ElevenLabs `scribe_v2_medical` API, **the audio leaves the server**; "Nhanh" Zipformer on CPU as fallback | Zipformer + PhoWhisper "Tối ưu" (GPU) |
+| Dictation (ASR) | "Tối ưu" (default): ElevenLabs `scribe_v2_medical` API, **the audio leaves the server**; "Nhanh" Zipformer on CPU, also the fallback | the same two modes |
 | SLM | OpenAI API, `gpt-6-luna` (any OpenAI-compatible API works): **the transcript leaves the server** | Ollama on the hospital machine |
 | Database | Neon free PostgreSQL | Local PostgreSQL |
 | Consent notice | `cloud_demo` variant: says where the data goes | Hospital notice, unchanged |

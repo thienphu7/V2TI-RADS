@@ -250,5 +250,5 @@ routing off.
 
 The active engine is read for every utterance, so switching modes during dictation takes effect
 from the next sentence without reconnecting. An utterance ends after 400 ms of silence or at 12 s (cut at the quietest point). Partials
-are re-decoded every 0.6 s (Zipformer) or 1.5 s (PhoWhisper); only finals are stored and
+are re-decoded every 0.6 s (Zipformer); only finals are stored and
 extracted.

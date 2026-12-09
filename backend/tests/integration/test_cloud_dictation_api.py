@@ -1,4 +1,4 @@
-"""Dictation WebSocket in ``cloud`` mode (ADR 0011): one ASR call per pass, at stop."""
+"""Dictation WebSocket in ``accurate`` mode, the ElevenLabs API (ADR 0011): one call per pass."""
 
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -38,10 +38,12 @@ class FakeCloud(FakeAsrEngine):
 
 @contextmanager
 def cloud_client(store, cloud: FakeCloud, local: FakeAsrEngine | None) -> Iterator[TestClient]:
-    slots = [EngineSlot(EngineMode.CLOUD, "Cloud", "fake-cloud", "API", lambda: cloud, cloud=True)]
+    slots = [
+        EngineSlot(EngineMode.ACCURATE, "Cloud", "fake-cloud", "API", lambda: cloud, cloud=True)
+    ]
     if local is not None:
         slots.append(EngineSlot(EngineMode.FAST, "Fake", "fake", "CPU", lambda: local))
-    engines = AsrEngineManager(slots, EngineMode.CLOUD)
+    engines = AsrEngineManager(slots, EngineMode.ACCURATE)
     settings = Settings(
         seed_demo=False,
         ui_dir="__none__",
@@ -95,7 +97,7 @@ def test_a_failed_cloud_call_is_decoded_by_the_local_engine(store) -> None:
     local = FakeAsrEngine("thùy phải có nhân đặc giảm âm bờ đều")
     with cloud_client(store, FakeCloud(fail=True), local) as client:
         client.put(f"{API}/asr/active-engine", json={"mode": "fast"})  # loads the local engine
-        client.put(f"{API}/asr/active-engine", json={"mode": "cloud"})
+        client.put(f"{API}/asr/active-engine", json={"mode": "accurate"})
         rid = new_case(client)
         messages = dictate(client, rid)
         states = [m["state"] for m in messages if m["type"] == "state"]

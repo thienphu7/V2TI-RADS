@@ -8,10 +8,9 @@ from pydantic import BaseModel
 class EngineMode(StrEnum):
     """The dictation modes offered in the UI."""
 
-    FAST = "fast"
-    ACCURATE = "accurate"
+    FAST = "fast"  # Zipformer on this machine, words as they are spoken
     # ElevenLabs over its API: the whole pass is transcribed once at stop (ADR 0011)
-    CLOUD = "cloud"
+    ACCURATE = "accurate"
 
 
 class EngineState(StrEnum):
