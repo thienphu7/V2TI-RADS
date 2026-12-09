@@ -227,6 +227,7 @@ table.cases tbody tr:hover { background: var(--hover); }
 .cl-tr.tr4 { background: var(--tr-4-bg); color: var(--tr-4); }
 .cl-tr.tr5 { background: var(--tr-5-bg); color: var(--tr-5); }
 .cl-tr.none, .cl-tr.trx { font-weight: 500; font-size: 13px; }
+.cl-order .cl-tr { display: inline-block; vertical-align: 1px; margin-right: 8px; padding: 1px 8px; font-size: 12.5px; }
 .cl-nod { font-size: 13px; color: var(--muted); }
 .cl-when { justify-items: start; }
 .cl-status { font-size: 13px; font-weight: 600; padding: 3px 10px 3px 8px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; }
