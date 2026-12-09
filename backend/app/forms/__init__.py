@@ -7,15 +7,18 @@ invalid or missing pack stops the start instead of failing a physician later.
 """
 
 from pathlib import Path
+from typing import Any
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.core.config import Settings
 from app.core.errors import FormNotEnabledError
-from app.schemas.forms import TIRADS_FORM_ID, TIRADS_FORM_VERSION
+from app.forms.ontology import PackOntology, read_pack_ontology
+from app.schemas.forms import LUNGRADS_FORM_ID, TIRADS_FORM_ID, TIRADS_FORM_VERSION
 
 __all__ = [
+    "LUNGRADS_FORM_ID",
     "TIRADS_FORM_ID",
     "TIRADS_FORM_VERSION",
     "FormPack",
@@ -25,6 +28,7 @@ __all__ = [
     "builtin_forms",
     "enabled_form_ids",
     "load_form_packs",
+    "pack_ontology",
 ]
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -129,3 +133,8 @@ def load_form_packs(forms_dir: str | Path, enabled: list[str]) -> FormRegistry:
 def builtin_forms() -> FormRegistry:
     """TI-RADS alone: what the app offered before forms could be chosen."""
     return load_form_packs("data/forms", [TIRADS_FORM_ID])
+
+
+def pack_ontology(forms_dir: str | Path, form_id: str) -> tuple[PackOntology, dict[str, Any]]:
+    """The ontology of a pack and its raw mapping, read once per process."""
+    return read_pack_ontology(_forms_root(forms_dir) / form_id)
