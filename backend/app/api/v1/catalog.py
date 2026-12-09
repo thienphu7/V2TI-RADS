@@ -15,11 +15,21 @@ from app.core.errors import (
 )
 from app.domain.findings.fields import GLAND_FIELDS, NODULE_FIELDS, OTHER_FIELDS
 from app.domain.findings.layout import TIRADS_LAYOUT, unit_of
+from app.domain.findings.registry import LONG_SHORT_AXES
+from app.domain.lungrads.layout import CATEGORY_PATH, LUNGRADS_LAYOUT, S_PATH
+from app.domain.lungrads.layout import unit_of as lungrads_unit_of
 from app.domain.report.render import DEFAULT_LABELS, DEFAULT_PHRASES
 from app.domain.tirads.rules import TiradsRules
-from app.forms import TIRADS_FORM_ID
-from app.messages.vi import ACR_REFERENCE, ACR_TERMS, FIELD_LABELS, OPTION_LABELS, PATH_LABELS
-from app.ontology import get_ontology
+from app.forms import LUNGRADS_FORM_ID, TIRADS_FORM_ID
+from app.messages.vi import (
+    ACR_REFERENCE,
+    ACR_TERMS,
+    FIELD_LABELS,
+    LUNG_AXIS_LABELS,
+    OPTION_LABELS,
+    PATH_LABELS,
+)
+from app.ontology import FieldKind, get_ontology
 from app.schemas.forms import FormSummary
 from app.schemas.reports import (
     Patient,
@@ -30,6 +40,7 @@ from app.schemas.reports import (
 )
 from app.schemas.templates import ReportTemplate, TemplateWrite
 from app.services.interfaces import PatientDirectory
+from app.services.lungrads import LungRadsForm
 from app.services.reports import ReportService
 
 router = APIRouter(tags=["catalog"])
@@ -42,8 +53,11 @@ FormQuery = Annotated[
 
 @router.get("/forms")
 async def list_forms(service: Service) -> list[FormSummary]:
-    """The forms (RADS systems) a new report can be made with, the default first."""
-    return service.list_forms()
+    """The forms (RADS systems) a new report can be made with, the default first.
+
+    ``ready``: the form has field definitions and a layout, so the UI can offer it.
+    """
+    return [f.model_copy(update={"ready": f.id in FIELD_DEFINITIONS}) for f in service.list_forms()]
 
 
 @router.get("/patient-directory")
@@ -131,7 +145,7 @@ async def list_field_definitions(
     build = FIELD_DEFINITIONS.get(pack.id)
     if build is None:
         raise FormNotReadyError(f"Form {pack.id} has no fields or layout yet", {"form_id": pack.id})
-    return {"form_id": pack.id, "form_version": pack.version, **build(request.app.state.rules)}
+    return {"form_id": pack.id, "form_version": pack.version, **build(request, service)}
 
 
 def tirads_field_definitions(rules: TiradsRules) -> dict[str, Any]:
@@ -178,9 +192,67 @@ def tirads_field_definitions(rules: TiradsRules) -> dict[str, Any]:
     }
 
 
+def lungrads_field_definitions(lung: LungRadsForm) -> dict[str, Any]:
+    """Labels, options, layout and categories of Lung-RADS, all from the pack ontology."""
+    onto = lung.ontology
+    out = {}
+    for key, field in onto.fields.items():
+        options = [
+            {"value": value, "label": v.label, "acr_term": v.acr, "points": None}
+            for value, v in onto.values_of(key).items()
+        ]
+        definition: dict[str, Any] = {
+            "key": key,
+            "kind": field.kind.value,
+            "acr_category": None,
+            "label": field.label,
+            "options": options if field.kind in (FieldKind.CHOICE, FieldKind.MULTI) else [],
+            "unit": lungrads_unit_of(key, field.kind.value),
+        }
+        if field.kind is FieldKind.DIMS:
+            definition["axes"] = [
+                {"key": axis, "label": LUNG_AXIS_LABELS[axis]} for axis in LONG_SHORT_AXES
+            ]
+        out[key] = definition
+    categories = [
+        {"code": c.code, "label": c.label, "management": " ".join(c.management.split())}
+        for c in onto.categories()
+    ]
+    return {
+        "fields": out,
+        "layout": LUNGRADS_LAYOUT,
+        "acr_reference": onto.standard.reference,
+        "rules_version": lung.rules.rules_version,
+        "ontology_version": lung.ontology_version,
+        "constraints": [
+            {"id": c.get("id"), "severity": c.get("severity"), "source": c.get("source")}
+            for c in onto.constraints
+        ],
+        "default_phrases": {},
+        "default_labels": {},
+        "lungrads": {
+            "category_path": CATEGORY_PATH,
+            "s_path": S_PATH,
+            "categories": categories,
+        },
+    }
+
+
+def _tirads(request: Request, service: ReportService) -> dict[str, Any]:
+    return tirads_field_definitions(request.app.state.rules)
+
+
+def _lungrads(request: Request, service: ReportService) -> dict[str, Any]:
+    lung = service.lungrads
+    if lung is None:  # only reached for an enabled form, which loads it
+        raise FormNotReadyError("Lung-RADS is not loaded", {"form_id": LUNGRADS_FORM_ID})
+    return lungrads_field_definitions(lung)
+
+
 # The fields and findings layout of each form; a form missing here is enabled but not built yet.
-FIELD_DEFINITIONS: dict[str, Callable[[TiradsRules], dict[str, Any]]] = {
-    TIRADS_FORM_ID: tirads_field_definitions,
+FIELD_DEFINITIONS: dict[str, Callable[[Request, ReportService], dict[str, Any]]] = {
+    TIRADS_FORM_ID: _tirads,
+    LUNGRADS_FORM_ID: _lungrads,
 }
 
 

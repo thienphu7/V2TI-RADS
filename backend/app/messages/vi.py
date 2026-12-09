@@ -79,6 +79,32 @@ FINDINGS_LAYOUT_TEXT: dict[str, str] = {
     "score_echogenic_foci": "Ổ tăng âm",
 }
 
+# The Lung-RADS findings column (domain/lungrads/layout.py); field labels come from the pack
+# ontology (data/forms/lungrads-2022/ontology.yaml).
+LUNG_LAYOUT_TEXT: dict[str, str] = {
+    "exam_tab": "Thông tin ca",
+    "exam_short": "TT",
+    "exam_title": "Thông tin lâm sàng và kỹ thuật",
+    "lungs_tab": "Phổi",
+    "lungs_short": "P",
+    "lungs_title": "Nhu mô phổi",
+    "nodule_tab": "Nốt",
+    "nodule_short": "N",
+    "nodule_add": "Thêm nốt",
+    "nodule_delete": "Xóa nốt",
+    "airway_cyst_tab": "Đường thở / Nang",
+    "airway_cyst_short": "ĐT",
+    "airway_cyst_title": "Nốt đường thở và nang phổi",
+    "extrapulmonary_tab": "Ngoài phổi",
+    "extrapulmonary_short": "NP",
+    "extrapulmonary_title": "Các cơ quan ngoài phổi và phát hiện có ý nghĩa (S)",
+    "conclusion_tab": "Kết luận",
+    "conclusion_short": "KL",
+    "conclusion_title": "Kết luận và khuyến nghị",
+}
+# axes of a Lung-RADS size (ACR note 4: long and short axis)
+LUNG_AXIS_LABELS: dict[str, str] = {"long_mm": "Dài", "short_mm": "Ngắn"}
+
 _ONTOLOGY = get_ontology()
 
 # Vocabulary comes from the ontology (data/ontology/tirads.yaml); edit it there.

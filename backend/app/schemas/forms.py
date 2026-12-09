@@ -28,3 +28,5 @@ class FormSummary(BaseModel):
     standard: FormStandard
     modality: str
     default: bool
+    # the form has field definitions and a findings layout (GET /field-definitions?form=)
+    ready: bool = False

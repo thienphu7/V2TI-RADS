@@ -66,7 +66,7 @@ from app.domain.tirads.validation import (
     nodule_label,
     orphaned_override_issue,
 )
-from app.forms import FormPack, FormRegistry, builtin_forms
+from app.forms import LUNGRADS_FORM_ID, FormPack, FormRegistry, builtin_forms
 from app.messages.vi import AUDIT, FIELD_LABELS, OPTION_LABELS, PATH_LABELS
 from app.ontology import get_ontology
 from app.schemas.assessment import Issue, NoduleAssessment, Severity, TrStatus
@@ -99,6 +99,7 @@ from app.schemas.reports import (
 from app.schemas.templates import ReportTemplate, TemplateKind, TemplateWrite
 from app.schemas.voice_profiles import VoiceProfileRef
 from app.services.interfaces import Extractor, ReportStore
+from app.services.lungrads import LungRadsForm
 from app.services.slm import SlmRunner, slm_input, transcript_hash
 from app.services.voice_profiles import VoiceProfileService
 
@@ -415,6 +416,10 @@ class ReportService:
         self._voices = voices
         self._sole = slm_sole_source
         self._forms = forms or builtin_forms()
+        # Lung-RADS (ADR 0012): loaded only where V2T_FORMS lists it
+        self._lung = (
+            LungRadsForm.load(self._forms.root) if LUNGRADS_FORM_ID in self._forms.ids else None
+        )
         self._slm: SlmRunner | None = None
         # open dictation sessions per case; the SLM waits until the last one ends
         self._dictating: Counter[str] = Counter()
@@ -422,6 +427,11 @@ class ReportService:
     def use_slm(self, runner: SlmRunner | None) -> None:
         """Let an SLM fill the findings after dictation, the rules its gaps (None: off)."""
         self._slm = runner
+
+    @property
+    def lungrads(self) -> LungRadsForm | None:
+        """The Lung-RADS form, when this deployment offers it."""
+        return self._lung
 
     def list_forms(self) -> list[FormSummary]:
         """The forms a new report can be made with, the default first."""

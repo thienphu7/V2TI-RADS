@@ -67,11 +67,15 @@ class FormPack(BaseModel):
 class FormRegistry:
     """The forms enabled in this deployment, in V2T_FORMS order."""
 
-    def __init__(self, packs: list[FormPack]) -> None:
-        """Keep the packs in the order given; the first is the default."""
+    def __init__(self, packs: list[FormPack], root: Path | None = None) -> None:
+        """Keep the packs in the order given; the first is the default.
+
+        ``root`` is the folder the packs were read from (their ontologies are next to them).
+        """
         if not packs:
             raise FormPackError("V2T_FORMS names no form")
         self._packs = {p.id: p for p in packs}
+        self.root = root or _forms_root("data/forms")
 
     @property
     def ids(self) -> list[str]:
@@ -127,7 +131,7 @@ def load_form_pack(directory: Path) -> FormPack:
 def load_form_packs(forms_dir: str | Path, enabled: list[str]) -> FormRegistry:
     """The enabled packs from ``forms_dir`` (relative paths fall back to the repository)."""
     root = _forms_root(forms_dir)
-    return FormRegistry([load_form_pack(root / form_id) for form_id in enabled])
+    return FormRegistry([load_form_pack(root / form_id) for form_id in enabled], root)
 
 
 def builtin_forms() -> FormRegistry:

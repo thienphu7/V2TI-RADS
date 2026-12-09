@@ -1,0 +1,38 @@
+"""The Lung-RADS form as the case service uses it: pack ontology, field registry, rule set.
+
+Read once at start from the pack folder (``data/forms/lungrads-2022/``) when ``V2T_FORMS`` lists
+it. Lung-RADS is read by ASR + LLM only (ADR 0011 §6, ADR 0012 §2): nothing here reads the
+transcript.
+"""
+
+from dataclasses import dataclass
+from pathlib import Path
+
+from app.domain.findings.registry import FieldRegistry, registry_from_pack
+from app.domain.lungrads.rules import LungRadsRules, rules_from_ontology
+from app.forms import LUNGRADS_FORM_ID, pack_ontology
+from app.forms.ontology import PackOntology
+
+
+@dataclass(frozen=True)
+class LungRadsForm:
+    """Everything the Lung-RADS form brings, built from its pack."""
+
+    ontology: PackOntology
+    registry: FieldRegistry
+    rules: LungRadsRules
+
+    @classmethod
+    def load(cls, forms_dir: str | Path) -> "LungRadsForm":
+        """Read the pack's ontology and build the registry and the engine's rule set."""
+        onto, raw = pack_ontology(forms_dir, LUNGRADS_FORM_ID)
+        return cls(
+            ontology=onto,
+            registry=registry_from_pack(onto, LUNGRADS_FORM_ID),
+            rules=rules_from_ontology(raw),
+        )
+
+    @property
+    def ontology_version(self) -> str:
+        """Version and content hash of the ontology, as field definitions report it."""
+        return f"{self.ontology.ontology_version}+{self.ontology.content_hash()}"
