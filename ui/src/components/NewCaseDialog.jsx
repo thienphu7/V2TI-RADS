@@ -7,20 +7,27 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
 import { Modal } from "./common.jsx";
-import { DEFAULT_RADS, formOf, liveSystems, radsOf, switchSystem, templatesOf } from "../rads.js";
+import { DEFAULT_RADS, formOf, liveSystems, radsOf, switchSystem, systemToMoveTo, templatesOf } from "../rads.js";
 import { age, fmtDate, genderLabel, toast } from "../util.js";
 
 const PID_RE = /^\d{1,12}$/;
 const today = () => new Date().toISOString().slice(0, 10);
 
-export default function NewCaseDialog({ templates, onDone }) {
+/** `initialRads`: the system to start on (the one the case list shows), else TI-RADS.
+ *  `systems`: live systems the caller already has from GET /forms (liveSystems); asked here when absent. */
+export default function NewCaseDialog({ templates, onDone, initialRads = null, systems: known = null }) {
   const now = new Date();
   const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-  const [form, setForm] = useState({
-    rads: DEFAULT_RADS, template: "nodule", diagnosis: "",
-    order_name: radsOf(DEFAULT_RADS).order, ordered_at: local, exam_type: "Ngoại trú",
+  const [form, setForm] = useState(() => {
+    const base = {
+      rads: DEFAULT_RADS, template: "nodule", diagnosis: "",
+      order_name: radsOf(DEFAULT_RADS).order, ordered_at: local, exam_type: "Ngoại trú",
+    };
+    return initialRads ? switchSystem(base, initialRads, templates) : base;
   });
-  const [systems, setSystems] = useState(() => liveSystems(null));
+  // null until GET /forms answers; meanwhile only TI-RADS can be used, but the chosen system is kept
+  const [answered, setAnswered] = useState(known);
+  const systems = answered ?? liveSystems(null);
   const [directory, setDirectory] = useState(null);
   const [suggestions, setSuggestions] = useState([]);
   const [pid, setPid] = useState("");
@@ -40,15 +47,15 @@ export default function NewCaseDialog({ templates, onDone }) {
 
   // which systems the server is ready for; without an answer only TI-RADS
   useEffect(() => {
-    api.forms().then((forms) => setSystems(liveSystems(forms))).catch(() => {});
-  }, []);
+    if (known) return;
+    api.forms().then((forms) => setAnswered(liveSystems(forms))).catch(() => setAnswered(liveSystems(null)));
+  }, [known]);
 
   // the chosen system is no longer offered: move to the first one that is
   useEffect(() => {
-    if (live) return;
-    const first = systems.find((s) => s.live);
-    if (first) setForm((f) => switchSystem(f, first.id, templates));
-  }, [systems, live, templates]);
+    const next = systemToMoveTo(form.rads, answered);
+    if (next) setForm((f) => switchSystem(f, next, templates));
+  }, [answered, form.rads, templates]);
 
   useEffect(() => {
     api.patientDirectory().then((d) => {

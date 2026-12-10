@@ -9,15 +9,31 @@ import NewCaseDialog from "../components/NewCaseDialog.jsx";
 import PatientHistory from "../components/PatientHistory.jsx";
 import PidChip from "../components/PidChip.jsx";
 import UserMenu from "../components/UserMenu.jsx";
-import { radsOf, rowLevel } from "../rads.js";
+import { useSession } from "../auth.js";
+import {
+  ALL_SYSTEMS, listedRows, searchesAllSystems, shownSystem, statusCounts, systemChoices, systemPrefKey,
+} from "../caselist.js";
+import { readPref, writePref } from "../prefs.js";
+import { liveSystems, radsOf } from "../rads.js";
 import { fmtDate, toast, workflowStatus } from "../util.js";
 
 const FILTERS = [["all", "Tất cả"], ["draft", "Đang soạn"], ["ready", "Chờ in"], ["printed", "Đã in"]];
+const statusOf = (r) => workflowStatus(r).cls;
 
 export default function CaseList() {
   const [data, setData] = useState(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
+  // the RADS system shown: remembered per account, offered only when the server runs several
+  const { user } = useSession();
+  const prefKey = systemPrefKey(user?.username);
+  // live systems from GET /forms (null until it answers), shared with the new-case dialog
+  const [systems, setSystems] = useState(null);
+  const choices = useMemo(() => systemChoices(systems), [systems]);
+  // the system clicked on this visit; until then the remembered one
+  const [picked, setPicked] = useState(null);
+  const system = picked ?? shownSystem(readPref(prefKey), systems);
+  const allSystems = searchesAllSystems(query);
   const [history, setHistory] = useState(null);
   const [creating, setCreating] = useState(false);
   const searchRef = useRef(null);
@@ -27,6 +43,15 @@ export default function CaseList() {
       .then(([reports, templates]) => setData({ reports, templates }))
       .catch((err) => toast(err.message));
   }, []);
+
+  useEffect(() => {
+    api.forms().catch(() => null).then((forms) => setSystems(liveSystems(forms)));
+  }, []);
+
+  const chooseSystem = (id) => {
+    setPicked(id);
+    writePref(prefKey, id === ALL_SYSTEMS ? "" : id);
+  };
 
   // "/" jumps to the search box from anywhere on the page
   useEffect(() => {
@@ -40,11 +65,7 @@ export default function CaseList() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const counts = useMemo(() => {
-    const c = { all: 0, draft: 0, ready: 0, printed: 0 };
-    for (const r of data?.reports ?? []) { c.all += 1; c[workflowStatus(r).cls] += 1; }
-    return c;
-  }, [data]);
+  const counts = useMemo(() => statusCounts(data?.reports ?? [], system, statusOf), [data, system]);
 
   // studies per patient, to offer "Lịch sử" only when there is something to show
   const visits = useMemo(() => {
@@ -55,16 +76,13 @@ export default function CaseList() {
 
   const groups = useMemo(() => {
     if (!data) return [];
-    const q = query.replace(/\D/g, "");
-    const rows = data.reports
-      .filter((r) => filter === "all" || workflowStatus(r).cls === filter)
-      .filter((r) => !q || String(r.patient.pid).includes(q))
+    const rows = listedRows(data.reports, { system, status: filter, query }, statusOf)
       .sort((a, b) => String(b.order.ordered_at).localeCompare(String(a.order.ordered_at)));
     const today = new Date().toDateString();
     const isToday = (r) => new Date(r.order.ordered_at).toDateString() === today;
     return [["Hôm nay", rows.filter(isToday)], ["Trước đó", rows.filter((r) => !isToday(r))]]
       .filter(([, list]) => list.length);
-  }, [data, query, filter]);
+  }, [data, query, filter, system]);
 
   const audioSettings = useAudioSettings();
   // one-time, non-blocking reminder to read the enrollment script; never shown inside a case
@@ -110,12 +128,20 @@ export default function CaseList() {
         </div>
       )}
 
-      <div className="cl-toolbar">
+      <div className={`cl-toolbar${choices.length > 0 ? " with-systems" : ""}`}>
         <label className="cl-search">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
             strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
           <input ref={searchRef} type="search" placeholder="Tìm theo PID" aria-label="Tìm theo PID" inputMode="numeric"
             value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onSearchKey} />        </label>
+        {choices.length > 0 && (
+          <div className={`cl-tabs cl-systems${allSystems ? " searching" : ""}`} role="group" aria-label="Lọc theo hệ RADS"
+            title={allSystems ? "Đang tìm PID trên tất cả hệ" : undefined}>
+            {[{ id: ALL_SYSTEMS, name: "Tất cả hệ" }, ...choices].map((s) => (
+              <button key={s.id} aria-pressed={!allSystems && system === s.id} onClick={() => chooseSystem(s.id)}>{s.name}</button>
+            ))}
+          </div>
+        )}
         <div className="cl-tabs" role="group" aria-label="Lọc theo trạng thái">
           {FILTERS.map(([v, l]) => (
             <button key={v} aria-pressed={filter === v} onClick={() => setFilter(v)}>
@@ -131,6 +157,9 @@ export default function CaseList() {
           Không có hồ sơ phù hợp.
           {(query || filter !== "all") && (
             <button className="link" onClick={() => { setQuery(""); setFilter("all"); }}>Xóa bộ lọc</button>
+          )}
+          {!query && system !== ALL_SYSTEMS && (
+            <button className="link" onClick={() => chooseSystem(ALL_SYSTEMS)}>Xem tất cả hệ</button>
           )}
         </div>
       )}
@@ -154,7 +183,10 @@ export default function CaseList() {
       ))}
 
       {history && <PatientHistory patient={history.patient} currentId={history.id} onClose={() => setHistory(null)} />}
-      {creating && <NewCaseDialog templates={data.templates} onDone={() => setCreating(false)} />}
+      {creating && (
+        <NewCaseDialog templates={data.templates} systems={systems} initialRads={system === ALL_SYSTEMS ? null : system}
+          onDone={() => setCreating(false)} />
+      )}
     </div>
   );
 }
@@ -164,9 +196,6 @@ function CaseRow({ r, visits, onOpen, onHistory }) {
   const p = r.patient;
   const st = workflowStatus(r);
   const rads = radsOf(r);
-  // a Lung-RADS case shows its exam category (with S); TI-RADS rows are unchanged
-  const level = rowLevel(r);
-  const lung = level?.system === "lungrads" ? level : null;
   const others = visits - 1;
   const ordered = new Date(r.order.ordered_at);
   const hm = `${String(ordered.getHours()).padStart(2, "0")}:${String(ordered.getMinutes()).padStart(2, "0")}`;
@@ -180,7 +209,6 @@ function CaseRow({ r, visits, onOpen, onHistory }) {
         <span className="cl-date"><b>{fmtDate(r.order.ordered_at)}</b> <span>{hm}</span></span>
         <span className="cl-order" title={`${rads.standard} ${rads.version} · ${r.order.order_name}`}>
           <span className="rads-chip">{rads.name}</span>
-          {lung && <span className={`cl-tr tr${lung.tone}`} title={`Lung-RADS ${lung.text}`}>{lung.text}</span>}
           {r.order.order_name}</span>
         <span className="cl-when"><span className={`cl-status ${st.cls}`}>{st.label}</span></span>
       </div>

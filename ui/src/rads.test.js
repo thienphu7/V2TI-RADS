@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  DEFAULT_RADS, PLANNED_SYSTEMS, RADS_SYSTEMS, formOf, levelTone, liveSystems, radsOf, rowLevel, switchSystem, templatesEditable, templatesOf,
+  DEFAULT_RADS, PLANNED_SYSTEMS, RADS_SYSTEMS, formOf, levelTone, liveSystems, radsOf, rowLevel, switchSystem, systemToMoveTo, templatesEditable, templatesOf,
 } from "./rads.js";
 
 test("without an answer from the server only TI-RADS can be used, and it is the default", () => {
@@ -147,4 +147,12 @@ test("only TI-RADS templates are edited in the app; a Lung-RADS case uses its pa
   assert.equal(templatesEditable({ form_id: "tirads-acr-2017" }), true);
   assert.equal(templatesEditable({}), true); // a report from before forms is TI-RADS
   assert.equal(templatesEditable({ form_id: "lungrads-2022" }), false);
+});
+
+test("the new-case dialog leaves its system alone until the server has said which systems are live", () => {
+  const both = liveSystems([{ id: "tirads-acr-2017", ready: true }, { id: "lungrads-2022", ready: true }]);
+  const tiradsOnly = liveSystems([{ id: "tirads-acr-2017", ready: true }]);
+  assert.equal(systemToMoveTo("lungrads", null), null); // not answered yet
+  assert.equal(systemToMoveTo("lungrads", both), null); // offered: stays
+  assert.equal(systemToMoveTo("lungrads", tiradsOnly), "tirads"); // not offered: the first live one
 });
