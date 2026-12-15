@@ -1,0 +1,45 @@
+{
+  "_note": "Synthetic dictations the capture feeds to the app as a fake microphone. TI-RADS: docs/manual-tests/three-templates.md §1 (expected: nodule 1 TR4 4 points, nodule 2 TR2). Lung-RADS: first record of data/forms/lungrads-2022/prompts/extraction/v1/few_shots.jsonl (9 × 7 mm solid baseline nodule: 4A).",
+  "tirads": {
+    "pid": "24010501",
+    "diagnosis": "Theo dõi bướu nhân tuyến giáp",
+    "expect": {
+      "levels": [
+        "TR4",
+        "TR2"
+      ]
+    },
+    "lines": [
+      "thùy phải kích thước 15 nhân 16 nhân 45",
+      "thùy trái kích thước 14 nhân 15 nhân 42",
+      "di động theo nhịp nuốt",
+      "nhu mô đồng nhất",
+      "tưới máu bình thường",
+      "bề dày eo bình thường 3 mi li mét",
+      "thùy phải một phần ba giữa có nhân đặc giảm âm kích thước 12 nhân 10 nhân 9",
+      "trục song song",
+      "bờ đều",
+      "giới hạn rõ",
+      "không có vi vôi hóa",
+      "ti rát 4",
+      "thùy trái một phần ba dưới có nhân hỗn hợp chủ yếu nang kích thước 8 phẩy 5 nhân 6 nhân 5",
+      "đồng âm, trục song song, bờ đều, giới hạn rõ, không vôi hóa",
+      "ti rát 2",
+      "hai bên không thấy hạch bệnh lý",
+      "kết luận nhân đặc giảm âm thùy phải ti rát 4, nhân hỗn hợp thùy trái ti rát 2"
+    ]
+  },
+  "lungrads": {
+    "pid": "24010502",
+    "diagnosis": "Sàng lọc ung thư phổi ở người nguy cơ cao",
+    "expect": {
+      "category": "4A"
+    },
+    "lines": [
+      "không có phim cũ để so sánh",
+      "thùy trên phổi phải có một nốt đặc bờ đều kích thước 9 nhân 7 mi li mét",
+      "không thấy bất thường khoang màng phổi hai bên",
+      "vôi hóa động mạch vành mức độ nhẹ"
+    ]
+  }
+}

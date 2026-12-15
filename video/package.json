@@ -9,7 +9,10 @@
     "still": "node render.mjs --still",
     "audio": "node render.mjs --audio",
     "voice": "node voice.mjs",
-    "render": "node render.mjs"
+    "render": "node render.mjs",
+    "test": "node --test",
+    "dictation": "node capture/dictation.mjs",
+    "capture": "node capture/capture.mjs"
   },
   "dependencies": {
     "puppeteer-core": "24.10.0"

@@ -94,7 +94,7 @@ const CHORD_S = 5;
 
 /** Music level over the film (0..1): quiet room, bloom on the title, rising with the steps. */
 function intensity(toNew) {
-  const points = [[0, 0.25], [13, 0.3], [17.4, 0.75], [22, 0.6], [33, 0.7], [47, 0.85], [66, 0.95], [75, 0.75], [86, 0.9], [93.5, 0.8]]
+  const points = [[0, 0.25], [6.5, 0.3], [8.7, 0.75], [12.4, 0.6], [29.3, 0.7], [41, 0.8], [46, 0.9], [58, 0.8], [64, 0.9], [71, 0.8]]
     .map(([old, level]) => [toNew(old), level]);
   return (t) => {
     let i = 1;
@@ -109,7 +109,7 @@ function music(seconds, toNew) {
   const pad = new Track(seconds);
   const pluck = new Track(seconds);
   const level = intensity(toNew);
-  const pluckFrom = toNew(17.2);
+  const pluckFrom = toNew(8.6);
   const count = Math.ceil(seconds / CHORD_S);
   for (let c = 0; c < count; c += 1) {
     // the film ends on the home chord, so it sounds resolved
@@ -156,49 +156,45 @@ function effects(seconds, toNew) {
   const thud = (old, level = 0.3) => fx.add(at(old), 0.22, 0, (t) => level * Math.exp(-t * 18) * Math.sin(TAU * (60 + 60 * Math.exp(-t * 30)) * t));
   const chapter = (old, note) => { whoosh(old + 0.1, 0.8, 0.12); thud(old + 0.2, 0.22); chime(old + 0.3, [note, note + 7], 0.12); };
 
-  // H: the room. A low room tone, the machine's soft pings, the secretary's keyboard
-  { const end = at(17.4); let low = 0; fx.add(0, end, 0, (t) => { low += 0.004 * (noise() - low); const fade = Math.min(1, t / 1.5) * Math.min(1, (end - t) / 1.2); return (0.45 * low + 0.01 * Math.sin(TAU * 55 * t)) * fade; }); }
-  tone(0.6, 880, 1.4, 0.05, 0.5); tone(2.0, 880, 1.4, 0.045, 0.5);
-  whoosh(2.3, 1.2, 0.07); whoosh(4.8, 1.0, 0.07);
-  typing(6.0); typing(6.6); typing(7.2, 6);
-  pop(7.8, 640, -0.3);
-  pop(10.0, 420, -0.5); pop(11.0, 470, -0.3);
-  whoosh(13.4, 1.0, 0.08);
-  chime(13.9, [69, 76], 0.11);
-  [15.0, 15.5, 16.0].forEach((t, i) => pop(t, 520 + i * 50, 0.4));
-  whoosh(16.4, 1.2, 0.1);
+  // H: the room (0–8.85). A low room tone, the machine's soft pings, the secretary's keyboard
+  { const end = at(8.7); let low = 0; fx.add(0, end, 0, (t) => { low += 0.004 * (noise() - low); const fade = Math.min(1, t / 1.5) * Math.min(1, (end - t) / 1.2); return (0.45 * low + 0.01 * Math.sin(TAU * 55 * t)) * fade; }); }
+  tone(0.3, 880, 1.4, 0.05, 0.5); tone(1.0, 880, 1.4, 0.045, 0.5);
+  whoosh(1.2, 1.2, 0.07); whoosh(2.4, 1.0, 0.07);
+  typing(3.0); typing(3.3); typing(3.6, 6);
+  pop(3.9, 640, -0.3);
+  pop(5.0, 420, -0.5); pop(5.5, 470, -0.3);
+  whoosh(6.7, 1.0, 0.08);
+  chime(6.95, [69, 76], 0.11);
+  [7.5, 7.75, 8.0].forEach((t, i) => pop(t, 520 + i * 50, 0.4));
+  whoosh(8.2, 1.2, 0.1);
   // T: title
-  chime(17.6, [62, 69, 74, 78], 0.11);
+  chime(8.9, [62, 69, 74, 78], 0.11);
+  // the app: case list, the new-case dialog
+  whoosh(12.4, 0.8, 0.07); pop(14.6, 520, 0.2);
   // chapter cards
-  chapter(22, 62); chapter(33, 64); chapter(66, 66);
-  // C: microphone on, words arriving, template switch, mode switch
-  tone(24.3, 587, 0.25, 0.1); tone(24.42, 880, 0.3, 0.1);
-  typing(24.6, 9, 0.3); typing(29.0, 8, 0.3); typing(30.0, 8, 0.3); typing(31.0, 8, 0.3);
-  whoosh(28.4, 0.8, 0.08); chime(28.3, [69, 76], 0.12);
-  click(31.8);
-  // D: each finding lands; the AI value; the physician's confirmation
-  [35.6, 36.1, 36.6, 37.1, 37.6].forEach((t, i) => pop(t, 440 + i * 45, 0.3));
-  whoosh(38.5, 0.8, 0.07); whoosh(40.0, 0.8, 0.07);
-  [84, 88, 91].forEach((note, i) => tone(40.05 + i * 0.07, hz(note), 0.5, 0.07, 0.4));
-  click(43.3); chime(43.5, [74, 81], 0.12);
-  // E: points add up, the level lights, the recommendation
-  [47.6, 48.0, 48.4, 48.8, 49.2].forEach((t, i) => pop(t, 392 + i * 50, -0.3 + i * 0.15));
-  chime(49.8, [62, 66], 0.1); chime(50.7, [62, 69, 74], 0.15); pop(52.4, 620); chime(53.3, [69, 74], 0.1);
-  // R: reminders, the block and its release
-  tone(55.8, 440, 0.35, 0.12); tone(55.97, 370, 0.45, 0.12);
-  [56.3, 56.8, 57.3].forEach((t, i) => pop(t, 380 + i * 30, 0.3));
-  thud(57.7); whoosh(58.5, 0.8, 0.07);
-  chime(61.7, [69, 73, 76], 0.12); tone(62.4, 784, 0.4, 0.1);
-  // confirm, preview, print
-  click(69.0); chime(69.2, [74], 0.1); click(70.4); chime(70.5, [76], 0.1); click(71.7);
-  { let low = 0; fx.add(at(71.8), 1.1, 0, (t) => { low += 0.18 * (noise() - low); const fade = Math.min(1, (1.1 - t) / 0.2); return (0.09 * low * (0.5 + 0.5 * Math.sign(Math.sin(TAU * 9 * t))) + 0.03 * Math.sin(TAU * 120 * t)) * fade; }); }
-  chime(72.9, [74, 78, 81], 0.12);
-  // S: who it helps; P: the lock
-  whoosh(75.0); pop(75.4, 440, -0.4); pop(76.6, 520, 0.4);
-  whoosh(81.0); click(81.5); thud(81.56);
+  chapter(17, 62); chapter(29.3, 64); chapter(46, 66);
+  // step 1: microphone on, end of the dictation, the recogniser and the model at work, filled
+  click(20.6); tone(20.8, 587, 0.25, 0.1); tone(20.92, 880, 0.3, 0.1);
+  click(24.3); whoosh(24.6, 0.8, 0.08);
+  [25.2, 25.6, 26.0].forEach((t, i) => tone(t, hz(81 + i * 3), 0.4, 0.05, 0.3));
+  chime(26.4, [69, 76], 0.12); whoosh(27, 0.9, 0.07);
+  // step 2: the scale, the reminders, confirm all
+  pop(32, 440, -0.2); chime(33, [62, 69], 0.12);
+  pop(35.2, 470, 0.2);
+  click(38.6); chime(38.8, [69, 73, 76], 0.12);
+  // Lung-RADS
+  whoosh(41.2, 0.9, 0.08); pop(42.5, 520, 0); chime(43, [64, 71], 0.11);
+  // step 3: finish, the A4 preview, print, printed
+  click(49.4); chime(49.9, [74], 0.1); whoosh(50.6, 1.2, 0.06);
+  click(55.9);
+  { let low = 0; fx.add(at(56.0), 1.1, 0, (t) => { low += 0.18 * (noise() - low); const fade = Math.min(1, (1.1 - t) / 0.2); return (0.09 * low * (0.5 + 0.5 * Math.sign(Math.sin(TAU * 9 * t))) + 0.03 * Math.sin(TAU * 120 * t)) * fade; }); }
+  chime(56.9, [74, 78, 81], 0.12);
+  // M: the figures land
+  whoosh(58, 0.9, 0.08);
+  [58.9, 59.4, 59.9].forEach((t, i) => tone(t, hz([62, 66, 69][i]), 0.6, 0.1, -0.4 + i * 0.4));
   // Z: three steps, then home
-  whoosh(86.0);
-  [87, 87.6, 88.2].forEach((t, i) => tone(t, hz([62, 66, 69][i]), 0.6, 0.11, -0.4 + i * 0.4));
+  whoosh(64.0);
+  [64.9, 65.4, 65.9].forEach((t, i) => tone(t, hz([62, 66, 69][i]), 0.6, 0.11, -0.4 + i * 0.4));
   fx.echo(0.35);
   return fx;
 }

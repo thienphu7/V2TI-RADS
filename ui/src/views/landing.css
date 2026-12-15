@@ -155,16 +155,22 @@
 .c-listen-text { animation: c-fade .5s ease; }
 @keyframes c-fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
-/* steps: numbered rings on a thin line; the last ring (print) is the one pink moment */
-.c-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; position: relative; }
-.c-steps::before { content: ""; position: absolute; top: 28px; left: 16%; right: 16%; height: 1px; background: var(--hair); }
-.c-steps li { position: relative; text-align: center; padding: 0 12px; }
-.c-num { width: 56px; height: 56px; border-radius: 50%; margin: 0 auto 16px; display: grid; place-items: center; font-size: 20px; font-weight: 600;
+/* chapters under the film: the three steps, each plays the film from its start; the last ring (print) is the
+   one pink moment */
+.c-chapters { list-style: none; max-width: 1040px; margin: 22px auto 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.c-chapters button { width: 100%; height: 100%; display: flex; align-items: center; gap: 14px; text-align: left; padding: 14px 16px;
+  border-radius: 16px; border: 1px solid var(--hair); background: var(--surface); color: inherit; font: inherit; cursor: pointer;
+  transition: border-color .15s, box-shadow .15s; }
+.c-chapters button:hover, .c-chapters button:focus-visible { border-color: var(--accent); box-shadow: 0 8px 22px -16px var(--accent); }
+.c-num { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 17px; font-weight: 600;
   background: var(--surface); color: var(--accent); border: 1px solid var(--blue-100); font-variant-numeric: tabular-nums; }
-.c-steps li:last-child .c-num { color: var(--white); background: var(--pink); border-color: var(--pink);
+.c-chapters li:last-child .c-num { color: var(--white); background: var(--pink); border-color: var(--pink);
   box-shadow: 0 10px 24px -12px var(--pink); }
-.c-steps h3 { font-size: 18px; margin: 0 0 6px; font-weight: 600; }
-.c-steps p { margin: 0; font: 15px/1.6 var(--font); color: var(--soft-ink); }
+.c-chapter-text { display: grid; gap: 2px; }
+.c-chapter-text b { font-size: 16px; font-weight: 600; }
+.c-chapter-text small { font: 14px/1.5 var(--font); color: var(--soft-ink); }
+.c-live { margin: 14px 0 0; font: 14px/1.5 var(--font); color: var(--soft-ink); }
+.c-live b { color: var(--ink); font-weight: 600; }
 
 /* play button over the poster; the native controls appear once the film starts */
 .c-film { position: relative; }
@@ -177,9 +183,8 @@
 .c-play:hover { transform: translateX(-50%) translateY(-2px);
   box-shadow: 0 0 0 12px color-mix(in srgb, var(--pink) 20%, transparent), 0 18px 40px -16px var(--pink); }
 .c-film:not(.started) video { cursor: pointer; }
-.c-film-cap { position: absolute; top: 16px; left: 16px; padding: 5px 12px; border-radius: 999px; font: 600 13px var(--font);
-  color: var(--white); background: rgba(7, 15, 28, .6); }
-.c-film.started .c-film-cap { display: none; }
+/* read by screen readers only: the poster already carries the film's own step label in that corner */
+.c-film-cap { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* dark theme: deep navy night, same blue/pink accents, softer fields */
 :root[data-theme="dark"] .calm {
@@ -250,10 +255,9 @@
   .c-brand { font-size: 15px; gap: 8px; padding-left: 4px; }
   .c-logo { --logo-h: 32px; }
   .c-nav .c-btn { padding: 9px 14px; font-size: 13px; }
-  .c-cards, .c-steps { grid-template-columns: 1fr; }
-  .c-steps::before { display: none; }
+  .c-cards, .c-chapters { grid-template-columns: 1fr; }
   .c-film video { border-radius: 14px; }
-  .c-play { bottom: 8%; padding: 9px 16px 9px 10px; font-size: 14px; }
+  .c-play { bottom: 24%; padding: 9px 16px 9px 10px; font-size: 14px; }
   .c-listen { max-width: calc(100% - 20px); }
   .c-wave { display: none; }
 }
