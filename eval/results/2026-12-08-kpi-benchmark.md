@@ -58,6 +58,7 @@ The model choice comes from these measurements (design:
 | **ElevenLabs `scribe_v3` + keyterms** | **2.4 %** (1.9–3.1) | **0.8 %** | **1.4 %** | 98.6 % | 3.2 / 7.4 s |
 | **ElevenLabs `scribe_v2_medical` + keyterms** | 3.1 % (2.3–3.9) | 1.5 % | 1.5 % | 98.6 % | 4.1 / 7.7 s |
 | **Gemini `3.1-flash-lite` (audio in)** | 3.2 % (2.5–4.0) | 1.1 % | 3.2 % | 98.6 % | 7.2 / 13.0 s |
+| ElevenLabs `scribe_v2_medical` *(no keyterms, added 2026-12-14)* | 6.6 % (5.1–8.2) | 1.5 % | 8.9 % | 98.6 % | 3.5 / 7.2 s |
 | ElevenLabs `scribe_v2` + keyterms | 6.9 % (2.6–14.5) | 4.7 % | 5.9 % | 94.4 % | 3.9 / 8.5 s |
 | Groq `whisper-large-v3` + glossary | 11.2 % (8.2–16.0) | 4.5 % | 14.1 % | 95.1 % | — |
 | gipformer1.5 + hotwords 2 *(local, today)* | 11.2 % (9.6–13.0) | 2.8 % | 19.1 % | 96.5 % | 0.33 s / utterance |
@@ -69,6 +70,19 @@ The model choice comes from these measurements (design:
 
 Not measured: Gemini `3.8-flash` (HTTP 503 "high demand" on every attempt) and
 `gemini-omni-1.2-flash` (HTTP 429 on the free tier). Neither transcribed a single recording.
+
+**Without keyterms (added 2026-12-14).** Same 44 recordings, every engine on its bare model:
+
+| ASR, no keyterms or glossary | WER (95 % CI) | NumER | TermER |
+| --- | --- | --- | --- |
+| ElevenLabs `scribe_v2_medical` | **6.6 %** (5.1–8.2) | **1.5 %** | **8.9 %** |
+| Groq `whisper-large-v3` | 18.2 % (16.2–19.9) | 2.7 % | 28.1 % |
+| Deepgram `nova-3` | 21.0 % (18.2–23.8) | 23.7 % | 20.3 % |
+
+Without help, `scribe_v2_medical` makes about a third of the word errors of the other two and
+a third to a half of their term errors. The app's keyterms then halve its WER (6.6 → 3.1 %)
+and cut its term errors about sixfold (8.9 → 1.5 %); the number errors do not move. The
+ranking does not come from the keyterms. Not run end to end.
 
 ## SLM screening (157 clean scripts, `eval/slm/run_benchmark.py`)
 
@@ -213,7 +227,7 @@ uv run --all-extras python eval/slm/run_benchmark.py --api https://api.openai.co
     --key-env V2R_OPENAI_API_KEY --reasoning-effort low --models gpt-6-luna gpt-6.1-terra ...
 uv run --all-extras python eval/slm/score.py
 uv run --all-extras python eval/e2e/asr_api.py --work-dir <bench>/work-app-r2 \
-    --only elevenlabs:scribe_v2_medical+keyterms elevenlabs:scribe_v3+keyterms \
+    --only elevenlabs:scribe_v2_medical+keyterms elevenlabs:scribe_v2_medical elevenlabs:scribe_v3+keyterms \
     gemini:gemini-3.1-flash-lite groq:whisper-large-v3+glossary deepgram:nova-3+keyterms ...
 <bench>/.venv/Scripts/python eval/asr/score.py --work-dir <bench>/work-app-r2 --out eval/results/e2e/asr
 uv run --all-extras python eval/e2e/run_e2e.py --work-dir <bench>/work-app-r2 \
