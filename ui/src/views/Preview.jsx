@@ -4,6 +4,7 @@ import { api } from "../api.js";
 import { navigate } from "../App.jsx";
 import { useDeployment } from "../deployment.js";
 import { fmtDate, fmtOrderTime, genderLabel, toast } from "../util.js";
+import { contactLine } from "../report/header.js";
 
 export default function Preview({ id, fromHistory }) {
   const [data, setData] = useState(null);
@@ -72,7 +73,7 @@ export default function Preview({ id, fromHistory }) {
               <div className="h1">{header.hospital}</div>
               <div className="h2">{header.department}</div>
               <div className="h3">Địa chỉ: {header.address}</div>
-              <div className="h3">Tel: {header.tel} &nbsp; Fax: {header.fax} &nbsp; Hotline: {header.hotline} &nbsp; EMERGENCY: {header.emergency}</div>
+              {contactLine(header) && <div className="h3">{contactLine(header)}</div>}
             </div>
           </div>
           <h2>KẾT QUẢ CHẨN ĐOÁN{draft ? " (BẢN NHÁP)" : ""}</h2>
