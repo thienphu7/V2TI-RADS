@@ -66,23 +66,28 @@ Everything runs on the local machine: audio, transcripts and reports never leave
 
 ### Video demo
 
-<a href="ui/public/media/voice2rads-intro.mp4" title="Play the 1:26 product demo (MP4)">
-  <img src="docs/assets/demo/demo-video-thumbnail.jpg" alt="Play the Voice2RADS product demo video, 1 minute 26 seconds" width="100%">
+<a href="ui/public/media/voice2rads-intro.mp4" title="Play the 1:05 product demo (MP4)">
+  <img src="docs/assets/demo/demo-video-thumbnail.jpg" alt="Play the Voice2RADS product demo video, 1 minute 5 seconds" width="100%">
 </a>
 
-The project's intro film (**1:26**, Vietnamese narration and captions, mock demo case, no
-patient data) walks through one case from dictation to the printed report. It is the same film
-the app plays on its landing page (`#/`). Files: [MP4](ui/public/media/voice2rads-intro.mp4) ·
+The project's intro film (**1:05**, Vietnamese narration and captions) walks through a TI-RADS
+case from dictation to the printed report, then a Lung-RADS case. After a short drawn opening, every
+screen is the real app: a local instance driven with a synthetic dictation, fictional seed patients
+and a mock physician account, with patient identifiers blurred. It is the same film the app plays
+on its landing page (`#/`). Files: [MP4](ui/public/media/voice2rads-intro.mp4) ·
 [WebM](ui/public/media/voice2rads-intro.webm) · [Vietnamese captions](ui/public/media/voice2rads-intro.vi.vtt) ·
 [how it is made](video/README.md).
 
 | Time | Chapter |
 | --- | --- |
-| 0:00 | The ultrasound room today: the physician dictates, a secretary types and asks again (3–5 times per case) |
-| 0:21 | **Step 1 · Dictate**: natural Vietnamese, recognised on the machine; the case switches to the nodule template on the first nodule |
-| 0:31 | **Step 2 · Review**: rule-based extraction with the source sentence, the local SLM fills gaps (labelled AI), ACR TI-RADS 2017 points and level, three-level reminders |
-| 1:01 | **Step 3 · Confirm**: A4 preview, then print |
-| 1:09 | Less typing for the secretary, local processing, and what the tool does not do (no image analysis, no diagnosis) |
+| 0:00 | An imaging department today: the physician dictates, a secretary types and asks again |
+| 0:12 | A new case by PID, with the RADS system and the report template |
+| 0:16 | **Step 1 · Dictate**: the microphone in Tối ưu mode; after the stop, medical speech recognition, then the language model fills the report |
+| 0:27 | **Step 2 · Review**: ACR points and TR level, reminders, values from dictation confirmed by the physician |
+| 0:37 | The same dictation for low-dose lung CT with Lung-RADS (category 4A) |
+| 0:42 | **Step 3 · Confirm**: complete, the full A4 report, print |
+| 0:52 | Measured on 38 recorded test cases: 2.5 % of fields edited, 16 s wait and 250 ₫ per case (p95) |
+| 0:57 | What it does not do (no image analysis, no diagnosis) and the RADS systems in development |
 
 <sub>GitHub only plays videos inline when they are uploaded as attachments; this repository keeps
 the film in `ui/public/media/`, so the thumbnail opens the MP4 file (sign-in to the repository is
@@ -93,8 +98,8 @@ needed while it is private).</sub>
 ```mermaid
 flowchart LR
     A["Create case<br/>by patient PID"] --> B["Dictate<br/>(mic, Vietnamese)"]
-    B --> C["Local ASR + VAD<br/>transcript lines"]
-    C --> D["Rule-based extraction<br/>+ SLM fills gaps"]
+    B --> C["Speech API (Tối ưu)<br/>or local ASR (Nhanh)"]
+    C --> D["LLM fills the draft<br/>(rules: evidence, fallback)"]
     D --> E["ACR TI-RADS scoring<br/>+ completeness checks"]
     E --> F["Physician reviews,<br/>confirms or corrects"]
     F --> G["Complete:<br/>A4 preview"]
@@ -167,8 +172,8 @@ right-hand image is Chrome's print rendering of the same page (print stylesheet,
 | Feature | What the physician gets | Built by ([evidence](#feature-to-contributor-traceability)) |
 | --- | --- | --- |
 | **Vietnamese dictation, on the machine** | Two ASR modes (Nhanh: gipformer1.5 Zipformer on CPU, live text; Tối ưu: ElevenLabs `scribe_v2_medical` API, text at stop), switchable mid-dictation; Silero VAD; TI-RADS vocabulary biasing | Phú · Cường · Hoàng |
-| **Rule-based extraction with evidence** | Every value keeps the transcript line and the lexicon rule that produced it; corrections and re-reads are folded into the right nodule | Phú · Cường |
-| **Local SLM for the gaps** | `qwen3.5:4b` on Ollama reads the transcript once the session ends and fills what the rules left empty, labelled *AI* until confirmed | Phú · Cường |
+| **LLM fills the draft** | Once the dictation ends, the language model (`gpt-6-luna` over the API, ADR 0011; a local `qwen3.5:4b` on Ollama as an option) reads the whole transcript and fills every field; its values wait for the physician's confirmation | Phú · Cường |
+| **Rules for evidence and as fallback** | The rule-based extraction pairs nodules across readings, quotes the words behind a value, and fills the draft on its own when the model is off or fails | Phú · Cường |
 | **ACR TI-RADS scoring from one ontology** | Points, TR level, FNA / follow-up thresholds and department FNA rules from `data/ontology/tirads.yaml`; a level the physician states is compared, never used | Phú · Hoàng |
 | **Reminders in three severities** | Red blocks completion, yellow should be added, grey is a note; normal phrases not dictated stay unconfirmed defaults | Phú |
 | **Workspace with TR scale and in-place editing** | Nodule tabs with TR levels, points per category, click-to-confirm choices, the report editable where it is shown | Phú · Hoàng · Cường |

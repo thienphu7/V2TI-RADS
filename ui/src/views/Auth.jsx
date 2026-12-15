@@ -46,7 +46,7 @@ function AuthShell({ title, lead, children, footer }) {
           <img className="au-img-night" src="/assets/thyroid-night.webp" alt="" />
           <div className="au-visual-copy">
             <span className="au-eyebrow">Voice2RADS</span>
-            <p className="au-headline">Báo cáo chẩn đoán hình ảnh chuẩn <span className="nowrap">ACR *-RADS</span> bằng giọng nói</p>
+            <p className="au-headline">Báo cáo chẩn đoán hình ảnh theo <span className="nowrap">các hệ thống RADS</span> của ACR, bằng giọng nói</p>
             <ul className="au-points">
               {POINTS.map(([icon, text]) => (
                 <li key={icon}><span><Icon name={icon} size={16} /></span>{text}</li>

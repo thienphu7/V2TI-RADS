@@ -15,10 +15,10 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildSoundtrack } from "./audio.mjs";
-import { loadTimeline } from "./timeline.mjs";
+import { chapters, loadTimeline } from "./timeline.mjs";
 
 const FPS = 30;
-const POSTER_AT_S = 20.5;  // on the page's own timeline
+const POSTER_AT_S = 26.9;  // on the page's own timeline: the filled TI-RADS workspace
 const WIDTH = 1920;
 const HEIGHT = 1080;
 const NAME = "voice2rads-intro";
@@ -26,15 +26,18 @@ const NAME = "voice2rads-intro";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, "..");
 const outDir = path.join(here, "out");
-const mediaDir = path.join(repo, "ui", "public", "media");
+// V2R_MEDIA_DIR renders elsewhere (e.g. while a player holds the published files open)
+const mediaDir = process.env.V2R_MEDIA_DIR ? path.resolve(process.env.V2R_MEDIA_DIR) : path.join(repo, "ui", "public", "media");
 
-const MIME = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".woff2": "font/woff2", ".svg": "image/svg+xml" };
+const MIME = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json" };
 
-/** Maps a URL path to a file: the film source, plus the app's own font files (no copies). */
+/** Maps a URL path to a file: the film source, the captured app screens (capture/capture.mjs) and the
+ *  app's own font files (no copies). */
 function resolveFile(urlPath) {
   if (urlPath === "/") return path.join(here, "src", "intro.html");
   if (urlPath === "/fonts.css") return path.join(repo, "ui", "src", "fonts.css");
-  const root = urlPath.startsWith("/fonts/") ? path.join(repo, "ui", "public") : path.join(here, "src");
+  const root = urlPath.startsWith("/fonts/") ? path.join(repo, "ui", "public")
+    : urlPath.startsWith("/screens/") ? here : path.join(here, "src");
   const file = path.join(root, path.normalize(urlPath));
   return file.startsWith(root) ? file : null;
 }
@@ -89,6 +92,7 @@ async function openFilm(port, page) {
   await tab.setViewport({ width: WIDTH, height: HEIGHT, deviceScaleFactor: 1 });
   await tab.goto(`http://127.0.0.1:${port}/${page}?render`, { waitUntil: "networkidle0" });
   await tab.evaluate(async () => {
+    await window.placed;
     await Promise.all([...document.fonts].map((face) => face.load()));
     await document.fonts.ready;
   });
@@ -165,6 +169,9 @@ async function main() {
     await ffmpeg(["-i", master, "-i", soundtrack, "-c:v", "libvpx-vp9", "-crf", "41", "-b:v", "0", "-row-mt", "1", "-pix_fmt", "yuv420p", "-c:a", "libopus", "-b:a", "96k", "-shortest", webm]);
     await frameAt(POSTER_AT_S, { type: "jpeg", quality: 88, path: poster });
     await writeFile(path.join(mediaDir, `${NAME}.vi.vtt`), captions(timeline), "utf8");
+    // the landing page seeks to these and reads the length from here
+    await writeFile(path.join(mediaDir, `${NAME}.chapters.json`), `${JSON.stringify(chapters(timeline), null, 2)}
+`, "utf8");
     for (const file of [mp4, webm, poster]) console.log(`${path.relative(repo, file)}  ${await sizeMb(file)}`);
   } finally {
     await browser.close();

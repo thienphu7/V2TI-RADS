@@ -1,0 +1,142 @@
+{
+  "viewport": {
+    "width": 1600,
+    "height": 900,
+    "scale": 2
+  },
+  "shots": {
+    "case-list": {
+      "file": "case-list.png",
+      "width": 1600,
+      "height": 900,
+      "targets": {}
+    },
+    "new-case": {
+      "file": "new-case.png",
+      "width": 1600,
+      "height": 900,
+      "targets": {}
+    },
+    "ws-empty": {
+      "file": "ws-empty.png",
+      "width": 1600,
+      "height": 900,
+      "targets": {
+        "mic": {
+          "x": 487,
+          "y": 15,
+          "w": 52,
+          "h": 52
+        }
+      }
+    },
+    "ws-recording": {
+      "file": "ws-recording.png",
+      "width": 1600,
+      "height": 900,
+      "targets": {
+        "mic": {
+          "x": 486,
+          "y": 14,
+          "w": 55,
+          "h": 55
+        },
+        "end": {
+          "x": 551,
+          "y": 22,
+          "w": 138,
+          "h": 39
+        }
+      }
+    },
+    "ws-transcribing": {
+      "file": "ws-transcribing.png",
+      "width": 1600,
+      "height": 900,
+      "targets": {}
+    },
+    "ws-filled": {
+      "file": "ws-filled.png",
+      "width": 1600,
+      "height": 900,
+      "targets": {
+        "confirm-all": {
+          "x": 32,
+          "y": 497,
+          "w": 90,
+          "h": 18
+        }
+      }
+    },
+    "ws-scale": {
+      "file": "ws-scale.png",
+      "width": 752,
+      "height": 90,
+      "targets": {
+        "tr4": {
+          "x": 401,
+          "y": 11,
+          "w": 122,
+          "h": 30
+        }
+      }
+    },
+    "ws-reminders": {
+      "file": "ws-reminders.png",
+      "width": 219,
+      "height": 534,
+      "targets": {}
+    },
+    "ws-confirmed": {
+      "file": "ws-confirmed.png",
+      "width": 1600,
+      "height": 900,
+      "targets": {
+        "finish": {
+          "x": 1490,
+          "y": 22,
+          "w": 94,
+          "h": 38
+        }
+      }
+    },
+    "a4-preview": {
+      "file": "a4-preview.png",
+      "width": 1600,
+      "height": 1711,
+      "targets": {
+        "print": {
+          "x": 906,
+          "y": 10,
+          "w": 101,
+          "h": 39
+        }
+      }
+    },
+    "case-printed": {
+      "file": "case-printed.png",
+      "width": 1600,
+      "height": 900,
+      "targets": {
+        "status": {
+          "x": 1027,
+          "y": 300,
+          "w": 62,
+          "h": 26
+        }
+      }
+    },
+    "lung-filled": {
+      "file": "lung-filled.png",
+      "width": 1600,
+      "height": 900,
+      "targets": {}
+    },
+    "lung-category": {
+      "file": "lung-category.png",
+      "width": 752,
+      "height": 125,
+      "targets": {}
+    }
+  }
+}

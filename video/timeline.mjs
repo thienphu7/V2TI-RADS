@@ -8,7 +8,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const PICTURE_END_S = 93.5;  // length of the picture before fitting
+export const PICTURE_END_S = 71;    // length of the picture before fitting
+
+/** The film's chapters: the three steps, at their chapter cards on the picture's own timeline (src/intro.html). */
+export const CHAPTER_MARKS = [["Đọc kết quả", 17], ["Xem lại", 29.3], ["Xác nhận và in", 46]];
 const GAP_S = 0.4;                // breath between two narration lines
 const TAIL_S = 1.3;               // the end card holds this long after the last word
 const TIGHTEN = 0.88;              // a stretch is never played faster than 1 / TIGHTEN
@@ -46,4 +49,10 @@ export function loadTimeline() {
   const toNew = map(oldPoints, newPoints);
   lines.forEach((line) => { line.startsAt = toNew(line.at); });
   return { lines, oldPoints, newPoints, toNew, toOld: map(newPoints, oldPoints), duration: newPoints.at(-1) };
+}
+
+/** The chapters on the final timeline, for the landing page (seconds to a tenth). */
+export function chapters(timeline, marks = CHAPTER_MARKS) {
+  const tenth = (s) => Math.round(s * 10) / 10;
+  return { duration: tenth(timeline.duration), chapters: marks.map(([title, at]) => ({ title, start: tenth(timeline.toNew(at)) })) };
 }

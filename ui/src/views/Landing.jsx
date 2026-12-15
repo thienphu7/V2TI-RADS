@@ -1,5 +1,5 @@
 // Landing page (#/): product intro, hero visual, latest case, the RADS systems, dictation vs click calculators,
-// intro film, features, how it works, entry to the case list.
+// intro film with its chapters, features, entry to the case list.
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
@@ -8,15 +8,18 @@ import { Icon, Logo, ThemeToggle } from "../components/common.jsx";
 import NewCaseDialog from "../components/NewCaseDialog.jsx";
 import { useDeployment } from "../deployment.js";
 import { PLANNED_SYSTEMS, liveSystems } from "../rads.js";
+import { filmLabel, systemNames } from "../landing/film.js";
+// written by video/render.mjs with the film: its length and where each chapter starts
+import film from "../../public/media/voice2rads-intro.chapters.json";
 import UserMenu from "../components/UserMenu.jsx";
 import { fmtOrderTime, printStatus, toast } from "../util.js";
 import "./landing.css";
 
 const FEATURES = [
   ["mic", "Nói tự nhiên bằng tiếng Việt", "Bác sĩ đọc kết quả như vẫn đọc cho thư ký đánh máy, không cần nhớ mẫu câu."],
-  ["target", "Đúng cấu trúc ACR *-RADS", "Đặc điểm của từng tổn thương được điền vào đúng ô theo từ vựng ACR; điểm và mức do luật tính."],
+  ["target", "Đúng từ vựng và thang điểm ACR", "Đặc điểm của từng tổn thương được điền vào đúng ô theo từ vựng ACR; điểm và mức do luật tính."],
   ["check", "Nhắc mục còn thiếu", "Những mục chưa đọc hoặc mâu thuẫn được đánh dấu để bác sĩ xem lại."],
-  ["lock", "Dữ liệu ở lại trên máy", "Âm thanh, bản ghi và báo cáo không rời khỏi máy tính của khoa."],
+  ["lock", "Chọn nơi xử lý", "Chế độ Nhanh nhận dạng ngay trên máy của khoa. Chế độ Tối ưu dùng dịch vụ nhận dạng giọng nói và mô hình ngôn ngữ qua API, cho độ chính xác cao hơn."],
 ];
 // the online demo is not on the hospital's machine: say where its data goes instead
 const DEMO_DATA_FEATURE = ["lock", "Bản thử nghiệm trực tuyến",
@@ -32,11 +35,12 @@ const COMPARE = [
   ["Ra một mức điểm, bác sĩ tự viết báo cáo", "Ra bản báo cáo theo mẫu của khoa, bác sĩ xác nhận rồi in"],
 ];
 
-const STEPS = [
-  ["Đọc kết quả", "Bấm micro và đọc như khi đọc cho thư ký đánh máy."],
-  ["Xem lại", "Kiểm tra các ô đã điền và mục được đánh dấu."],
-  ["Xác nhận và in", "Xem trước bản in rồi in cho bệnh nhân."],
-];
+// one line under each chapter of the film, by the chapter's title
+const STEP_TEXT = {
+  "Đọc kết quả": "Bấm micro và đọc như khi đọc cho thư ký đánh máy.",
+  "Xem lại": "Kiểm tra các ô đã điền và mục được đánh dấu.",
+  "Xác nhận và in": "Xem trước bản in rồi in cho bệnh nhân.",
+};
 
 /** Index that steps through `count` items every `ms`; stays on the first one when motion is reduced. */
 function useRotation(count, ms) {
@@ -77,36 +81,54 @@ function SystemMarquee({ systems }) {
 }
 
 /** Intro film: shows its poster and a play button; nothing loads until the visitor starts it.
- *  The click is a user gesture, so the film plays with its narration and music from the start. */
+ *  The click is a user gesture, so the film plays with its narration and music from the start.
+ *  Its three chapters (the three steps) sit under it and play the film from their start. */
 function IntroFilm() {
   const ref = useRef(null);
   const [started, setStarted] = useState(false);
-  const play = () => {
+  const play = (from) => {
     const video = ref.current;
     if (!video) return;
     video.muted = false;
     setStarted(true);
+    if (typeof from === "number") {
+      // with preload="none" the position can only be set once the metadata is in
+      const seek = () => { video.currentTime = from; };
+      if (video.readyState >= 1) seek(); else video.addEventListener("loadedmetadata", seek, { once: true });
+    }
     video.play().catch(() => setStarted(false));
   };
 
   return (
-    <figure className={`c-film ${started ? "started" : ""}`}>
-      <video ref={ref} controls={started} playsInline preload="none" width="1920" height="1080"
-        poster="/media/voice2rads-intro-poster.jpg" onClick={started ? undefined : play}
-        aria-label="Video giới thiệu, ví dụ với TI-RADS, 86 giây, có lời đọc tiếng Việt">
-        <source src="/media/voice2rads-intro.mp4" type="video/mp4" />
-        <source src="/media/voice2rads-intro.webm" type="video/webm" />
-        <track kind="captions" src="/media/voice2rads-intro.vi.vtt" srcLang="vi" label="Tiếng Việt" />
-        Trình duyệt không phát được video.
-      </video>
-      <figcaption className="c-film-cap">Ví dụ: TI-RADS, siêu âm tuyến giáp.</figcaption>
-      {!started && (
-        <button className="c-play" onClick={play} aria-label="Phát video giới thiệu, có âm thanh">
-          <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor" /></svg>
-          Xem video
-        </button>
-      )}
-    </figure>
+    <>
+      <figure className={`c-film ${started ? "started" : ""}`}>
+        <video ref={ref} controls={started} playsInline preload="none" width="1920" height="1080"
+          poster="/media/voice2rads-intro-poster.jpg" onClick={started ? undefined : () => play()}
+          aria-label={filmLabel(film.duration)}>
+          <source src="/media/voice2rads-intro.mp4" type="video/mp4" />
+          <source src="/media/voice2rads-intro.webm" type="video/webm" />
+          <track kind="captions" src="/media/voice2rads-intro.vi.vtt" srcLang="vi" label="Tiếng Việt" />
+          Trình duyệt không phát được video.
+        </video>
+        <figcaption className="c-film-cap">Ví dụ: TI-RADS và Lung-RADS.</figcaption>
+        {!started && (
+          <button className="c-play" onClick={() => play()} aria-label="Phát video giới thiệu, có âm thanh">
+            <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor" /></svg>
+            Xem video
+          </button>
+        )}
+      </figure>
+        <ol className="c-chapters" aria-label="Các bước trong video">
+          {film.chapters.map((c, i) => (
+            <li key={c.title}>
+              <button onClick={() => play(c.start)} aria-label={`Xem bước ${i + 1}: ${c.title}`}>
+                <span className="c-num">{i + 1}</span>
+                <span className="c-chapter-text"><b>{c.title}</b><small>{STEP_TEXT[c.title]}</small></span>
+              </button>
+            </li>
+          ))}
+        </ol>
+    </>
   );
 }
 
@@ -149,7 +171,6 @@ export default function Landing() {
           <a href="#c-compare">So sánh</a>
           <a href="#c-film">Giới thiệu</a>
           <a href="#c-features">Tính năng</a>
-          <a href="#c-steps">Quy trình</a>
         </div>
         <ThemeToggle />
         <UserMenu />
@@ -158,7 +179,7 @@ export default function Landing() {
 
       <header className="c-hero">
         <div className="c-copy">
-          <h1>Hệ thống báo cáo chẩn đoán hình ảnh chuẩn <span className="c-grad">ACR *-RADS</span></h1>
+          <h1>Báo cáo chẩn đoán hình ảnh có cấu trúc, theo <span className="c-grad">các hệ thống RADS của ACR</span></h1>
           <p>Bác sĩ đọc kết quả, hệ thống điền mẫu báo cáo và tính điểm theo khuyến cáo ACR.
             Bác sĩ xem lại, xác nhận rồi in.</p>
           <div className="c-ctas">
@@ -167,6 +188,7 @@ export default function Landing() {
             </button>
             <button className="c-btn outline" onClick={() => navigate("#/cases")}>Xem danh sách hồ sơ</button>
           </div>
+          <p className="c-live">Đang dùng: <b>{systemNames(systems)}</b></p>
         </div>
 
         <div className="c-visual">
@@ -233,15 +255,6 @@ export default function Landing() {
             </article>
           ))}
         </div>
-      </section>
-
-      <section className="c-section" id="c-steps">
-        <h2>Ba bước, <em className="c-em pink">không vội vàng</em></h2>
-        <ol className="c-steps">
-          {STEPS.map(([title, text], i) => (
-            <li key={title}><span className="c-num">{i + 1}</span><h3>{title}</h3><p>{text}</p></li>
-          ))}
-        </ol>
       </section>
 
       <footer className="c-foot">
