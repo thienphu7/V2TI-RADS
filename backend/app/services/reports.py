@@ -1115,7 +1115,12 @@ class ReportService:
         else:
             keys = view.report.defaults_in_use
             report.state.confirmed_defaults = sorted({*report.state.confirmed_defaults, *keys})
-            labels = default_labels(self._template_of(report))
+            # Lung-RADS templates are the pack's; ``_template_of`` only knows TI-RADS ones
+            labels = (
+                LUNG_DEFAULT_LABELS
+                if self._lung_of(report) is not None
+                else default_labels(self._template_of(report))
+            )
             summary = AUDIT["confirmed_defaults"].format(
                 items=", ".join(labels.get(k, k) for k in keys)
             )
