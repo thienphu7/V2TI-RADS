@@ -6,7 +6,13 @@ from app.core.errors import TemplateNotFoundError, TemplateReadOnlyError
 from app.domain.report.lungrads_template import LungReportTemplate
 from app.forms import load_form_packs
 from app.schemas.assessment import ReportDocument, SpanStatus
-from app.schemas.reports import OverrideWrite, ReportCreate, ReportRead, ReportUpdate
+from app.schemas.reports import (
+    ConfirmationKind,
+    OverrideWrite,
+    ReportCreate,
+    ReportRead,
+    ReportUpdate,
+)
 from app.schemas.templates import TemplateKind, TemplateWrite
 from app.services.reports import ReportService, load_builtin_templates
 
@@ -128,3 +134,14 @@ def test_a_signed_lung_report_keeps_its_template(lung, store) -> None:
     assert stored.state.lung_template_snapshot.id == "lungrads-normal"
     assert stored.state.template_snapshot is None
     assert lung.get(rid).report == signed.report
+
+
+def test_the_default_phrases_of_a_lung_report_can_be_confirmed(lung) -> None:
+    rid = new_case(lung, "lungrads-normal")
+    assert "pleura" in lung.get(rid).report.defaults_in_use
+
+    view = lung.confirm(rid, ConfirmationKind.DEFAULTS)
+
+    assert view.report.defaults_in_use == []
+    assert "DEFAULTS_UNCONFIRMED" not in {i.code for i in view.issues}
+    assert "màng phổi" in lung.events(rid)[0].summary  # named as the reminder names it
