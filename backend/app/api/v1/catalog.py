@@ -40,7 +40,7 @@ from app.schemas.reports import (
 )
 from app.schemas.templates import AnyTemplate, ReportTemplate, TemplateWrite
 from app.services.interfaces import PatientDirectory
-from app.services.lungrads import LungRadsForm
+from app.services.rads.lungrads import LungRadsForm
 from app.services.reports import ReportService
 
 router = APIRouter(tags=["catalog"])

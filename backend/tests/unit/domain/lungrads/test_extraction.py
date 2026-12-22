@@ -9,7 +9,7 @@ import pytest
 from app.domain.lungrads.extraction import AnswerSegment, lung_extraction_result
 from app.forms.extraction import NOT_ASKED, asked_fields
 from app.schemas.lungrads import LungExtraction
-from app.services.lungrads import LungRadsForm
+from app.services.rads.lungrads import LungRadsForm
 
 FORMS = Path("data/forms")
 SHOTS = FORMS / "lungrads-2022" / "prompts" / "extraction" / "v1" / "few_shots.jsonl"

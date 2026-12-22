@@ -10,7 +10,7 @@ from app.domain.lungrads.view import lung_view
 from app.forms import LUNGRADS_FORM_ID, pack_ontology
 from app.schemas.assessment import Severity
 from app.schemas.findings import FieldState, FieldStatus, FieldValue
-from app.services.lungrads import LungRadsForm
+from app.services.rads.lungrads import LungRadsForm
 
 LUNG = LungRadsForm.load("data/forms")
 ONTO = pack_ontology("data/forms", LUNGRADS_FORM_ID)[0]

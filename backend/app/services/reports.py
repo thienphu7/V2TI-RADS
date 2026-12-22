@@ -110,7 +110,7 @@ from app.schemas.reports import (
 from app.schemas.templates import AnyTemplate, ReportTemplate, TemplateKind, TemplateWrite
 from app.schemas.voice_profiles import VoiceProfileRef
 from app.services.interfaces import Extractor, ReportStore
-from app.services.lungrads import LungRadsForm
+from app.services.rads.lungrads import LungRadsForm
 from app.services.slm import SlmRunner, slm_input, transcript_hash
 from app.services.voice_profiles import VoiceProfileService
 
