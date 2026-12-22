@@ -1,0 +1,2212 @@
+{
+ "acr_reference": "American College of Radiology. Lung-RADS v2022: Assessment Categories and Management Recommendations. https://www.acr.org/Clinical-Resources/Reporting-and-Data-Systems/Lung-Rads",
+ "constraints": [
+  {
+   "id": "PART_SOLID_NEEDS_COMPONENT",
+   "severity": "warning",
+   "source": "ACR v2022 cat 3 / 4A / 4B - part solid nodules >= 6 mm are classed by solid component"
+  },
+  {
+   "id": "EVOLUTION_WITHOUT_PRIOR",
+   "severity": "error",
+   "source": "ACR v2022 - new / growing / stable need a prior exam"
+  },
+  {
+   "id": "CALC_NONE_WITH_PATTERN",
+   "severity": "error",
+   "source": "Department form - calcification pattern only when calcification = yes"
+  },
+  {
+   "id": "BENIGN_GROUP_NONSPECIFIC_PATTERN",
+   "severity": "warning",
+   "source": "Department form - benign (diffuse, central, laminar, popcorn) vs nonspecific (punctate, eccentric, amorphous)"
+  },
+  {
+   "id": "NONSPECIFIC_GROUP_BENIGN_PATTERN",
+   "severity": "warning",
+   "source": "Department form - benign vs nonspecific calcification groups"
+  },
+  {
+   "id": "JUXTAPLEURAL_NOT_SOLID",
+   "severity": "info",
+   "source": "ACR v2022 cat 2 - the juxtapleural rule applies only to solid, smooth nodules"
+  },
+  {
+   "id": "SPICULATED_LOW_CATEGORY",
+   "severity": "info",
+   "source": "ACR v2022 note 14 - spiculation increases suspicion"
+  },
+  {
+   "id": "KNOWN_CANCER_CATEGORY",
+   "severity": "warning",
+   "source": "ACR v2022 note 16 - after a lung cancer diagnosis the exam is no longer screening"
+  }
+ ],
+ "default_labels": {},
+ "default_phrases": {},
+ "fields": {
+  "adrenal.status": {
+   "acr_category": null,
+   "key": "adrenal.status",
+   "kind": "choice",
+   "label": "Tuyến thượng thận hai bên",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Không có khối bất thường",
+     "points": null,
+     "value": "normal"
+    },
+    {
+     "acr_term": null,
+     "label": "Có khối",
+     "points": null,
+     "value": "mass"
+    }
+   ],
+   "unit": null
+  },
+  "airway.contains_air": {
+   "acr_category": null,
+   "key": "airway.contains_air",
+   "kind": "flag",
+   "label": "Có khí bên trong (nghĩ dịch tiết)",
+   "options": [],
+   "unit": null
+  },
+  "airway.evolution": {
+   "acr_category": null,
+   "key": "airway.evolution",
+   "kind": "choice",
+   "label": "Diễn biến nốt đường thở",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Lần đầu (không có phim so sánh)",
+     "points": null,
+     "value": "baseline"
+    },
+    {
+     "acr_term": null,
+     "label": "Ổn định",
+     "points": null,
+     "value": "stable"
+    },
+    {
+     "acr_term": null,
+     "label": "Mới xuất hiện",
+     "points": null,
+     "value": "new"
+    },
+    {
+     "acr_term": null,
+     "label": "Tăng kích thước",
+     "points": null,
+     "value": "growing"
+    },
+    {
+     "acr_term": null,
+     "label": "Tăng chậm qua nhiều lần chụp",
+     "points": null,
+     "value": "slow_growing"
+    },
+    {
+     "acr_term": null,
+     "label": "Giảm kích thước",
+     "points": null,
+     "value": "decreasing"
+    }
+   ],
+   "unit": null
+  },
+  "airway.nodule": {
+   "acr_category": null,
+   "key": "airway.nodule",
+   "kind": "choice",
+   "label": "Nốt trong lòng khí - phế quản",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Không",
+     "points": null,
+     "value": "none"
+    },
+    {
+     "acr_term": "Airway nodule, subsegmental",
+     "label": "Dưới phân thùy",
+     "points": null,
+     "value": "subsegmental"
+    },
+    {
+     "acr_term": "Airway nodule, segmental or more proximal",
+     "label": "Phân thùy hoặc gần hơn",
+     "points": null,
+     "value": "segmental_or_proximal"
+    }
+   ],
+   "unit": null
+  },
+  "aorta.ascending_diameter_mm": {
+   "acr_category": null,
+   "key": "aorta.ascending_diameter_mm",
+   "kind": "number",
+   "label": "Đường kính ngang động mạch chủ lên (mm)",
+   "options": [],
+   "unit": "mm"
+  },
+  "aorta.status": {
+   "acr_category": null,
+   "key": "aorta.status",
+   "kind": "choice",
+   "label": "Động mạch chủ và thân chung động mạch phổi",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Không giãn",
+     "points": null,
+     "value": "normal"
+    },
+    {
+     "acr_term": null,
+     "label": "Giãn",
+     "points": null,
+     "value": "enlarged"
+    }
+   ],
+   "unit": null
+  },
+  "aorta.wall_calcification": {
+   "acr_category": null,
+   "key": "aorta.wall_calcification",
+   "kind": "flag",
+   "label": "Vôi hóa thành động mạch chủ",
+   "options": [],
+   "unit": null
+  },
+  "bones.description": {
+   "acr_category": null,
+   "key": "bones.description",
+   "kind": "text",
+   "label": "Mô tả xương",
+   "options": [],
+   "unit": null
+  },
+  "bones.status": {
+   "acr_category": null,
+   "key": "bones.status",
+   "kind": "choice",
+   "label": "Xương",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Bình thường",
+     "points": null,
+     "value": "normal"
+    },
+    {
+     "acr_term": null,
+     "label": "Biến đổi thoái hóa",
+     "points": null,
+     "value": "degenerative"
+    },
+    {
+     "acr_term": null,
+     "label": "Tổn thương nghi ngờ",
+     "points": null,
+     "value": "suspicious"
+    },
+    {
+     "acr_term": null,
+     "label": "Khác",
+     "points": null,
+     "value": "other"
+    }
+   ],
+   "unit": null
+  },
+  "breast.status": {
+   "acr_category": null,
+   "key": "breast.status",
+   "kind": "choice",
+   "label": "Tuyến vú hai bên",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Không thấy khối bất thường",
+     "points": null,
+     "value": "normal"
+    },
+    {
+     "acr_term": null,
+     "label": "Có khối",
+     "points": null,
+     "value": "mass"
+    }
+   ],
+   "unit": null
+  },
+  "coronary.calcification": {
+   "acr_category": null,
+   "key": "coronary.calcification",
+   "kind": "choice",
+   "label": "Vôi hóa động mạch vành",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Không",
+     "points": null,
+     "value": "none"
+    },
+    {
+     "acr_term": null,
+     "label": "Nhẹ",
+     "points": null,
+     "value": "mild"
+    },
+    {
+     "acr_term": null,
+     "label": "Vừa",
+     "points": null,
+     "value": "moderate"
+    },
+    {
+     "acr_term": null,
+     "label": "Nặng",
+     "points": null,
+     "value": "severe"
+    }
+   ],
+   "unit": null
+  },
+  "coronary.description": {
+   "acr_category": null,
+   "key": "coronary.description",
+   "kind": "text",
+   "label": "Mô tả vôi hóa động mạch vành",
+   "options": [],
+   "unit": null
+  },
+  "cyst.change": {
+   "acr_category": null,
+   "key": "cyst.change",
+   "kind": "choice",
+   "label": "Diễn biến nang",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Lần đầu",
+     "points": null,
+     "value": "baseline"
+    },
+    {
+     "acr_term": null,
+     "label": "Ổn định",
+     "points": null,
+     "value": "stable"
+    },
+    {
+     "acr_term": null,
+     "label": "Phần nang tăng kích thước",
+     "points": null,
+     "value": "growing_cystic_component"
+    },
+    {
+     "acr_term": null,
+     "label": "Thành dày lên / nốt thành tăng",
+     "points": null,
+     "value": "growing_wall"
+    },
+    {
+     "acr_term": null,
+     "label": "Trở thành nhiều ngăn",
+     "points": null,
+     "value": "became_multilocular"
+    },
+    {
+     "acr_term": null,
+     "label": "Nang nhiều ngăn tăng kích thước",
+     "points": null,
+     "value": "growing_multilocular"
+    },
+    {
+     "acr_term": null,
+     "label": "Tăng số ngăn hoặc tăng / mới đám mờ",
+     "points": null,
+     "value": "increased_loculation_or_opacity"
+    }
+   ],
+   "unit": null
+  },
+  "cyst.lobe": {
+   "acr_category": null,
+   "key": "cyst.lobe",
+   "kind": "choice",
+   "label": "Vị trí nang",
+   "options": [
+    {
+     "acr_term": "Right upper lobe",
+     "label": "Thùy trên phổi phải",
+     "points": null,
+     "value": "right_upper"
+    },
+    {
+     "acr_term": "Right middle lobe",
+     "label": "Thùy giữa phổi phải",
+     "points": null,
+     "value": "right_middle"
+    },
+    {
+     "acr_term": "Right lower lobe",
+     "label": "Thùy dưới phổi phải",
+     "points": null,
+     "value": "right_lower"
+    },
+    {
+     "acr_term": "Left upper lobe",
+     "label": "Thùy trên phổi trái",
+     "points": null,
+     "value": "left_upper"
+    },
+    {
+     "acr_term": "Lingula",
+     "label": "Thùy lưỡi",
+     "points": null,
+     "value": "lingula"
+    },
+    {
+     "acr_term": "Left lower lobe",
+     "label": "Thùy dưới phổi trái",
+     "points": null,
+     "value": "left_lower"
+    }
+   ],
+   "unit": null
+  },
+  "cyst.type": {
+   "acr_category": null,
+   "key": "cyst.type",
+   "kind": "choice",
+   "label": "Nang không điển hình",
+   "options": [
+    {
+     "acr_term": "Thin-walled cyst",
+     "label": "Nang thành mỏng (không phân loại)",
+     "points": null,
+     "value": "thin_walled"
+    },
+    {
+     "acr_term": "Thick-walled cyst",
+     "label": "Nang thành dày",
+     "points": null,
+     "value": "thick_walled"
+    },
+    {
+     "acr_term": "Multilocular cyst",
+     "label": "Nang đa thùy (có vách)",
+     "points": null,
+     "value": "multilocular"
+    }
+   ],
+   "unit": null
+  },
+  "devices.description": {
+   "acr_category": null,
+   "key": "devices.description",
+   "kind": "text",
+   "label": "Thiết bị y khoa",
+   "options": [],
+   "unit": null
+  },
+  "esophagus.status": {
+   "acr_category": null,
+   "key": "esophagus.status",
+   "kind": "choice",
+   "label": "Thực quản",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Không giãn",
+     "points": null,
+     "value": "normal"
+    },
+    {
+     "acr_term": null,
+     "label": "Bất thường",
+     "points": null,
+     "value": "abnormal"
+    }
+   ],
+   "unit": null
+  },
+  "exam.age_50_80": {
+   "acr_category": null,
+   "key": "exam.age_50_80",
+   "kind": "flag",
+   "label": "Tuổi 50-80",
+   "options": [],
+   "unit": null
+  },
+  "exam.clinical_diagnosis": {
+   "acr_category": null,
+   "key": "exam.clinical_diagnosis",
+   "kind": "text",
+   "label": "Chẩn đoán lâm sàng",
+   "options": [],
+   "unit": null
+  },
+  "exam.comparison": {
+   "acr_category": null,
+   "key": "exam.comparison",
+   "kind": "choice",
+   "label": "So sánh với phim chụp trước",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Không có phim trước",
+     "points": null,
+     "value": "none"
+    },
+    {
+     "acr_term": null,
+     "label": "Có phim đối chiếu",
+     "points": null,
+     "value": "available"
+    },
+    {
+     "acr_term": null,
+     "label": "Đang tìm phim cũ để so sánh",
+     "points": null,
+     "value": "pending"
+    }
+   ],
+   "unit": null
+  },
+  "exam.comparison_date": {
+   "acr_category": null,
+   "key": "exam.comparison_date",
+   "kind": "text",
+   "label": "Ngày phim đối chiếu",
+   "options": [],
+   "unit": null
+  },
+  "exam.dlp_mgy_cm": {
+   "acr_category": null,
+   "key": "exam.dlp_mgy_cm",
+   "kind": "number",
+   "label": "Tổng liều tia DLP (mGy.cm)",
+   "options": [],
+   "unit": "mGy.cm"
+  },
+  "exam.image_quality": {
+   "acr_category": null,
+   "key": "exam.image_quality",
+   "kind": "choice",
+   "label": "Chất lượng hình ảnh",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Rất tốt, không có nhiễu ảnh",
+     "points": null,
+     "value": "excellent"
+    },
+    {
+     "acr_term": null,
+     "label": "Tốt, nhiễu ảnh nhẹ",
+     "points": null,
+     "value": "good"
+    },
+    {
+     "acr_term": null,
+     "label": "Trung bình",
+     "points": null,
+     "value": "moderate"
+    },
+    {
+     "acr_term": null,
+     "label": "Kém",
+     "points": null,
+     "value": "poor"
+    }
+   ],
+   "unit": null
+  },
+  "exam.image_quality_pct": {
+   "acr_category": null,
+   "key": "exam.image_quality_pct",
+   "kind": "number",
+   "label": "Điểm chất lượng hình ảnh (%)",
+   "options": [],
+   "unit": "%"
+  },
+  "exam.known_lung_cancer": {
+   "acr_category": null,
+   "key": "exam.known_lung_cancer",
+   "kind": "flag",
+   "label": "Đã chẩn đoán ung thư phổi",
+   "options": [],
+   "unit": null
+  },
+  "exam.pack_years": {
+   "acr_category": null,
+   "key": "exam.pack_years",
+   "kind": "number",
+   "label": "Số bao-năm",
+   "options": [],
+   "unit": null
+  },
+  "exam.smoking_status": {
+   "acr_category": null,
+   "key": "exam.smoking_status",
+   "kind": "choice",
+   "label": "Tình trạng hút thuốc",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Không hút thuốc",
+     "points": null,
+     "value": "never"
+    },
+    {
+     "acr_term": null,
+     "label": "Đã bỏ thuốc",
+     "points": null,
+     "value": "former"
+    },
+    {
+     "acr_term": null,
+     "label": "Đang hút thuốc",
+     "points": null,
+     "value": "current"
+    },
+    {
+     "acr_term": null,
+     "label": "Hút thuốc nhiều",
+     "points": null,
+     "value": "heavy"
+    }
+   ],
+   "unit": null
+  },
+  "exam.uspstf_eligible": {
+   "acr_category": null,
+   "key": "exam.uspstf_eligible",
+   "kind": "choice",
+   "label": "Đủ tiêu chí sàng lọc USPSTF 2021",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Đủ tiêu chí",
+     "points": null,
+     "value": "eligible"
+    },
+    {
+     "acr_term": null,
+     "label": "Không đủ tiêu chí",
+     "points": null,
+     "value": "not_eligible"
+    },
+    {
+     "acr_term": null,
+     "label": "Khác",
+     "points": null,
+     "value": "other"
+    }
+   ],
+   "unit": null
+  },
+  "exam.years_since_quit": {
+   "acr_category": null,
+   "key": "exam.years_since_quit",
+   "kind": "number",
+   "label": "Số năm đã bỏ thuốc",
+   "options": [],
+   "unit": null
+  },
+  "heart.status": {
+   "acr_category": null,
+   "key": "heart.status",
+   "kind": "choice",
+   "label": "Tim và màng ngoài tim",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Trong giới hạn bình thường",
+     "points": null,
+     "value": "normal"
+    },
+    {
+     "acr_term": null,
+     "label": "Bất thường",
+     "points": null,
+     "value": "abnormal"
+    }
+   ],
+   "unit": null
+  },
+  "impression.category": {
+   "acr_category": null,
+   "key": "impression.category",
+   "kind": "choice",
+   "label": "Phân loại Lung-RADS (cả lần chụp)",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Chưa hoàn chỉnh",
+     "points": null,
+     "value": "0"
+    },
+    {
+     "acr_term": null,
+     "label": "Âm tính",
+     "points": null,
+     "value": "1"
+    },
+    {
+     "acr_term": null,
+     "label": "Lành tính",
+     "points": null,
+     "value": "2"
+    },
+    {
+     "acr_term": null,
+     "label": "Có thể lành tính",
+     "points": null,
+     "value": "3"
+    },
+    {
+     "acr_term": null,
+     "label": "Nghi ngờ",
+     "points": null,
+     "value": "4A"
+    },
+    {
+     "acr_term": null,
+     "label": "Rất nghi ngờ",
+     "points": null,
+     "value": "4B"
+    },
+    {
+     "acr_term": null,
+     "label": "Rất nghi ngờ (có đặc điểm bổ sung)",
+     "points": null,
+     "value": "4X"
+    }
+   ],
+   "unit": null
+  },
+  "impression.other": {
+   "acr_category": null,
+   "key": "impression.other",
+   "kind": "text",
+   "label": "Các bất thường có ý nghĩa khác",
+   "options": [],
+   "unit": null
+  },
+  "incidental.description": {
+   "acr_category": null,
+   "key": "incidental.description",
+   "kind": "text",
+   "label": "Mô tả bất thường có ý nghĩa",
+   "options": [],
+   "unit": null
+  },
+  "incidental.significant": {
+   "acr_category": null,
+   "key": "incidental.significant",
+   "kind": "flag",
+   "label": "Bất thường khác có ý nghĩa (S)",
+   "options": [],
+   "unit": null
+  },
+  "lungs.fully_evaluable": {
+   "acr_category": null,
+   "key": "lungs.fully_evaluable",
+   "kind": "choice",
+   "label": "Đánh giá được toàn bộ phổi",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Có",
+     "points": null,
+     "value": "yes"
+    },
+    {
+     "acr_term": null,
+     "label": "Không",
+     "points": null,
+     "value": "no"
+    }
+   ],
+   "unit": null
+  },
+  "lungs.nodule_count": {
+   "acr_category": null,
+   "key": "lungs.nodule_count",
+   "kind": "choice",
+   "label": "Số lượng nốt",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Không có nốt",
+     "points": null,
+     "value": "none"
+    },
+    {
+     "acr_term": null,
+     "label": "Đơn độc",
+     "points": null,
+     "value": "single"
+    },
+    {
+     "acr_term": null,
+     "label": "Nhiều nốt (< 10)",
+     "points": null,
+     "value": "multiple_lt10"
+    },
+    {
+     "acr_term": null,
+     "label": "Nhiều nốt (> 10)",
+     "points": null,
+     "value": "multiple_gt10"
+    }
+   ],
+   "unit": null
+  },
+  "lungs.other_description": {
+   "acr_category": null,
+   "key": "lungs.other_description",
+   "kind": "text",
+   "label": "Mô tả bất thường khác",
+   "options": [],
+   "unit": null
+  },
+  "lungs.other_findings": {
+   "acr_category": null,
+   "key": "lungs.other_findings",
+   "kind": "multi",
+   "label": "Bất thường khác của phổi",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Giãn phế nang",
+     "points": null,
+     "value": "emphysema"
+    },
+    {
+     "acr_term": null,
+     "label": "Nhiễm trùng / viêm",
+     "points": null,
+     "value": "infection"
+    },
+    {
+     "acr_term": null,
+     "label": "Bệnh phổi kẽ",
+     "points": null,
+     "value": "interstitial_lung_disease"
+    },
+    {
+     "acr_term": null,
+     "label": "Xơ hóa",
+     "points": null,
+     "value": "fibrosis"
+    },
+    {
+     "acr_term": null,
+     "label": "Khác",
+     "points": null,
+     "value": "other"
+    }
+   ],
+   "unit": null
+  },
+  "lymph.description": {
+   "acr_category": null,
+   "key": "lymph.description",
+   "kind": "text",
+   "label": "Mô tả hạch",
+   "options": [],
+   "unit": null
+  },
+  "lymph.mediastinal_hilar": {
+   "acr_category": null,
+   "key": "lymph.mediastinal_hilar",
+   "kind": "choice",
+   "label": "Hạch trung thất và rốn phổi",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Không thấy hạch bất thường",
+     "points": null,
+     "value": "absent"
+    },
+    {
+     "acr_term": null,
+     "label": "Có hạch bất thường",
+     "points": null,
+     "value": "present"
+    }
+   ],
+   "unit": null
+  },
+  "neck_base.status": {
+   "acr_category": null,
+   "key": "neck_base.status",
+   "kind": "choice",
+   "label": "Vùng nền cổ (tuyến giáp)",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Tuyến giáp kích thước bình thường",
+     "points": null,
+     "value": "normal"
+    },
+    {
+     "acr_term": null,
+     "label": "Bất thường",
+     "points": null,
+     "value": "abnormal"
+    }
+   ],
+   "unit": null
+  },
+  "nodule.attenuation": {
+   "acr_category": null,
+   "key": "nodule.attenuation",
+   "kind": "choice",
+   "label": "Tỷ trọng",
+   "options": [
+    {
+     "acr_term": "Solid",
+     "label": "Đặc",
+     "points": null,
+     "value": "solid"
+    },
+    {
+     "acr_term": "Part solid",
+     "label": "Bán đặc",
+     "points": null,
+     "value": "part_solid"
+    },
+    {
+     "acr_term": "Non solid (ground glass, GGN)",
+     "label": "Kính mờ",
+     "points": null,
+     "value": "ground_glass"
+    }
+   ],
+   "unit": null
+  },
+  "nodule.calcification": {
+   "acr_category": null,
+   "key": "nodule.calcification",
+   "kind": "choice",
+   "label": "Vôi hóa",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Không vôi hóa",
+     "points": null,
+     "value": "none"
+    },
+    {
+     "acr_term": null,
+     "label": "Vôi hóa lành tính",
+     "points": null,
+     "value": "benign"
+    },
+    {
+     "acr_term": null,
+     "label": "Vôi hóa không đặc hiệu",
+     "points": null,
+     "value": "nonspecific"
+    }
+   ],
+   "unit": null
+  },
+  "nodule.calcification_pattern": {
+   "acr_category": null,
+   "key": "nodule.calcification_pattern",
+   "kind": "multi",
+   "label": "Kiểu vôi hóa",
+   "options": [
+    {
+     "acr_term": "Complete",
+     "label": "Lan tỏa (toàn bộ)",
+     "points": null,
+     "value": "diffuse"
+    },
+    {
+     "acr_term": "Central",
+     "label": "Trung tâm",
+     "points": null,
+     "value": "central"
+    },
+    {
+     "acr_term": "Concentric ring",
+     "label": "Dạng lá / vòng đồng tâm",
+     "points": null,
+     "value": "laminar"
+    },
+    {
+     "acr_term": "Popcorn",
+     "label": "Bỏng ngô",
+     "points": null,
+     "value": "popcorn"
+    },
+    {
+     "acr_term": "Punctate",
+     "label": "Chấm tròn",
+     "points": null,
+     "value": "punctate"
+    },
+    {
+     "acr_term": "Eccentric",
+     "label": "Lệch tâm",
+     "points": null,
+     "value": "eccentric"
+    },
+    {
+     "acr_term": "Amorphous",
+     "label": "Vô định hình",
+     "points": null,
+     "value": "amorphous"
+    }
+   ],
+   "unit": null
+  },
+  "nodule.cavitary": {
+   "acr_category": null,
+   "key": "nodule.cavitary",
+   "kind": "flag",
+   "label": "Nốt có hang",
+   "options": [],
+   "unit": null
+  },
+  "nodule.evolution": {
+   "acr_category": null,
+   "key": "nodule.evolution",
+   "kind": "choice",
+   "label": "Diễn biến",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Lần đầu (không có phim so sánh)",
+     "points": null,
+     "value": "baseline"
+    },
+    {
+     "acr_term": null,
+     "label": "Ổn định",
+     "points": null,
+     "value": "stable"
+    },
+    {
+     "acr_term": null,
+     "label": "Mới xuất hiện",
+     "points": null,
+     "value": "new"
+    },
+    {
+     "acr_term": null,
+     "label": "Tăng kích thước",
+     "points": null,
+     "value": "growing"
+    },
+    {
+     "acr_term": null,
+     "label": "Tăng chậm qua nhiều lần chụp",
+     "points": null,
+     "value": "slow_growing"
+    },
+    {
+     "acr_term": null,
+     "label": "Giảm kích thước",
+     "points": null,
+     "value": "decreasing"
+    }
+   ],
+   "unit": null
+  },
+  "nodule.fat": {
+   "acr_category": null,
+   "key": "nodule.fat",
+   "kind": "choice",
+   "label": "Có mỡ trong nốt",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Không có mỡ",
+     "points": null,
+     "value": "absent"
+    },
+    {
+     "acr_term": null,
+     "label": "Có mỡ",
+     "points": null,
+     "value": "present"
+    }
+   ],
+   "unit": null
+  },
+  "nodule.image": {
+   "acr_category": null,
+   "key": "nodule.image",
+   "kind": "number",
+   "label": "Ảnh (Im)",
+   "options": [],
+   "unit": null
+  },
+  "nodule.juxtapleural": {
+   "acr_category": null,
+   "key": "nodule.juxtapleural",
+   "kind": "choice",
+   "label": "Nốt cạnh màng phổi",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Không",
+     "points": null,
+     "value": "none"
+    },
+    {
+     "acr_term": "Perifissural",
+     "label": "Cạnh rãnh liên thùy",
+     "points": null,
+     "value": "perifissural"
+    },
+    {
+     "acr_term": "Costal pleura",
+     "label": "Cạnh màng phổi sườn",
+     "points": null,
+     "value": "costal_pleura"
+    },
+    {
+     "acr_term": "Mediastinal pleura",
+     "label": "Cạnh màng phổi trung thất",
+     "points": null,
+     "value": "mediastinal_pleura"
+    }
+   ],
+   "unit": null
+  },
+  "nodule.lobe": {
+   "acr_category": null,
+   "key": "nodule.lobe",
+   "kind": "choice",
+   "label": "Vị trí thùy",
+   "options": [
+    {
+     "acr_term": "Right upper lobe",
+     "label": "Thùy trên phổi phải",
+     "points": null,
+     "value": "right_upper"
+    },
+    {
+     "acr_term": "Right middle lobe",
+     "label": "Thùy giữa phổi phải",
+     "points": null,
+     "value": "right_middle"
+    },
+    {
+     "acr_term": "Right lower lobe",
+     "label": "Thùy dưới phổi phải",
+     "points": null,
+     "value": "right_lower"
+    },
+    {
+     "acr_term": "Left upper lobe",
+     "label": "Thùy trên phổi trái",
+     "points": null,
+     "value": "left_upper"
+    },
+    {
+     "acr_term": "Lingula",
+     "label": "Thùy lưỡi",
+     "points": null,
+     "value": "lingula"
+    },
+    {
+     "acr_term": "Left lower lobe",
+     "label": "Thùy dưới phổi trái",
+     "points": null,
+     "value": "left_lower"
+    }
+   ],
+   "unit": null
+  },
+  "nodule.margin": {
+   "acr_category": null,
+   "key": "nodule.margin",
+   "kind": "choice",
+   "label": "Đường bờ",
+   "options": [
+    {
+     "acr_term": "Smooth",
+     "label": "Đều",
+     "points": null,
+     "value": "smooth"
+    },
+    {
+     "acr_term": "Irregular",
+     "label": "Không đều",
+     "points": null,
+     "value": "irregular"
+    },
+    {
+     "acr_term": "Spiculated",
+     "label": "Tua gai",
+     "points": null,
+     "value": "spiculated"
+    },
+    {
+     "acr_term": "Ill-defined",
+     "label": "Mờ / không rõ",
+     "points": null,
+     "value": "ill_defined"
+    }
+   ],
+   "unit": null
+  },
+  "nodule.mean_diameter_mm": {
+   "acr_category": null,
+   "key": "nodule.mean_diameter_mm",
+   "kind": "number",
+   "label": "Đường kính trung bình (mm)",
+   "options": [],
+   "unit": "mm"
+  },
+  "nodule.measurement": {
+   "acr_category": null,
+   "key": "nodule.measurement",
+   "kind": "choice",
+   "label": "Cách đo",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Đường kính trung bình",
+     "points": null,
+     "value": "mean_diameter"
+    },
+    {
+     "acr_term": null,
+     "label": "Thể tích",
+     "points": null,
+     "value": "volume"
+    }
+   ],
+   "unit": null
+  },
+  "nodule.other_description": {
+   "acr_category": null,
+   "key": "nodule.other_description",
+   "kind": "text",
+   "label": "Mô tả khác",
+   "options": [],
+   "unit": null
+  },
+  "nodule.physician_category": {
+   "acr_category": null,
+   "key": "nodule.physician_category",
+   "kind": "choice",
+   "label": "Lung-RADS bác sĩ đọc",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Chưa hoàn chỉnh",
+     "points": null,
+     "value": "0"
+    },
+    {
+     "acr_term": null,
+     "label": "Âm tính",
+     "points": null,
+     "value": "1"
+    },
+    {
+     "acr_term": null,
+     "label": "Lành tính",
+     "points": null,
+     "value": "2"
+    },
+    {
+     "acr_term": null,
+     "label": "Có thể lành tính",
+     "points": null,
+     "value": "3"
+    },
+    {
+     "acr_term": null,
+     "label": "Nghi ngờ",
+     "points": null,
+     "value": "4A"
+    },
+    {
+     "acr_term": null,
+     "label": "Rất nghi ngờ",
+     "points": null,
+     "value": "4B"
+    },
+    {
+     "acr_term": null,
+     "label": "Rất nghi ngờ (có đặc điểm bổ sung)",
+     "points": null,
+     "value": "4X"
+    }
+   ],
+   "unit": null
+  },
+  "nodule.prior_category": {
+   "acr_category": null,
+   "key": "nodule.prior_category",
+   "kind": "choice",
+   "label": "Lung-RADS lần trước",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Chưa hoàn chỉnh",
+     "points": null,
+     "value": "0"
+    },
+    {
+     "acr_term": null,
+     "label": "Âm tính",
+     "points": null,
+     "value": "1"
+    },
+    {
+     "acr_term": null,
+     "label": "Lành tính",
+     "points": null,
+     "value": "2"
+    },
+    {
+     "acr_term": null,
+     "label": "Có thể lành tính",
+     "points": null,
+     "value": "3"
+    },
+    {
+     "acr_term": null,
+     "label": "Nghi ngờ",
+     "points": null,
+     "value": "4A"
+    },
+    {
+     "acr_term": null,
+     "label": "Rất nghi ngờ",
+     "points": null,
+     "value": "4B"
+    },
+    {
+     "acr_term": null,
+     "label": "Rất nghi ngờ (có đặc điểm bổ sung)",
+     "points": null,
+     "value": "4X"
+    }
+   ],
+   "unit": null
+  },
+  "nodule.prior_size": {
+   "acr_category": null,
+   "axes": [
+    {
+     "key": "long_mm",
+     "label": "Dài"
+    },
+    {
+     "key": "short_mm",
+     "label": "Ngắn"
+    }
+   ],
+   "key": "nodule.prior_size",
+   "kind": "dims",
+   "label": "Kích thước trên phim trước",
+   "options": [],
+   "unit": "mm"
+  },
+  "nodule.proven_benign": {
+   "acr_category": null,
+   "key": "nodule.proven_benign",
+   "kind": "flag",
+   "label": "Đã chứng minh lành tính",
+   "options": [],
+   "unit": null
+  },
+  "nodule.series": {
+   "acr_category": null,
+   "key": "nodule.series",
+   "kind": "number",
+   "label": "Series (Se)",
+   "options": [],
+   "unit": null
+  },
+  "nodule.shape_2d": {
+   "acr_category": null,
+   "key": "nodule.shape_2d",
+   "kind": "choice",
+   "label": "Hình dạng 2D",
+   "options": [
+    {
+     "acr_term": "Round",
+     "label": "Tròn",
+     "points": null,
+     "value": "round"
+    },
+    {
+     "acr_term": "Oval",
+     "label": "Bầu dục",
+     "points": null,
+     "value": "oval"
+    },
+    {
+     "acr_term": "Lentiform",
+     "label": "Hình thấu kính",
+     "points": null,
+     "value": "lentiform"
+    },
+    {
+     "acr_term": "Triangular",
+     "label": "Tam giác",
+     "points": null,
+     "value": "triangular"
+    },
+    {
+     "acr_term": "Lobular",
+     "label": "Đa thùy",
+     "points": null,
+     "value": "lobular"
+    }
+   ],
+   "unit": null
+  },
+  "nodule.shape_3d": {
+   "acr_category": null,
+   "key": "nodule.shape_3d",
+   "kind": "choice",
+   "label": "Hình dạng 3D",
+   "options": [
+    {
+     "acr_term": "Spherical",
+     "label": "Hình cầu",
+     "points": null,
+     "value": "spherical"
+    },
+    {
+     "acr_term": "Flat",
+     "label": "Dẹt",
+     "points": null,
+     "value": "flat"
+    }
+   ],
+   "unit": null
+  },
+  "nodule.size": {
+   "acr_category": null,
+   "axes": [
+    {
+     "key": "long_mm",
+     "label": "Dài"
+    },
+    {
+     "key": "short_mm",
+     "label": "Ngắn"
+    }
+   ],
+   "key": "nodule.size",
+   "kind": "dims",
+   "label": "Kích thước (trục dài x trục ngắn)",
+   "options": [],
+   "unit": "mm"
+  },
+  "nodule.solid_component_evolution": {
+   "acr_category": null,
+   "key": "nodule.solid_component_evolution",
+   "kind": "choice",
+   "label": "Diễn biến phần đặc",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Lần đầu (không có phim so sánh)",
+     "points": null,
+     "value": "baseline"
+    },
+    {
+     "acr_term": null,
+     "label": "Ổn định",
+     "points": null,
+     "value": "stable"
+    },
+    {
+     "acr_term": null,
+     "label": "Mới xuất hiện",
+     "points": null,
+     "value": "new"
+    },
+    {
+     "acr_term": null,
+     "label": "Tăng kích thước",
+     "points": null,
+     "value": "growing"
+    },
+    {
+     "acr_term": null,
+     "label": "Tăng chậm qua nhiều lần chụp",
+     "points": null,
+     "value": "slow_growing"
+    },
+    {
+     "acr_term": null,
+     "label": "Giảm kích thước",
+     "points": null,
+     "value": "decreasing"
+    }
+   ],
+   "unit": null
+  },
+  "nodule.solid_component_mm": {
+   "acr_category": null,
+   "key": "nodule.solid_component_mm",
+   "kind": "number",
+   "label": "Đường kính trung bình phần đặc (mm)",
+   "options": [],
+   "unit": "mm"
+  },
+  "nodule.solid_component_volume_mm3": {
+   "acr_category": null,
+   "key": "nodule.solid_component_volume_mm3",
+   "kind": "number",
+   "label": "Thể tích phần đặc (mm³)",
+   "options": [],
+   "unit": "mm³"
+  },
+  "nodule.suspicious_features": {
+   "acr_category": null,
+   "key": "nodule.suspicious_features",
+   "kind": "multi",
+   "label": "Đặc điểm tăng nghi ngờ (4X)",
+   "options": [
+    {
+     "acr_term": "Lymphadenopathy",
+     "label": "Hạch to",
+     "points": null,
+     "value": "lymphadenopathy"
+    },
+    {
+     "acr_term": "Frank metastatic disease",
+     "label": "Di căn rõ",
+     "points": null,
+     "value": "metastatic_disease"
+    },
+    {
+     "acr_term": "GGN that doubles in size in 1 year",
+     "label": "Nốt kính mờ tăng gấp đôi trong 1 năm",
+     "points": null,
+     "value": "ggn_doubling"
+    },
+    {
+     "acr_term": "Suspected pleural invasion",
+     "label": "Nghi xâm lấn màng phổi",
+     "points": null,
+     "value": "pleural_invasion"
+    },
+    {
+     "acr_term": null,
+     "label": "Khác",
+     "points": null,
+     "value": "other"
+    }
+   ],
+   "unit": null
+  },
+  "nodule.volume_mm3": {
+   "acr_category": null,
+   "key": "nodule.volume_mm3",
+   "kind": "number",
+   "label": "Thể tích (mm³)",
+   "options": [],
+   "unit": "mm³"
+  },
+  "pleura.description": {
+   "acr_category": null,
+   "key": "pleura.description",
+   "kind": "text",
+   "label": "Mô tả màng phổi",
+   "options": [],
+   "unit": null
+  },
+  "pleura.findings": {
+   "acr_category": null,
+   "key": "pleura.findings",
+   "kind": "multi",
+   "label": "Bất thường màng phổi",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Tràn dịch",
+     "points": null,
+     "value": "effusion"
+    },
+    {
+     "acr_term": null,
+     "label": "Tràn khí",
+     "points": null,
+     "value": "pneumothorax"
+    },
+    {
+     "acr_term": null,
+     "label": "Vôi hóa",
+     "points": null,
+     "value": "calcification"
+    },
+    {
+     "acr_term": null,
+     "label": "Khối",
+     "points": null,
+     "value": "mass"
+    },
+    {
+     "acr_term": null,
+     "label": "Khác",
+     "points": null,
+     "value": "other"
+    }
+   ],
+   "unit": null
+  },
+  "pleura.status": {
+   "acr_category": null,
+   "key": "pleura.status",
+   "kind": "choice",
+   "label": "Màng phổi",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Không bất thường",
+     "points": null,
+     "value": "normal"
+    },
+    {
+     "acr_term": null,
+     "label": "Bất thường",
+     "points": null,
+     "value": "abnormal"
+    }
+   ],
+   "unit": null
+  },
+  "pulmonary_artery.diameter_mm": {
+   "acr_category": null,
+   "key": "pulmonary_artery.diameter_mm",
+   "kind": "number",
+   "label": "Đường kính ngang thân chung động mạch phổi (mm)",
+   "options": [],
+   "unit": "mm"
+  },
+  "recommendation": {
+   "acr_category": null,
+   "key": "recommendation",
+   "kind": "multi",
+   "label": "Khuyến nghị",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "CLVT liều thấp sàng lọc sau 12 tháng",
+     "points": null,
+     "value": "annual_ldct"
+    },
+    {
+     "acr_term": null,
+     "label": "CLVT liều thấp sau 6 tháng",
+     "points": null,
+     "value": "ldct_6m"
+    },
+    {
+     "acr_term": null,
+     "label": "CLVT liều thấp sau 3 tháng",
+     "points": null,
+     "value": "ldct_3m"
+    },
+    {
+     "acr_term": null,
+     "label": "CLVT liều thấp sau 1-3 tháng (nghi viêm nhiễm)",
+     "points": null,
+     "value": "ldct_1_3m"
+    },
+    {
+     "acr_term": null,
+     "label": "CLVT liều thấp sau 1 tháng",
+     "points": null,
+     "value": "ldct_1m"
+    },
+    {
+     "acr_term": null,
+     "label": "PET/CT (nốt đặc hoặc phần đặc >= 8 mm)",
+     "points": null,
+     "value": "pet_ct"
+    },
+    {
+     "acr_term": null,
+     "label": "CLVT ngực chẩn đoán có / không tiêm thuốc cản quang",
+     "points": null,
+     "value": "diagnostic_ct"
+    },
+    {
+     "acr_term": null,
+     "label": "Sinh thiết",
+     "points": null,
+     "value": "tissue_sampling"
+    },
+    {
+     "acr_term": null,
+     "label": "Chuyển khám chuyên khoa (vd nội soi phế quản)",
+     "points": null,
+     "value": "clinical_referral"
+    },
+    {
+     "acr_term": null,
+     "label": "Đối chiếu phim chụp cũ",
+     "points": null,
+     "value": "comparison_prior"
+    },
+    {
+     "acr_term": null,
+     "label": "Khác",
+     "points": null,
+     "value": "other"
+    }
+   ],
+   "unit": null
+  },
+  "soft_tissue.status": {
+   "acr_category": null,
+   "key": "soft_tissue.status",
+   "kind": "choice",
+   "label": "Phần mềm",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Bình thường",
+     "points": null,
+     "value": "normal"
+    },
+    {
+     "acr_term": null,
+     "label": "Khối phần mềm",
+     "points": null,
+     "value": "mass"
+    },
+    {
+     "acr_term": null,
+     "label": "Hạch bất thường hố nách",
+     "points": null,
+     "value": "axillary_lymphadenopathy"
+    },
+    {
+     "acr_term": null,
+     "label": "Khác",
+     "points": null,
+     "value": "other"
+    }
+   ],
+   "unit": null
+  },
+  "upper_abdomen.description": {
+   "acr_category": null,
+   "key": "upper_abdomen.description",
+   "kind": "text",
+   "label": "Bụng trên (trong trường chụp)",
+   "options": [],
+   "unit": null
+  },
+  "valve.description": {
+   "acr_category": null,
+   "key": "valve.description",
+   "kind": "text",
+   "label": "Van tim",
+   "options": [],
+   "unit": null
+  }
+ },
+ "form_id": "lungrads-2022",
+ "form_version": "0.1-draft",
+ "layout": {
+  "score_categories": [],
+  "sections": [
+   {
+    "id": "exam",
+    "prefixes": [
+     "exam."
+    ],
+    "rows": [
+     {
+      "path": "exam.clinical_diagnosis"
+     },
+     {
+      "path": "exam.known_lung_cancer"
+     },
+     {
+      "path": "exam.age_50_80"
+     },
+     {
+      "path": "exam.smoking_status"
+     },
+     {
+      "path": "exam.pack_years"
+     },
+     {
+      "path": "exam.years_since_quit",
+      "show_if": [
+       {
+        "equals": {
+         "path": "exam.smoking_status",
+         "value": "former"
+        }
+       },
+       {
+        "has_value": "exam.years_since_quit"
+       }
+      ]
+     },
+     {
+      "path": "exam.uspstf_eligible"
+     },
+     {
+      "path": "exam.comparison"
+     },
+     {
+      "path": "exam.comparison_date",
+      "show_if": [
+       {
+        "equals": {
+         "path": "exam.comparison",
+         "value": "available"
+        }
+       },
+       {
+        "has_value": "exam.comparison_date"
+       }
+      ]
+     },
+     {
+      "path": "exam.dlp_mgy_cm"
+     },
+     {
+      "path": "exam.image_quality"
+     },
+     {
+      "path": "exam.image_quality_pct"
+     }
+    ],
+    "short": "TT",
+    "tab": "Thông tin ca",
+    "title": "Thông tin lâm sàng và kỹ thuật"
+   },
+   {
+    "id": "lungs",
+    "prefixes": [
+     "lungs."
+    ],
+    "rows": [
+     {
+      "path": "lungs.fully_evaluable"
+     },
+     {
+      "path": "lungs.nodule_count"
+     },
+     {
+      "path": "lungs.other_findings"
+     },
+     {
+      "path": "lungs.other_description"
+     }
+    ],
+    "short": "P",
+    "tab": "Phổi",
+    "title": "Nhu mô phổi"
+   },
+   {
+    "add": "Thêm nốt",
+    "def_prefix": "nodule.",
+    "delete": "Xóa nốt",
+    "id": "lesion",
+    "repeat": "nodules",
+    "rows": [
+     {
+      "path": "lobe"
+     },
+     {
+      "path": "series"
+     },
+     {
+      "path": "image"
+     },
+     {
+      "path": "attenuation"
+     },
+     {
+      "path": "size"
+     },
+     {
+      "path": "mean_diameter_mm"
+     },
+     {
+      "path": "solid_component_mm",
+      "show_if": [
+       {
+        "equals": {
+         "path": "attenuation",
+         "value": "part_solid"
+        }
+       },
+       {
+        "has_value": "solid_component_mm"
+       }
+      ]
+     },
+     {
+      "path": "measurement"
+     },
+     {
+      "path": "volume_mm3"
+     },
+     {
+      "path": "solid_component_volume_mm3",
+      "show_if": [
+       {
+        "equals": {
+         "path": "attenuation",
+         "value": "part_solid"
+        }
+       },
+       {
+        "has_value": "solid_component_volume_mm3"
+       }
+      ]
+     },
+     {
+      "path": "shape_2d"
+     },
+     {
+      "path": "shape_3d"
+     },
+     {
+      "path": "margin"
+     },
+     {
+      "path": "fat"
+     },
+     {
+      "path": "calcification"
+     },
+     {
+      "path": "calcification_pattern",
+      "show_if": [
+       {
+        "equals": {
+         "path": "calcification",
+         "value": "benign"
+        }
+       },
+       {
+        "equals": {
+         "path": "calcification",
+         "value": "nonspecific"
+        }
+       },
+       {
+        "has_value": "calcification_pattern"
+       }
+      ]
+     },
+     {
+      "path": "evolution"
+     },
+     {
+      "path": "solid_component_evolution",
+      "show_if": [
+       {
+        "equals": {
+         "path": "attenuation",
+         "value": "part_solid"
+        }
+       },
+       {
+        "has_value": "solid_component_evolution"
+       }
+      ]
+     },
+     {
+      "path": "prior_size"
+     },
+     {
+      "path": "prior_category"
+     },
+     {
+      "path": "juxtapleural"
+     },
+     {
+      "path": "cavitary"
+     },
+     {
+      "path": "suspicious_features"
+     },
+     {
+      "path": "proven_benign",
+      "show_if": [
+       {
+        "equals": {
+         "path": "prior_category",
+         "value": "4B"
+        }
+       },
+       {
+        "has_value": "proven_benign"
+       }
+      ]
+     },
+     {
+      "path": "physician_category"
+     },
+     {
+      "path": "other_description"
+     }
+    ],
+    "short": "N",
+    "tab": "Nốt"
+   },
+   {
+    "id": "airway_cyst",
+    "prefixes": [
+     "airway.",
+     "cyst."
+    ],
+    "rows": [
+     {
+      "path": "airway.nodule"
+     },
+     {
+      "path": "airway.evolution",
+      "show_if": [
+       {
+        "equals": {
+         "path": "airway.nodule",
+         "value": "subsegmental"
+        }
+       },
+       {
+        "equals": {
+         "path": "airway.nodule",
+         "value": "segmental_or_proximal"
+        }
+       },
+       {
+        "has_value": "airway.evolution"
+       }
+      ]
+     },
+     {
+      "path": "airway.contains_air",
+      "show_if": [
+       {
+        "equals": {
+         "path": "airway.nodule",
+         "value": "segmental_or_proximal"
+        }
+       },
+       {
+        "has_value": "airway.contains_air"
+       }
+      ]
+     },
+     {
+      "path": "cyst.type"
+     },
+     {
+      "path": "cyst.lobe",
+      "show_if": [
+       {
+        "has_value": "cyst.type"
+       },
+       {
+        "has_value": "cyst.lobe"
+       }
+      ]
+     },
+     {
+      "path": "cyst.change",
+      "show_if": [
+       {
+        "has_value": "cyst.type"
+       },
+       {
+        "has_value": "cyst.change"
+       }
+      ]
+     }
+    ],
+    "short": "ĐT",
+    "tab": "Đường thở / Nang",
+    "title": "Nốt đường thở và nang phổi"
+   },
+   {
+    "id": "extrapulmonary",
+    "prefixes": [
+     "pleura.",
+     "lymph.",
+     "heart.",
+     "aorta.",
+     "pulmonary_artery.",
+     "coronary.",
+     "valve.",
+     "esophagus.",
+     "bones.",
+     "soft_tissue.",
+     "breast.",
+     "neck_base.",
+     "adrenal.",
+     "upper_abdomen.",
+     "devices.",
+     "incidental."
+    ],
+    "rows": [
+     {
+      "path": "pleura.status"
+     },
+     {
+      "path": "pleura.findings"
+     },
+     {
+      "path": "pleura.description"
+     },
+     {
+      "path": "lymph.mediastinal_hilar"
+     },
+     {
+      "path": "lymph.description"
+     },
+     {
+      "path": "heart.status"
+     },
+     {
+      "path": "aorta.ascending_diameter_mm"
+     },
+     {
+      "path": "pulmonary_artery.diameter_mm"
+     },
+     {
+      "path": "aorta.status"
+     },
+     {
+      "path": "aorta.wall_calcification"
+     },
+     {
+      "path": "coronary.calcification"
+     },
+     {
+      "path": "coronary.description"
+     },
+     {
+      "path": "valve.description"
+     },
+     {
+      "path": "esophagus.status"
+     },
+     {
+      "path": "bones.status"
+     },
+     {
+      "path": "bones.description"
+     },
+     {
+      "path": "soft_tissue.status"
+     },
+     {
+      "path": "breast.status"
+     },
+     {
+      "path": "neck_base.status"
+     },
+     {
+      "path": "adrenal.status"
+     },
+     {
+      "path": "upper_abdomen.description"
+     },
+     {
+      "path": "devices.description"
+     },
+     {
+      "path": "incidental.significant"
+     },
+     {
+      "path": "incidental.description"
+     }
+    ],
+    "short": "NP",
+    "tab": "Ngoài phổi",
+    "title": "Các cơ quan ngoài phổi và phát hiện có ý nghĩa (S)"
+   },
+   {
+    "id": "conclusion",
+    "prefixes": [
+     "impression.",
+     "recommendation"
+    ],
+    "rows": [
+     {
+      "path": "impression.other"
+     },
+     {
+      "path": "recommendation"
+     }
+    ],
+    "short": "KL",
+    "tab": "Kết luận",
+    "title": "Kết luận và khuyến nghị"
+   }
+  ]
+ },
+ "lungrads": {
+  "categories": [
+   {
+    "code": "0",
+    "label": "Chưa hoàn chỉnh",
+    "management": "Đối chiếu phim CLVT ngực cũ hoặc chụp bổ sung; nếu nghi viêm nhiễm: CLVT liều thấp sau 1-3 tháng."
+   },
+   {
+    "code": "1",
+    "label": "Âm tính",
+    "management": "Tiếp tục sàng lọc CLVT liều thấp sau 12 tháng."
+   },
+   {
+    "code": "2",
+    "label": "Lành tính",
+    "management": "Tiếp tục sàng lọc CLVT liều thấp sau 12 tháng."
+   },
+   {
+    "code": "3",
+    "label": "Có thể lành tính",
+    "management": "CLVT liều thấp sau 6 tháng."
+   },
+   {
+    "code": "4A",
+    "label": "Nghi ngờ",
+    "management": "CLVT liều thấp sau 3 tháng; có thể cân nhắc PET/CT nếu nốt đặc hoặc thành phần đặc ≥ 8 mm."
+   },
+   {
+    "code": "4B",
+    "label": "Rất nghi ngờ",
+    "management": "CLVT ngực chẩn đoán có hoặc không tiêm thuốc cản quang; có thể cân nhắc PET/CT nếu nốt đặc hoặc thành phần đặc ≥ 8 mm; sinh thiết; và/hoặc chuyển khám chuyên khoa."
+   },
+   {
+    "code": "4X",
+    "label": "Rất nghi ngờ (có đặc điểm bổ sung)",
+    "management": "CLVT ngực chẩn đoán có hoặc không tiêm thuốc cản quang; có thể cân nhắc PET/CT nếu nốt đặc hoặc thành phần đặc ≥ 8 mm; sinh thiết; và/hoặc chuyển khám chuyên khoa."
+   }
+  ],
+  "category_path": "impression.category",
+  "s_path": "incidental.significant"
+ },
+ "ontology_version": "0.1-draft+a7a5cd9f",
+ "rules_version": "ACR-LungRADS-v2022"
+}
