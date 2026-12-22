@@ -1,0 +1,6203 @@
+{
+ "components": {
+  "schemas": {
+   "ActiveEngineWrite": {
+    "description": "Switch the dictation engine.",
+    "properties": {
+     "mode": {
+      "$ref": "#/components/schemas/EngineMode"
+     }
+    },
+    "required": [
+     "mode"
+    ],
+    "title": "ActiveEngineWrite",
+    "type": "object"
+   },
+   "AsrStatus": {
+    "description": "All engines plus the active one.",
+    "properties": {
+     "active": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/EngineMode"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "engines": {
+      "items": {
+       "$ref": "#/components/schemas/EngineStatus"
+      },
+      "title": "Engines",
+      "type": "array"
+     }
+    },
+    "required": [
+     "active",
+     "engines"
+    ],
+    "title": "AsrStatus",
+    "type": "object"
+   },
+   "AuthPolicy": {
+    "description": "What the sign-in pages need to know before anyone is signed in.",
+    "properties": {
+     "password_min_length": {
+      "default": 10,
+      "title": "Password Min Length",
+      "type": "integer"
+     },
+     "signup_code_required": {
+      "title": "Signup Code Required",
+      "type": "boolean"
+     },
+     "signup_open": {
+      "title": "Signup Open",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "signup_open",
+     "signup_code_required"
+    ],
+    "title": "AuthPolicy",
+    "type": "object"
+   },
+   "BlockType": {
+    "description": "Building blocks of the MÔ TẢ section.",
+    "enum": [
+     "history",
+     "lobe",
+     "isthmus",
+     "unlocated_nodules",
+     "lymph_nodes",
+     "comparison",
+     "postop",
+     "custom",
+     "section"
+    ],
+    "title": "BlockType",
+    "type": "string"
+   },
+   "CompositionField": {
+    "additionalProperties": false,
+    "description": "Composition value with evidence.",
+    "properties": {
+     "evidence": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Evidence"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "enum": [
+         "cystic",
+         "spongiform",
+         "mixed_cystic_solid",
+         "solid",
+         "indeterminate_calcification"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "title": "CompositionField",
+    "type": "object"
+   },
+   "ConfirmationCreate": {
+    "description": "Accept all pending suggestions or default phrases.",
+    "properties": {
+     "kind": {
+      "$ref": "#/components/schemas/ConfirmationKind"
+     }
+    },
+    "required": [
+     "kind"
+    ],
+    "title": "ConfirmationCreate",
+    "type": "object"
+   },
+   "ConfirmationKind": {
+    "description": "What a one-click confirmation accepts.",
+    "enum": [
+     "suggestions",
+     "defaults"
+    ],
+    "title": "ConfirmationKind",
+    "type": "string"
+   },
+   "ConsentDecision": {
+    "description": "What the physician chose for one purpose.",
+    "enum": [
+     "granted",
+     "declined"
+    ],
+    "title": "ConsentDecision",
+    "type": "string"
+   },
+   "ConsentNotice": {
+    "description": "The notice as shown; `sha256` identifies this exact text.",
+    "properties": {
+     "intro": {
+      "title": "Intro",
+      "type": "string"
+     },
+     "purposes": {
+      "items": {
+       "$ref": "#/components/schemas/ConsentPurpose"
+      },
+      "title": "Purposes",
+      "type": "array"
+     },
+     "sections": {
+      "items": {
+       "$ref": "#/components/schemas/NoticeSection"
+      },
+      "title": "Sections",
+      "type": "array"
+     },
+     "sensitive_notice": {
+      "title": "Sensitive Notice",
+      "type": "string"
+     },
+     "sha256": {
+      "title": "Sha256",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "version",
+     "sha256",
+     "title",
+     "intro",
+     "sensitive_notice",
+     "sections",
+     "purposes"
+    ],
+    "title": "ConsentNotice",
+    "type": "object"
+   },
+   "ConsentPurpose": {
+    "description": "A purpose decided on its own (Law 91/2025/QH15, Article 9(4)(a)).",
+    "properties": {
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "description"
+    ],
+    "title": "ConsentPurpose",
+    "type": "object"
+   },
+   "ConsentRecordRead": {
+    "description": "One stored decision.",
+    "properties": {
+     "at": {
+      "format": "date-time",
+      "title": "At",
+      "type": "string"
+     },
+     "decision": {
+      "$ref": "#/components/schemas/ConsentStatus"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "notice_sha256": {
+      "title": "Notice Sha256",
+      "type": "string"
+     },
+     "notice_version": {
+      "title": "Notice Version",
+      "type": "string"
+     },
+     "purpose": {
+      "title": "Purpose",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "purpose",
+     "decision",
+     "at",
+     "notice_version",
+     "notice_sha256"
+    ],
+    "title": "ConsentRecordRead",
+    "type": "object"
+   },
+   "ConsentStatus": {
+    "description": "Current state of one purpose; `pending` = never decided on the current notice.",
+    "enum": [
+     "pending",
+     "granted",
+     "declined",
+     "withdrawn"
+    ],
+    "title": "ConsentStatus",
+    "type": "string"
+   },
+   "DefinitionField": {
+    "additionalProperties": false,
+    "description": "Definition (giới hạn rõ / không rõ, not scored) with evidence.",
+    "properties": {
+     "evidence": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Evidence"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "enum": [
+         "well_defined",
+         "ill_defined"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "title": "DefinitionField",
+    "type": "object"
+   },
+   "EchogenicFociField": {
+    "additionalProperties": false,
+    "description": "Echogenic foci (additive) with evidence.",
+    "properties": {
+     "evidence": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Evidence"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "items": {
+         "enum": [
+          "none",
+          "large_comet_tail",
+          "macrocalcifications",
+          "peripheral_calcifications",
+          "punctate_echogenic_foci"
+         ],
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "title": "EchogenicFociField",
+    "type": "object"
+   },
+   "EchogenicityField": {
+    "additionalProperties": false,
+    "description": "Echogenicity value with evidence.",
+    "properties": {
+     "evidence": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Evidence"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "enum": [
+         "anechoic",
+         "hyperechoic",
+         "isoechoic",
+         "hypoechoic",
+         "very_hypoechoic",
+         "indeterminate"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "title": "EchogenicityField",
+    "type": "object"
+   },
+   "EngineMode": {
+    "description": "The dictation modes offered in the UI.",
+    "enum": [
+     "fast",
+     "accurate"
+    ],
+    "title": "EngineMode",
+    "type": "string"
+   },
+   "EngineState": {
+    "description": "Lifecycle of one local engine.",
+    "enum": [
+     "unavailable",
+     "idle",
+     "loading",
+     "ready",
+     "error"
+    ],
+    "title": "EngineState",
+    "type": "string"
+   },
+   "EngineStatus": {
+    "description": "One engine as shown in the model selector.",
+    "properties": {
+     "device": {
+      "title": "Device",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Message"
+     },
+     "mode": {
+      "$ref": "#/components/schemas/EngineMode"
+     },
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "state": {
+      "$ref": "#/components/schemas/EngineState"
+     }
+    },
+    "required": [
+     "mode",
+     "label",
+     "model",
+     "device",
+     "state"
+    ],
+    "title": "EngineStatus",
+    "type": "object"
+   },
+   "EnrollmentAnalysisRead": {
+    "description": "Result of one recorded reading; nothing is saved (variants are turned on separately).",
+    "properties": {
+     "engine": {
+      "title": "Engine",
+      "type": "string"
+     },
+     "heard_count": {
+      "title": "Heard Count",
+      "type": "integer"
+     },
+     "heard_text": {
+      "title": "Heard Text",
+      "type": "string"
+     },
+     "learnable": {
+      "title": "Learnable",
+      "type": "boolean"
+     },
+     "phrases": {
+      "items": {
+       "$ref": "#/components/schemas/EnrollmentPhraseResult"
+      },
+      "title": "Phrases",
+      "type": "array"
+     },
+     "reading_match": {
+      "title": "Reading Match",
+      "type": "number"
+     },
+     "script_version": {
+      "title": "Script Version",
+      "type": "string"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "script_version",
+     "engine",
+     "heard_text",
+     "reading_match",
+     "learnable",
+     "heard_count",
+     "total",
+     "phrases"
+    ],
+    "title": "EnrollmentAnalysisRead",
+    "type": "object"
+   },
+   "EnrollmentLine": {
+    "description": "One sentence of the enrollment reading; ``chunks`` are its reading groups (same words).",
+    "properties": {
+     "chunks": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Chunks",
+      "type": "array"
+     },
+     "phrases": {
+      "items": {
+       "$ref": "#/components/schemas/EnrollmentPhrase"
+      },
+      "title": "Phrases",
+      "type": "array"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text",
+     "chunks",
+     "phrases"
+    ],
+    "title": "EnrollmentLine",
+    "type": "object"
+   },
+   "EnrollmentPhrase": {
+    "description": "One value of one field, as the enrollment reading says it.",
+    "properties": {
+     "field_key": {
+      "title": "Field Key",
+      "type": "string"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     },
+     "value": {
+      "title": "Value",
+      "type": "string"
+     }
+    },
+    "required": [
+     "field_key",
+     "value",
+     "text"
+    ],
+    "title": "EnrollmentPhrase",
+    "type": "object"
+   },
+   "EnrollmentPhraseResult": {
+    "description": "What ASR wrote for one phrase of the reading.\n\n``status``: heard (as said), known (misheard, the shared rules already read it right),\nproposed (a variant ``heard`` -> ``value`` would fix it), refused (must not be learned,\n``problem`` says why) or missed (nothing written).",
+    "properties": {
+     "expected": {
+      "title": "Expected",
+      "type": "string"
+     },
+     "field_key": {
+      "title": "Field Key",
+      "type": "string"
+     },
+     "heard": {
+      "title": "Heard",
+      "type": "string"
+     },
+     "problem": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Problem"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "value": {
+      "title": "Value",
+      "type": "string"
+     }
+    },
+    "required": [
+     "field_key",
+     "value",
+     "expected",
+     "heard",
+     "status"
+    ],
+    "title": "EnrollmentPhraseResult",
+    "type": "object"
+   },
+   "EnrollmentScriptRead": {
+    "description": "The enrollment reading; send ``version`` back with the recording.",
+    "properties": {
+     "lines": {
+      "items": {
+       "$ref": "#/components/schemas/EnrollmentLine"
+      },
+      "title": "Lines",
+      "type": "array"
+     },
+     "max_seconds": {
+      "title": "Max Seconds",
+      "type": "integer"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     },
+     "word_count": {
+      "title": "Word Count",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "version",
+     "word_count",
+     "max_seconds",
+     "lines"
+    ],
+    "title": "EnrollmentScriptRead",
+    "type": "object"
+   },
+   "Evidence": {
+    "description": "Transcript span that produced a suggestion, shown to the physician as-is.",
+    "properties": {
+     "at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "At"
+     },
+     "fuzzy": {
+      "default": false,
+      "title": "Fuzzy",
+      "type": "boolean"
+     },
+     "phrase": {
+      "title": "Phrase",
+      "type": "string"
+     },
+     "quote": {
+      "title": "Quote",
+      "type": "string"
+     },
+     "rule": {
+      "title": "Rule",
+      "type": "string"
+     },
+     "rule_label": {
+      "title": "Rule Label",
+      "type": "string"
+     },
+     "segment_id": {
+      "title": "Segment Id",
+      "type": "string"
+     },
+     "source": {
+      "default": "rules",
+      "enum": [
+       "rules",
+       "slm"
+      ],
+      "title": "Source",
+      "type": "string"
+     }
+    },
+    "required": [
+     "segment_id",
+     "quote",
+     "phrase",
+     "rule",
+     "rule_label"
+    ],
+    "title": "Evidence",
+    "type": "object"
+   },
+   "FieldState": {
+    "description": "Effective value of one field with its provenance.",
+    "properties": {
+     "alternative": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "boolean"
+       },
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "additionalProperties": {
+         "anyOf": [
+          {
+           "type": "number"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Alternative"
+     },
+     "evidence": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Evidence"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "overridden": {
+      "default": false,
+      "title": "Overridden",
+      "type": "boolean"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "status": {
+      "$ref": "#/components/schemas/FieldStatus"
+     },
+     "suggestion": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "boolean"
+       },
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "additionalProperties": {
+         "anyOf": [
+          {
+           "type": "number"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Suggestion"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "boolean"
+       },
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "additionalProperties": {
+         "anyOf": [
+          {
+           "type": "number"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "required": [
+     "path",
+     "value",
+     "status"
+    ],
+    "title": "FieldState",
+    "type": "object"
+   },
+   "FieldStatus": {
+    "description": "Where an effective value comes from.",
+    "enum": [
+     "confirmed",
+     "suggested",
+     "missing",
+     "unknown"
+    ],
+    "title": "FieldStatus",
+    "type": "string"
+   },
+   "FormStandard": {
+    "description": "The published standard a form follows.",
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "reference": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reference"
+     },
+     "release": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Release"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "version"
+    ],
+    "title": "FormStandard",
+    "type": "object"
+   },
+   "FormSummary": {
+    "description": "A form (RADS system) this deployment offers.",
+    "properties": {
+     "classification": {
+      "title": "Classification",
+      "type": "string"
+     },
+     "default": {
+      "title": "Default",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "modality": {
+      "title": "Modality",
+      "type": "string"
+     },
+     "ready": {
+      "default": false,
+      "title": "Ready",
+      "type": "boolean"
+     },
+     "standard": {
+      "$ref": "#/components/schemas/FormStandard"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "version",
+     "title",
+     "classification",
+     "standard",
+     "modality",
+     "default"
+    ],
+    "title": "FormSummary",
+    "type": "object"
+   },
+   "Gender": {
+    "description": "Patient gender as printed on the report.",
+    "enum": [
+     "male",
+     "female"
+    ],
+    "title": "Gender",
+    "type": "string"
+   },
+   "Gland": {
+    "additionalProperties": false,
+    "description": "Whole-gland assessment.",
+    "properties": {
+     "echotexture": {
+      "anyOf": [
+       {
+        "enum": [
+         "homogeneous",
+         "hypo_heterogeneous",
+         "heterogeneous"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Echotexture"
+     },
+     "isthmus_thickness_mm": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Isthmus Thickness Mm"
+     },
+     "left_lobe": {
+      "$ref": "#/components/schemas/LobeSize",
+      "default": {}
+     },
+     "left_lobe_volume_ml": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Left Lobe Volume Ml"
+     },
+     "moves_on_swallowing": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Moves On Swallowing"
+     },
+     "right_lobe": {
+      "$ref": "#/components/schemas/LobeSize",
+      "default": {}
+     },
+     "right_lobe_volume_ml": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Right Lobe Volume Ml"
+     },
+     "vascularity": {
+      "anyOf": [
+       {
+        "enum": [
+         "normal",
+         "increased",
+         "markedly_increased"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vascularity"
+     }
+    },
+    "title": "Gland",
+    "type": "object"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "title": "Detail",
+      "type": "array"
+     }
+    },
+    "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "Issue": {
+    "description": "Completeness or consistency finding shown to the physician.",
+    "properties": {
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "done": {
+      "default": false,
+      "title": "Done",
+      "type": "boolean"
+     },
+     "field": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Field"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "severity": {
+      "$ref": "#/components/schemas/Severity"
+     }
+    },
+    "required": [
+     "code",
+     "severity",
+     "field",
+     "message"
+    ],
+    "title": "Issue",
+    "type": "object"
+   },
+   "LobeSize": {
+    "additionalProperties": false,
+    "description": "Lobe dimensions in mm.",
+    "properties": {
+     "ap_mm": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ap Mm"
+     },
+     "length_mm": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Length Mm"
+     },
+     "width_mm": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Width Mm"
+     }
+    },
+    "title": "LobeSize",
+    "type": "object"
+   },
+   "Location": {
+    "additionalProperties": false,
+    "description": "Nodule location.",
+    "properties": {
+     "evidence": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Evidence"
+     },
+     "lobe": {
+      "anyOf": [
+       {
+        "enum": [
+         "right",
+         "left",
+         "isthmus"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lobe"
+     },
+     "relation": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Relation"
+     },
+     "segment": {
+      "anyOf": [
+       {
+        "enum": [
+         "upper",
+         "middle",
+         "lower",
+         "scattered"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Segment"
+     }
+    },
+    "title": "Location",
+    "type": "object"
+   },
+   "LungBlockType": {
+    "description": "Building blocks of the MÔ TẢ section of a lung screening report, in print order.",
+    "enum": [
+     "comparison",
+     "lungs_airways",
+     "pleura",
+     "lymph_nodes",
+     "heart",
+     "great_vessels",
+     "coronary",
+     "esophagus",
+     "bones",
+     "soft_tissue",
+     "breast",
+     "neck_base",
+     "adrenal",
+     "upper_abdomen",
+     "devices",
+     "custom"
+    ],
+    "title": "LungBlockType",
+    "type": "string"
+   },
+   "LungFollowUp": {
+    "description": "When the next low-dose CT is due, counted from the exam date (ACR note 2).",
+    "properties": {
+     "earliest": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Earliest"
+     },
+     "latest": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latest"
+     },
+     "months_max": {
+      "title": "Months Max",
+      "type": "integer"
+     },
+     "months_min": {
+      "title": "Months Min",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "months_min",
+     "months_max",
+     "earliest",
+     "latest"
+    ],
+    "title": "LungFollowUp",
+    "type": "object"
+   },
+   "LungRadsView": {
+    "description": "Lung-RADS result of the exam (``ReportRead.lungrads``).",
+    "properties": {
+     "applicable": {
+      "title": "Applicable",
+      "type": "boolean"
+     },
+     "category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category"
+     },
+     "category_source": {
+      "anyOf": [
+       {
+        "enum": [
+         "computed",
+         "physician"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category Source"
+     },
+     "complete": {
+      "title": "Complete",
+      "type": "boolean"
+     },
+     "computed_category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Computed Category"
+     },
+     "consider_pet_ct": {
+      "default": false,
+      "title": "Consider Pet Ct",
+      "type": "boolean"
+     },
+     "follow_up": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/LungFollowUp"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "missing": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Missing",
+      "type": "array"
+     },
+     "notices": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Notices",
+      "type": "array"
+     },
+     "recommendation": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Recommendation"
+     },
+     "recommendation_text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Recommendation Text"
+     },
+     "rules": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Rules",
+      "type": "array"
+     },
+     "rules_version": {
+      "title": "Rules Version",
+      "type": "string"
+     },
+     "s": {
+      "title": "S",
+      "type": "boolean"
+     },
+     "s_reasons": {
+      "items": {
+       "type": "string"
+      },
+      "title": "S Reasons",
+      "type": "array"
+     },
+     "suggest_0": {
+      "title": "Suggest 0",
+      "type": "boolean"
+     },
+     "suggest_4x": {
+      "default": false,
+      "title": "Suggest 4X",
+      "type": "boolean"
+     },
+     "suggest_s": {
+      "title": "Suggest S",
+      "type": "boolean"
+     },
+     "zero_reasons": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Zero Reasons",
+      "type": "array"
+     }
+    },
+    "required": [
+     "applicable",
+     "category",
+     "computed_category",
+     "category_source",
+     "s",
+     "complete",
+     "recommendation",
+     "recommendation_text",
+     "follow_up",
+     "suggest_0",
+     "zero_reasons",
+     "suggest_s",
+     "s_reasons",
+     "missing",
+     "notices",
+     "rules",
+     "rules_version"
+    ],
+    "title": "LungRadsView",
+    "type": "object"
+   },
+   "LungReportTemplate": {
+    "additionalProperties": false,
+    "description": "Report structure and phrase overrides of a lung screening template.",
+    "properties": {
+     "blocks": {
+      "items": {
+       "$ref": "#/components/schemas/LungTemplateBlock"
+      },
+      "title": "Blocks",
+      "type": "array"
+     },
+     "builtin": {
+      "default": false,
+      "title": "Builtin",
+      "type": "boolean"
+     },
+     "form_id": {
+      "default": "lungrads-2022",
+      "title": "Form Id",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/LungTemplateKind"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "phrases": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Phrases",
+      "type": "object"
+     },
+     "technique": {
+      "title": "Technique",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "kind",
+     "technique",
+     "blocks"
+    ],
+    "title": "LungReportTemplate",
+    "type": "object"
+   },
+   "LungTemplateBlock": {
+    "additionalProperties": false,
+    "description": "One block of the description.\n\n``label`` is printed before the block's sentence (\"Màng phổi: ...\"); blocks whose sample\nsentence carries no label (\"Không thấy hạch bất thường ...\") leave it out. ``text`` is the\nfixed sentence of a custom block.",
+    "properties": {
+     "enabled": {
+      "default": true,
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label"
+     },
+     "text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Text"
+     },
+     "type": {
+      "$ref": "#/components/schemas/LungBlockType"
+     }
+    },
+    "required": [
+     "type"
+    ],
+    "title": "LungTemplateBlock",
+    "type": "object"
+   },
+   "LungTemplateKind": {
+    "description": "What kind of case a lung template is meant for.",
+    "enum": [
+     "normal",
+     "nodule",
+     "custom"
+    ],
+    "title": "LungTemplateKind",
+    "type": "string"
+   },
+   "LymphNodes": {
+    "additionalProperties": false,
+    "description": "Cervical lymph nodes per side.",
+    "properties": {
+     "left": {
+      "$ref": "#/components/schemas/LymphSide",
+      "default": {}
+     },
+     "right": {
+      "$ref": "#/components/schemas/LymphSide",
+      "default": {}
+     },
+     "unsided_description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unsided Description"
+     }
+    },
+    "title": "LymphNodes",
+    "type": "object"
+   },
+   "LymphSide": {
+    "additionalProperties": false,
+    "description": "Cervical lymph nodes on one side.",
+    "properties": {
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "impression": {
+      "anyOf": [
+       {
+        "enum": [
+         "normal",
+         "reactive",
+         "indeterminate",
+         "suspicious"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Impression"
+     }
+    },
+    "title": "LymphSide",
+    "type": "object"
+   },
+   "MarginField": {
+    "additionalProperties": false,
+    "description": "Margin value with evidence.",
+    "properties": {
+     "evidence": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Evidence"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "enum": [
+         "smooth",
+         "ill_defined",
+         "lobulated",
+         "irregular",
+         "extrathyroidal_extension",
+         "indeterminate"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "title": "MarginField",
+    "type": "object"
+   },
+   "Nodule": {
+    "additionalProperties": false,
+    "description": "One nodule as described in the dictation.",
+    "properties": {
+     "composition": {
+      "$ref": "#/components/schemas/CompositionField",
+      "default": {}
+     },
+     "definition": {
+      "$ref": "#/components/schemas/DefinitionField",
+      "default": {}
+     },
+     "echogenic_foci": {
+      "$ref": "#/components/schemas/EchogenicFociField",
+      "default": {}
+     },
+     "echogenicity": {
+      "$ref": "#/components/schemas/EchogenicityField",
+      "default": {}
+     },
+     "foci_unspecified": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Foci Unspecified"
+     },
+     "location": {
+      "$ref": "#/components/schemas/Location",
+      "default": {}
+     },
+     "margin": {
+      "$ref": "#/components/schemas/MarginField",
+      "default": {}
+     },
+     "nodule_id": {
+      "title": "Nodule Id",
+      "type": "integer"
+     },
+     "other_description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Other Description"
+     },
+     "physician_tirads": {
+      "$ref": "#/components/schemas/PhysicianTiradsField",
+      "default": {}
+     },
+     "predominant": {
+      "$ref": "#/components/schemas/PredominantField",
+      "default": {}
+     },
+     "shape": {
+      "$ref": "#/components/schemas/ShapeField",
+      "default": {}
+     },
+     "size": {
+      "$ref": "#/components/schemas/NoduleSize",
+      "default": {}
+     },
+     "volume_ml": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Volume Ml"
+     }
+    },
+    "required": [
+     "nodule_id"
+    ],
+    "title": "Nodule",
+    "type": "object"
+   },
+   "NoduleAssessment": {
+    "description": "Rule-engine result for one nodule.",
+    "properties": {
+     "computed_level": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Computed Level"
+     },
+     "defaulted_features": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Defaulted Features",
+      "type": "array"
+     },
+     "issues": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/Issue"
+      },
+      "title": "Issues",
+      "type": "array"
+     },
+     "level_source": {
+      "default": "points",
+      "enum": [
+       "points",
+       "physician"
+      ],
+      "title": "Level Source",
+      "type": "string"
+     },
+     "max_dimension_mm": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Dimension Mm"
+     },
+     "missing_features": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Missing Features",
+      "type": "array"
+     },
+     "nodule_id": {
+      "title": "Nodule Id",
+      "type": "integer"
+     },
+     "points": {
+      "$ref": "#/components/schemas/Points"
+     },
+     "recommendation": {
+      "$ref": "#/components/schemas/Recommendation"
+     },
+     "tr_level": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tr Level"
+     },
+     "tr_status": {
+      "$ref": "#/components/schemas/TrStatus"
+     }
+    },
+    "required": [
+     "nodule_id",
+     "max_dimension_mm",
+     "points",
+     "tr_level",
+     "tr_status",
+     "recommendation",
+     "missing_features"
+    ],
+    "title": "NoduleAssessment",
+    "type": "object"
+   },
+   "NoduleLungRads": {
+    "description": "Lung-RADS result of one nodule (``NoduleView.lungrads``).",
+    "properties": {
+     "category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category"
+     },
+     "complete": {
+      "title": "Complete",
+      "type": "boolean"
+     },
+     "mean_diameter_mm": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mean Diameter Mm"
+     },
+     "missing": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Missing",
+      "type": "array"
+     },
+     "rules": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Rules",
+      "type": "array"
+     },
+     "suggest_4x": {
+      "default": false,
+      "title": "Suggest 4X",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "category",
+     "mean_diameter_mm",
+     "complete",
+     "rules",
+     "missing"
+    ],
+    "title": "NoduleLungRads",
+    "type": "object"
+   },
+   "NoduleSize": {
+    "additionalProperties": false,
+    "description": "Nodule dimensions in mm.",
+    "properties": {
+     "ap_mm": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ap Mm"
+     },
+     "evidence": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Evidence"
+     },
+     "length_mm": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Length Mm"
+     },
+     "width_mm": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Width Mm"
+     }
+    },
+    "title": "NoduleSize",
+    "type": "object"
+   },
+   "NoduleView": {
+    "description": "Nodule identity plus rule-engine result.",
+    "properties": {
+     "anchor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Anchor"
+     },
+     "assessment": {
+      "$ref": "#/components/schemas/NoduleAssessment"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "index": {
+      "title": "Index",
+      "type": "integer"
+     },
+     "lungrads": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/NoduleLungRads"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "non_mass": {
+      "default": false,
+      "title": "Non Mass",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "index",
+     "assessment"
+    ],
+    "title": "NoduleView",
+    "type": "object"
+   },
+   "NonMassLesion": {
+    "additionalProperties": false,
+    "description": "Hypoechoic band or area that does not form a mass; never scored.",
+    "properties": {
+     "definition": {
+      "$ref": "#/components/schemas/DefinitionField",
+      "default": {}
+     },
+     "kind": {
+      "enum": [
+       "hypoechoic_band",
+       "hypoechoic_area"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "location": {
+      "$ref": "#/components/schemas/Location",
+      "default": {}
+     },
+     "margin": {
+      "$ref": "#/components/schemas/MarginField",
+      "default": {}
+     },
+     "size": {
+      "$ref": "#/components/schemas/NoduleSize",
+      "default": {}
+     }
+    },
+    "required": [
+     "kind"
+    ],
+    "title": "NonMassLesion",
+    "type": "object"
+   },
+   "NoticeSection": {
+    "description": "One titled paragraph of the notice.",
+    "properties": {
+     "body": {
+      "title": "Body",
+      "type": "string"
+     },
+     "heading": {
+      "title": "Heading",
+      "type": "string"
+     }
+    },
+    "required": [
+     "heading",
+     "body"
+    ],
+    "title": "NoticeSection",
+    "type": "object"
+   },
+   "Order": {
+    "description": "Imaging order details printed in the report header.",
+    "properties": {
+     "clinical_diagnosis": {
+      "default": "",
+      "title": "Clinical Diagnosis",
+      "type": "string"
+     },
+     "exam_type": {
+      "default": "Ngoại trú",
+      "title": "Exam Type",
+      "type": "string"
+     },
+     "order_name": {
+      "default": "Siêu âm tuyến giáp",
+      "title": "Order Name",
+      "type": "string"
+     },
+     "ordered_at": {
+      "format": "date-time",
+      "title": "Ordered At",
+      "type": "string"
+     },
+     "rpid": {
+      "default": "",
+      "title": "Rpid",
+      "type": "string"
+     },
+     "service": {
+      "default": "Siêu âm",
+      "title": "Service",
+      "type": "string"
+     }
+    },
+    "required": [
+     "ordered_at"
+    ],
+    "title": "Order",
+    "type": "object"
+   },
+   "OverrideWrite": {
+    "description": "Physician value for one field; null with ``unknown`` marks it not determinable.",
+    "properties": {
+     "nodule_anchor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Nodule Anchor"
+     },
+     "unknown": {
+      "default": false,
+      "title": "Unknown",
+      "type": "boolean"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "boolean"
+       },
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "additionalProperties": {
+         "anyOf": [
+          {
+           "type": "number"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "title": "OverrideWrite",
+    "type": "object"
+   },
+   "Patient": {
+    "description": "Patient record from the patient directory (ADR 0008).",
+    "properties": {
+     "date_of_birth": {
+      "format": "date",
+      "title": "Date Of Birth",
+      "type": "string"
+     },
+     "full_name": {
+      "title": "Full Name",
+      "type": "string"
+     },
+     "gender": {
+      "$ref": "#/components/schemas/Gender"
+     },
+     "history": {
+      "$ref": "#/components/schemas/PatientHistory",
+      "default": {}
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "pid": {
+      "exclusiveMinimum": 0.0,
+      "maximum": 999999999999.0,
+      "title": "Pid",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "pid",
+     "full_name",
+     "gender",
+     "date_of_birth"
+    ],
+    "title": "Patient",
+    "type": "object"
+   },
+   "PatientCreate": {
+    "description": "New patient for the local directory; HIS-backed deployments never register patients.",
+    "properties": {
+     "date_of_birth": {
+      "format": "date",
+      "title": "Date Of Birth",
+      "type": "string"
+     },
+     "full_name": {
+      "maxLength": 120,
+      "minLength": 2,
+      "title": "Full Name",
+      "type": "string"
+     },
+     "gender": {
+      "$ref": "#/components/schemas/Gender"
+     },
+     "pid": {
+      "exclusiveMinimum": 0.0,
+      "maximum": 999999999999.0,
+      "title": "Pid",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pid",
+     "full_name",
+     "gender",
+     "date_of_birth"
+    ],
+    "title": "PatientCreate",
+    "type": "object"
+   },
+   "PatientDirectoryInfo": {
+    "description": "Where patient records come from and what the UI may do with them.",
+    "properties": {
+     "can_list": {
+      "title": "Can List",
+      "type": "boolean"
+     },
+     "can_register": {
+      "title": "Can Register",
+      "type": "boolean"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     }
+    },
+    "required": [
+     "source",
+     "can_list",
+     "can_register"
+    ],
+    "title": "PatientDirectoryInfo",
+    "type": "object"
+   },
+   "PatientHistory": {
+    "description": "History items printed at the top of the description; None = not recorded.",
+    "properties": {
+     "family_thyroid_cancer": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Family Thyroid Cancer"
+     },
+     "personal_thyroid_cancer": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Personal Thyroid Cancer"
+     },
+     "radiation_exposure": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Radiation Exposure"
+     },
+     "thyroid_diseases": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Thyroid Diseases"
+     }
+    },
+    "title": "PatientHistory",
+    "type": "object"
+   },
+   "PatientLookup": {
+    "description": "PID typed by the physician; sent in the body so it stays out of URLs and access logs.",
+    "properties": {
+     "pid": {
+      "exclusiveMinimum": 0.0,
+      "maximum": 999999999999.0,
+      "title": "Pid",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pid"
+    ],
+    "title": "PatientLookup",
+    "type": "object"
+   },
+   "PatientStudy": {
+    "description": "A previous ultrasound of the same patient, for the history panel.",
+    "properties": {
+     "category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category"
+     },
+     "conclusion": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Conclusion",
+      "type": "array"
+     },
+     "finalized_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finalized At"
+     },
+     "highest_tr": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Highest Tr"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "nodule_count": {
+      "title": "Nodule Count",
+      "type": "integer"
+     },
+     "order_name": {
+      "title": "Order Name",
+      "type": "string"
+     },
+     "ordered_at": {
+      "format": "date-time",
+      "title": "Ordered At",
+      "type": "string"
+     },
+     "printed_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Printed At"
+     },
+     "s": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "S"
+     },
+     "status": {
+      "$ref": "#/components/schemas/ReportStatus"
+     },
+     "template_name": {
+      "title": "Template Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "status",
+     "ordered_at",
+     "finalized_at",
+     "printed_at",
+     "order_name",
+     "template_name",
+     "nodule_count",
+     "highest_tr",
+     "conclusion"
+    ],
+    "title": "PatientStudy",
+    "type": "object"
+   },
+   "PhysicianTiradsField": {
+    "additionalProperties": false,
+    "description": "TI-RADS level stated by the physician.",
+    "properties": {
+     "evidence": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Evidence"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "enum": [
+         "TR1",
+         "TR2",
+         "TR3",
+         "TR4",
+         "TR5"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "title": "PhysicianTiradsField",
+    "type": "object"
+   },
+   "Points": {
+    "description": "Points per ACR category; None when the category was not described.",
+    "properties": {
+     "composition": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Composition"
+     },
+     "echogenic_foci": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Echogenic Foci"
+     },
+     "echogenicity": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Echogenicity"
+     },
+     "margin": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Margin"
+     },
+     "shape": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shape"
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
+     }
+    },
+    "title": "Points",
+    "type": "object"
+   },
+   "Postop": {
+    "additionalProperties": false,
+    "description": "Thyroid surgery the physician reports (a post-operative exam).",
+    "properties": {
+     "bed": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Bed"
+     },
+     "procedure": {
+      "anyOf": [
+       {
+        "enum": [
+         "total",
+         "right_lobectomy",
+         "left_lobectomy"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Procedure"
+     },
+     "remnant": {
+      "anyOf": [
+       {
+        "enum": [
+         "none",
+         "present"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Remnant"
+     }
+    },
+    "title": "Postop",
+    "type": "object"
+   },
+   "PredominantField": {
+    "additionalProperties": false,
+    "description": "Main part of a mixed nodule with evidence.",
+    "properties": {
+     "evidence": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Evidence"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "enum": [
+         "solid",
+         "cystic"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "title": "PredominantField",
+    "type": "object"
+   },
+   "Recommendation": {
+    "description": "Management recommendation with its rationale.",
+    "properties": {
+     "action": {
+      "$ref": "#/components/schemas/RecommendationAction"
+     },
+     "rationale": {
+      "title": "Rationale",
+      "type": "string"
+     },
+     "schedule": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Schedule"
+     },
+     "threshold_mm": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Threshold Mm"
+     }
+    },
+    "required": [
+     "action",
+     "rationale"
+    ],
+    "title": "Recommendation",
+    "type": "object"
+   },
+   "RecommendationAction": {
+    "description": "ACR management recommendation.",
+    "enum": [
+     "fna",
+     "follow_up",
+     "none",
+     "undetermined"
+    ],
+    "title": "RecommendationAction",
+    "type": "string"
+   },
+   "ReportCreate": {
+    "description": "Open a new case for a patient.",
+    "properties": {
+     "form_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Form Id"
+     },
+     "order": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Order"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "patient_id": {
+      "title": "Patient Id",
+      "type": "string"
+     },
+     "template_id": {
+      "default": "nodule",
+      "title": "Template Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "patient_id"
+    ],
+    "title": "ReportCreate",
+    "type": "object"
+   },
+   "ReportDocument": {
+    "description": "Report body shared by the editor and the print preview.",
+    "properties": {
+     "defaults_in_use": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Defaults In Use",
+      "type": "array"
+     },
+     "sections": {
+      "items": {
+       "$ref": "#/components/schemas/ReportSection"
+      },
+      "title": "Sections",
+      "type": "array"
+     }
+    },
+    "required": [
+     "sections"
+    ],
+    "title": "ReportDocument",
+    "type": "object"
+   },
+   "ReportEvent": {
+    "description": "Audit trail entry.",
+    "properties": {
+     "at": {
+      "format": "date-time",
+      "title": "At",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "summary": {
+      "title": "Summary",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "at",
+     "kind",
+     "summary"
+    ],
+    "title": "ReportEvent",
+    "type": "object"
+   },
+   "ReportLine": {
+    "description": "One printed line.",
+    "properties": {
+     "indent": {
+      "default": 0,
+      "title": "Indent",
+      "type": "integer"
+     },
+     "spans": {
+      "items": {
+       "$ref": "#/components/schemas/ReportSpan"
+      },
+      "title": "Spans",
+      "type": "array"
+     }
+    },
+    "required": [
+     "spans"
+    ],
+    "title": "ReportLine",
+    "type": "object"
+   },
+   "ReportRead": {
+    "description": "Full case view: stored state plus everything derived from it.",
+    "properties": {
+     "checklist": {
+      "items": {
+       "$ref": "#/components/schemas/Issue"
+      },
+      "title": "Checklist",
+      "type": "array"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "doctor_name": {
+      "title": "Doctor Name",
+      "type": "string"
+     },
+     "extraction": {
+      "$ref": "#/components/schemas/TiradsExtraction"
+     },
+     "fields": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/FieldState"
+      },
+      "title": "Fields",
+      "type": "object"
+     },
+     "finalized_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finalized At"
+     },
+     "form_id": {
+      "title": "Form Id",
+      "type": "string"
+     },
+     "form_version": {
+      "title": "Form Version",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "issues": {
+      "items": {
+       "$ref": "#/components/schemas/Issue"
+      },
+      "title": "Issues",
+      "type": "array"
+     },
+     "lungrads": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/LungRadsView"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "nodules": {
+      "items": {
+       "$ref": "#/components/schemas/NoduleView"
+      },
+      "title": "Nodules",
+      "type": "array"
+     },
+     "order": {
+      "$ref": "#/components/schemas/Order"
+     },
+     "patient": {
+      "$ref": "#/components/schemas/Patient"
+     },
+     "printed_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Printed At"
+     },
+     "report": {
+      "$ref": "#/components/schemas/ReportDocument"
+     },
+     "rules_version": {
+      "title": "Rules Version",
+      "type": "string"
+     },
+     "slm": {
+      "$ref": "#/components/schemas/SlmStatus",
+      "default": {
+       "filled": 0,
+       "state": "off"
+      }
+     },
+     "status": {
+      "$ref": "#/components/schemas/ReportStatus"
+     },
+     "template_id": {
+      "title": "Template Id",
+      "type": "string"
+     },
+     "template_switch": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TemplateSwitch"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "transcript": {
+      "items": {
+       "$ref": "#/components/schemas/TranscriptSegment"
+      },
+      "title": "Transcript",
+      "type": "array"
+     },
+     "typist_name": {
+      "title": "Typist Name",
+      "type": "string"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     },
+     "voice_profile": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/VoiceProfileRef"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "id",
+     "status",
+     "patient",
+     "template_id",
+     "form_id",
+     "form_version",
+     "created_at",
+     "updated_at",
+     "finalized_at",
+     "printed_at",
+     "order",
+     "doctor_name",
+     "typist_name",
+     "transcript",
+     "fields",
+     "nodules",
+     "issues",
+     "checklist",
+     "report",
+     "extraction",
+     "rules_version"
+    ],
+    "title": "ReportRead",
+    "type": "object"
+   },
+   "ReportSection": {
+    "description": "CHẨN ĐOÁN, KỸ THUẬT, MÔ TẢ or KẾT LUẬN.",
+    "properties": {
+     "edited": {
+      "default": false,
+      "title": "Edited",
+      "type": "boolean"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "lines": {
+      "items": {
+       "$ref": "#/components/schemas/ReportLine"
+      },
+      "title": "Lines",
+      "type": "array"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "key",
+     "title",
+     "lines"
+    ],
+    "title": "ReportSection",
+    "type": "object"
+   },
+   "ReportSpan": {
+    "description": "Piece of report text; ``field`` links it to the findings panel.",
+    "properties": {
+     "default_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Default Key"
+     },
+     "field": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Field"
+     },
+     "status": {
+      "$ref": "#/components/schemas/SpanStatus",
+      "default": "text"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "ReportSpan",
+    "type": "object"
+   },
+   "ReportStatus": {
+    "description": "Report lifecycle.",
+    "enum": [
+     "draft",
+     "finalized"
+    ],
+    "title": "ReportStatus",
+    "type": "string"
+   },
+   "ReportSummary": {
+    "description": "Row of the case list.",
+    "properties": {
+     "category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "finalized_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finalized At"
+     },
+     "form_id": {
+      "title": "Form Id",
+      "type": "string"
+     },
+     "form_version": {
+      "title": "Form Version",
+      "type": "string"
+     },
+     "highest_tr": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Highest Tr"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "nodule_count": {
+      "title": "Nodule Count",
+      "type": "integer"
+     },
+     "order": {
+      "$ref": "#/components/schemas/Order"
+     },
+     "patient": {
+      "$ref": "#/components/schemas/Patient"
+     },
+     "printed_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Printed At"
+     },
+     "s": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "S"
+     },
+     "status": {
+      "$ref": "#/components/schemas/ReportStatus"
+     },
+     "template_id": {
+      "title": "Template Id",
+      "type": "string"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "status",
+     "patient",
+     "template_id",
+     "form_id",
+     "form_version",
+     "created_at",
+     "updated_at",
+     "finalized_at",
+     "printed_at",
+     "order",
+     "nodule_count",
+     "highest_tr"
+    ],
+    "title": "ReportSummary",
+    "type": "object"
+   },
+   "ReportTemplate": {
+    "description": "Report structure and default phrases a physician can customise.",
+    "properties": {
+     "blocks": {
+      "items": {
+       "$ref": "#/components/schemas/TemplateBlock"
+      },
+      "title": "Blocks",
+      "type": "array"
+     },
+     "builtin": {
+      "default": false,
+      "title": "Builtin",
+      "type": "boolean"
+     },
+     "form_id": {
+      "default": "tirads-acr-2017",
+      "title": "Form Id",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/TemplateKind"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "phrases": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Phrases",
+      "type": "object"
+     },
+     "technique": {
+      "title": "Technique",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "kind",
+     "technique",
+     "blocks"
+    ],
+    "title": "ReportTemplate",
+    "type": "object"
+   },
+   "ReportUpdate": {
+    "description": "Editable case metadata.",
+    "properties": {
+     "doctor_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Doctor Name"
+     },
+     "history": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PatientHistory"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "order": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Order"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "template_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Template Id"
+     },
+     "typist_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Typist Name"
+     }
+    },
+    "title": "ReportUpdate",
+    "type": "object"
+   },
+   "SectionEditWrite": {
+    "description": "Free-text replacement of a report section.",
+    "properties": {
+     "text": {
+      "maxLength": 10000,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "SectionEditWrite",
+    "type": "object"
+   },
+   "SegmentCreate": {
+    "description": "Typed transcript line.",
+    "properties": {
+     "profile_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Profile Id"
+     },
+     "text": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "SegmentCreate",
+    "type": "object"
+   },
+   "SegmentSource": {
+    "description": "Where a transcript segment came from.",
+    "enum": [
+     "asr",
+     "typed",
+     "seed"
+    ],
+    "title": "SegmentSource",
+    "type": "string"
+   },
+   "SegmentUpdate": {
+    "description": "Corrected transcript line.",
+    "properties": {
+     "profile_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Profile Id"
+     },
+     "text": {
+      "maxLength": 2000,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "SegmentUpdate",
+    "type": "object"
+   },
+   "SessionCreate": {
+    "description": "Sign-in form.",
+    "properties": {
+     "password": {
+      "maxLength": 128,
+      "title": "Password",
+      "type": "string"
+     },
+     "username": {
+      "maxLength": 64,
+      "title": "Username",
+      "type": "string"
+     }
+    },
+    "required": [
+     "username",
+     "password"
+    ],
+    "title": "SessionCreate",
+    "type": "object"
+   },
+   "SessionRead": {
+    "description": "Who is signed in, and whether a consent decision is still owed.",
+    "properties": {
+     "consent_pending": {
+      "title": "Consent Pending",
+      "type": "boolean"
+     },
+     "user": {
+      "$ref": "#/components/schemas/UserRead"
+     }
+    },
+    "required": [
+     "user",
+     "consent_pending"
+    ],
+    "title": "SessionRead",
+    "type": "object"
+   },
+   "Severity": {
+    "description": "Issue severity: errors block finalisation, warnings and info do not.",
+    "enum": [
+     "error",
+     "warning",
+     "info"
+    ],
+    "title": "Severity",
+    "type": "string"
+   },
+   "ShapeField": {
+    "additionalProperties": false,
+    "description": "Shape value with evidence.",
+    "properties": {
+     "evidence": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Evidence"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "enum": [
+         "wider_than_tall",
+         "taller_than_wide"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "title": "ShapeField",
+    "type": "object"
+   },
+   "SlmState": {
+    "description": "Where the SLM is for the current transcript.",
+    "enum": [
+     "off",
+     "idle",
+     "queued",
+     "running",
+     "ready",
+     "error"
+    ],
+    "title": "SlmState",
+    "type": "string"
+   },
+   "SlmStatus": {
+    "description": "SLM state shown above the findings panel.",
+    "properties": {
+     "duration_s": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Duration S"
+     },
+     "error_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error Code"
+     },
+     "filled": {
+      "default": 0,
+      "title": "Filled",
+      "type": "integer"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "request_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Request Version"
+     },
+     "state": {
+      "$ref": "#/components/schemas/SlmState",
+      "default": "off"
+     }
+    },
+    "title": "SlmStatus",
+    "type": "object"
+   },
+   "SpanStatus": {
+    "description": "Provenance of a piece of report text.",
+    "enum": [
+     "confirmed",
+     "suggested",
+     "default",
+     "default_confirmed",
+     "missing",
+     "record",
+     "edited",
+     "text"
+    ],
+    "title": "SpanStatus",
+    "type": "string"
+   },
+   "TemplateBlock": {
+    "description": "One block of the description, in print order.",
+    "properties": {
+     "default_phrase": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Default Phrase"
+     },
+     "enabled": {
+      "default": true,
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "fields": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Fields",
+      "type": "array"
+     },
+     "id": {
+      "anyOf": [
+       {
+        "pattern": "^[a-z0-9_]+$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Id"
+     },
+     "side": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Side"
+     },
+     "text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Text"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "type": {
+      "$ref": "#/components/schemas/BlockType"
+     }
+    },
+    "required": [
+     "type",
+     "title"
+    ],
+    "title": "TemplateBlock",
+    "type": "object"
+   },
+   "TemplateKind": {
+    "description": "What kind of case a template is meant for.",
+    "enum": [
+     "normal",
+     "nodule",
+     "follow_up",
+     "postop",
+     "custom"
+    ],
+    "title": "TemplateKind",
+    "type": "string"
+   },
+   "TemplateSwitch": {
+    "description": "The app moved the case from a normal template to the nodule one when a nodule was heard.",
+    "properties": {
+     "at": {
+      "format": "date-time",
+      "title": "At",
+      "type": "string"
+     },
+     "from_template_id": {
+      "title": "From Template Id",
+      "type": "string"
+     },
+     "to_template_id": {
+      "title": "To Template Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "from_template_id",
+     "to_template_id",
+     "at"
+    ],
+    "title": "TemplateSwitch",
+    "type": "object"
+   },
+   "TemplateWrite": {
+    "description": "Create or update a custom template.",
+    "properties": {
+     "blocks": {
+      "items": {
+       "$ref": "#/components/schemas/TemplateBlock"
+      },
+      "title": "Blocks",
+      "type": "array"
+     },
+     "form_id": {
+      "default": "tirads-acr-2017",
+      "title": "Form Id",
+      "type": "string"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/TemplateKind",
+      "default": "custom"
+     },
+     "name": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "phrases": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Phrases",
+      "type": "object"
+     },
+     "technique": {
+      "title": "Technique",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "technique",
+     "blocks"
+    ],
+    "title": "TemplateWrite",
+    "type": "object"
+   },
+   "TiradsExtraction": {
+    "additionalProperties": false,
+    "description": "Extraction contract, schema version 1.3: every field of the TI-RADS form (ADR 0011).",
+    "properties": {
+     "comparison": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Comparison"
+     },
+     "gland": {
+      "$ref": "#/components/schemas/Gland",
+      "default": {
+       "left_lobe": {},
+       "right_lobe": {}
+      }
+     },
+     "lymph_nodes": {
+      "$ref": "#/components/schemas/LymphNodes",
+      "default": {
+       "left": {},
+       "right": {}
+      }
+     },
+     "nodules": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/Nodule"
+      },
+      "title": "Nodules",
+      "type": "array"
+     },
+     "non_mass_lesions": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/NonMassLesion"
+      },
+      "title": "Non Mass Lesions",
+      "type": "array"
+     },
+     "other_findings": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Other Findings"
+     },
+     "physician_impression": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Physician Impression"
+     },
+     "postop": {
+      "$ref": "#/components/schemas/Postop",
+      "default": {}
+     },
+     "schema_version": {
+      "const": "1.3",
+      "default": "1.3",
+      "title": "Schema Version",
+      "type": "string"
+     }
+    },
+    "title": "TiradsExtraction",
+    "type": "object"
+   },
+   "TrStatus": {
+    "description": "How complete the TI-RADS computation is.",
+    "enum": [
+     "complete",
+     "provisional",
+     "insufficient",
+     "not_scored"
+    ],
+    "title": "TrStatus",
+    "type": "string"
+   },
+   "TranscriptSegment": {
+    "description": "One final utterance. ``original_text`` keeps what ASR produced before edits.",
+    "properties": {
+     "edited": {
+      "default": false,
+      "title": "Edited",
+      "type": "boolean"
+     },
+     "ended_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ended At"
+     },
+     "engine": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Engine"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "original_text": {
+      "title": "Original Text",
+      "type": "string"
+     },
+     "source": {
+      "$ref": "#/components/schemas/SegmentSource"
+     },
+     "started_at": {
+      "format": "date-time",
+      "title": "Started At",
+      "type": "string"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "text",
+     "original_text",
+     "source",
+     "started_at"
+    ],
+    "title": "TranscriptSegment",
+    "type": "object"
+   },
+   "UserCreate": {
+    "description": "Sign-up form. The password policy is checked by the service (422 INVALID_PASSWORD).",
+    "properties": {
+     "full_name": {
+      "maxLength": 120,
+      "minLength": 2,
+      "title": "Full Name",
+      "type": "string"
+     },
+     "password": {
+      "maxLength": 128,
+      "title": "Password",
+      "type": "string"
+     },
+     "signup_code": {
+      "default": "",
+      "maxLength": 128,
+      "title": "Signup Code",
+      "type": "string"
+     },
+     "username": {
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,31}$",
+      "title": "Username",
+      "type": "string"
+     }
+    },
+    "required": [
+     "username",
+     "full_name",
+     "password"
+    ],
+    "title": "UserCreate",
+    "type": "object"
+   },
+   "UserRead": {
+    "description": "An account, without its password hash.",
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "full_name": {
+      "title": "Full Name",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "username": {
+      "title": "Username",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "username",
+     "full_name",
+     "created_at"
+    ],
+    "title": "UserRead",
+    "type": "object"
+   },
+   "ValidationError": {
+    "properties": {
+     "ctx": {
+      "title": "Context",
+      "type": "object"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "title": "Location",
+      "type": "array"
+     },
+     "msg": {
+      "title": "Message",
+      "type": "string"
+     },
+     "type": {
+      "title": "Error Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError",
+    "type": "object"
+   },
+   "VoiceConsentRead": {
+    "description": "The current notice, the state of each purpose and the physician's own history.",
+    "properties": {
+     "history": {
+      "items": {
+       "$ref": "#/components/schemas/ConsentRecordRead"
+      },
+      "title": "History",
+      "type": "array"
+     },
+     "notice": {
+      "$ref": "#/components/schemas/ConsentNotice"
+     },
+     "pending": {
+      "title": "Pending",
+      "type": "boolean"
+     },
+     "status": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/ConsentStatus"
+      },
+      "title": "Status",
+      "type": "object"
+     }
+    },
+    "required": [
+     "notice",
+     "status",
+     "pending",
+     "history"
+    ],
+    "title": "VoiceConsentRead",
+    "type": "object"
+   },
+   "VoiceConsentWrite": {
+    "description": "A decision for every purpose of the notice the physician was shown.",
+    "properties": {
+     "decisions": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/ConsentDecision"
+      },
+      "title": "Decisions",
+      "type": "object"
+     },
+     "notice_sha256": {
+      "maxLength": 64,
+      "minLength": 64,
+      "title": "Notice Sha256",
+      "type": "string"
+     }
+    },
+    "required": [
+     "notice_sha256",
+     "decisions"
+    ],
+    "title": "VoiceConsentWrite",
+    "type": "object"
+   },
+   "VoiceProfileCreate": {
+    "description": "New, empty profile.",
+    "properties": {
+     "name": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "VoiceProfileCreate",
+    "type": "object"
+   },
+   "VoiceProfileRead": {
+    "description": "A profile at one version (the latest unless a report asked for its own).",
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "user_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "User Id"
+     },
+     "variants": {
+      "items": {
+       "$ref": "#/components/schemas/VoiceVariant"
+      },
+      "title": "Variants",
+      "type": "array"
+     },
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "created_at",
+     "version",
+     "variants"
+    ],
+    "title": "VoiceProfileRead",
+    "type": "object"
+   },
+   "VoiceProfileRef": {
+    "description": "The profile version a report's transcript is read with.",
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "version"
+    ],
+    "title": "VoiceProfileRef",
+    "type": "object"
+   },
+   "VoiceVariant": {
+    "description": "ASR wrote ``heard`` where this physician said ``value`` of ``field_key``.",
+    "properties": {
+     "added_at": {
+      "format": "date-time",
+      "title": "Added At",
+      "type": "string"
+     },
+     "field_key": {
+      "title": "Field Key",
+      "type": "string"
+     },
+     "heard": {
+      "title": "Heard",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "value": {
+      "title": "Value",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "field_key",
+     "value",
+     "heard",
+     "added_at"
+    ],
+    "title": "VoiceVariant",
+    "type": "object"
+   },
+   "VoiceVariantCreate": {
+    "description": "Variant to turn on; the profile moves to a new version.",
+    "properties": {
+     "field_key": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Field Key",
+      "type": "string"
+     },
+     "heard": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Heard",
+      "type": "string"
+     },
+     "value": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Value",
+      "type": "string"
+     }
+    },
+    "required": [
+     "field_key",
+     "value",
+     "heard"
+    ],
+    "title": "VoiceVariantCreate",
+    "type": "object"
+   }
+  }
+ },
+ "info": {
+  "title": "Voice2RADS API",
+  "version": "0.1.0"
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/api/v1/asr/active-engine": {
+   "put": {
+    "description": "Switch engines; loading continues in the background (poll GET /asr/engines).",
+    "operationId": "put_active_engine_api_v1_asr_active_engine_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ActiveEngineWrite"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AsrStatus"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put Active Engine",
+    "tags": [
+     "asr"
+    ]
+   }
+  },
+  "/api/v1/asr/engines": {
+   "get": {
+    "description": "Engine states for the model selector.",
+    "operationId": "get_engines_status_api_v1_asr_engines_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AsrStatus"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Engines Status",
+    "tags": [
+     "asr"
+    ]
+   }
+  },
+  "/api/v1/auth/policy": {
+   "get": {
+    "description": "Whether sign-up is open and needs the department code.",
+    "operationId": "get_policy_api_v1_auth_policy_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuthPolicy"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Policy",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/v1/auth/session": {
+   "delete": {
+    "description": "Sign out.",
+    "operationId": "delete_session_api_v1_auth_session_delete",
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Delete Session",
+    "tags": [
+     "auth"
+    ]
+   },
+   "get": {
+    "description": "Who is signed in (401 NOT_AUTHENTICATED otherwise).",
+    "operationId": "get_session_api_v1_auth_session_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Session",
+    "tags": [
+     "auth"
+    ]
+   },
+   "post": {
+    "description": "Sign in (401 INVALID_CREDENTIALS, 429 LOGIN_THROTTLED).",
+    "operationId": "create_session_api_v1_auth_session_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SessionCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Session",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/v1/auth/users": {
+   "post": {
+    "description": "Create an account and sign it in; the consent decision follows on its own screen.",
+    "operationId": "create_user_api_v1_auth_users_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UserCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create User",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/v1/consents/voice": {
+   "get": {
+    "description": "The notice in force, the user's state per purpose and their decision history.",
+    "operationId": "get_voice_consent_api_v1_consents_voice_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VoiceConsentRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Voice Consent",
+    "tags": [
+     "consents"
+    ]
+   },
+   "post": {
+    "description": "Record a decision per purpose: grant, decline, or withdraw an earlier grant.\n\n409 CONSENT_NOTICE_OUTDATED when the notice changed since it was shown.",
+    "operationId": "decide_voice_consent_api_v1_consents_voice_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/VoiceConsentWrite"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VoiceConsentRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Decide Voice Consent",
+    "tags": [
+     "consents"
+    ]
+   }
+  },
+  "/api/v1/deployment": {
+   "get": {
+    "description": "What kind of deployment this is, for the UI before sign-in (demo banner, feedback link).",
+    "operationId": "get_deployment_api_v1_deployment_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "anyOf": [
+           {
+            "type": "boolean"
+           },
+           {
+            "type": "string"
+           }
+          ]
+         },
+         "title": "Response Get Deployment Api V1 Deployment Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Deployment",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/v1/field-definitions": {
+   "get": {
+    "description": "Fields, findings layout and scoring reference of one form (the default when not named).",
+    "operationId": "list_field_definitions_api_v1_field_definitions_get",
+    "parameters": [
+     {
+      "description": "A form id (V2R_FORMS); the default when absent",
+      "in": "query",
+      "name": "form",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "A form id (V2R_FORMS); the default when absent",
+       "title": "Form"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Field Definitions Api V1 Field Definitions Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Field Definitions",
+    "tags": [
+     "catalog"
+    ]
+   }
+  },
+  "/api/v1/forms": {
+   "get": {
+    "description": "The forms (RADS systems) a new report can be made with, the default first.\n\n``ready``: the form has field definitions and a layout, so the UI can offer it.",
+    "operationId": "list_forms_api_v1_forms_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/FormSummary"
+         },
+         "title": "Response List Forms Api V1 Forms Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "List Forms",
+    "tags": [
+     "catalog"
+    ]
+   }
+  },
+  "/api/v1/health": {
+   "get": {
+    "description": "Return liveness status.",
+    "operationId": "get_health_api_v1_health_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "string"
+         },
+         "title": "Response Get Health Api V1 Health Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Health",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/v1/patient-directory": {
+   "get": {
+    "description": "Where patients come from and whether the UI may list or register them.",
+    "operationId": "get_patient_directory_api_v1_patient_directory_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PatientDirectoryInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Patient Directory",
+    "tags": [
+     "catalog"
+    ]
+   }
+  },
+  "/api/v1/patients": {
+   "get": {
+    "description": "Every patient (local directory only), for PID suggestions in the new-case dialog.",
+    "operationId": "list_patients_api_v1_patients_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Patient"
+         },
+         "title": "Response List Patients Api V1 Patients Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "List Patients",
+    "tags": [
+     "catalog"
+    ]
+   },
+   "post": {
+    "description": "Add a patient to the local directory (V2R_PATIENT_REGISTRATION).",
+    "operationId": "register_patient_api_v1_patients_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PatientCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Patient"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Register Patient",
+    "tags": [
+     "catalog"
+    ]
+   }
+  },
+  "/api/v1/patients/lookup": {
+   "post": {
+    "description": "The patient with this PID; the PID is in the body, never in the URL.",
+    "operationId": "lookup_patient_api_v1_patients_lookup_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PatientLookup"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Patient"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Lookup Patient",
+    "tags": [
+     "catalog"
+    ]
+   }
+  },
+  "/api/v1/patients/{patient_id}": {
+   "get": {
+    "description": "One patient.",
+    "operationId": "get_patient_api_v1_patients__patient_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "patient_id",
+      "required": true,
+      "schema": {
+       "title": "Patient Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Patient"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Patient",
+    "tags": [
+     "catalog"
+    ]
+   }
+  },
+  "/api/v1/patients/{patient_id}/reports": {
+   "get": {
+    "description": "Ultrasound history of a patient, newest first.",
+    "operationId": "list_patient_reports_api_v1_patients__patient_id__reports_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "patient_id",
+      "required": true,
+      "schema": {
+       "title": "Patient Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PatientStudy"
+         },
+         "title": "Response List Patient Reports Api V1 Patients  Patient Id  Reports Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Patient Reports",
+    "tags": [
+     "catalog"
+    ]
+   }
+  },
+  "/api/v1/report-header": {
+   "get": {
+    "description": "Hospital header printed on the report (a neutral one in the online demo).",
+    "operationId": "get_report_header_api_v1_report_header_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get Report Header Api V1 Report Header Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Report Header",
+    "tags": [
+     "catalog"
+    ]
+   }
+  },
+  "/api/v1/reports": {
+   "get": {
+    "description": "Case list, most recently updated first.",
+    "operationId": "list_reports_api_v1_reports_get",
+    "parameters": [
+     {
+      "description": "Only this form's reports",
+      "in": "query",
+      "name": "form",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Only this form's reports",
+       "title": "Form"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ReportSummary"
+         },
+         "title": "Response List Reports Api V1 Reports Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Reports",
+    "tags": [
+     "reports"
+    ]
+   },
+   "post": {
+    "description": "Open a new draft case.",
+    "operationId": "create_report_api_v1_reports_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReportCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Report",
+    "tags": [
+     "reports"
+    ]
+   }
+  },
+  "/api/v1/reports/{report_id}": {
+   "get": {
+    "description": "Full case view with derived findings, assessment, issues and report text.",
+    "operationId": "get_report_api_v1_reports__report_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "title": "Report Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Report",
+    "tags": [
+     "reports"
+    ]
+   },
+   "patch": {
+    "description": "Change template, order details or signatories.",
+    "operationId": "update_report_api_v1_reports__report_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "title": "Report Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReportUpdate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update Report",
+    "tags": [
+     "reports"
+    ]
+   }
+  },
+  "/api/v1/reports/{report_id}/confirmations": {
+   "post": {
+    "description": "Accept all pending suggestions or default phrases.",
+    "operationId": "create_confirmation_api_v1_reports__report_id__confirmations_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "title": "Report Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ConfirmationCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Confirmation",
+    "tags": [
+     "reports"
+    ]
+   }
+  },
+  "/api/v1/reports/{report_id}/events": {
+   "get": {
+    "description": "Audit trail, newest first.",
+    "operationId": "list_events_api_v1_reports__report_id__events_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "title": "Report Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ReportEvent"
+         },
+         "title": "Response List Events Api V1 Reports  Report Id  Events Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Events",
+    "tags": [
+     "reports"
+    ]
+   }
+  },
+  "/api/v1/reports/{report_id}/finalization": {
+   "delete": {
+    "description": "Reopen a finalized report for editing.",
+    "operationId": "reopen_report_api_v1_reports__report_id__finalization_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "title": "Report Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reopen Report",
+    "tags": [
+     "reports"
+    ]
+   },
+   "post": {
+    "description": "Sign the report (409 FINALIZATION_BLOCKED while errors remain).",
+    "operationId": "finalize_report_api_v1_reports__report_id__finalization_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "title": "Report Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Finalize Report",
+    "tags": [
+     "reports"
+    ]
+   }
+  },
+  "/api/v1/reports/{report_id}/nodules": {
+   "post": {
+    "description": "Add a nodule by hand; the server allocates its id (never reused).",
+    "operationId": "create_nodule_api_v1_reports__report_id__nodules_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "title": "Report Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Nodule",
+    "tags": [
+     "reports"
+    ]
+   }
+  },
+  "/api/v1/reports/{report_id}/overrides/{field_path}": {
+   "delete": {
+    "description": "Let the field follow dictation again (409 NODULE_MOVED if the anchor no longer matches).",
+    "operationId": "delete_override_api_v1_reports__report_id__overrides__field_path__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "title": "Report Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "field_path",
+      "required": true,
+      "schema": {
+       "title": "Field Path",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "nodule_anchor",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Nodule Anchor"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Override",
+    "tags": [
+     "reports"
+    ]
+   },
+   "put": {
+    "description": "Physician value for one field.",
+    "operationId": "put_override_api_v1_reports__report_id__overrides__field_path__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "title": "Report Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "field_path",
+      "required": true,
+      "schema": {
+       "title": "Field Path",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OverrideWrite"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put Override",
+    "tags": [
+     "reports"
+    ]
+   }
+  },
+  "/api/v1/reports/{report_id}/prints": {
+   "post": {
+    "description": "Record a print of the completed report (409 REPORT_NOT_FINALIZED otherwise).",
+    "operationId": "create_print_api_v1_reports__report_id__prints_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "title": "Report Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Print",
+    "tags": [
+     "reports"
+    ]
+   }
+  },
+  "/api/v1/reports/{report_id}/section-edits/{section_key}": {
+   "delete": {
+    "description": "Return a section to the generated text.",
+    "operationId": "delete_section_edit_api_v1_reports__report_id__section_edits__section_key__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "title": "Report Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "section_key",
+      "required": true,
+      "schema": {
+       "title": "Section Key",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Section Edit",
+    "tags": [
+     "reports"
+    ]
+   },
+   "put": {
+    "description": "Replace a section with the physician's text.",
+    "operationId": "put_section_edit_api_v1_reports__report_id__section_edits__section_key__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "title": "Report Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "section_key",
+      "required": true,
+      "schema": {
+       "title": "Section Key",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SectionEditWrite"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put Section Edit",
+    "tags": [
+     "reports"
+    ]
+   }
+  },
+  "/api/v1/reports/{report_id}/transcript-segments": {
+   "post": {
+    "description": "Append a typed transcript line; a `profile_id` must be the user's own (ADR 0009).",
+    "operationId": "create_segment_api_v1_reports__report_id__transcript_segments_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "title": "Report Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SegmentCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Segment",
+    "tags": [
+     "reports"
+    ]
+   }
+  },
+  "/api/v1/reports/{report_id}/transcript-segments/{segment_id}": {
+   "delete": {
+    "description": "Remove a transcript line.",
+    "operationId": "delete_segment_api_v1_reports__report_id__transcript_segments__segment_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "title": "Report Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "segment_id",
+      "required": true,
+      "schema": {
+       "title": "Segment Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Segment",
+    "tags": [
+     "reports"
+    ]
+   },
+   "patch": {
+    "description": "Correct a transcript line.",
+    "operationId": "update_segment_api_v1_reports__report_id__transcript_segments__segment_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "title": "Report Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "segment_id",
+      "required": true,
+      "schema": {
+       "title": "Segment Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SegmentUpdate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update Segment",
+    "tags": [
+     "reports"
+    ]
+   }
+  },
+  "/api/v1/reports/{report_id}/validation": {
+   "post": {
+    "description": "Re-run the rule engine and completeness checks.",
+    "operationId": "validate_report_api_v1_reports__report_id__validation_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "title": "Report Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Issue"
+         },
+         "title": "Response Validate Report Api V1 Reports  Report Id  Validation Post",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Validate Report",
+    "tags": [
+     "reports"
+    ]
+   }
+  },
+  "/api/v1/templates": {
+   "get": {
+    "description": "Built-in and custom report templates; only those of ``form`` when named.\n\nLung-RADS templates are the pack's (``LungReportTemplate``): read-only, other blocks.",
+    "operationId": "list_templates_api_v1_templates_get",
+    "parameters": [
+     {
+      "description": "A form id (V2R_FORMS); the default when absent",
+      "in": "query",
+      "name": "form",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "A form id (V2R_FORMS); the default when absent",
+       "title": "Form"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "anyOf": [
+           {
+            "$ref": "#/components/schemas/ReportTemplate"
+           },
+           {
+            "$ref": "#/components/schemas/LungReportTemplate"
+           }
+          ]
+         },
+         "title": "Response List Templates Api V1 Templates Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Templates",
+    "tags": [
+     "catalog"
+    ]
+   },
+   "post": {
+    "description": "Save a custom template.",
+    "operationId": "create_template_api_v1_templates_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TemplateWrite"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportTemplate"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Template",
+    "tags": [
+     "catalog"
+    ]
+   }
+  },
+  "/api/v1/templates/{template_id}": {
+   "delete": {
+    "description": "Delete a custom template.",
+    "operationId": "delete_template_api_v1_templates__template_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "template_id",
+      "required": true,
+      "schema": {
+       "title": "Template Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Template",
+    "tags": [
+     "catalog"
+    ]
+   },
+   "put": {
+    "description": "Update a custom template.",
+    "operationId": "update_template_api_v1_templates__template_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "template_id",
+      "required": true,
+      "schema": {
+       "title": "Template Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TemplateWrite"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportTemplate"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update Template",
+    "tags": [
+     "catalog"
+    ]
+   }
+  },
+  "/api/v1/version": {
+   "get": {
+    "description": "Return app, model and prompt versions, and the dictation VAD in use.",
+    "operationId": "get_version_api_v1_version_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "string"
+         },
+         "title": "Response Get Version Api V1 Version Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Version",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/v1/voice-enrollment/analysis": {
+   "post": {
+    "description": "Decode one reading with the loaded engine and judge each phrase; nothing is saved.\n\n403 VOICE_CONSENT_REQUIRED before any audio is read when the physician has not agreed.",
+    "operationId": "analyse_api_v1_voice_enrollment_analysis_post",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "script_version",
+      "required": true,
+      "schema": {
+       "title": "Script Version",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EnrollmentAnalysisRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Analyse",
+    "tags": [
+     "voice-profiles"
+    ]
+   }
+  },
+  "/api/v1/voice-enrollment/script": {
+   "get": {
+    "description": "The reading, built from the dictation rules' own words.",
+    "operationId": "get_script_api_v1_voice_enrollment_script_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EnrollmentScriptRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Script",
+    "tags": [
+     "voice-profiles"
+    ]
+   }
+  },
+  "/api/v1/voice-profiles": {
+   "get": {
+    "description": "The user's profiles at their latest version, by name.",
+    "operationId": "list_profiles_api_v1_voice_profiles_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/VoiceProfileRead"
+         },
+         "title": "Response List Profiles Api V1 Voice Profiles Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "List Profiles",
+    "tags": [
+     "voice-profiles"
+    ]
+   },
+   "post": {
+    "description": "New profile without variants (version 1); 403 VOICE_CONSENT_REQUIRED without consent.",
+    "operationId": "create_profile_api_v1_voice_profiles_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/VoiceProfileCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VoiceProfileRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Profile",
+    "tags": [
+     "voice-profiles"
+    ]
+   }
+  },
+  "/api/v1/voice-profiles/{profile_id}": {
+   "get": {
+    "description": "A profile at its latest version (404 for a profile of another user).",
+    "operationId": "get_profile_api_v1_voice_profiles__profile_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "profile_id",
+      "required": true,
+      "schema": {
+       "title": "Profile Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VoiceProfileRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Profile",
+    "tags": [
+     "voice-profiles"
+    ]
+   }
+  },
+  "/api/v1/voice-profiles/{profile_id}/variants": {
+   "post": {
+    "description": "Turn a variant on; the profile moves to a new version.",
+    "operationId": "add_variant_api_v1_voice_profiles__profile_id__variants_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "profile_id",
+      "required": true,
+      "schema": {
+       "title": "Profile Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/VoiceVariantCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VoiceProfileRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Add Variant",
+    "tags": [
+     "voice-profiles"
+    ]
+   }
+  },
+  "/api/v1/voice-profiles/{profile_id}/variants/{variant_id}": {
+   "delete": {
+    "description": "Turn a variant off; the profile moves to a new version.",
+    "operationId": "remove_variant_api_v1_voice_profiles__profile_id__variants__variant_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "profile_id",
+      "required": true,
+      "schema": {
+       "title": "Profile Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "variant_id",
+      "required": true,
+      "schema": {
+       "title": "Variant Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VoiceProfileRead"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove Variant",
+    "tags": [
+     "voice-profiles"
+    ]
+   }
+  }
+ }
+}

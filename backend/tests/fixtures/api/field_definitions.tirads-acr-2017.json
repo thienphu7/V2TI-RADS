@@ -1,0 +1,1029 @@
+{
+ "acr_reference": "ACR TI-RADS, Tessler FN et al. White Paper of the ACR TI-RADS Committee. J Am Coll Radiol 2017;14:587-595",
+ "constraints": [
+  {
+   "id": "CYSTIC_NOT_ANECHOIC",
+   "severity": "warning",
+   "source": "ACR TI-RADS 2017 lexicon - anechoic applies to cystic nodules"
+  },
+  {
+   "id": "ANECHOIC_NOT_CYSTIC",
+   "severity": "warning",
+   "source": "ACR TI-RADS 2017 lexicon - anechoic applies to cystic or almost completely cystic nodules"
+  },
+  {
+   "id": "SPONGIFORM_CONFLICT",
+   "severity": "warning",
+   "source": "ACR TI-RADS 2017 - spongiform is reserved for benign-appearing nodules; suspicious features call the composition into question"
+  },
+  {
+   "id": "FOCI_NONE_COMBINED",
+   "severity": "error",
+   "source": "ACR TI-RADS 2017 - \"none\" excludes every other echogenic focus"
+  },
+  {
+   "id": "PREDOMINANT_NOT_MIXED",
+   "severity": "warning",
+   "source": "Phiếu bác sĩ duyệt 04/11/2026 - thành phần chủ yếu chỉ dùng cho nốt hỗn hợp"
+  }
+ ],
+ "default_labels": {
+  "conclusion_lymph": "kết luận hạch",
+  "conclusion_normal": "kết luận bình thường",
+  "lymph.left": "hạch cổ trái",
+  "lymph.right": "hạch cổ phải",
+  "mobility": "di động theo nhịp nuốt",
+  "parenchyma": "nhu mô đồng nhất",
+  "postop_bed": "giường tuyến giáp",
+  "vascularity": "tưới máu bình thường"
+ },
+ "default_phrases": {
+  "conclusion_lymph": "Không thấy hạch bất thường vùng cổ hai bên.",
+  "conclusion_normal": "Hiện chưa phát hiện bất thường trên siêu âm tuyến giáp.",
+  "lymph": "Hiện không thấy hạch bệnh lý.",
+  "mobility": "Di động theo nhịp nuốt.",
+  "parenchyma": "Nhu mô đồng nhất",
+  "postop_bed": "Không thấy khối bất thường tại vùng giường tuyến giáp.",
+  "vascularity": "trên siêu âm Doppler màu thấy tưới máu mô tuyến bình thường"
+ },
+ "department_rules": [
+  {
+   "id": "F01",
+   "level": "TR5",
+   "locations": [],
+   "reason": "TR5 luôn chọc hút, kể cả nhân nhỏ"
+  },
+  {
+   "id": "F02",
+   "level": "TR4",
+   "locations": [
+    "isthmus",
+    "subcapsular"
+   ],
+   "reason": "TR4 nằm sát bao tuyến hoặc ở eo tuyến"
+  }
+ ],
+ "fields": {
+  "comparison": {
+   "acr_category": null,
+   "key": "comparison",
+   "kind": "text",
+   "label": "So với lần trước",
+   "options": [],
+   "unit": null
+  },
+  "gland.echotexture": {
+   "acr_category": null,
+   "key": "gland.echotexture",
+   "kind": "choice",
+   "label": "Nhu mô",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Đồng nhất",
+     "points": null,
+     "value": "homogeneous"
+    },
+    {
+     "acr_term": null,
+     "label": "Giảm âm không đồng nhất",
+     "points": null,
+     "value": "hypo_heterogeneous"
+    },
+    {
+     "acr_term": null,
+     "label": "Không đồng nhất",
+     "points": null,
+     "value": "heterogeneous"
+    }
+   ],
+   "unit": null
+  },
+  "gland.isthmus_thickness_mm": {
+   "acr_category": null,
+   "key": "gland.isthmus_thickness_mm",
+   "kind": "number",
+   "label": "Bề dày eo",
+   "options": [],
+   "unit": "mm"
+  },
+  "gland.left_lobe": {
+   "acr_category": null,
+   "key": "gland.left_lobe",
+   "kind": "dims",
+   "label": "Kích thước thùy trái",
+   "options": [],
+   "unit": "mm"
+  },
+  "gland.left_lobe_volume": {
+   "acr_category": null,
+   "key": "gland.left_lobe_volume",
+   "kind": "number",
+   "label": "Thể tích thùy trái",
+   "options": [],
+   "unit": "ml"
+  },
+  "gland.mobility": {
+   "acr_category": null,
+   "key": "gland.mobility",
+   "kind": "flag",
+   "label": "Di động khi nuốt",
+   "options": [],
+   "unit": null
+  },
+  "gland.right_lobe": {
+   "acr_category": null,
+   "key": "gland.right_lobe",
+   "kind": "dims",
+   "label": "Kích thước thùy phải",
+   "options": [],
+   "unit": "mm"
+  },
+  "gland.right_lobe_volume": {
+   "acr_category": null,
+   "key": "gland.right_lobe_volume",
+   "kind": "number",
+   "label": "Thể tích thùy phải",
+   "options": [],
+   "unit": "ml"
+  },
+  "gland.vascularity": {
+   "acr_category": null,
+   "key": "gland.vascularity",
+   "kind": "choice",
+   "label": "Doppler màu",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Tưới máu bình thường",
+     "points": null,
+     "value": "normal"
+    },
+    {
+     "acr_term": null,
+     "label": "Tăng tưới máu",
+     "points": null,
+     "value": "increased"
+    },
+    {
+     "acr_term": null,
+     "label": "Tăng tưới máu mạnh",
+     "points": null,
+     "value": "markedly_increased"
+    }
+   ],
+   "unit": null
+  },
+  "impression": {
+   "acr_category": null,
+   "key": "impression",
+   "kind": "text",
+   "label": "Kết luận",
+   "options": [],
+   "unit": null
+  },
+  "lymph.left.description": {
+   "acr_category": null,
+   "key": "lymph.description",
+   "kind": "text",
+   "label": "Mô tả hạch cổ trái",
+   "options": [],
+   "unit": null
+  },
+  "lymph.left.status": {
+   "acr_category": null,
+   "key": "lymph.status",
+   "kind": "choice",
+   "label": "Hạch cổ trái",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Không thấy hạch bệnh lý",
+     "points": null,
+     "value": "normal"
+    },
+    {
+     "acr_term": null,
+     "label": "Nghĩ tới hạch viêm phản ứng",
+     "points": null,
+     "value": "reactive"
+    },
+    {
+     "acr_term": null,
+     "label": "Cần phân biệt hạch viêm / hạch bệnh lý",
+     "points": null,
+     "value": "indeterminate"
+    },
+    {
+     "acr_term": null,
+     "label": "Nghi hạch bệnh lý",
+     "points": null,
+     "value": "suspicious"
+    }
+   ],
+   "unit": null
+  },
+  "lymph.right.description": {
+   "acr_category": null,
+   "key": "lymph.description",
+   "kind": "text",
+   "label": "Mô tả hạch cổ phải",
+   "options": [],
+   "unit": null
+  },
+  "lymph.right.status": {
+   "acr_category": null,
+   "key": "lymph.status",
+   "kind": "choice",
+   "label": "Hạch cổ phải",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Không thấy hạch bệnh lý",
+     "points": null,
+     "value": "normal"
+    },
+    {
+     "acr_term": null,
+     "label": "Nghĩ tới hạch viêm phản ứng",
+     "points": null,
+     "value": "reactive"
+    },
+    {
+     "acr_term": null,
+     "label": "Cần phân biệt hạch viêm / hạch bệnh lý",
+     "points": null,
+     "value": "indeterminate"
+    },
+    {
+     "acr_term": null,
+     "label": "Nghi hạch bệnh lý",
+     "points": null,
+     "value": "suspicious"
+    }
+   ],
+   "unit": null
+  },
+  "lymph.unsided.description": {
+   "acr_category": null,
+   "key": "lymph.description",
+   "kind": "text",
+   "label": "Mô tả hạch (chưa rõ bên)",
+   "options": [],
+   "unit": null
+  },
+  "nodule.composition": {
+   "acr_category": "composition",
+   "key": "nodule.composition",
+   "kind": "choice",
+   "label": "thành phần",
+   "options": [
+    {
+     "acr_term": "Cystic or almost completely cystic",
+     "label": "Nang",
+     "points": 0,
+     "value": "cystic"
+    },
+    {
+     "acr_term": "Spongiform",
+     "label": "Bọt biển",
+     "points": 0,
+     "value": "spongiform"
+    },
+    {
+     "acr_term": "Mixed cystic and solid",
+     "label": "Hỗn hợp",
+     "points": 1,
+     "value": "mixed_cystic_solid"
+    },
+    {
+     "acr_term": "Solid or almost completely solid",
+     "label": "Đặc",
+     "points": 2,
+     "value": "solid"
+    },
+    {
+     "acr_term": "Cannot be determined due to calcification",
+     "label": "Không xác định do vôi hóa",
+     "points": 2,
+     "value": "indeterminate_calcification"
+    }
+   ],
+   "unit": null
+  },
+  "nodule.definition": {
+   "acr_category": null,
+   "key": "nodule.definition",
+   "kind": "choice",
+   "label": "Giới hạn",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Rõ",
+     "points": null,
+     "value": "well_defined"
+    },
+    {
+     "acr_term": null,
+     "label": "Không rõ",
+     "points": null,
+     "value": "ill_defined"
+    }
+   ],
+   "unit": null
+  },
+  "nodule.detail": {
+   "acr_category": null,
+   "key": "nodule.detail",
+   "kind": "text",
+   "label": "Liên quan",
+   "options": [],
+   "unit": null
+  },
+  "nodule.echogenic_foci": {
+   "acr_category": "echogenic_foci",
+   "key": "nodule.echogenic_foci",
+   "kind": "multi",
+   "label": "nốt tăng âm / vôi hóa",
+   "options": [
+    {
+     "acr_term": "None",
+     "label": "Không có",
+     "points": 0,
+     "value": "none"
+    },
+    {
+     "acr_term": "Large comet-tail artifacts",
+     "label": "Đuôi sao chổi lớn",
+     "points": 0,
+     "value": "large_comet_tail"
+    },
+    {
+     "acr_term": "Macrocalcifications",
+     "label": "Vôi hóa thô",
+     "points": 1,
+     "value": "macrocalcifications"
+    },
+    {
+     "acr_term": "Peripheral (rim) calcifications",
+     "label": "Vôi hóa viền",
+     "points": 2,
+     "value": "peripheral_calcifications"
+    },
+    {
+     "acr_term": "Punctate echogenic foci",
+     "label": "Vi vôi hóa",
+     "points": 3,
+     "value": "punctate_echogenic_foci"
+    }
+   ],
+   "unit": null
+  },
+  "nodule.echogenicity": {
+   "acr_category": "echogenicity",
+   "key": "nodule.echogenicity",
+   "kind": "choice",
+   "label": "hồi âm",
+   "options": [
+    {
+     "acr_term": "Anechoic",
+     "label": "Trống âm",
+     "points": 0,
+     "value": "anechoic"
+    },
+    {
+     "acr_term": "Hyperechoic",
+     "label": "Tăng âm",
+     "points": 1,
+     "value": "hyperechoic"
+    },
+    {
+     "acr_term": "Isoechoic",
+     "label": "Đồng âm",
+     "points": 1,
+     "value": "isoechoic"
+    },
+    {
+     "acr_term": "Hypoechoic",
+     "label": "Giảm âm",
+     "points": 2,
+     "value": "hypoechoic"
+    },
+    {
+     "acr_term": "Very hypoechoic",
+     "label": "Rất giảm âm",
+     "points": 3,
+     "value": "very_hypoechoic"
+    },
+    {
+     "acr_term": "Cannot be determined",
+     "label": "Không đánh giá được",
+     "points": 1,
+     "value": "indeterminate"
+    }
+   ],
+   "unit": null
+  },
+  "nodule.foci_unspecified": {
+   "acr_category": null,
+   "key": "nodule.foci_unspecified",
+   "kind": "flag",
+   "label": "Vôi hóa chưa rõ loại",
+   "options": [],
+   "unit": null
+  },
+  "nodule.kind": {
+   "acr_category": null,
+   "key": "nodule.kind",
+   "kind": "choice",
+   "label": "Loại tổn thương",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Nhân",
+     "points": null,
+     "value": "nodule"
+    },
+    {
+     "acr_term": null,
+     "label": "Dải giảm âm không tạo khối",
+     "points": null,
+     "value": "hypoechoic_band"
+    },
+    {
+     "acr_term": null,
+     "label": "Vùng giảm âm không tạo khối",
+     "points": null,
+     "value": "hypoechoic_area"
+    }
+   ],
+   "unit": null
+  },
+  "nodule.lobe": {
+   "acr_category": null,
+   "key": "nodule.lobe",
+   "kind": "choice",
+   "label": "Thùy",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Thùy phải",
+     "points": null,
+     "value": "right"
+    },
+    {
+     "acr_term": null,
+     "label": "Thùy trái",
+     "points": null,
+     "value": "left"
+    },
+    {
+     "acr_term": null,
+     "label": "Eo",
+     "points": null,
+     "value": "isthmus"
+    }
+   ],
+   "unit": null
+  },
+  "nodule.margin": {
+   "acr_category": "margin",
+   "key": "nodule.margin",
+   "kind": "choice",
+   "label": "bờ",
+   "options": [
+    {
+     "acr_term": "Smooth",
+     "label": "Đều",
+     "points": 0,
+     "value": "smooth"
+    },
+    {
+     "acr_term": "Ill-defined",
+     "label": "Không rõ",
+     "points": 0,
+     "value": "ill_defined"
+    },
+    {
+     "acr_term": "Lobulated",
+     "label": "Đa cung",
+     "points": 2,
+     "value": "lobulated"
+    },
+    {
+     "acr_term": "Irregular",
+     "label": "Không đều",
+     "points": 2,
+     "value": "irregular"
+    },
+    {
+     "acr_term": "Extra-thyroidal extension",
+     "label": "Xâm lấn ngoài tuyến giáp (phá vỡ vỏ bao)",
+     "points": 3,
+     "value": "extrathyroidal_extension"
+    },
+    {
+     "acr_term": "Cannot be determined",
+     "label": "Không đánh giá được",
+     "points": 0,
+     "value": "indeterminate"
+    }
+   ],
+   "unit": null
+  },
+  "nodule.other_description": {
+   "acr_category": null,
+   "key": "nodule.other_description",
+   "kind": "text",
+   "label": "Mô tả khác",
+   "options": [],
+   "unit": null
+  },
+  "nodule.physician_tirads": {
+   "acr_category": null,
+   "key": "nodule.physician_tirads",
+   "kind": "choice",
+   "label": "TI-RADS bác sĩ đọc",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "TR1",
+     "points": null,
+     "value": "TR1"
+    },
+    {
+     "acr_term": null,
+     "label": "TR2",
+     "points": null,
+     "value": "TR2"
+    },
+    {
+     "acr_term": null,
+     "label": "TR3",
+     "points": null,
+     "value": "TR3"
+    },
+    {
+     "acr_term": null,
+     "label": "TR4",
+     "points": null,
+     "value": "TR4"
+    },
+    {
+     "acr_term": null,
+     "label": "TR5",
+     "points": null,
+     "value": "TR5"
+    }
+   ],
+   "unit": null
+  },
+  "nodule.predominant": {
+   "acr_category": null,
+   "key": "nodule.predominant",
+   "kind": "choice",
+   "label": "Thành phần chủ yếu",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Chủ yếu đặc",
+     "points": null,
+     "value": "solid"
+    },
+    {
+     "acr_term": null,
+     "label": "Chủ yếu nang",
+     "points": null,
+     "value": "cystic"
+    }
+   ],
+   "unit": null
+  },
+  "nodule.segment": {
+   "acr_category": null,
+   "key": "nodule.segment",
+   "kind": "choice",
+   "label": "Vị trí trong thùy",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "1/3 trên",
+     "points": null,
+     "value": "upper"
+    },
+    {
+     "acr_term": null,
+     "label": "1/3 giữa",
+     "points": null,
+     "value": "middle"
+    },
+    {
+     "acr_term": null,
+     "label": "1/3 dưới",
+     "points": null,
+     "value": "lower"
+    },
+    {
+     "acr_term": null,
+     "label": "Rải rác",
+     "points": null,
+     "value": "scattered"
+    }
+   ],
+   "unit": null
+  },
+  "nodule.shape": {
+   "acr_category": "shape",
+   "key": "nodule.shape",
+   "kind": "choice",
+   "label": "hình dạng",
+   "options": [
+    {
+     "acr_term": "Wider-than-tall",
+     "label": "Rộng hơn cao",
+     "points": 0,
+     "value": "wider_than_tall"
+    },
+    {
+     "acr_term": "Taller-than-wide",
+     "label": "Cao hơn rộng",
+     "points": 3,
+     "value": "taller_than_wide"
+    }
+   ],
+   "unit": null
+  },
+  "nodule.size": {
+   "acr_category": null,
+   "key": "nodule.size",
+   "kind": "dims",
+   "label": "Kích thước",
+   "options": [],
+   "unit": "mm"
+  },
+  "nodule.volume": {
+   "acr_category": null,
+   "key": "nodule.volume",
+   "kind": "number",
+   "label": "Thể tích",
+   "options": [],
+   "unit": "ml"
+  },
+  "postop.bed": {
+   "acr_category": null,
+   "key": "postop.bed",
+   "kind": "text",
+   "label": "Giường tuyến giáp",
+   "options": [],
+   "unit": null
+  },
+  "postop.procedure": {
+   "acr_category": null,
+   "key": "postop.procedure",
+   "kind": "choice",
+   "label": "Phẫu thuật",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Cắt toàn bộ",
+     "points": null,
+     "value": "total"
+    },
+    {
+     "acr_term": null,
+     "label": "Cắt thùy phải",
+     "points": null,
+     "value": "right_lobectomy"
+    },
+    {
+     "acr_term": null,
+     "label": "Cắt thùy trái",
+     "points": null,
+     "value": "left_lobectomy"
+    }
+   ],
+   "unit": null
+  },
+  "postop.remnant": {
+   "acr_category": null,
+   "key": "postop.remnant",
+   "kind": "choice",
+   "label": "Mô giáp còn lại",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Không còn mô giáp",
+     "points": null,
+     "value": "none"
+    },
+    {
+     "acr_term": null,
+     "label": "Còn mô giáp",
+     "points": null,
+     "value": "present"
+    }
+   ],
+   "unit": null
+  }
+ },
+ "follow_up_schedule": {
+  "TR3": "1, 3 và 5 năm",
+  "TR4": "1, 2, 3 và 5 năm",
+  "TR5": "hằng năm trong 5 năm"
+ },
+ "form_id": "tirads-acr-2017",
+ "form_version": "1.0",
+ "layout": {
+  "score_categories": [
+   {
+    "key": "composition",
+    "label": "Thành phần"
+   },
+   {
+    "key": "echogenicity",
+    "label": "Hồi âm"
+   },
+   {
+    "key": "shape",
+    "label": "Hình dạng"
+   },
+   {
+    "key": "margin",
+    "label": "Bờ"
+   },
+   {
+    "key": "echogenic_foci",
+    "label": "Ổ tăng âm"
+   }
+  ],
+  "sections": [
+   {
+    "id": "gland",
+    "prefixes": [
+     "gland."
+    ],
+    "rows": [
+     {
+      "path": "gland.right_lobe"
+     },
+     {
+      "path": "gland.right_lobe_volume"
+     },
+     {
+      "path": "gland.left_lobe"
+     },
+     {
+      "path": "gland.left_lobe_volume"
+     },
+     {
+      "path": "gland.echotexture"
+     },
+     {
+      "path": "gland.vascularity"
+     },
+     {
+      "path": "gland.isthmus_thickness_mm"
+     }
+    ],
+    "short": "TG",
+    "tab": "Tuyến giáp",
+    "title": "Nhu mô tuyến giáp"
+   },
+   {
+    "add": "Thêm nốt",
+    "def_prefix": "nodule.",
+    "delete": "Xóa nốt",
+    "id": "lesion",
+    "non_mass": {
+     "delete": "Xóa vùng",
+     "rows": [
+      {
+       "path": "kind"
+      },
+      {
+       "path": "lobe"
+      },
+      {
+       "path": "segment"
+      },
+      {
+       "path": "detail"
+      },
+      {
+       "path": "size"
+      },
+      {
+       "path": "margin"
+      },
+      {
+       "path": "definition"
+      }
+     ],
+     "score_note": "Không chấm TI-RADS cho vùng này.",
+     "short": "K",
+     "tab": "Vùng KTK",
+     "title": "Vùng không tạo khối"
+    },
+    "repeat": "nodules",
+    "rows": [
+     {
+      "path": "lobe"
+     },
+     {
+      "path": "segment"
+     },
+     {
+      "path": "detail"
+     },
+     {
+      "path": "size"
+     },
+     {
+      "path": "volume"
+     },
+     {
+      "path": "composition"
+     },
+     {
+      "path": "predominant",
+      "show_if": [
+       {
+        "equals": {
+         "path": "composition",
+         "value": "mixed_cystic_solid"
+        }
+       }
+      ]
+     },
+     {
+      "path": "echogenicity"
+     },
+     {
+      "path": "shape"
+     },
+     {
+      "path": "margin"
+     },
+     {
+      "path": "definition"
+     },
+     {
+      "path": "echogenic_foci"
+     },
+     {
+      "path": "other_description"
+     },
+     {
+      "path": "kind"
+     }
+    ],
+    "short": "N",
+    "tab": "Nốt"
+   },
+   {
+    "id": "other",
+    "impression": {
+     "empty": "Chưa đọc kết luận",
+     "label": "Lời kết luận bác sĩ đọc",
+     "note": "KẾT LUẬN trong báo cáo được tạo từ các đặc điểm đã xác nhận; câu bác sĩ đọc về hạch hoặc nhận xét khác được giữ nguyên.",
+     "path": "impression"
+    },
+    "prefixes": [
+     "lymph.",
+     "comparison",
+     "postop.",
+     "impression"
+    ],
+    "rows": [
+     {
+      "path": "lymph.right.status"
+     },
+     {
+      "path": "lymph.right.description"
+     },
+     {
+      "path": "lymph.left.status"
+     },
+     {
+      "path": "lymph.left.description"
+     },
+     {
+      "path": "lymph.unsided.description",
+      "show_if": [
+       {
+        "has_value": "lymph.unsided.description"
+       }
+      ]
+     },
+     {
+      "path": "comparison",
+      "show_if": [
+       {
+        "template_kind": "follow_up"
+       },
+       {
+        "has_value": "comparison"
+       }
+      ]
+     },
+     {
+      "path": "postop.procedure",
+      "show_if": [
+       {
+        "template_kind": "postop"
+       },
+       {
+        "has_value": "postop.procedure"
+       },
+       {
+        "has_value": "postop.bed"
+       }
+      ]
+     },
+     {
+      "path": "postop.remnant",
+      "show_if": [
+       {
+        "template_kind": "postop"
+       },
+       {
+        "has_value": "postop.procedure"
+       },
+       {
+        "has_value": "postop.bed"
+       }
+      ]
+     },
+     {
+      "path": "postop.bed",
+      "show_if": [
+       {
+        "template_kind": "postop"
+       },
+       {
+        "has_value": "postop.procedure"
+       },
+       {
+        "has_value": "postop.bed"
+       }
+      ]
+     }
+    ],
+    "short": "H",
+    "tab": "Hạch & khác",
+    "title": "Hạch cổ và nhận xét khác"
+   }
+  ]
+ },
+ "ontology_version": "1.0+8be86d2f",
+ "rules_version": "ACR-TIRADS-2017/1.2",
+ "thresholds_mm": {
+  "TR1": {
+   "fna_min": null,
+   "follow_up_min": null
+  },
+  "TR2": {
+   "fna_min": null,
+   "follow_up_min": null
+  },
+  "TR3": {
+   "fna_min": 25.0,
+   "follow_up_min": 15.0
+  },
+  "TR4": {
+   "fna_min": 15.0,
+   "follow_up_min": 10.0
+  },
+  "TR5": {
+   "fna_min": 10.0,
+   "follow_up_min": 5.0
+  }
+ },
+ "tr_levels": [
+  {
+   "level": "TR1",
+   "max_points": 0,
+   "min_points": 0
+  },
+  {
+   "level": "TR2",
+   "max_points": 2,
+   "min_points": 1
+  },
+  {
+   "level": "TR3",
+   "max_points": 3,
+   "min_points": 3
+  },
+  {
+   "level": "TR4",
+   "max_points": 6,
+   "min_points": 4
+  },
+  {
+   "level": "TR5",
+   "max_points": null,
+   "min_points": 7
+  }
+ ]
+}
