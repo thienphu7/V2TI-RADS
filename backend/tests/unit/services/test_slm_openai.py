@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import httpx
 import pytest
@@ -15,6 +16,8 @@ from app.core.errors import SlmModelMissingError, SlmTimeoutError, SlmUnavailabl
 from app.main import build_slm
 from app.ontology import get_ontology
 from app.ontology.prompt import extraction_request
+from app.services.rads.registry import RadsContext, RadsRegistry
+from app.services.reports import load_rules
 
 ANSWER = '{"nodules": []}'
 SENTINEL = "Nguyễn Văn SENTINEL"
@@ -210,7 +213,7 @@ async def test_openai_backend_is_built_from_settings() -> None:
 
     class Service:
         store_slm_result = None
-        lungrads = None  # Lung-RADS not enabled
+        systems = RadsRegistry(RadsContext(Path("data/forms"), load_rules()), [])
 
     runner = build_slm(settings, Service())  # type: ignore[arg-type]
     assert runner is not None

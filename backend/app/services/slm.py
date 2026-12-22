@@ -14,20 +14,18 @@ import contextlib
 import hashlib
 import logging
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from app.core.errors import AppError
 from app.domain.dictation.text import with_digits
 from app.ontology.prompt import ExtractionRequest
-from app.schemas.extraction import TiradsExtraction
-from app.schemas.forms import LUNGRADS_FORM_ID, TIRADS_FORM_ID
-from app.schemas.lungrads import LungExtraction
 from app.schemas.reports import SlmRecord, SlmState
 from app.services.interfaces import SlmClient
+from app.services.rads.base import LlmReader
 
 logger = logging.getLogger(__name__)
 
@@ -74,14 +72,7 @@ class _Job:
     transcript_hash: str
     text: str
     due: float
-    form_id: str = TIRADS_FORM_ID
-
-
-# answer model of each form read by the LLM
-_ANSWERS: dict[str, type[TiradsExtraction] | type[LungExtraction]] = {
-    TIRADS_FORM_ID: TiradsExtraction,
-    LUNGRADS_FORM_ID: LungExtraction,
-}
+    form_id: str
 
 
 class SlmRunner:
@@ -90,19 +81,16 @@ class SlmRunner:
     def __init__(
         self,
         client: SlmClient,
-        request: ExtractionRequest,
+        readers: Mapping[str, LlmReader],
         on_result: Callable[[str, SlmRecord], None],
         debounce_s: float = 1.5,
-        form_requests: dict[str, ExtractionRequest] | None = None,
     ) -> None:
         """Create the runner; the worker starts with the first request.
 
-        ``request`` is the TI-RADS request; ``form_requests`` those of the other enabled forms
-        read by the LLM (Lung-RADS).
+        ``readers``: request and answer model of each form the LLM reads, by form id.
         """
         self.client = client
-        self.request = request
-        self._requests = {TIRADS_FORM_ID: request, **(form_requests or {})}
+        self._readers = dict(readers)
         self._on_result = on_result
         self._debounce_s = debounce_s
         self._pending: dict[str, _Job] = {}
@@ -117,7 +105,8 @@ class SlmRunner:
 
     def request_for(self, form_id: str) -> ExtractionRequest | None:
         """The request of a form; None when the LLM does not read that form."""
-        return self._requests.get(form_id) if form_id in _ANSWERS else None
+        reader = self._readers.get(form_id)
+        return reader.request if reader else None
 
     def state_of(self, report_id: str, digest: str) -> SlmState | None:
         """QUEUED or RUNNING when a run for this transcript is under way, else None."""
@@ -131,12 +120,12 @@ class SlmRunner:
         report_id: str,
         digest: str,
         text: str,
-        delay_s: float | None = None,
-        form_id: str = TIRADS_FORM_ID,
+        delay_s: float | None,
+        form_id: str,
     ) -> None:
         """Ask for a run of this transcript (replaces an older pending one for the case).
 
-        It starts ``delay_s`` from now, or ``debounce_s`` when not given; ``form_id`` picks the
+        It starts ``delay_s`` from now, or ``debounce_s`` when None; ``form_id`` picks the
         request (a form without one is not run).
         """
         if self.request_for(form_id) is None:
@@ -185,19 +174,19 @@ class SlmRunner:
             except Exception:
                 logger.exception("storing the SLM result of %s failed", report_id)
 
-    async def run(self, digest: str, text: str, form_id: str = TIRADS_FORM_ID) -> SlmRecord:
+    async def run(self, digest: str, text: str, form_id: str) -> SlmRecord:
         """One extraction; failures become a record with an error code, never an exception."""
         started = time.monotonic()
-        request = self.request_for(form_id) or self.request
-        answer_model = _ANSWERS[form_id]
-        extraction: TiradsExtraction | LungExtraction | None = None
+        reader = self._readers[form_id]
+        request = reader.request
+        answer: BaseModel | None = None
         code: str | None = None
         message: str | None = None
         messages = request.messages(text)
         for attempt in (1, 2):  # retry once when the answer does not fit the contract
             try:
                 raw = await self.client.complete_json(messages, request.schema, request.options)
-                extraction = answer_model.model_validate_json(raw)
+                answer = reader.answer_model.model_validate_json(raw)
                 code = message = None
                 break
             except ValidationError as err:
@@ -212,17 +201,16 @@ class SlmRunner:
                 break
         duration = round(time.monotonic() - started, 2)
         logger.info("SLM %s %s in %.1fs", self.model, code or "ok", duration)
-        return SlmRecord(
+        record = SlmRecord(
             transcript_hash=digest,
             model=self.model,
             request_version=request.version,
-            extraction=extraction if isinstance(extraction, TiradsExtraction) else None,
-            lungrads_extraction=extraction if isinstance(extraction, LungExtraction) else None,
             error_code=code,
             error_message=message,
             finished_at=datetime.now(UTC),
             duration_s=duration,
         )
+        return record.model_copy(update={reader.answer_key: answer})
 
     async def aclose(self) -> None:
         """Stop the worker and close the client."""

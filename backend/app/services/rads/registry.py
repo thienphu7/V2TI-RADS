@@ -1,0 +1,62 @@
+"""The RADS systems by form id: the only place that maps a form to its implementation.
+
+To add a system, write its module next to this one and add one line to ``FACTORIES``.
+"""
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from app.domain.tirads.rules import TiradsRules
+from app.forms import LUNGRADS_FORM_ID, TIRADS_FORM_ID
+from app.services.rads.base import RadsSystem
+from app.services.rads.lungrads import LungRadsSystem
+from app.services.rads.tirads import TiradsSystem
+
+
+@dataclass(frozen=True)
+class RadsContext:
+    """What the systems are built from: the packs folder and this deployment's settings."""
+
+    forms_root: Path
+    tirads_rules: TiradsRules
+    tirads_prompt_version: str = "v2"
+
+
+FACTORIES: dict[str, Callable[[RadsContext], RadsSystem]] = {
+    TIRADS_FORM_ID: lambda c: TiradsSystem(c.tirads_rules, c.tirads_prompt_version),
+    LUNGRADS_FORM_ID: lambda c: LungRadsSystem.load(c.forms_root),
+}
+# active whatever V2R_FORMS lists: reports saved before forms existed are TI-RADS ones
+_ALWAYS_ACTIVE = (TIRADS_FORM_ID,)
+
+
+class RadsRegistry:
+    """The systems of one running app."""
+
+    def __init__(self, context: RadsContext, enabled: Sequence[str]) -> None:
+        """Build the systems of the enabled forms now, so an invalid pack stops the start.
+
+        An enabled form without an implementation is skipped: the API reports it as not ready.
+        """
+        self._context = context
+        self._systems: dict[str, RadsSystem] = {}
+        ids = dict.fromkeys((*_ALWAYS_ACTIVE, *enabled))
+        self._active = [s for s in map(self.get, ids) if s is not None]
+
+    def __contains__(self, form_id: str) -> bool:
+        """Whether the form has an implementation, enabled or not."""
+        return form_id in FACTORIES
+
+    def get(self, form_id: str) -> RadsSystem | None:
+        """The system of a form, even one no longer offered (its old reports stay readable)."""
+        if form_id not in self._systems:
+            factory = FACTORIES.get(form_id)
+            if factory is None:
+                return None
+            self._systems[form_id] = factory(self._context)
+        return self._systems[form_id]
+
+    def active(self) -> list[RadsSystem]:
+        """The systems in use here: TI-RADS, then the other enabled forms."""
+        return list(self._active)

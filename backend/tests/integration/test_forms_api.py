@@ -68,9 +68,9 @@ def test_a_form_that_is_not_enabled_has_no_lists(client) -> None:
 def test_an_enabled_form_without_a_layout_yet_says_so(
     make_client, fake_engine, monkeypatch
 ) -> None:
-    from app.api.v1 import catalog
+    from app.services.rads import registry
 
-    monkeypatch.delitem(catalog.FIELD_DEFINITIONS, "lungrads-2022")
+    monkeypatch.delitem(registry.FACTORIES, "lungrads-2022")
     with make_client(fake_engine, forms="tirads-acr-2017,lungrads-2022") as c:
         res = c.get(f"{API}/field-definitions", params={"form": "lungrads-2022"})
         assert res.status_code == 422

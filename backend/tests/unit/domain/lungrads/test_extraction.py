@@ -9,25 +9,25 @@ import pytest
 from app.domain.lungrads.extraction import AnswerSegment, lung_extraction_result
 from app.forms.extraction import NOT_ASKED, asked_fields
 from app.schemas.lungrads import LungExtraction
-from app.services.lungrads import LungRadsForm
+from app.services.rads.lungrads import LungRadsSystem
 
 FORMS = Path("data/forms")
 SHOTS = FORMS / "lungrads-2022" / "prompts" / "extraction" / "v1" / "few_shots.jsonl"
 
 
 @pytest.fixture(scope="module")
-def lung() -> LungRadsForm:
-    return LungRadsForm.load(FORMS)
+def lung() -> LungRadsSystem:
+    return LungRadsSystem.load(FORMS)
 
 
-def read(lung: LungRadsForm, answer: dict, *texts: str):
+def read(lung: LungRadsSystem, answer: dict, *texts: str):
     segments = [AnswerSegment(id=f"s{i}", text=t, at=None) for i, t in enumerate(texts, 1)]
     parsed = LungExtraction.model_validate(answer)
     return lung_extraction_result(parsed, segments, lung.registry, lung.label, "fake", "abc123")
 
 
 def test_the_prompt_and_schema_name_every_field_and_the_inference_hints(lung) -> None:
-    request = lung.extraction_request(FORMS)
+    request = lung.reader().request
     assert request.schema["$id"] == "voice2rads/lungrads_extraction/0.1"
     assert request.version.startswith("lungrads-2022-onto0.1-draft-v1-")
     exam, nodule = asked_fields(lung.ontology)
@@ -43,7 +43,7 @@ def test_the_prompt_and_schema_name_every_field_and_the_inference_hints(lung) ->
 
 
 def test_the_few_shot_answers_fit_the_schema_and_the_model(lung) -> None:
-    schema = lung.extraction_request(FORMS).schema
+    schema = lung.reader().request.schema
     for line in SHOTS.read_text(encoding="utf-8").splitlines():
         gold = json.loads(line)["gold"]
         jsonschema.validate(gold, schema)
