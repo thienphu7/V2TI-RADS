@@ -3,12 +3,15 @@
 To add a system, write its module next to this one and add one line to ``FACTORIES``.
 """
 
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 
+from app.domain.dictation.extraction import extract
 from app.domain.tirads.rules import TiradsRules
 from app.forms import LUNGRADS_FORM_ID, TIRADS_FORM_ID
+from app.schemas.templates import ReportTemplate
+from app.services.interfaces import Extractor
 from app.services.rads.base import RadsSystem
 from app.services.rads.lungrads import LungRadsSystem
 from app.services.rads.tirads import TiradsSystem
@@ -21,10 +24,23 @@ class RadsContext:
     forms_root: Path
     tirads_rules: TiradsRules
     tirads_prompt_version: str = "v2"
+    tirads_templates: Mapping[str, ReportTemplate] = field(default_factory=dict)
+    tirads_extractor: Extractor = extract
+    slm_sole_source: bool = True
+
+
+def _tirads(c: RadsContext) -> TiradsSystem:
+    return TiradsSystem(
+        rules=c.tirads_rules,
+        prompt_version=c.tirads_prompt_version,
+        templates=c.tirads_templates,
+        extractor=c.tirads_extractor,
+        slm_sole_source=c.slm_sole_source,
+    )
 
 
 FACTORIES: dict[str, Callable[[RadsContext], RadsSystem]] = {
-    TIRADS_FORM_ID: lambda c: TiradsSystem(c.tirads_rules, c.tirads_prompt_version),
+    TIRADS_FORM_ID: _tirads,
     LUNGRADS_FORM_ID: lambda c: LungRadsSystem.load(c.forms_root),
 }
 # active whatever V2R_FORMS lists: reports saved before forms existed are TI-RADS ones
@@ -43,6 +59,8 @@ class RadsRegistry:
         self._systems: dict[str, RadsSystem] = {}
         ids = dict.fromkeys((*_ALWAYS_ACTIVE, *enabled))
         self._active = [s for s in map(self.get, ids) if s is not None]
+        # a form with a pack but no implementation: the TI-RADS fields, filled in by hand
+        self._unread = _tirads(context).without_reading()
 
     def __contains__(self, form_id: str) -> bool:
         """Whether the form has an implementation, enabled or not."""
@@ -56,6 +74,13 @@ class RadsRegistry:
                 return None
             self._systems[form_id] = factory(self._context)
         return self._systems[form_id]
+
+    def of_report(self, form_id: str) -> RadsSystem:
+        """The system a report is shown with.
+
+        A form without one shows the TI-RADS fields; no rule reads its dictation.
+        """
+        return self.get(form_id) or self._unread
 
     def active(self) -> list[RadsSystem]:
         """The systems in use here: TI-RADS, then the other enabled forms."""

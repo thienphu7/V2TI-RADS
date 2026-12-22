@@ -1,0 +1,8 @@
+{
+  "id": "fake-nodule",
+  "form_id": "fake-rads-1",
+  "name": "Fake nodule",
+  "kind": "nodule",
+  "technique": "Fake technique",
+  "blocks": [{ "type": "section", "id": "organ", "title": "Organ", "default_phrase": "nothing to report" }]
+}

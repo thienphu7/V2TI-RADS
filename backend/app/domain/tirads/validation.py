@@ -15,8 +15,6 @@ from app.messages.vi import (
     LEVEL_WITH_POINTS,
     LOBE_LABEL,
     MSG,
-    NODULE_LABEL,
-    NON_MASS_LABEL,
     OPTION_LABELS,
     SIDE_LABELS,
 )
@@ -35,11 +33,6 @@ _DEFAULT_ORDER = (
     "conclusion_lymph",
     "postop_bed",
 )
-
-
-def nodule_label(index: int, non_mass: bool = False) -> str:
-    """Display name ("Nốt 2", "Vùng không tạo khối 1")."""
-    return (NON_MASS_LABEL if non_mass else NODULE_LABEL).format(index=index)
 
 
 def _issue(code: str, severity: Severity, field: str | None, **kw: str) -> Issue:
@@ -87,16 +80,6 @@ def disagreement_issues(
             )
         )
     return issues
-
-
-def orphaned_override_issue(path: str, feature: str, value: str) -> Issue:
-    """Reminder that a physician value no longer applies because its nodule was not found.
-
-    The sentence that introduced the nodule was edited or deleted, so the value is kept but
-    used for no nodule (it is never moved to another one). A warning, not an error: the
-    report stays signable and the physician can re-enter the value on the right nodule.
-    """
-    return _issue("OVERRIDE_ORPHANED", Severity.WARNING, path, feature=feature, value=value)
 
 
 _NON_MASS_REQUIRED = ("segment", "size", "definition", "margin")

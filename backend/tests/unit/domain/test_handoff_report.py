@@ -1,7 +1,8 @@
 """Department form rules from the physician-reviewed handoff: inference N01, non-mass lesions,
 grouped nodule sentences, conclusion order and the new findings choices."""
 
-from app.domain.tirads.validation import check_nodule, nodule_label
+from app.domain.common.issues import nodule_label
+from app.domain.tirads.validation import check_nodule
 from app.schemas.assessment import RecommendationAction, TrStatus
 from tests.unit.domain.test_validation_and_report import build, section_text
 

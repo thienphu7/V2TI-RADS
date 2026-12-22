@@ -1,0 +1,22 @@
+# Test data, not medical knowledge: the fewest fields that exercise a system.
+ontology_version: "0.1"
+extraction_schema_version: "0.1"
+standard:
+  rules_version: fake-rads-1
+  source: test data
+fields:
+  exam.quality:
+    label: Quality
+    kind: choice
+    values:
+      good: { label: good, say: [clear] }
+      poor: { label: poor, say: [blurred] }
+  nodule.size:
+    label: Size
+    kind: dims
+  nodule.risk:
+    label: Risk
+    kind: choice
+    values:
+      low: { label: low, say: [harmless] }
+      high: { label: high, say: [worrying] }

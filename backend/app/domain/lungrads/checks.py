@@ -17,7 +17,7 @@ from app.domain.lungrads.view import LungResult, physician_category
 from app.forms.ontology import PackOntology
 from app.messages.vi import MSG
 from app.schemas.assessment import Issue, Severity
-from app.schemas.findings import FieldState, FieldStatus, FieldValue
+from app.schemas.findings import FieldState, FieldValue
 
 _SEVERITY = {"error": Severity.WARNING, "warning": Severity.WARNING, "info": Severity.INFO}
 _NODULE_PATH_PREFIX = "nodules."
@@ -237,42 +237,3 @@ def lung_issues(
         *_nodule_issues(assessment, result, fields, labels, onto),
         *constraint_issues(onto, fields, labels),
     ]
-
-
-def report_issues(
-    fields: Mapping[str, FieldState],
-    clinical_diagnosis: str,
-    stale_sections: Sequence[str],
-    section_titles: Mapping[str, str],
-    defaults_in_use: Sequence[str],
-    default_labels: Mapping[str, str],
-) -> list[Issue]:
-    """The reminders every report gets, whatever its form (same codes as TI-RADS)."""
-    issues: list[Issue] = []
-    if not clinical_diagnosis.strip():
-        issues.append(_issue("DIAGNOSIS_MISSING", Severity.INFO, "section.diagnosis"))
-    for key in stale_sections:
-        issues.append(
-            _issue(
-                "SECTION_EDITED_STALE",
-                Severity.WARNING,
-                f"section.{key}",
-                section=section_titles.get(key, key),
-            )
-        )
-    if defaults_in_use:
-        items = ", ".join(default_labels.get(k, k) for k in defaults_in_use)
-        issues.append(_issue("DEFAULTS_UNCONFIRMED", Severity.INFO, "defaults", items=items))
-    suggested = [s for s in fields.values() if s.status is FieldStatus.SUGGESTED]
-    if suggested:
-        issues.append(
-            _issue(
-                "SUGGESTIONS_UNCONFIRMED", Severity.INFO, "suggestions", count=str(len(suggested))
-            )
-        )
-    return issues
-
-
-def draft_form_issue(form_id: str, version: str) -> Issue:
-    """Signing under a draft pack is refused on hospital deployments (owner decision 7)."""
-    return _issue("FORM_DRAFT", Severity.ERROR, None, form=form_id, version=version)

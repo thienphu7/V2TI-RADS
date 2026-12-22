@@ -1,19 +1,12 @@
-"""Report cases: import the public names from here, not from the modules inside."""
+"""Report cases: import the public names from here, not from the modules inside.
 
-from app.services.reports.service import (
-    ReportService,
-    _assess,
-    _features,
-    load_builtin_templates,
-    load_rules,
-    to_contract,
-)
+``service`` is the facade the API uses. Behind it: ``derivation`` (stored input to case view),
+``templates``, ``overrides`` (physician values on nodules), ``slm_answers`` and ``legacy``.
+"""
 
-__all__ = [
-    "ReportService",
-    "_assess",
-    "_features",
-    "load_builtin_templates",
-    "load_rules",
-    "to_contract",
-]
+from app.domain.tirads.contract import to_contract
+from app.services.rads.tirads import load_rules
+from app.services.reports.service import ReportService
+from app.services.reports.templates import load_builtin_templates
+
+__all__ = ["ReportService", "load_builtin_templates", "load_rules", "to_contract"]
