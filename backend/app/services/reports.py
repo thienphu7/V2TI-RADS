@@ -110,7 +110,9 @@ from app.schemas.reports import (
 from app.schemas.templates import AnyTemplate, ReportTemplate, TemplateKind, TemplateWrite
 from app.schemas.voice_profiles import VoiceProfileRef
 from app.services.interfaces import Extractor, ReportStore
-from app.services.rads.lungrads import LungRadsForm
+from app.services.rads.base import RadsSystem
+from app.services.rads.lungrads import LungRadsSystem
+from app.services.rads.registry import RadsContext, RadsRegistry
 from app.services.slm import SlmRunner, slm_input, transcript_hash
 from app.services.voice_profiles import VoiceProfileService
 
@@ -242,7 +244,7 @@ def _str(value: FieldValue) -> str | None:
     return value if isinstance(value, str) else None
 
 
-def _describe_value(path: str, value: FieldValue, lung: LungRadsForm | None = None) -> str:
+def _describe_value(path: str, value: FieldValue, lung: LungRadsSystem | None = None) -> str:
     if lung is not None:
         return lung.describe(path, value)
     spec = spec_for(path)
@@ -260,7 +262,7 @@ def _describe_value(path: str, value: FieldValue, lung: LungRadsForm | None = No
     return str(value)
 
 
-def _field_title(path: str, label_of: dict[int, str], lung: LungRadsForm | None = None) -> str:
+def _field_title(path: str, label_of: dict[int, str], lung: LungRadsSystem | None = None) -> str:
     parts = path.split(".")
     spec = spec_for(path)
     if lung is not None:
@@ -430,6 +432,7 @@ class ReportService:
         voices: VoiceProfileService | None = None,
         slm_sole_source: bool = True,
         forms: FormRegistry | None = None,
+        systems: RadsRegistry | None = None,
         allow_draft_forms: bool = False,
     ) -> None:
         """Wire the service to its store, rule set, templates, extractor and voice profiles.
@@ -437,6 +440,7 @@ class ReportService:
         ``slm_sole_source`` (ADR 0011): the SLM answer alone fills the draft; the rules' values
         are shown only while the SLM is off or after it failed. False: the rules fill its gaps.
         ``forms``: the enabled forms (V2R_FORMS); None = TI-RADS alone.
+        ``systems``: the RADS systems by form id; None = the built-in ones.
         ``allow_draft_forms``: reports of a draft pack (version ``*-draft``) may be signed; only
         outside hospital deployments (owner decision 7, 2026-12-09).
         """
@@ -448,11 +452,9 @@ class ReportService:
         self._voices = voices
         self._sole = slm_sole_source
         self._forms = forms or builtin_forms()
-        # Lung-RADS (ADR 0012): loaded only where V2R_FORMS lists it
-        self._lung = (
-            LungRadsForm.load(self._forms.root) if LUNGRADS_FORM_ID in self._forms.ids else None
+        self._systems = systems or RadsRegistry(
+            RadsContext(self._forms.root, rules), self._forms.ids
         )
-        self._lung_cache = self._lung
         self._allow_draft = allow_draft_forms
         self._slm: SlmRunner | None = None
         # open dictation sessions per case; the SLM waits until the last one ends
@@ -463,22 +465,17 @@ class ReportService:
         self._slm = runner
 
     @property
-    def lungrads(self) -> LungRadsForm | None:
-        """The Lung-RADS form, when this deployment offers it."""
-        return self._lung
+    def systems(self) -> RadsRegistry:
+        """The RADS systems by form id."""
+        return self._systems
 
-    @property
-    def forms_root(self) -> Path:
-        """Folder of the form packs."""
-        return self._forms.root
+    @staticmethod
+    def _as_lung(system: RadsSystem | None) -> LungRadsSystem | None:
+        return system if isinstance(system, LungRadsSystem) else None
 
-    def _lung_of(self, report: StoredReport) -> LungRadsForm | None:
-        """The Lung-RADS form of a Lung-RADS report, even once it is no longer offered."""
-        if report.form_id != LUNGRADS_FORM_ID:
-            return None
-        if self._lung_cache is None:
-            self._lung_cache = LungRadsForm.load(self._forms.root)
-        return self._lung_cache
+    def _lung_of(self, report: StoredReport) -> LungRadsSystem | None:
+        """The Lung-RADS system of a Lung-RADS report, even once it is no longer offered."""
+        return self._as_lung(self._systems.get(report.form_id))
 
     def _registry(self, report: StoredReport) -> FieldRegistry | None:
         lung = self._lung_of(report)
@@ -523,7 +520,8 @@ class ReportService:
 
     def _lung_templates(self) -> list[LungReportTemplate]:
         """The Lung-RADS pack's templates, when this deployment offers the form."""
-        return list(self._lung.templates.values()) if self._lung else []
+        active = map(self._as_lung, self._systems.active())
+        return [t for lung in active if lung for t in lung.templates.values()]
 
     def get_template(self, template_id: str) -> AnyTemplate:
         """One template, of any form (creating a report checks that its form is enabled)."""
@@ -569,7 +567,7 @@ class ReportService:
     def _find_template(self, template_id: str) -> ReportTemplate | None:
         return next((t for t in self._all_templates() if t.id == template_id), None)
 
-    def _lung_template_of(self, report: StoredReport, lung: LungRadsForm) -> LungReportTemplate:
+    def _lung_template_of(self, report: StoredReport, lung: LungRadsSystem) -> LungReportTemplate:
         """Template a Lung-RADS report is printed with; same rules as ``_template_of``."""
         snapshot = report.state.lung_template_snapshot
         if report.status is ReportStatus.FINALIZED and snapshot is not None:
@@ -1265,7 +1263,7 @@ class ReportService:
     def _lung_findings(
         self,
         report: StoredReport,
-        lung: LungRadsForm,
+        lung: LungRadsSystem,
         extraction: ExtractionResult,
         slm_status: SlmStatus,
         resolved: ResolvedOverrides,
@@ -1435,7 +1433,7 @@ class ReportService:
     def _build_lung_view(
         self,
         report: StoredReport,
-        lung: LungRadsForm,
+        lung: LungRadsSystem,
         patient: Patient,
         template: LungReportTemplate,
         found: "_Findings",
@@ -1582,7 +1580,7 @@ class ReportService:
 
     @staticmethod
     def _orphan_issues(
-        overrides: dict[str, Override], orphaned: list[str], lung: LungRadsForm | None = None
+        overrides: dict[str, Override], orphaned: list[str], lung: LungRadsSystem | None = None
     ) -> list[Issue]:
         """One non-blocking reminder per physician value whose nodule left the transcript."""
         out = []
@@ -1687,10 +1685,11 @@ class ReportService:
         digest = transcript_hash([s.text for s in transcript])
         record = report.state.slm
         runner = self._slm
+        request = runner.request_for(report.form_id) if runner else None
         status = SlmStatus(
             state=SlmState.OFF,
             model=runner.model if runner else None,
-            request_version=runner.request.version if runner else None,
+            request_version=request.version if request else None,
         )
         if digest is None:
             status.state = SlmState.IDLE if runner else SlmState.OFF

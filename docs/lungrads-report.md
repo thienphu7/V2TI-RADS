@@ -265,7 +265,7 @@ a golden-file diff.
 
 Done by the core work (branch `feat/lungrads-form`):
 
-- **Pack loader.** `LungRadsForm.load` (`services/lungrads.py`) hands the parsed ontology to
+- **Pack loader.** `LungRadsSystem.load` (`services/rads/lungrads.py`) hands the parsed ontology to
   `wording_from_pack` and reads the templates with `load_lung_templates` from the pack folder.
 - **Engine.** `LungRadsSuggestion.category` is the engine's category once the exam is complete;
   `s_modifier` is always false, since S is printed only when the physician sets it.

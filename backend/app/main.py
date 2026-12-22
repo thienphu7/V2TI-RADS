@@ -30,9 +30,7 @@ from app.api.v1 import (
 from app.core.config import Settings, get_settings, legacy_prefix_values, legacy_slm_keys
 from app.core.errors import AppError
 from app.core.logging import configure_logging
-from app.forms import LUNGRADS_FORM_ID, enabled_form_ids, load_form_packs
-from app.ontology import get_ontology
-from app.ontology.prompt import ExtractionRequest, extraction_request
+from app.forms import enabled_form_ids, load_form_packs
 from app.services.asr_engines import (
     AsrEngineManager,
     DictationVad,
@@ -42,6 +40,7 @@ from app.services.asr_engines import (
 from app.services.auth import AuthService
 from app.services.dictation import VadConfig
 from app.services.interfaces import SlmClient
+from app.services.rads.registry import RadsContext, RadsRegistry
 from app.services.reports import ReportService, load_builtin_templates, load_rules
 from app.services.seed import seed_demo
 from app.services.slm import SlmRunner
@@ -78,16 +77,10 @@ def build_slm(
             )
         else:
             return None
-    request = extraction_request(get_ontology(), settings.prompt_extraction_version)
-    logger.info("SLM %s, request %s", client.model, request.version)
-    forms: dict[str, ExtractionRequest] = {}
-    if service.lungrads is not None:  # V2R_FORMS lists lungrads-2022: same model, own request
-        lung = service.lungrads.extraction_request(service.forms_root)
-        forms[LUNGRADS_FORM_ID] = lung
-        logger.info("SLM request %s for %s", lung.version, LUNGRADS_FORM_ID)
-    return SlmRunner(
-        client, request, service.store_slm_result, settings.slm_debounce_s, form_requests=forms
-    )
+    readers = {system.form_id: system.reader() for system in service.systems.active()}
+    for form_id, reader in readers.items():
+        logger.info("SLM %s, request %s for %s", client.model, reader.request.version, form_id)
+    return SlmRunner(client, readers, service.store_slm_result, settings.slm_debounce_s)
 
 
 def build_patient_directory(settings: Settings, store: SqlStore) -> LocalPatientDirectory:
@@ -117,13 +110,16 @@ def create_app(
             migrations.check_up_to_date(db.engine)
         rules = load_rules(settings.department_rules)
         voices = VoiceProfileService(db)
+        forms = load_form_packs(settings.forms_dir, enabled_form_ids(settings))
+        context = RadsContext(forms.root, rules, settings.prompt_extraction_version)
         service = ReportService(
             db,
             rules,
             load_builtin_templates(settings.templates_dir),
             voices=voices,
             slm_sole_source=settings.slm_sole_source,
-            forms=load_form_packs(settings.forms_dir, enabled_form_ids(settings)),
+            forms=forms,
+            systems=RadsRegistry(context, forms.ids),
             # a draft pack (Lung-RADS 0.1-draft) is signed only outside hospital deployments:
             # local development (V2R_ENV=dev) and the online demo (owner decision 7)
             allow_draft_forms=settings.env == "dev" or settings.demo_mode,

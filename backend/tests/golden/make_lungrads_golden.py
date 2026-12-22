@@ -331,8 +331,9 @@ def new_service() -> tuple[ReportService, SqlStore]:
 
 def app_request(service: ReportService) -> Any:
     """The Lung-RADS request as ``app.main.build_slm`` builds it."""
-    assert service.lungrads is not None
-    return service.lungrads.extraction_request(service.forms_root)
+    system = service.systems.get(FORM_ID)
+    assert system is not None
+    return system.reader().request
 
 
 def shared_snapshot(service: ReportService) -> dict[str, Any]:
