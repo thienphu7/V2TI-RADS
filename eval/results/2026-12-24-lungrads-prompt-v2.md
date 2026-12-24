@@ -25,7 +25,8 @@ was not changed after. None of the lines of its examples is in a test case.
 These scores were measured before the engine-input fields from #119 were added to the ontology.
 In the integrated build the generated request is `lungrads-2022-onto0.1-draft-v2-aef5804c`.
 The combined request has passed the golden and offline runner checks. It still needs a paid benchmark
-run before these scores can be attributed to it.
+run before these scores can be attributed to it. That run:
+[2026-12-24-lungrads-merged-forms.md](2026-12-24-lungrads-merged-forms.md).
 
 ## Results
 

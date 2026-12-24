@@ -66,7 +66,8 @@ from app.services.rads.base import (
     SystemView,
 )
 
-# measured better than v1 on the same cases (eval/results/2026-12-24-lungrads-prompt-v2.md)
+# of every version of the form; on lungrads-2022 it measured better than v1
+# (eval/results/2026-12-24-lungrads-merged-forms.md)
 PROMPT_VERSION = "v2"
 _ANSWER = AnswerSlot(LungExtraction, "lungrads_extraction")
 
