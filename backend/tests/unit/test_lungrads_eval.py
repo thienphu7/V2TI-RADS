@@ -320,7 +320,28 @@ def test_the_summary_counts_a_low_category_only_when_nothing_warns() -> None:
 
 
 def test_no_prompt_example_comes_from_a_test_case() -> None:
-    folder = ROOT / "data/forms/lungrads-2022/prompts/extraction"
-    shots = [json.loads(x) for p in folder.glob("*/few_shots.jsonl") for x in p.open("rb")]
+    folder = ROOT / "data/forms"
+    files = [*folder.glob("lungrads-*/prompts/extraction/*/few_shots.jsonl")]
+    shots = [json.loads(x) for p in files for x in p.open("rb")]
     texts = {slm_input(c["input"].splitlines(), False) for c in CASES if c["split"] == "test"}
-    assert len(shots) >= 5 and not {s["input"] for s in shots} & texts
+    assert len(files) == 4 and not {s["input"] for s in shots} & texts
+
+
+def test_a_first_exam_said_so_has_its_kind_in_the_gold() -> None:
+    for c in CASES:
+        said = "Chụp lần đầu" in c["input"]
+        assert (c["gold"]["fields"].get("exam.follow_up_type") == "baseline") is said, c["id"]
+
+
+def test_v2026_is_scored_by_category_against_its_own_column() -> None:
+    app = lung_score.AppReading("lungrads-2026")
+    try:
+        case = next(c for c in CASES if c["expect"]["v2026"]["categories"] == ["3"])
+        reading = app.read(case, lung_score.answer_of(case))
+    finally:
+        app.close()
+    assert reading.category == "3"
+    open_ones = [c for c in CASES if c["expect"]["v2026"]["categories"] is None]
+    assert open_ones and all(lung_run.wanted(c, "lungrads-2026") is None for c in open_ones)
+    assert lung_run.wanted(case, "lungrads-2026") == {"3"}
+    assert lung_run.wanted(case, "lungrads-2022") == {case["expect"]["v2022"]["category"]}

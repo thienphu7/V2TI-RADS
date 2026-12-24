@@ -31,6 +31,7 @@ if str(ROOT / "backend") not in sys.path:
 from app.adapters.storage import migrations  # noqa: E402
 from app.adapters.storage.sql import SqlStore  # noqa: E402
 from app.domain.lungrads.extraction import AnswerSegment, lung_extraction_result  # noqa: E402
+from app.domain.lungrads.template import LungTemplateKind  # noqa: E402
 from app.forms import load_form_packs  # noqa: E402
 from app.schemas.lungrads import LungExtraction  # noqa: E402
 from app.schemas.reports import Order, ReportCreate, SegmentSource, SlmRecord  # noqa: E402
@@ -267,7 +268,8 @@ def answer_of(case: Values) -> str:
 class AppReading:
     """The case service on an in-memory database: no model, no network."""
 
-    def __init__(self) -> None:
+    def __init__(self, form_id: str = FORM_ID) -> None:
+        self._form_id = form_id
         self._store = SqlStore.from_url("sqlite://")
         migrations.upgrade(self._store.engine)
         self._store.save_patient(PATIENTS[0])
@@ -275,10 +277,13 @@ class AppReading:
             self._store,
             load_rules(False),
             load_builtin_templates(str(FORMS / "tirads-acr-2017" / "templates")),
-            forms=load_form_packs(str(FORMS), ["tirads-acr-2017", FORM_ID]),
+            forms=load_form_packs(str(FORMS), ["tirads-acr-2017", form_id]),
             allow_draft_forms=True,
         )
-        self.system = LungRadsSystem.load(FORMS)
+        self.system = LungRadsSystem.load(FORMS, form_id)
+        self._template = next(
+            t.id for t in self.system.templates.values() if t.kind is LungTemplateKind.NORMAL
+        )
         self._constraints = {c["id"] for c in self.system.ontology.constraints}
 
     def read(self, case: Values, raw: str | None) -> Reading:
@@ -286,8 +291,8 @@ class AppReading:
         at = datetime.fromisoformat(case["exam_date"]).replace(tzinfo=UTC)
         body = ReportCreate(
             patient_id=PATIENTS[0].id,
-            template_id="lungrads-normal",
-            form_id=FORM_ID,
+            template_id=self._template,
+            form_id=self._form_id,
             order=Order(ordered_at=at),
         )
         rid = self._service.create(body).id
