@@ -31,8 +31,8 @@ class RuleId(StrEnum):
     """Every rule id the engine can fire.
 
     The ontology's `assessment` rows (exam rules, lesion rules, the 4X upgrade) and inference
-    I02, plus P1-P5: engine rules the ontology has no row for yet, awaiting physician review
-    (docs/forms/lungrads/doi-chieu-ontology-pr90.md §3).
+    I02, plus P1-P7: engine rules the ACR table has no row for, awaiting physician review
+    (`assessment.awaiting_review` of the ontology).
     """
 
     E0_PRIOR = "E0-PRIOR"
@@ -78,12 +78,14 @@ class RuleId(StrEnum):
     X_4X = "X-4X"
     # ontology inference: a cavitary nodule without an attenuation is managed as solid (note 12d)
     I02 = "I02"
-    # awaiting physician review: proposals P1-P5 of doi-chieu-ontology-pr90.md §3
+    # awaiting physician review: proposals P1-P7 of doi-chieu-ontology-pr90.md §3
     P1 = "P1"  # stable or smaller nodule, prior category not 3 / 4A: one step down
     P2 = "P2"  # ground-glass nodule >= 30 mm growing: 3
     P3 = "P3"  # subsegmental airway nodule growing: as a solid nodule
     P4 = "P4"  # thick-walled or multilocular cyst stable at follow-up: 3
     P5 = "P5"  # thin-walled cyst: not categorized
+    P6 = "P6"  # which findings suggest S
+    P7 = "P7"  # category 0 wins over the category of a lesion
 
 
 class Lesion(StrEnum):
@@ -332,6 +334,8 @@ class Notice(StrEnum):
     EVOLUTION_NOT_APPLICABLE = "EVOLUTION_NOT_APPLICABLE"  # solid component evolution, no part
     CATEGORY_MISMATCH = "CATEGORY_MISMATCH"  # the physician's category differs
     NODULE_COUNT_MISMATCH = "NODULE_COUNT_MISMATCH"  # dictated count and described nodules disagree
+    STEP_INTERVAL_UNKNOWN = "STEP_INTERVAL_UNKNOWN"  # stepped down, interval not known
+    STEP_OTHER_INTERVAL = "STEP_OTHER_INTERVAL"  # prior 3 / 4A, seen at another interval
     NODULES_NOT_DESCRIBED = "NODULES_NOT_DESCRIBED"  # nodules were said, none is described
 
 
@@ -434,7 +438,8 @@ class ExamInput(BaseModel):
     comparison: Comparison | None = None
     comparison_date: date | None = None
     prior_category: Category | None = None  # engine only: default for nodule.prior_category
-    follow_up_type: FollowUpType | None = None  # engine only
+    follow_up_type: FollowUpType | None = None
+    follow_up_type_derived: bool = False  # engine only: from the two dates, not dictated
     lungs_fully_evaluable: FullyEvaluable | None = None  # None = not said: evaluable
     lungs_nodule_count: NoduleCount | None = None  # when absent, counted from `nodules`
     lungs_other_findings: tuple[OtherLungFinding, ...] = ()
@@ -445,7 +450,7 @@ class ExamInput(BaseModel):
     pulmonary_artery_diameter_mm: float | None = Field(default=None, gt=0)
     coronary_calcification: CoronaryCalcification | None = None
     bones_status: BonesStatus | None = None
-    extrapulmonary_mass: bool = False  # engine only: a mass in another organ
+    extrapulmonary_masses: tuple[str, ...] = ()  # fields that name a mass in another organ
     impression_category: Category | None = None  # the exam category the physician said
 
 
@@ -478,6 +483,9 @@ class NoduleAssessment(BaseModel):
     solid_component_mm: float | None = None
     evolution: Evolution | None = None  # the evolution the category was computed with
     growth: GrowthCheck | None = None
+    growth_notice: Notice | None = None  # how the measured growth differs from the dictation
+    solid_growth: GrowthCheck | None = None  # of the solid component of a part-solid nodule
+    solid_growth_notice: Notice | None = None
     missing: list[str] = Field(default_factory=list)  # ontology field keys
     notices: list[Notice] = Field(default_factory=list)
     suggest_4x: bool = False
@@ -524,3 +532,7 @@ class ExamAssessment(BaseModel):
     uspstf_missing: list[str] = Field(default_factory=list)  # ontology field keys
     ascending_aorta: VesselSize | None = None
     pulmonary_artery: VesselSize | None = None
+    follow_up_type: FollowUpType | None = None
+    follow_up_type_derived: bool = False
+    # P1-P5, P7: rules under the category that wait for a physician; P6: the S suggestion
+    awaiting_review: list[RuleId] = Field(default_factory=list)

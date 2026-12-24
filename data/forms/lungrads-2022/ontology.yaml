@@ -129,7 +129,9 @@ fields:
       title: So sánh với phim trước
       target: exam.comparison
       notes:
-        - '"đối chiếu với phim chụp ... ngày ..." -> available; ghi ngày vào exam.comparison_date.'
+        - >-
+          "đối chiếu với phim chụp ... ngày ..." -> available; ghi ngày vào exam.comparison_date
+          dạng YYYY-MM-DD.
     values:
       none:
         label: Không có phim trước
@@ -146,6 +148,39 @@ fields:
   exam.comparison_date:
     label: Ngày phim đối chiếu
     kind: text
+    description: >-
+      Dạng YYYY-MM-DD; bác sĩ nhập tay có thể ghi ngày/tháng/năm. Thiếu ngày, tháng hoặc năm thì
+      ghi đúng như bác sĩ nói, không tự thêm.
+
+  exam.follow_up_type:
+    label: Loại lần chụp
+    kind: choice
+    lung_rads_input: true
+    description: >-
+      Lần chụp này là lần đầu, định kỳ hằng năm hay tái khám theo hẹn. Mức 3 chỉ hạ bậc ở lần
+      6 tháng, 4A ở lần 3 tháng (ACR v2022). Bác sĩ không nói thì hệ thống suy ra từ hai ngày
+      chụp và ghi rõ là suy ra; không điền trường này khi bác sĩ không nói.
+    values:
+      baseline:
+        label: Lần đầu
+        report: chụp sàng lọc lần đầu
+        say: [chụp sàng lọc lần đầu]
+      annual:
+        label: Định kỳ hằng năm
+        report: chụp sàng lọc định kỳ hằng năm
+        say: [chụp định kỳ hằng năm]
+      fu_6m:
+        label: Tái khám sau 6 tháng
+        report: chụp tái khám sau 6 tháng
+        say: [tái khám sau sáu tháng]
+      fu_3m:
+        label: Tái khám sau 3 tháng
+        report: chụp tái khám sau 3 tháng
+        say: [tái khám sau ba tháng]
+      fu_1_3m:
+        label: Chụp lại sau 1-3 tháng (lần trước mức 0)
+        report: chụp lại sau 1-3 tháng
+        say: [chụp lại sau một đến ba tháng]
 
   exam.dlp_mgy_cm:
     label: Tổng liều tia DLP (mGy.cm)
@@ -593,6 +628,22 @@ fields:
   nodule.prior_size:
     label: Kích thước trên phim trước
     kind: dims
+    lung_rads_input: true
+
+  nodule.prior_solid_component_mm:
+    label: Phần đặc trên phim trước (mm)
+    kind: number
+    lung_rads_input: true
+    description: Chỉ cho nốt bán đặc; dùng để biết phần đặc có tăng hay không.
+
+  nodule.prior_volume_mm3:
+    label: Thể tích trên phim trước (mm³)
+    kind: number
+    lung_rads_input: true
+
+  nodule.prior_solid_component_volume_mm3:
+    label: Thể tích phần đặc trên phim trước (mm³)
+    kind: number
     lung_rads_input: true
 
   nodule.prior_category:
@@ -1516,6 +1567,41 @@ assessment:
         increase suspicion (spiculation, lymphadenopathy, frank metastatic disease, GGN doubling
         in 1 year)
       message: '{nodule}: mức {category} kèm {features}; gợi ý nâng lên 4X, bác sĩ xác nhận.'
+
+  # Rules the engine applies where the ACR table says nothing. They are proposals of the team, not
+  # reviewed (docs/forms/lungrads/doi-chieu-ontology-pr90.md §3): a result that rests on one is
+  # marked "chờ bác sĩ duyệt". A row moves to `rules` above, or goes, with the physicians' answer
+  # (question P-5; P6 is P-4).
+  awaiting_review:
+    - id: P1
+      label: nốt ổn định hoặc nhỏ đi, lần trước không phải mức 3 / 4A đúng hẹn, hạ một bậc theo kích thước
+      question: >-
+        Nốt đặc / bán đặc ổn định hoặc nhỏ đi, không biết mức lần trước hoặc chụp không đúng hẹn:
+        hạ một bậc từ mức theo kích thước (3 -> 2, 4A -> 3, 4B giữ 4B)?
+    - id: P2
+      category: "3"
+      label: nốt kính mờ từ 30 mm tăng kích thước xếp mức 3
+      question: Nốt kính mờ >= 30 mm lớn lên xếp mức 3, nhắc xét 4X nếu to gấp đôi trong 1 năm?
+    - id: P3
+      label: nốt đường thở dưới phân thùy tăng kích thước xếp như nốt đặc
+      question: Nốt đường thở dưới phân thùy lớn lên xếp như nốt đặc lớn lên theo kích thước?
+    - id: P4
+      category: "3"
+      label: nang thành dày hoặc đa thùy ổn định xếp mức 3
+      question: Nang thành dày hoặc đa thùy ổn định ở lần 3 tháng hạ từ 4A xuống 3?
+    - id: P5
+      category: "1"
+      label: nang thành mỏng không phân loại
+      question: Nang thành mỏng một ngăn không phân loại, cả lần chụp xếp mức 1 nếu không có gì khác?
+    - id: P6
+      label: các phát hiện gợi ý S
+      question: >-
+        Gợi ý S khi động mạch chủ lên >= 42 mm, thân chung động mạch phổi >= 31 mm, vôi hóa vành
+        vừa / nặng, xương nghi ngờ, khối ở tuyến vú, tuyến thượng thận, phần mềm, màng phổi?
+    - id: P7
+      category: "0"
+      label: mức 0 thắng mức theo nốt
+      question: Vừa có lý do mức 0 (chờ phim cũ, không đánh giá được toàn bộ phổi) vừa có nốt từ mức 3 thì xếp 0?
 
 # --------------------------------------------------------------------------------------------
 # USPSTF 2021 eligibility (suggestion for exam.uspstf_eligible; never overrides the physician).

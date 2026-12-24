@@ -256,7 +256,14 @@ class LungRadsSystem:
             for index, nid in enumerate(ids, start=1)
         ]
         labels = [(n.id, nodule_label(n.index)) for n in nodules]
-        findings = lung_issues(scored.exam, scored.result, fields, labels, self.ontology)
+        findings = lung_issues(
+            scored.exam,
+            scored.result,
+            fields,
+            labels,
+            self.ontology,
+            report.order.ordered_at.date(),
+        )
         named = {issue.field for issue in findings}
         issues = [
             *findings,

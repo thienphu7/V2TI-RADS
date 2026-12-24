@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 
 from app.domain.common.text import format_number
+from app.domain.lungrads.dates import printed_date
 from app.domain.lungrads.template import (
     LungBlockType,
     LungReportTemplate,
@@ -106,6 +107,7 @@ DEFAULT_LABELS: dict[str, str] = {
 _NO_PHRASE_NEEDED = frozenset({"normal", "none", "absent", "other", "baseline", "yes"})
 # Pack fields whose value phrases the renderer prints (``nodule.*`` is per nodule).
 PHRASE_FIELDS = (
+    "exam.follow_up_type",
     "nodule.attenuation",
     "nodule.lobe",
     "nodule.shape_2d",
@@ -137,6 +139,13 @@ PHRASE_FIELDS = (
     "devices.status",
     "recommendation",
 )
+# A mass outside the lungs as the S line names it; the organ sentence only says "có khối".
+_S_MASSES = {
+    "breast.status": "khối tuyến vú",
+    "adrenal.status": "khối tuyến thượng thận",
+    "soft_tissue.status": "khối phần mềm",
+    "pleura.findings": "khối màng phổi",
+}
 # Vessel diameters whose limits the pack gives (`measurements`).
 VESSEL_FIELDS = ("aorta.ascending_diameter_mm", "pulmonary_artery.diameter_mm")
 _NORMAL = frozenset({"normal", "none", "absent"})
@@ -160,7 +169,7 @@ NOT_IN_REPORT = frozenset(
 _NEUTRAL = frozenset({"baseline", "yes"})
 # Field prefixes of the blocks a template may leave off: a value there turns the block on.
 _BLOCK_FIELDS: dict[LungBlockType, tuple[str, ...]] = {
-    LungBlockType.COMPARISON: ("exam.comparison",),
+    LungBlockType.COMPARISON: ("exam.comparison", "exam.follow_up_type"),
     LungBlockType.LUNGS_AIRWAYS: ("lungs.", "nodules.", "airway.", "cyst."),
     LungBlockType.PLEURA: ("pleura.",),
     LungBlockType.LYMPH_NODES: ("lymph.",),
@@ -506,7 +515,7 @@ class _Builder:
     def block(self, block: LungTemplateBlock) -> list[ReportLine]:
         t = block.type
         if t is LungBlockType.COMPARISON:
-            return [ReportLine(spans=self.comparison_spans())]
+            return [ReportLine(spans=self.comparison_spans()), *self.follow_up_line()]
         if t is LungBlockType.LUNGS_AIRWAYS:
             return self.lungs(block)
         if t is LungBlockType.PLEURA:
@@ -526,13 +535,23 @@ class _Builder:
             return [ReportLine(spans=[self.text(block.text)])]
         return []
 
+    def follow_up_line(self) -> list[ReportLine]:
+        """Which follow-up this exam is, when the physician said it."""
+        path = "exam.follow_up_type"
+        phrase = self.choice(path, self.pack(path))
+        return [self.sentence([self.span(path, phrase)])] if phrase else []
+
     def comparison_spans(self) -> list[ReportSpan]:
         path = "exam.comparison"
         v = self.value(path)
         if v == "available":
             date_path = "exam.comparison_date"
             date = self.text_value(date_path)
-            when = self.span(date_path, date) if date else self.missing(date_path, "ngày phim")
+            when = (
+                self.span(date_path, printed_date(date))
+                if date
+                else self.missing(date_path, "ngày phim")
+            )
             return [
                 self.span(path, "Đối chiếu với phim chụp CLVT phổi liều thấp ngày "),
                 when,
@@ -722,7 +741,17 @@ class _Builder:
                 self.text(", thể tích ~ "),
                 self.span(f"{p}.volume_mm3", f"{volume:.0f} mm³"),
             ]
+        if prior := self.prior_number(f"{p}.prior_volume_mm3", "mm³"):
+            if volume is None:
+                out += [self.text(", thể tích trên phim trước ~ "), prior]
+            else:
+                out += [self.text(" (trước ~ "), prior, self.text(")")]
         return out
+
+    def prior_number(self, path: str, unit: str) -> ReportSpan | None:
+        """A measurement of the prior exam."""
+        value = _number(self.value(path))
+        return self.span(path, f"{format_number(value)} {unit}") if value is not None else None
 
     def solid_component(self, nid: int) -> list[ReportSpan]:
         """Size, volume and change of the solid component; asked for in a part-solid nodule."""
@@ -730,7 +759,12 @@ class _Builder:
         size, volume = _number(self.value(f"{p}_mm")), _number(self.value(f"{p}_volume_mm3"))
         change = self.choice(f"{p}_evolution", self.pack("nodule.evolution"))
         part_solid = self.value(f"nodules.{nid}.attenuation") == "part_solid"
-        if size is None and volume is None and change is None and not part_solid:
+        before = [
+            prior
+            for name, unit in (("_mm", "mm"), ("_volume_mm3", "mm³"))
+            if (prior := self.prior_number(f"nodules.{nid}.prior_solid_component{name}", unit))
+        ]
+        if size is None and volume is None and change is None and not part_solid and not before:
             return []
         measured = []
         if size is not None:
@@ -742,8 +776,13 @@ class _Builder:
         out = [self.text(", phần đặc ~ "), measured[0]]
         for span in measured[1:]:
             out += [self.text(", thể tích phần đặc ~ "), span]
-        if change:
-            out += [self.text(" ("), self.span(f"{p}_evolution", change), self.text(")")]
+        notes = [[self.span(f"{p}_evolution", change)]] if change else []
+        if before:
+            joined = [before[0], *(s for b in before[1:] for s in (self.text(" / "), b))]
+            notes.append([self.text("trước ~ "), *joined])
+        if notes:
+            joined = [*notes[0], *(s for n in notes[1:] for s in (self.text(", "), *n))]
+            out += [self.text(" ("), *joined, self.text(")")]
         return out
 
     def feature_spans(self, nid: int) -> list[ReportSpan]:
@@ -1047,6 +1086,9 @@ class _Builder:
         if path in VESSEL_FIELDS:
             wide, d = self.dilated(path), _number(self.value(path))
             text = f"{wide.text} ~ {format_number(d)} mm" if wide and d is not None else None
+        elif path in _S_MASSES:
+            desc = self.text_value(f"{path.split('.')[0]}.description")
+            text = f"{_S_MASSES[path]} ({desc.rstrip('.')})" if desc else _S_MASSES[path]
         else:
             described = f"{path.split('.')[0]}.description"
             text = self.choice(path, self.pack(path))

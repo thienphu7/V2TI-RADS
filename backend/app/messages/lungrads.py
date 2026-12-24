@@ -32,12 +32,49 @@ MSG: dict[str, str] = {
     ),
     "LUNGRADS_SUGGEST_S": (
         "Có phát hiện có thể có ý nghĩa ngoài ung thư phổi ({features}): cân nhắc thêm S; bác sĩ "
-        "quyết định."
+        "quyết định. Tiêu chí gợi ý S chờ bác sĩ duyệt."
+    ),
+    "LUNGRADS_GROWTH_NOT_DICTATED": (
+        "{nodule}: {part} đo tăng {delta} {unit} ({prior} → {current} {unit}) sau {days} ngày, "
+        "vượt ngưỡng tăng kích thước, nhưng diễn biến ghi “{said}”; mức chưa tính là tăng, bác "
+        "sĩ kiểm tra lại."
+    ),
+    "LUNGRADS_GROWTH_INTERVAL_OVER_12_MONTHS": (
+        "{nodule}: {part} đo tăng {delta} {unit} ({prior} → {current} {unit}), vượt ngưỡng tăng "
+        "kích thước, nhưng hai lần chụp cách nhau {days} ngày (hơn 12 tháng); bác sĩ xác nhận "
+        "diễn biến: tăng, tăng chậm hay ổn định."
+    ),
+    "LUNGRADS_GROWTH_INTERVAL_UNKNOWN": (
+        "{nodule}: {part} đo tăng {delta} {unit} ({prior} → {current} {unit}), vượt ngưỡng tăng "
+        "kích thước, nhưng chưa rõ khoảng cách giữa hai lần chụp; bác sĩ ghi ngày phim đối chiếu "
+        "và xác nhận diễn biến."
+    ),
+    "LUNGRADS_GROWTH_BELOW_THRESHOLD": (
+        "{nodule}: {part} ghi “{said}” nhưng số đo thay đổi {delta} {unit} ({prior} → {current} "
+        "{unit}), chưa vượt ngưỡng tăng kích thước; bác sĩ kiểm tra lại."
+    ),
+    "LUNGRADS_STEP_INTERVAL_UNKNOWN": (
+        "{nodule}: hạ bậc từ mức {prior} lần trước, nhưng chưa rõ khoảng cách giữa hai lần chụp "
+        "(mức 3 cần tái khám 6 tháng, 4A cần 3 tháng); bác sĩ kiểm tra lại."
+    ),
+    "LUNGRADS_STEP_OTHER_INTERVAL": (
+        "{nodule}: lần trước mức {prior}, nhưng lần chụp này không phải tái khám đúng hẹn (mức 3: "
+        "6 tháng, 4A: 3 tháng); ACR không ghi mức cho trường hợp này, bác sĩ kiểm tra lại."
+    ),
+    "LUNGRADS_COMPARISON_DATE": (
+        "Ngày phim đối chiếu “{date}” không đọc được hoặc sau ngày chụp này nên chưa tính được "
+        "khoảng cách giữa hai lần chụp; ghi lại dạng ngày/tháng/năm."
+    ),
+    "LUNGRADS_AWAITING_REVIEW": (
+        "Mức Lung-RADS {category} dựa trên quy tắc chờ bác sĩ duyệt ({features})."
     ),
     "LUNGRADS_SUGGEST_4X": (
         "{nodule}: mức {category} kèm đặc điểm tăng nghi ngờ; có thể nâng lên 4X, bác sĩ xác nhận."
     ),
 }
+
+# what grew, in the growth reminders
+GROWN_PART: dict[str, str] = {"nodule": "đường kính / thể tích", "solid_component": "phần đặc"}
 
 # The Lung-RADS findings column (domain/lungrads/layout.py); field labels come from the pack
 # ontology (data/forms/lungrads-2022/ontology.yaml).
