@@ -94,8 +94,12 @@ def parse_date(text: str) -> date | None:
 
 
 def printed_date(text: str) -> str:
-    """An ISO date as the department writes it (DD/MM/YYYY); any other text as it is."""
-    found = parse_date(text) if _ISO.fullmatch(text.strip()) else None
+    """The date as the department writes it (DD/MM/YYYY).
+
+    One already written with day first, or one that cannot be read, is printed as it is.
+    """
+    text = text.strip()
+    found = None if _DMY.fullmatch(text) else parse_date(text)
     return found.strftime("%d/%m/%Y") if found else text
 
 

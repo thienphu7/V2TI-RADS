@@ -184,6 +184,9 @@ def test_b2_an_iso_date_is_printed_as_the_department_writes_it() -> None:
     base: Values = {"exam.comparison": "available"}
     assert "ngày 25/08/2026:" in run({**base, "exam.comparison_date": "2026-08-25"})[0]
     assert "ngày 25/8/2026:" in run({**base, "exam.comparison_date": "25/8/2026"})[0]
+    spoken = "hai mươi lăm tháng tám năm hai nghìn không trăm hai mươi sáu"
+    assert "ngày 25/08/2026:" in run({**base, "exam.comparison_date": spoken})[0]
+    assert "ngày tháng 8:" in run({**base, "exam.comparison_date": "tháng 8"})[0]
 
 
 # -- B3: the kind of follow-up -------------------------------------------------------------------

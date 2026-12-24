@@ -142,8 +142,8 @@ Paths follow the pack ontology:
 
 - **Dates.** `domain/lungrads/dates.py` reads `exam.comparison_date` as YYYY-MM-DD, day/month/year
   or spoken Vietnamese ("hai mươi lăm tháng tám năm hai nghìn không trăm hai mươi sáu"). An
-  incomplete or impossible date is not guessed: a reminder asks for it. An ISO date is printed as
-  DD/MM/YYYY.
+  incomplete or impossible date is not guessed: a reminder asks for it. A date that is not
+  written with the day first is printed as DD/MM/YYYY.
 - **Kind of exam.** `exam.follow_up_type`, printed only when the physician said it. Otherwise it is
   derived from the two dates (up to 59 days: 1–3 months, 136: 3 months, 273: 6 months, then
   yearly) and shown as derived. "3 → 2" needs the 6-month exam and "4A → 3" the 3-month one; at
