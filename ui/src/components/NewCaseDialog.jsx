@@ -20,7 +20,7 @@ export default function NewCaseDialog({ templates, onDone, initialRads = null, s
   const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   const [form, setForm] = useState(() => {
     const base = {
-      rads: DEFAULT_RADS, template: "nodule", diagnosis: "",
+      rads: DEFAULT_RADS, template: radsOf(DEFAULT_RADS).defaultTemplate, diagnosis: "",
       order_name: radsOf(DEFAULT_RADS).order, ordered_at: local, exam_type: "Ngoại trú",
     };
     return initialRads ? switchSystem(base, initialRads, templates) : base;

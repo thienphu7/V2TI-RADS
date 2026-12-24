@@ -1,6 +1,7 @@
 // The findings column as the server lays it out (GET /field-definitions → layout): which sections
 // there are, which rows each shows and when. No RADS system is named here: a section is either a
 // fixed group of fields (tab id = section id) or repeated per lesion (tab id `n<server id>`).
+import { lesionLevel } from "../rads/index.js";
 
 const sectionsOf = (defs) => defs?.layout?.sections ?? [];
 
@@ -20,13 +21,8 @@ export function findingTabs(report, defs) {
     if (!s.repeat) return [{ id: s.id, label: s.tab, short: s.short }];
     return (report?.[s.repeat] ?? []).map((n) => {
       const l = lesionLabels(s, n);
-      // a lesion with its own Lung-RADS category shows that (not a lower bound, so never "≥")
-      if (n.lungrads) {
-        return { id: `n${n.id}`, label: `${l.tab} ${n.index}`, short: `${l.short}${n.index}`,
-          tr: n.lungrads.category ?? null, provisional: false };
-      }
-      return { id: `n${n.id}`, label: `${l.tab} ${n.index}`, short: `${l.short}${n.index}`,
-        tr: n.assessment?.tr_level, provisional: n.assessment?.tr_status !== "complete" };
+      const { tr, provisional } = lesionLevel(n);
+      return { id: `n${n.id}`, label: `${l.tab} ${n.index}`, short: `${l.short}${n.index}`, tr, provisional };
     });
   });
 }
