@@ -58,7 +58,8 @@ method by method). For a new system:
 - `template_copy_key = "template_snapshot"`, with `ReportTemplate` templates;
 - `assess` returns its result under the key `result`;
 - `keyterms` returns `pack_keyterms(self.ontology)`, the words the cloud speech engine is told to expect;
-- `LlmReader(...)` keeps `level_shorthand=False`, so "T4" reaches the LLM as said.
+- `LlmReader(...)` keeps `level_shorthand=False`, so "T4" reaches the LLM as said, and `years=True`, so "ba mươi năm"
+  is 30 years, not 35.
 
 These need no schema change and no migration. Do not add new keys like `lungrads` to
 `schemas/reports.py`; those exist for reports saved before this structure.

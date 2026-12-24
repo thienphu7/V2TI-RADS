@@ -95,6 +95,7 @@ class Runner:
         self._lock = threading.Lock()
         self._refused: list[str] = []
         self.level_shorthand = False
+        self.years = True
         self.cache: dict[str, Values] = {}
         if cache.exists():
             for line in cache.read_text("utf-8").splitlines():
@@ -109,7 +110,7 @@ class Runner:
 
     def text_of(self, case: Values) -> str:
         """The dictation as the app sends it for this form."""
-        return slm_input(case["input"].splitlines(), self.level_shorthand)
+        return slm_input(case["input"].splitlines(), self.level_shorthand, self.years)
 
     def key_of(self, case: Values, repeat: int) -> str:
         text = self.text_of(case)

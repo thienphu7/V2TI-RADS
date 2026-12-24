@@ -214,3 +214,91 @@ def test_the_level_shorthand_is_read_only_where_a_form_uses_it() -> None:
         ("ung thư phổi T2N0M0, T 2", "ung thư phổi t2n0m0 t 2"),
     ]:
         assert with_digits(said, level_shorthand=False) == read
+
+
+# -- "năm" is both "year" and "5" (forms other than TI-RADS) ----------------------------------
+
+
+@pytest.mark.parametrize(
+    ("said", "read"),
+    [
+        # a number of years, typed or spoken
+        ("đã bỏ thuốc 8 năm", "đã bỏ thuốc 8 năm"),
+        ("đã bỏ thuốc tám năm", "đã bỏ thuốc 8 năm"),
+        ("đã bỏ thuốc 14,5 năm", "đã bỏ thuốc 14.5 năm"),
+        ("đã bỏ thuốc 14.5 năm", "đã bỏ thuốc 14.5 năm"),
+        ("đã bỏ thuốc mười bốn phẩy năm năm", "đã bỏ thuốc 14.5 năm"),
+        ("đã bỏ thuốc không phẩy năm năm", "đã bỏ thuốc 0.5 năm"),
+        ("bỏ thuốc lá năm năm", "bỏ thuốc lá 5 năm"),
+        ("bỏ thuốc được khoảng mười năm", "bỏ thuốc được khoảng 10 năm"),
+        ("hút thuốc ba mươi năm", "hút thuốc 30 năm"),
+        ("hút thuốc ba mươi lăm năm", "hút thuốc 35 năm"),
+        ("cách đây một năm", "cách đây 1 năm"),
+        ("mười năm trước", "10 năm trước"),
+        ("ổn định hai năm nay", "ổn định 2 năm nay"),
+        ("12 tháng một năm một lần", "12 tháng 1 năm 1 lần"),
+        # pack-years
+        ("hút hai mươi gói năm", "hút 20 gói năm"),
+        ("hút 30 gói-năm, đã bỏ mười năm", "hút 30 gói năm đã bỏ 10 năm"),
+        ("hút 20 bao năm", "hút 20 bao năm"),
+        # a calendar year
+        ("ngày 15 tháng 1 năm 2026", "ngày 15 tháng 1 năm 2026"),
+        ("ngày 12 tháng 5 năm hai nghìn", "ngày 12 tháng 5 năm 2000"),
+        (
+            "ngày 12 tháng 5 năm hai nghìn không trăm, nốt 8 mm",
+            "ngày 12 tháng 5 năm 2000 nốt 8 mm",
+        ),
+        ("nốt số năm năm 2025 đo 8 mm", "nốt số 5 năm 2025 đo 8 mm"),
+        ("tháng năm năm 2025", "tháng 5 năm 2025"),
+        ("so với phim năm 2024", "so với phim năm 2024"),
+        (
+            "ngày mười lăm tháng một năm hai nghìn không trăm hai mươi sáu",
+            "ngày 15 tháng 1 năm 2026",
+        ),
+        ("tháng chín năm hai ngàn lẻ năm", "tháng 9 năm 2005"),
+        ("tháng mười hai năm hai không hai lăm, nốt 6 mm", "tháng 12 năm 2025 nốt 6 mm"),
+        # no number at all
+        ("so với năm ngoái", "so với năm ngoái"),
+        ("sàng lọc hằng năm", "sàng lọc hằng năm"),
+        ("hút thuốc nhiều năm", "hút thuốc nhiều năm"),
+    ],
+)
+def test_a_year_is_not_the_digit_five(said: str, read: str) -> None:
+    assert with_digits(said, level_shorthand=False, years=True) == read
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "kích thước năm tám mm",
+        "kích thước năm hai không tám mm",
+        "nốt số năm 2025 mm khối",
+        "phân thùy năm 2025mm khối",
+        "kích thước mười năm nhân tám mm",
+        "kích thước hai năm nhân mười mm",
+        "kích thước mười năm",
+        "nốt đường kính hai năm trước đây hai mươi",
+        "nốt sáu chấm năm mm",
+        "nốt 8 phẩy năm mm",
+        "nốt 8 nhân năm mm",
+        "phần đặc năm phẩy chín",
+        "bốn nhân năm phẩy sáu",
+        "phân thùy năm, phân thùy 4 năm",
+        "phân thùy bốn, năm và sáu",
+        "xương sườn số năm",
+        "đốt sống ngực thứ năm",
+        "có năm nốt đặc",
+        "bệnh nhân sáu mươi năm tuổi",
+        "sau tiêm, nốt mười năm mm",
+        "thể tích một trăm hai mươi năm mi li mét khối",
+    ],
+)
+def test_the_digit_five_stays_a_five(said: str) -> None:
+    read = with_digits(said, level_shorthand=False, years=True)
+    assert read == with_digits(said, level_shorthand=False)
+    assert "năm" not in read
+
+
+def test_only_a_form_that_asks_reads_years() -> None:
+    """TI-RADS keeps its reading: its prompt and rules were measured with it."""
+    assert with_digits("tái khám sau 1 năm") == "tái khám sau 1 5"

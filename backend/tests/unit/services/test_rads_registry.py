@@ -107,6 +107,19 @@ async def test_the_runner_stores_an_answer_where_its_system_says(context, form_i
     assert [k for k, v in answers.items() if v is not None] == [key]
 
 
+def test_each_form_says_how_its_dictation_is_read() -> None:
+    request = ExtractionRequest("s", (), {}, dict(SLM_OPTIONS), "v")
+    slot = AnswerSlot(_Answer)
+    readers = {
+        "other": LlmReader(request, slot),
+        "thyroid": LlmReader(request, slot, level_shorthand=True, years=False),
+    }
+    runner = SlmRunner(_Client({}), readers, lambda *_: None)
+    said = ["T4, bỏ thuốc ba mươi năm"]
+    assert runner.input_for("other", said) == "t4 bỏ thuốc 30 năm"
+    assert runner.input_for("thyroid", said) == "tirads 4 bỏ thuốc 35"
+
+
 @pytest.mark.anyio
 async def test_the_runner_validates_with_the_answer_model_of_the_form() -> None:
     request = ExtractionRequest("s", (), {}, dict(SLM_OPTIONS), "v")

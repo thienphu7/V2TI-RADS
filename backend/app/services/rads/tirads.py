@@ -134,7 +134,7 @@ class TiradsSystem:
     def reader(self) -> LlmReader:
         """The LLM request built from the ontology."""
         request = extraction_request(get_ontology(), self.prompt_version)
-        return LlmReader(request, self.answer, level_shorthand=True)
+        return LlmReader(request, self.answer, level_shorthand=True, years=False)
 
     def _by_rules(self, dictation: Dictation) -> ExtractionResult:
         if dictation.signed is not None:
