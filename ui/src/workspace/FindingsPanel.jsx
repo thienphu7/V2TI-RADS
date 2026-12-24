@@ -8,6 +8,7 @@ import { levelTone, radsOf } from "../rads/index.js";
 import { panelsOf } from "../rads/panels.jsx";
 import { capitalize, fmtClock, fmtNum, isCommitEnter } from "../util.js";
 import { dimsAxes, nextDims } from "./dims.js";
+import { yesNoOptions } from "./flagOptions.js";
 import { findingTabs, lesionLabels, lesionSection, sectionRows, stripLesionName, tabFor } from "./layout.js";
 import { optionLabel } from "./optionLabel.js";
 
@@ -132,15 +133,16 @@ function AttrRow({ path, def, fs, points, need, readonly, h }) {
   if (!def) return null;
   fs = fs || { value: null, status: "missing", path };
   const cat = def.acr_category;
+  const options = yesNoOptions(def) ?? def.options;
   let control;
-  if (def.kind === "choice" || def.kind === "multi") {
+  if (def.kind === "choice" || def.kind === "multi" || yesNoOptions(def)) {
     const selected = def.kind === "multi" ? fs.value || [] : [fs.value];
     control = (
       <div className="chips">
-        {def.options.map((o) => {
+        {options.map((o) => {
           const on = selected.includes(o.value);
           const cls = on ? (fs.status === "suggested" ? "on-suggested" : "on-confirmed") : "";
-          return <button key={o.value} className={`chip ${cls}`} disabled={readonly} aria-pressed={on}
+          return <button key={String(o.value)} className={`chip ${cls}`} disabled={readonly} aria-pressed={on}
             title={o.acr_term ? `${o.acr_term}: ${o.points} điểm` : o.label}
             onClick={() => h.choose(path, def.kind, o.value, fs)}>{o.label}</button>;
         })}
@@ -247,7 +249,7 @@ export function FieldEditor({ path, report, defs, readonly, h, onClose, onShow }
   const closing = (fn) => async (...args) => { const out = await fn(...args); onClose(); return out; };
   const hh = {
     ...h,
-    choose: def.kind === "choice" ? closing(h.choose) : h.choose,
+    choose: def.kind === "choice" || yesNoOptions(def) ? closing(h.choose) : h.choose,
     unknown: closing(h.unknown),
     flag: closing(h.flag),
   };

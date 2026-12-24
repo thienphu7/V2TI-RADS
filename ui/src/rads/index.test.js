@@ -4,7 +4,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
-  DEFAULT_RADS, PLANNED_SYSTEMS, RADS_SYSTEMS, formOf, lesionLevel, levelTone, liveSystems, radsOf, rowLevel, switchSystem, systemToMoveTo, templatesEditable, templatesOf,
+  DEFAULT_RADS, PLANNED_SYSTEMS, RADS_SYSTEMS, formOf, lesionLevel, levelTone, liveSystems, radsOf, rowLevel, switchSystem, systemToMoveTo, templatesEditable, templatesOf, versionOf,
 } from "./index.js";
 
 test("without an answer from the server only TI-RADS can be used, and it is the default", () => {
@@ -27,7 +27,7 @@ test("a known id or report system is found", () => {
 test("a report's form id is the backend form pack id, not the short system id", () => {
   // Reports store data/forms/<form_id> (ADR 0012): one id per standard version.
   assert.deepEqual(radsOf("tirads").forms, ["tirads-acr-2017"]);
-  assert.deepEqual(radsOf("lungrads").forms, ["lungrads-2022"]);
+  assert.deepEqual(radsOf("lungrads").forms, ["lungrads-2022", "lungrads-2026"]);
   assert.equal(radsOf({ form_id: "lungrads" }).id, DEFAULT_RADS);
   const forms = RADS_SYSTEMS.flatMap((s) => s.forms);
   assert.equal(new Set(forms).size, forms.length);
@@ -64,6 +64,27 @@ test("a new case is opened with the system's form and only its templates", () =>
   ];
   assert.deepEqual(templatesOf(templates, tirads).map((t) => t.id), ["nodule", "old"]);
   assert.deepEqual(templatesOf(templates, radsOf("lungrads")).map((t) => t.id), ["lung"]);
+});
+
+test("a new case gets the version the server offers, and the one its template belongs to", () => {
+  const lung = (...ids) => liveSystems(ids.map((id) => ({ id, ready: true }))).find((s) => s.id === "lungrads");
+  assert.equal(formOf(lung("lungrads-2022")), "lungrads-2022");
+  assert.equal(formOf(lung("lungrads-2026")), "lungrads-2026");
+  // both offered: the server's order, unless the physician picked a template of the other version
+  assert.equal(formOf(lung("lungrads-2026", "lungrads-2022")), "lungrads-2026");
+  assert.equal(formOf(lung("lungrads-2022", "lungrads-2026"), { id: "x", form_id: "lungrads-2026" }), "lungrads-2026");
+  // a TI-RADS template from before forms names none
+  assert.equal(formOf(radsOf("tirads"), { id: "old" }), "tirads-acr-2017");
+});
+
+test("a version text follows the form of the report, or the form offered", () => {
+  assert.equal(versionOf({ form_id: "lungrads-2022" }), "v2022");
+  assert.equal(versionOf({ form_id: "lungrads-2026" }), "v2026");
+  assert.equal(versionOf({ form_id: "tirads-acr-2017" }), "2017");
+  assert.equal(versionOf({}), "2017");
+  const shown = (...ids) => liveSystems(ids.map((id) => ({ id, ready: true }))).find((s) => s.id === "lungrads").version;
+  assert.equal(shown("lungrads-2026"), "v2026");
+  assert.equal(shown("tirads-acr-2017"), "v2022"); // not offered: the version in use so far
 });
 
 const live = (forms) => liveSystems(forms).filter((s) => s.live).map((s) => s.id);
@@ -175,7 +196,7 @@ test("a code two systems share takes the colour of the system asked for", () => 
 
 test("only ui/src/rads names a system in code; shared screens ask it", () => {
   const src = fileURLToPath(new URL("..", import.meta.url));
-  const named = /\blungrads\b|["'`](tirads|lungrads|pirads)["'`]|-acr-2017|lungrads-2022/;
+  const named = /\blungrads\b|["'`](tirads|lungrads|pirads)["'`]|-acr-2017|lungrads-20/;
   const files = readdirSync(src, { recursive: true }).map((f) => f.replaceAll("\\", "/"))
     .filter((f) => /\.jsx?$/.test(f) && !f.endsWith(".test.js") && !f.startsWith("rads/"));
   assert.ok(files.length > 20);

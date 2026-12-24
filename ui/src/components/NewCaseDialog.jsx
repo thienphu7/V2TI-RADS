@@ -39,8 +39,8 @@ export default function NewCaseDialog({ templates, onDone, initialRads = null, s
   const last = useRef("");
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const patient = lookup.state === "found" ? lookup.patient : null;
-  const system = radsOf(form.rads);
-  const live = systems.some((s) => s.id === form.rads && s.live);
+  const system = systems.find((s) => s.id === form.rads) ?? radsOf(form.rads);
+  const live = system.live;
   const ownTemplates = templatesOf(templates, system);
   // the template sent is always one of this system's (the default "nodule" is TI-RADS)
   const templateId = ownTemplates.some((t) => t.id === form.template) ? form.template : ownTemplates[0]?.id;
@@ -109,7 +109,7 @@ export default function NewCaseDialog({ templates, onDone, initialRads = null, s
     try {
       const r = await api.createReport({
         patient_id: patient.id,
-        form_id: formOf(system),
+        form_id: formOf(system, ownTemplates.find((t) => t.id === templateId)),
         template_id: templateId,
         order: {
           ordered_at: new Date(form.ordered_at).toISOString(), exam_type: form.exam_type, service: system.modality,
