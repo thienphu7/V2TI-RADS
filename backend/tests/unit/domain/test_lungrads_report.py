@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from app.domain.report.lungrads import (
+from app.domain.lungrads.render import (
     DASH,
     PHRASE_FIELDS,
     LungRadsSuggestion,
@@ -26,16 +26,12 @@ from app.domain.report.lungrads import (
 from app.schemas.assessment import ReportDocument, SpanStatus
 from app.schemas.findings import FieldState, FieldStatus, FieldValue
 from app.schemas.reports import Order
-from app.services.lungrads_templates import (
-    LUNGRADS_ONTOLOGY,
-    load_lung_templates,
-    load_lung_wording,
-)
+from app.services.rads.lungrads import LungRadsSystem
 
 GOLDEN = Path(__file__).resolve().parents[2] / "fixtures" / "lungrads"
 UPDATE = os.environ.get("V2R_UPDATE_GOLDEN") == "1"
-TEMPLATES = load_lung_templates()
-WORDING = load_lung_wording()
+SYSTEM = LungRadsSystem.load("data/forms")
+TEMPLATES, WORDING = SYSTEM.templates, SYSTEM.wording
 ORDER = Order(
     ordered_at="2026-12-08T10:07:00",
     service="CT",
@@ -386,7 +382,7 @@ def test_pack_phrase_reaches_the_report() -> None:
 
 
 def test_pack_without_a_needed_phrase_is_refused() -> None:
-    raw = yaml.safe_load(LUNGRADS_ONTOLOGY.read_text(encoding="utf-8"))
+    raw = yaml.safe_load((SYSTEM.folder / "ontology.yaml").read_text(encoding="utf-8"))
     del raw["fields"]["nodule.margin"]["values"]["spiculated"]["report"]
     del raw["assessment"]["categories"][3]["management"]
     with pytest.raises(ValueError) as err:

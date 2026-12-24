@@ -15,7 +15,8 @@ from app.domain.common.extraction_result import ExtractionResult, SegmentInput, 
 from app.domain.common.text import format_number, rejoin_split_numbers, tokenize
 from app.domain.tirads.dictation.lexicon import COMPILED, CompiledRule, EventKind, Rule
 from app.forms.tirads import get_ontology
-from app.messages.vi import EVIDENCE, FIELD_LABELS, NODULE_LABEL, OPTION_LABELS
+from app.messages.tirads import EVIDENCE, FIELD_LABELS, OPTION_LABELS
+from app.messages.vi import NODULE_LABEL
 from app.schemas.findings import Evidence, FieldValue, Suggestion
 
 _ROMAN = {1: "I", 2: "II", 3: "III", 4: "IV", 5: "V", 6: "VI", 7: "VII"}

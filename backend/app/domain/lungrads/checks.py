@@ -15,7 +15,7 @@ from app.domain.lungrads.layout import CATEGORY_PATH, S_PATH
 from app.domain.lungrads.models import ExamAssessment
 from app.domain.lungrads.view import LungResult, physician_category
 from app.forms.ontology import PackOntology
-from app.messages.vi import MSG
+from app.messages.lungrads import MSG
 from app.schemas.assessment import Issue, Severity
 from app.schemas.findings import FieldState, FieldValue
 

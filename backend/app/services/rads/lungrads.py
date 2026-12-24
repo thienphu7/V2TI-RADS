@@ -5,6 +5,7 @@ it. Lung-RADS is read by ASR + LLM only (ADR 0011 §6, ADR 0012 §2): nothing he
 transcript.
 """
 
+import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -21,9 +22,7 @@ from app.domain.lungrads.extraction import AnswerSegment, lung_extraction_result
 from app.domain.lungrads.inputs import exam_input
 from app.domain.lungrads.layout import CATEGORY_PATH, LUNGRADS_LAYOUT, S_PATH, unit_of
 from app.domain.lungrads.models import ExamAssessment
-from app.domain.lungrads.rules import LungRadsRules, rules_from_ontology
-from app.domain.lungrads.view import LungResult, lung_view
-from app.domain.report.lungrads import (
+from app.domain.lungrads.render import (
     DEFAULT_LABELS,
     LungPackWording,
     LungRadsSuggestion,
@@ -31,17 +30,19 @@ from app.domain.report.lungrads import (
     render_lung_report,
     wording_from_pack,
 )
-from app.domain.report.lungrads_template import LungReportTemplate, LungTemplateKind
+from app.domain.lungrads.rules import LungRadsRules, rules_from_ontology
+from app.domain.lungrads.template import LungReportTemplate, LungTemplateKind
+from app.domain.lungrads.view import LungResult, lung_view
 from app.forms import LUNGRADS_FORM_ID, pack_folder, pack_ontology
 from app.forms.extraction import form_extraction_request
 from app.forms.fields import FieldKind
 from app.forms.ontology import PackOntology
-from app.messages.vi import AUDIT, LUNG_AXIS_LABELS, LUNG_LAYOUT_TEXT, SECTION_TITLES
+from app.messages.lungrads import LUNG_AXIS_LABELS, LUNG_LAYOUT_TEXT
+from app.messages.vi import AUDIT, SECTION_TITLES
 from app.schemas.findings import FieldState, FieldValue
 from app.schemas.lungrads import LungExtraction, LungRadsView
 from app.schemas.reports import NoduleView, Patient, StoredReport
 from app.schemas.templates import AnyTemplate
-from app.services.lungrads_templates import load_lung_templates
 from app.services.rads.base import (
     DATA_EVENTS,
     SLM_EVENT,
@@ -58,6 +59,18 @@ from app.services.rads.base import (
 )
 
 _ANSWER = AnswerSlot(LungExtraction, "lungrads_extraction")
+
+
+def load_lung_templates(directory: Path) -> dict[str, LungReportTemplate]:
+    """Built-in lung templates by id; an invalid file stops the caller, like the TI-RADS ones."""
+    out: dict[str, LungReportTemplate] = {}
+    for path in sorted(directory.glob("*.json")):
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        tpl = LungReportTemplate.model_validate({**raw, "builtin": True})
+        if tpl.id in out:
+            raise ValueError(f"{path.name}: template id {tpl.id!r} is used twice")
+        out[tpl.id] = tpl
+    return out
 
 
 def _axes(fields: dict[str, FieldState], nid: int) -> tuple[float, ...]:

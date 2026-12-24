@@ -6,7 +6,7 @@ Paths: ``gland.<key>``, ``nodules.<id>.<key>``, ``lymph.<side>.<key>``, ``compar
 
 from app.domain.common.registry import FieldRegistry, FieldSpec
 from app.forms.tirads import get_ontology
-from app.messages.vi import OPTION_LABELS
+from app.messages.tirads import OPTION_LABELS
 from app.schemas.forms import TIRADS_FORM_ID
 
 

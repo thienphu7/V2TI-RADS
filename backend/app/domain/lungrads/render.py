@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 
 from app.domain.common.text import format_number
-from app.domain.report.lungrads_template import (
+from app.domain.lungrads.template import (
     LungBlockType,
     LungReportTemplate,
     LungTemplateBlock,

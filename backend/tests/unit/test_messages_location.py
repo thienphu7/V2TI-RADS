@@ -1,4 +1,4 @@
-"""Physician-facing text lives in app/messages/vi.py (CONVENTIONS §4), never inline in logic.
+"""Physician-facing text lives in app/messages/ (CONVENTIONS §4), never inline in logic.
 
 Vietnamese string literals are allowed only in the files below, whose Vietnamese is not a
 message: dictation vocabulary the parser matches, report wording the renderer composes,
@@ -12,6 +12,8 @@ from pathlib import Path
 APP = Path(__file__).resolve().parents[2] / "app"
 ALLOWED = {
     "messages/vi.py",
+    "messages/tirads.py",
+    "messages/lungrads.py",
     # the consent notice the physician reads (ADR 0009), versioned on its own
     "messages/consent.py",
     # what the physician says: patterns and vocabulary matched in the transcript
@@ -24,7 +26,7 @@ ALLOWED = {
     "domain/tirads/dictation/enrollment.py",
     # the report body itself (sections, sentence fragments), reviewed as clinical wording
     "domain/tirads/render.py",
-    "domain/report/lungrads.py",
+    "domain/lungrads/render.py",
     # SLM request and generated schema text (CONVENTIONS §1: prompts are Vietnamese)
     "forms/tirads/artifacts.py",
     "forms/tirads/prompt.py",
@@ -69,7 +71,7 @@ def test_physician_text_is_only_in_messages() -> None:
         if path.relative_to(APP).as_posix() not in ALLOWED
         for hit in _inline_vietnamese(path)
     ]
-    assert found == [], "move these to app/messages/vi.py:\n" + "\n".join(found)
+    assert found == [], "move these to app/messages/:\n" + "\n".join(found)
 
 
 def test_allowed_files_exist() -> None:

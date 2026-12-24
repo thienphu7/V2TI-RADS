@@ -6,7 +6,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.domain.report.lungrads_template import LungReportTemplate
+from app.domain.lungrads.template import LungReportTemplate
 from app.schemas.assessment import Issue, NoduleAssessment, ReportDocument
 from app.schemas.extraction import TiradsExtraction
 from app.schemas.findings import Evidence, FieldState, FieldValue, Override, Suggestion

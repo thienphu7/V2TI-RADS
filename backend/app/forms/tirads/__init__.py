@@ -1,7 +1,7 @@
 """The TI-RADS ontology: one file of ACR knowledge that the rest of the app is derived from.
 
 ``get_ontology()`` loads ``data/ontology/tirads.yaml`` once per process. Like
-``messages.vi``, it is static knowledge shipped with the code, so domain modules may import it;
+``messages.tirads``, it is static knowledge shipped with the code, so domain modules may import it;
 it is the only data file read at import time.
 """
 

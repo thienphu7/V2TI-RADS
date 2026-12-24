@@ -3,7 +3,7 @@
 import pytest
 
 from app.core.errors import TemplateNotFoundError, TemplateReadOnlyError
-from app.domain.report.lungrads_template import LungReportTemplate
+from app.domain.lungrads.template import LungReportTemplate
 from app.forms import load_form_packs
 from app.schemas.assessment import ReportDocument, SpanStatus
 from app.schemas.reports import (
