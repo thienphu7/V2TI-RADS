@@ -1,0 +1,71 @@
+# Handover
+
+State of the project on 2026-12-24: what works, what is undecided, what is known to be wrong. Update
+this page when an item is settled; move the reason to an ADR if it binds others.
+
+## State
+
+| Part | State |
+| --- | --- |
+| TI-RADS (`tirads-acr-2017`) | Complete; the form the online demo offers by default |
+| Lung-RADS (`lungrads-2022`) | Works end to end; its pack is `0.1-draft`, with questions open for the physicians |
+| PI-RADS | Next. Waits for the department's complete report template ([ADR 0012](adr/0012-rads-form-packs-llm-only.md)); only its name is listed in the UI |
+| BI-RADS, LI-RADS, O-RADS | Listed on the landing page, not started |
+| Hospital use | Not started. See the lists in [operations](operations.md#deploying) and [security and privacy](security-and-privacy.md#before-real-patients) |
+| HIS, RIS, PACS | Not connected; patients come from the app's own database ([ADR 0008](adr/0008-patient-directory-by-pid.md)) |
+
+## People and access
+
+| | |
+| --- | --- |
+| Write access and reviews | [@thienphu7](https://github.com/thienphu7) (admin), [@cuongwork](https://github.com/cuongwork), [@hoang9605-2](https://github.com/hoang9605-2) |
+| Merging | Into `develop` with one approval and the CI job `check` green |
+
+To hand over in person, never by git, chat or ticket. The repository does not say who holds these:
+
+- [ ] The admin role of the GitHub repository
+- [ ] The Google Cloud project, the Neon database and the secrets of the online demo
+- [ ] The ElevenLabs and OpenAI accounts, with their billing; replace the keys when people leave
+- [ ] The key file of `eval/real/cases.jsonl.gpg` (`%USERPROFILE%\.v2r\real-cases.key`)
+- [ ] The recordings and models of the benchmarks, kept on team machines
+
+## Open decisions
+
+| Decision | Who | Where |
+| --- | --- | --- |
+| Approve the consent notice, and write one for hospital use with APIs | Legal | [ADR 0009](adr/0009-accounts-and-voice-consent.md) |
+| Whether hospital audio and text may go to an API | Hospital | [ADR 0011](adr/0011-cloud-asr-and-slm-sole-source.md) |
+| Answer the 14 Lung-RADS questions | Physicians | `open_questions` in `data/forms/lungrads-2022/ontology.yaml` |
+| Accept the additions proposed to the Lung-RADS ontology | Pack author, physicians | [forms/lungrads/](forms/lungrads/doi-chieu-ontology-pr90.md) |
+| Confirm the department rules and dictation conventions, both "provisional" | Physicians | [ADR 0005](adr/0005-department-fna-rules.md), [ADR 0007](adr/0007-department-dictation-conventions.md) |
+| Confirm the reading workflow | Physicians | [workflow.md](workflow.md) |
+| How long data is kept, backups, roles | Hospital, project owner | [security and privacy](security-and-privacy.md) |
+
+## Known problems
+
+Found and left as they are, because fixing them changes results and needs a decision or a measurement.
+
+| Problem | Effect | Where |
+| --- | --- | --- |
+| **The LLM can turn a negation around.** "Không có vi vôi hóa" came back as micro-calcification in 2 of 9 runs of one dictation (2026-12-24) | A TR4 nodule showed as TR5. With the LLM as sole source, the rules' different reading is not shown; the only warning is a mismatch with a level the physician dictated | `slm_merge.py`, `V2R_SLM_SOLE_SOURCE` |
+| "T4", "t2" are read as "tirads 4", "tirads 2" in every form | A Lung-RADS dictation that names a vertebra or a tumour stage reaches the LLM changed | `domain/common/text.py` |
+| The words sent to speech recognition are the thyroid ones in every form | Lung terms get no help, and may be pulled towards thyroid words | `adapters/asr/biasing.py` |
+| The edit rate counts the LLM as "none" for Lung-RADS | The KPI is wrong for that form | `services/edit_rate.py` |
+| The result of a new system is not in `GET /reports/{id}` | Its UI cannot show an exam category yet | [adding a RADS system](adding-a-rads-system.md#5-ui) |
+| Three lines of the Lung-RADS report always print their default | `airway.description`, `cyst.description`, `devices.status` are not in the ontology | [lungrads-report.md](lungrads-report.md#follow-ups) |
+| A case opened through the API without `order` gets the thyroid order name | The UI always sends one | `schemas/reports.py` |
+| The active S button is dark on dark while the pointer is on it | Cosmetic | `workspace.css` |
+| `V2R_ASR_ENGINE` and `V2R_ASR_MODEL` only fill `/version` | The model named there is not the one in use | `core/config.py` |
+| The `ui` job of CI is not a required check | A red UI test does not block a merge until an admin adds it to branch protection | GitHub settings |
+
+Limits of the product, rather than faults, are in the [README](../README.md#known-limitations).
+
+## Old names you will meet
+
+| Name | Is |
+| --- | --- |
+| Voice2TI-RADS, `V2T_*`, `v2t-*` | The project before 2026-12-09 |
+| `slm` | Any language model, also a large one behind an API |
+| `lungrads`, `lungrads_extraction`, `lung_template_snapshot` | Keys inside saved reports: keep them |
+| `cloud` speech mode | Now `accurate` |
+| `data/ontology/tirads.yaml` | Moved into the form pack; the old value of `V2R_ONTOLOGY_PATH` still works |

@@ -1,15 +1,17 @@
 # API Contract
 
 REST/JSON under `/api/v1`; the generated OpenAPI spec is at `/docs`. Errors use the format in
-CONVENTIONS.md §6. A "report" is one ultrasound case: patient, order, transcript, physician
+CONVENTIONS.md §6. A "report" is one case: patient, order, transcript, physician
 decisions, and everything derived from them.
 
 ## Data model in one paragraph
 
 Only physician input is stored: transcript segments (ASR, typed or seed), overrides (the
 physician's value for a field), hand-edited sections and confirmed default phrases. Every
-read rebuilds the rest: rule-based extraction (suggestions with evidence); once the SLM has
-answered for the current transcript, it decides the nodules and their values, size and features
+read rebuilds the rest. By default (`V2R_SLM_SOLE_SOURCE=true`, ADR 0011) every suggested value is the
+SLM's once it has answered; the rules pair nodules, quote evidence and fill a TI-RADS draft only when
+the SLM is off or failed, and `alternative` stays empty. With `false`, the rules read first and, once
+the SLM has answered for the current transcript, it decides the nodules and their values, size and features
 included (a nodule the rules did not read only when it carries a finding and is neither its
 lobe's size nor a repeat), except a nodule's margin, shape and echogenic foci, where the rules'
 reading is kept; the rules fill what it left empty, and the reading not shown is returned as the
