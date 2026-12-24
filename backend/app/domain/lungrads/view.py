@@ -18,10 +18,10 @@ from app.domain.lungrads.models import (
     AssessmentStatus,
     Category,
     ExamAssessment,
+    ExamInput,
     NoduleAssessment,
     RecommendationKey,
     RuleId,
-    ZeroReason,
 )
 from app.domain.lungrads.rules import LungRadsRules
 from app.forms.ontology import PackCategory
@@ -49,10 +49,12 @@ def lesion_path(nodule_id: str | None, key: str) -> str:
 def _missing(a: NoduleAssessment, fields: Mapping[str, FieldState], comparison: bool) -> list[str]:
     """What the table still needs; an unsaid evolution counts unless there is no prior exam.
 
-    Without a prior exam the engine reads an unsaid evolution as baseline (inference I01).
+    Without a prior exam the engine reads an unsaid evolution as baseline (inference I01). A
+    nodule that is gone needs neither.
     """
     out = [lesion_path(a.nodule_id, key) for key in a.missing]
-    if a.nodule_id is not None and a.nodule_id.isdigit() and comparison:
+    asked = comparison and RuleId.N1_RESOLVED not in a.rules
+    if a.nodule_id is not None and a.nodule_id.isdigit() and asked:
         path = f"nodules.{a.nodule_id}.evolution"
         st = fields.get(path)
         if (st is None or st.value is None) and path not in out:
@@ -85,6 +87,7 @@ def lung_view(
     categories: Mapping[str, PackCategory],
     rules: LungRadsRules,
     exam_date: date | None,
+    exam: ExamInput | None = None,
 ) -> LungResult:
     """Build the API views from the engine's assessment and the effective values."""
     no_prior = (fields.get("exam.comparison") or _NONE).value == "none"
@@ -110,7 +113,7 @@ def lung_view(
     complete = assessment.applicable and assessment.complete and not missing
     return LungResult(
         exam=_exam_view(
-            assessment, fields, categories, rules, exam_date, complete, missing
+            assessment, fields, categories, rules, exam_date, complete, missing, exam
         ).model_copy(
             update={
                 "s": s_value,
@@ -133,6 +136,7 @@ def _exam_view(
     exam_date: date | None,
     complete: bool,
     missing: list[str],
+    exam: ExamInput | None,
 ) -> LungRadsView:
     computed = assessment.category
     stated, confirmed = physician_category(fields)
@@ -144,7 +148,7 @@ def _exam_view(
         if stated is not computed or not complete:
             category, source = stated, "physician"
         if stated is not computed:
-            recommendation = _recommendation(stated, assessment, rules)
+            recommendation = _recommendation(stated, assessment, rules, exam)
             window = follow_up_window(recommendation, exam_date, rules)
     printed = categories.get(category.value) if category else None
     notices = list(dict.fromkeys(n.value for n in assessment.notices))
@@ -153,9 +157,10 @@ def _exam_view(
     rules_fired = [r.value for r in assessment.rules]
     for a in assessment.nodules:
         rules_fired.extend(r.value for r in a.rules if r.value not in rules_fired)
-    zero = [z.value for z in assessment.zero_reasons]
-    if assessment.suggest_0:
-        zero.append(ZeroReason.INFECTION.value)
+    zero = [z.value for z in [*assessment.zero_reasons, *assessment.suggested_zero_reasons]]
+    management = printed.management if printed else None
+    if printed and recommendation:
+        management = printed.managements.get(recommendation.value, printed.management)
     return LungRadsView(
         applicable=assessment.applicable,
         category=category.value if category and assessment.applicable else None,
@@ -164,7 +169,7 @@ def _exam_view(
         s=False,
         complete=complete,
         recommendation=recommendation.value if recommendation else None,
-        recommendation_text=" ".join(printed.management.split()) if printed else None,
+        recommendation_text=" ".join(management.split()) if management is not None else None,
         follow_up=_follow_up(window),
         suggest_0=assessment.suggest_0,
         zero_reasons=zero,
@@ -187,7 +192,10 @@ def _exam_view(
 
 
 def _recommendation(
-    category: Category, assessment: ExamAssessment, rules: LungRadsRules
+    category: Category,
+    assessment: ExamAssessment,
+    rules: LungRadsRules,
+    exam: ExamInput | None,
 ) -> RecommendationKey:
     """Recommendation of a category the physician set."""
     if category is Category.C0:
@@ -196,4 +204,4 @@ def _recommendation(
         if assessment.suggested_recommendation is not None:
             return assessment.suggested_recommendation
         return RecommendationKey.COMPARISON_PRIOR
-    return recommendation_for(category, assessment.nodules, rules)
+    return recommendation_for(category, assessment.nodules, rules, exam)

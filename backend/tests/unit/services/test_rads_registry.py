@@ -15,7 +15,7 @@ from app.services.rads.registry import RadsContext, RadsRegistry
 from app.services.reports import load_rules
 from app.services.slm import SlmRunner
 
-TIRADS, LUNG = "tirads-acr-2017", "lungrads-2022"
+TIRADS, LUNG, LUNG_2026 = "tirads-acr-2017", "lungrads-2022", "lungrads-2026"
 
 
 @pytest.fixture
@@ -45,6 +45,20 @@ def test_a_known_system_is_found_even_when_it_is_not_offered(context) -> None:
     assert system is not None and system.form_id == LUNG
     assert LUNG not in [s.form_id for s in registry.active()]
     assert registry.get(LUNG) is system  # the pack is read once
+
+
+def test_the_two_lung_versions_stand_side_by_side(context) -> None:
+    registry = RadsRegistry(context, [TIRADS, LUNG_2026])
+
+    offered, old = registry.get(LUNG_2026), registry.get(LUNG)
+
+    assert offered is not None and old is not None
+    assert [s.form_id for s in registry.active()] == [TIRADS, LUNG_2026]
+    versions = [s.field_definitions()["rules_version"] for s in (old, offered)]
+    assert versions == ["ACR-LungRADS-v2022", "ACR-LungRADS-v2026"]
+    assert old.reader().request.version.startswith("lungrads-2022-")
+    assert offered.reader().request.version.startswith("lungrads-2026-")
+    assert old.answer == offered.answer  # one stored key for both
 
 
 def test_a_form_without_a_system_is_unknown_not_an_error(context) -> None:

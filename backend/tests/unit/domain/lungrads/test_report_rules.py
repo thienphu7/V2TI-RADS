@@ -21,9 +21,9 @@ def codes(values: Values) -> set[str]:
     return {i.code for i in run(values)[1]}
 
 
-def said(values: Values, template: str = "lungrads-nodule") -> list[str]:
+def said(values: Values, kind: str = "nodule") -> list[str]:
     """Printed lines, with the en dash of the department form typed as "-"."""
-    return run(values, template)[0].replace(DASH, "-").splitlines()
+    return run(values, kind)[0].replace(DASH, "-").splitlines()
 
 
 _NO_NODULE: Values = {"lungs.nodule_count": "none"}

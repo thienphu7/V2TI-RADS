@@ -14,7 +14,6 @@ from app.schemas.findings import FieldState, FieldStatus
 from app.schemas.lungrads import LungRadsView
 from tests.unit.domain.lungrads.test_report_completeness import (
     NOW,
-    ONTO,
     REPORT,
     SYSTEM,
     Values,
@@ -423,7 +422,7 @@ def test_b6_the_physicians_own_category_is_not_marked() -> None:
 
 
 def test_b6_every_proposed_rule_is_a_row_of_the_pack() -> None:
-    rows = ONTO.assessment["awaiting_review"]
+    rows = SYSTEM.ontology.assessment["awaiting_review"]
     assert [r["id"] for r in rows] == ["P1", "P2", "P3", "P4", "P5", "P6", "P7"]
     assert all(r["label"] and r["question"] for r in rows)
     assert {Category(r["category"]) for r in rows if "category" in r} <= set(Category)

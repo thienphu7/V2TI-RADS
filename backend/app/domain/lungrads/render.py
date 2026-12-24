@@ -14,7 +14,7 @@ Two rules hold for every field (tests/unit/domain/lungrads/test_report_completen
 abnormal value never prints the normal sentence of its organ, and a value that is not printed is
 returned by ``unprinted_fields`` so that a reminder names it.
 
-Field paths follow the pack ontology (data/forms/lungrads-2022/ontology.yaml): ``exam.*``,
+Field paths follow the pack ontology (data/forms/lungrads-*/ontology.yaml): ``exam.*``,
 ``lungs.*``, ``airway.*``, ``cyst.*``, the organ groups, and ``nodules.<id>.<field>`` for
 each nodule.
 """
@@ -74,6 +74,15 @@ DEFAULT_PHRASES: dict[str, str] = {
     "pulmonary_artery_reference": "giãn thân chung động mạch phổi khi d ≥ 31 mm",
     # a finding the form only names as "other" or "abnormal", and what the physician describes
     "other_finding": "bất thường khác",
+    # findings of v2026 whose fields carry no phrase of their own in the pack
+    "prior_category_0": "Lung-RADS lần chụp trước: 0",
+    "chronic_nodular_disease": "nghĩ tới bệnh dạng nốt mạn tính",
+    "pleural_contact": "tiếp xúc màng phổi tạng",
+    "no_pleural_contact": "không tiếp xúc màng phổi tạng",
+    "pleural_tenting": "co kéo màng phổi",
+    "no_pleural_tenting": "không co kéo màng phổi",
+    "pet_ct_negative": "PET/CT âm tính",
+    "resolved": "không còn thấy trên phim này",
     # why an exam is category 0 (the other reasons are worded by the pack)
     "zero_comparison": "đang chờ phim chụp cũ để so sánh",
     # pack open question Q1: the form prints "phiên bản 2.0"; ACR v2022 is what the pack encodes
@@ -139,6 +148,8 @@ PHRASE_FIELDS = (
     "devices.status",
     "recommendation",
 )
+# Read the same way from a pack that has them (v2026).
+OPTIONAL_PHRASE_FIELDS = ("lungs.consolidation", "cyst.component")
 # A mass outside the lungs as the S line names it; the organ sentence only says "có khối".
 _S_MASSES = {
     "breast.status": "khối tuyến vú",
@@ -169,7 +180,11 @@ NOT_IN_REPORT = frozenset(
 _NEUTRAL = frozenset({"baseline", "yes"})
 # Field prefixes of the blocks a template may leave off: a value there turns the block on.
 _BLOCK_FIELDS: dict[LungBlockType, tuple[str, ...]] = {
-    LungBlockType.COMPARISON: ("exam.comparison", "exam.follow_up_type"),
+    LungBlockType.COMPARISON: (
+        "exam.comparison",
+        "exam.follow_up_type",
+        "exam.prior_category_0",
+    ),
     LungBlockType.LUNGS_AIRWAYS: ("lungs.", "nodules.", "airway.", "cyst."),
     LungBlockType.PLEURA: ("pleura.",),
     LungBlockType.LYMPH_NODES: ("lymph.",),
@@ -208,6 +223,8 @@ class LungCategoryWording:
     management: str
     # category 1 also covers nodules with benign calcification or fat (ACR v2022)
     conclusion_with_nodules: str | None = None
+    # management texts for a recommendation of the engine (its key), instead of `management`
+    managements: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -254,7 +271,8 @@ def wording_from_pack(ontology: Mapping[str, object]) -> LungPackWording:
     fields_map = fields_raw if isinstance(fields_raw, dict) else {}
     values: dict[str, dict[str, str]] = {}
     problems: list[str] = []
-    for key in PHRASE_FIELDS:
+    optional = [key for key in OPTIONAL_PHRASE_FIELDS if key in fields_map]
+    for key in (*PHRASE_FIELDS, *optional):
         spec = fields_map.get(key)
         raw_values = spec.get("values") if isinstance(spec, dict) else None
         if not isinstance(raw_values, dict) or not raw_values:
@@ -279,11 +297,15 @@ def wording_from_pack(ontology: Mapping[str, object]) -> LungPackWording:
         if not isinstance(conclusion, str) or not isinstance(management, str):
             problems.append(f"category {code}: needs conclusion and management")
             continue
-        extra = cat.get("conclusion_with_nodules")
+        extra, texts = cat.get("conclusion_with_nodules"), cat.get("managements")
         categories[code] = LungCategoryWording(
             conclusion=conclusion.strip(),
             management=management.strip().rstrip("."),
             conclusion_with_nodules=extra.strip() if isinstance(extra, str) else None,
+            managements={
+                str(k): str(v).strip().rstrip(".")
+                for k, v in (texts if isinstance(texts, dict) else {}).items()
+            },
         )
     problems += [f"category {c}: missing" for c in CATEGORY_CODES if c not in categories]
     levels = _vessel_levels(ontology, problems)
@@ -313,6 +335,7 @@ class LungRadsSuggestion:
     s_modifier: bool = False
     # findings that may need the S modifier (field paths): printed as a suggestion
     s_reasons: tuple[str, ...] = ()
+    recommendation: str | None = None  # key, for the management text of the printed category
 
 
 @dataclass(frozen=True)
@@ -325,6 +348,8 @@ class LungReportContext:
     nodule_ids: Sequence[int]
     wording: LungPackWording
     suggestion: LungRadsSuggestion | None = None
+    # mean diameters the category was computed with (v2026 reads whole millimetres)
+    means: Mapping[int, float] = field(default_factory=dict)
     section_edits: Mapping[str, str] = field(default_factory=dict)
     confirmed_defaults: Collection[str] = ()
 
@@ -539,7 +564,11 @@ class _Builder:
         """Which follow-up this exam is, when the physician said it."""
         path = "exam.follow_up_type"
         phrase = self.choice(path, self.pack(path))
-        return [self.sentence([self.span(path, phrase)])] if phrase else []
+        lines = [self.sentence([self.span(path, phrase)])] if phrase else []
+        path = "exam.prior_category_0"
+        if self.value(path) is True:
+            lines.append(self.sentence([self.span(path, self.phrases["prior_category_0"])]))
+        return lines
 
     def comparison_spans(self) -> list[ReportSpan]:
         path = "exam.comparison"
@@ -571,6 +600,9 @@ class _Builder:
         if cyst:
             findings.append(self.sentence([*cyst, *self.extra("cyst.description")]))
         findings += self.other_lung_lines()
+        dense = "lungs.consolidation"
+        if self.value(dense) == "none":
+            self.covered.add(dense)  # the normal sentences say it
         if airway:
             findings.append(self.sentence([*airway, *self.extra("airway.description")]))
         body: list[ReportLine]
@@ -640,10 +672,23 @@ class _Builder:
         lines = (
             [ReportLine(spans=[self.text("Ghi nhận "), *found, self.text(".")])] if found else []
         )
+        dense = self.consolidation()
+        if dense:
+            lines.append(ReportLine(spans=[self.text("Ghi nhận "), dense, self.text(".")]))
+        path = "lungs.chronic_nodular_disease"
+        if self.value(path) is True:
+            span = self.span(path, self.phrases["chronic_nodular_disease"])
+            lines.append(self.sentence([span]))
         if desc:
             span = self.span("lungs.other_description", _capital(desc.rstrip(".")))
             lines.append(ReportLine(spans=[span, self.text(".")]))
         return lines
+
+    def consolidation(self) -> ReportSpan | None:
+        """A segmental or lobar consolidation (v2026)."""
+        path = "lungs.consolidation"
+        phrase = self.choice(path, self.pack(path))
+        return self.span(path, phrase) if phrase else None
 
     def normal_airway(self) -> list[ReportSpan]:
         """The normal airway sentence: dictated, or the default to confirm."""
@@ -676,7 +721,14 @@ class _Builder:
         """The atypical cyst, or nothing when none was found."""
         details = any(
             self.value(p) not in (None, "", "baseline")
-            for p in ("cyst.lobe", "cyst.change", "cyst.description")
+            for p in (
+                "cyst.lobe",
+                "cyst.change",
+                "cyst.description",
+                "cyst.component",
+                "cyst.component_change",
+            )
+            if (p, self.value(p)) != ("cyst.component", "none")
         )
         phrase = self.choice("cyst.type", self.pack("cyst.type"))
         if phrase is None and not details:
@@ -689,7 +741,20 @@ class _Builder:
         lobe = self.choice("cyst.lobe", self.pack("nodule.lobe"))
         if lobe:
             out += [self.text(" "), self.span("cyst.lobe", lobe)]
-        return [*out, *self.change("cyst.change", self.pack("cyst.change"))]
+        return [*out, *self.cyst_component(), *self.change("cyst.change", self.pack("cyst.change"))]
+
+    def cyst_component(self) -> list[ReportSpan]:
+        """The solid or ground-glass part of a cyst, and how it changed (v2026)."""
+        path, changed = "cyst.component", "cyst.component_change"
+        phrase = self.choice(path, self.pack(path))
+        change = self.choice(changed, self.pack("nodule.evolution"))
+        if phrase is None and change is None:
+            return []
+        part = self.span(path, phrase) if phrase else self.missing(path, "thành phần kèm theo nang")
+        out = [self.text(", "), part]
+        if change:
+            out += [self.text(" ("), self.span(changed, change), self.text(")")]
+        return out
 
     # -- nodules ---------------------------------------------------------------
     def nodule_mean(self, nid: int) -> tuple[float | None, str]:
@@ -699,6 +764,8 @@ class _Builder:
         if dictated is not None:
             return dictated, f"{p}.mean_diameter_mm"
         dims = dims_list(self.value(f"{p}.size"))
+        if len(dims) >= 2 and nid in self.ctx.means:
+            return self.ctx.means[nid], f"{p}.size"
         if len(dims) >= 2:
             return mean_diameter_mm(max(dims[:2]), min(dims[:2])), f"{p}.size"
         if len(dims) == 1:
@@ -715,9 +782,15 @@ class _Builder:
             if att
             else self.missing(f"{p}.attenuation", "tỷ trọng")
         )
+        if self.resolved(nid) and not att:
+            att_span = self.text("phổi")
         lobe = self.choice(f"{p}.lobe", self.pack("nodule.lobe"))
         lobe_span = self.span(f"{p}.lobe", lobe) if lobe else self.missing(f"{p}.lobe", "vị trí")
         return [self.text(f"{noun} "), att_span, self.text(" "), lobe_span]
+
+    def resolved(self, nid: int) -> bool:
+        """The nodule of the prior exam is gone (v2026): nothing more is asked of it."""
+        return self.value(f"nodules.{nid}.resolved") is True
 
     def size_spans(self, nid: int) -> list[ReportSpan]:
         p = f"nodules.{nid}"
@@ -732,7 +805,7 @@ class _Builder:
                 out += [self.text(" ("), self.span(mean_path, text), self.text(")")]
         elif mean is not None:
             out = [self.text(", đường kính ~ "), self.span(mean_path, f"{format_number(mean)} mm")]
-        else:
+        elif not self.resolved(nid):
             out = [self.text(", kích thước "), self.missing(f"{p}.size", "kích thước")]
         out += self.solid_component(nid)
         volume = _number(self.value(f"{p}.volume_mm3"))
@@ -792,6 +865,8 @@ class _Builder:
             phrase = self.choice(f"{p}.{name}", self.pack(f"nodule.{name}"))
             if phrase:
                 out += [self.text(", "), self.span(f"{p}.{name}", phrase)]
+            if name == "juxtapleural":
+                out += self.said_flags(nid, "pleural_contact", "pleural_tenting")
         calc = self.choice(f"{p}.calcification", self.pack("nodule.calcification"))
         patterns = self.multi(
             f"{p}.calcification_pattern", self.pack("nodule.calcification_pattern")
@@ -819,6 +894,19 @@ class _Builder:
             out += [self.text(", "), self.span(f"{p}.other_description", desc.rstrip("."))]
         if self.value(f"{p}.proven_benign") is True:
             out += [self.text(", "), self.span(f"{p}.proven_benign", "đã chứng minh lành tính")]
+        if self.value(f"{p}.pet_ct_negative") is True:
+            out += self.said_flags(nid, "pet_ct_negative")
+        return out
+
+    def said_flags(self, nid: int, *names: str) -> list[ReportSpan]:
+        """Flags whose "no" matters as much as their "yes"."""
+        out: list[ReportSpan] = []
+        for name in names:
+            path = f"nodules.{nid}.{name}"
+            value = self.value(path)
+            if isinstance(value, bool):
+                key = name if value else f"no_{name}"
+                out += [self.text(", "), self.span(path, self.phrases[key])]
         return out
 
     def evolution_spans(self, nid: int) -> list[ReportSpan]:
@@ -827,6 +915,11 @@ class _Builder:
         dims = " x ".join(format_number(d) for d in dims_list(self.value(f"{p}.prior_size")))
         prior = self.span(f"{p}.prior_size", f"{dims} mm") if dims else None
         phrase = self.choice(f"{p}.evolution", self.pack("nodule.evolution"))
+        if self.resolved(nid):
+            out = [self.text(", "), self.span(f"{p}.resolved", self.phrases["resolved"])]
+            if prior:
+                out += [self.text(" (trước ~ "), prior, self.text(")")]
+            return out
         if phrase:
             out = [self.text(f" {DASH} "), self.span(f"{p}.evolution", phrase)]
             if prior:
@@ -1063,13 +1156,15 @@ class _Builder:
         ]
 
     def zero_reason(self) -> list[ReportSpan]:
-        """Why the exam is category 0; infection only when nothing else sets it."""
+        """Why the exam is category 0; what only suggests it, when nothing else sets it."""
         reasons: list[ReportSpan] = []
         if self.value("exam.comparison") == "pending":
             reasons.append(self.span("exam.comparison", self.phrases["zero_comparison"]))
         path = "lungs.fully_evaluable"
         if self.value(path) == "no":
             reasons.append(self.span(path, self.pack(path)["no"]))
+        if not reasons and (dense := self.consolidation()):
+            reasons.append(dense)
         found = self.value("lungs.other_findings")
         if not reasons and isinstance(found, list) and "infection" in found:
             path = "lungs.other_findings"
@@ -1134,7 +1229,10 @@ class _Builder:
         code = category[0] if category else None
         if code is None or code not in self.wording.categories:
             return []
-        self.phrases.setdefault(f"management_{code}", self.wording.categories[code].management)
+        wording, suggestion = self.wording.categories[code], self.ctx.suggestion
+        key = suggestion.recommendation if suggestion else None
+        text = wording.managements.get(key or "", wording.management)
+        self.phrases.setdefault(f"management_{code}", text)
         span = self.default("recommendation", f"management_{code}")
         return [ReportLine(spans=[lead, span, self.text(".")])]
 

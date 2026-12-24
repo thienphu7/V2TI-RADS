@@ -22,8 +22,10 @@ from app.domain.lungrads.models import (
     CalcificationPattern,
     Category,
     Comparison,
+    Consolidation,
     CoronaryCalcification,
     CystChange,
+    CystComponent,
     CystType,
     Dims,
     Evolution,
@@ -160,6 +162,10 @@ def _nodule(v: _Values, nid: int) -> NoduleInput:
         cavitary=v.flag(p + "cavitary") is True,
         suspicious_features=v.many(p + "suspicious_features", SuspiciousFeature),
         proven_benign=v.flag(p + "proven_benign") is True,
+        pleural_contact=v.flag(p + "pleural_contact"),
+        pleural_tenting=v.flag(p + "pleural_tenting"),
+        pet_ct_negative=v.flag(p + "pet_ct_negative") is True,
+        resolved=v.flag(p + "resolved") is True,
         physician_category=v.choice(p + "physician_category", Category),
     )
 
@@ -179,13 +185,20 @@ def _airway_and_cyst(v: _Values) -> list[NoduleInput]:
         )
     cyst = v.choice("cyst.type", CystType)
     change = v.choice("cyst.change", CystChange)
-    if cyst is not None or change not in (None, CystChange.BASELINE):
+    component = v.choice("cyst.component", CystComponent)
+    if (
+        cyst is not None
+        or change not in (None, CystChange.BASELINE)
+        or component not in (None, CystComponent.NONE)
+    ):
         out.append(
             NoduleInput(
                 id=CYST_ID,
                 lesion=Lesion.CYST,
                 cyst_type=cyst,
                 cyst_change=change,
+                cyst_component=component,
+                cyst_component_change=v.choice("cyst.component_change", Evolution),
             )
         )
     return out
@@ -212,7 +225,9 @@ def _follow_up(
         return FollowUpType.BASELINE, True
     if exam_date is None or prior is None:
         return None, False
-    after_0 = any(n.prior_category is Category.C0 for n in nodules)
+    after_0 = v.flag("exam.prior_category_0") is True or any(
+        n.prior_category is Category.C0 for n in nodules
+    )
     return follow_up_kind((exam_date - prior).days, after_0), True
 
 
@@ -254,6 +269,9 @@ def exam_input(
         lungs_fully_evaluable=v.choice("lungs.fully_evaluable", FullyEvaluable),
         lungs_nodule_count=v.choice("lungs.nodule_count", NoduleCount),
         lungs_other_findings=v.many("lungs.other_findings", OtherLungFinding),
+        prior_category_0=v.flag("exam.prior_category_0") is True,
+        lungs_consolidation=v.choice("lungs.consolidation", Consolidation),
+        lungs_chronic_nodular_disease=v.flag("lungs.chronic_nodular_disease") is True,
         nodules=nodules,
         lymph_mediastinal_hilar=v.choice("lymph.mediastinal_hilar", LymphNodes),
         incidental_significant=v.flag("incidental.significant") is True,

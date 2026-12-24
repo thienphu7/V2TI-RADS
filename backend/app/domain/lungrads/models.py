@@ -1,11 +1,13 @@
-"""Inputs and results of the Lung-RADS v2022 engine.
+"""Inputs and results of the Lung-RADS engine, shared by v2022 and v2026 (ADR 0015).
 
-Field names, value names and rule ids follow the Lung-RADS pack ontology
-(`data/forms/lungrads-2022/ontology.yaml`, ADR 0012 §3-4). The ontology prefixes every field
-with its group; here the group is dropped on its own model (`nodule.margin` is
-`NoduleInput.margin`, `exam.pack_years` is `ExamInput.pack_years`) and kept as a prefix
-otherwise (`airway.contains_air` is `NoduleInput.airway_contains_air`, `lungs.fully_evaluable`
-is `ExamInput.lungs_fully_evaluable`). Fields marked "engine only" have no ontology field yet.
+Field names, value names and rule ids follow the Lung-RADS pack ontologies
+(`data/forms/lungrads-*/ontology.yaml`, ADR 0012 §3-4). A field only one version has is None or
+False in the other. Note numbers are those of v2022 unless a comment says v2026. The
+ontology prefixes every field with its group; here the group is dropped on its own model
+(`nodule.margin` is `NoduleInput.margin`, `exam.pack_years` is `ExamInput.pack_years`) and
+kept as a prefix otherwise (`airway.contains_air` is `NoduleInput.airway_contains_air`,
+`lungs.fully_evaluable` is `ExamInput.lungs_fully_evaluable`). Fields marked "engine only" have
+no ontology field yet.
 Physician-facing text is not produced here (notices and recommendations are stable keys).
 """
 
@@ -31,8 +33,9 @@ class RuleId(StrEnum):
     """Every rule id the engine can fire.
 
     The ontology's `assessment` rows (exam rules, lesion rules, the 4X upgrade) and inference
-    I02, plus P1-P7: engine rules the ACR table has no row for, awaiting physician review
-    (`assessment.awaiting_review` of the ontology).
+    I02, plus P1-P14: engine rules the ACR table has no row for, awaiting physician review
+    (`assessment.awaiting_review` of the ontology). An id means the same row in both versions; a
+    row that moved to another category in v2026 has an id of its own.
     """
 
     E0_PRIOR = "E0-PRIOR"
@@ -86,6 +89,36 @@ class RuleId(StrEnum):
     P5 = "P5"  # thin-walled cyst: not categorized
     P6 = "P6"  # which findings suggest S
     P7 = "P7"  # category 0 wins over the category of a lesion
+    # rows only v2026 has
+    E0_CONSOLIDATION = "E0-CONSOLIDATION"
+    N1_JUXTAPLEURAL = "N1-JUXTAPLEURAL"
+    N1_GGN_SMALL = "N1-GGN-SMALL"
+    N1_RESOLVED = "N1-RESOLVED"
+    N1_PROVEN_BENIGN = "N1-PROVEN-BENIGN"
+    N2_SOLID_SLOW = "N2-SOLID-SLOW"
+    N2_NEW_AFTER_0 = "N2-NEW-AFTER-0"
+    N2_GGN_MEDIUM = "N2-GGN-MEDIUM"
+    C3_MULTILOCULAR = "C3-MULTILOCULAR"
+    C3_BECAME_MULTILOCULAR = "C3-BECAME-MULTILOCULAR"
+    C4A_MULTILOCULAR_GROUND_GLASS = "C4A-MULTILOCULAR-GROUND-GLASS"
+    C4A_GROWING_MULTILOCULAR = "C4A-GROWING-MULTILOCULAR"
+    N4A_STEP_FROM_4B = "N4A-STEP-FROM-4B"
+    N4B_SOLID_SLOW = "N4B-SOLID-SLOW"
+    N4B_PART_SOLID_SLOW = "N4B-PART-SOLID-SLOW"
+    N4B_GGN_GROWING = "N4B-GGN-GROWING"
+    A4B_SUBSEGMENTAL_GROWING = "A4B-SUBSEGMENTAL-GROWING"
+    C4B_MULTILOCULAR_SOLID = "C4B-MULTILOCULAR-SOLID"
+    # findings v2026 leaves without a category
+    U_CYST_THIN_WALLED = "U-CYST-THIN-WALLED"
+    U_AIRWAY_AIR = "U-AIRWAY-AIR"
+    # proposals for the gaps of v2026, awaiting physician review (its pack's `awaiting_review`)
+    P8 = "P8"  # the two ways to round a half millimetre give two categories: the higher
+    P9 = "P9"  # ground-glass nodule < 6 mm at follow-up: 1, or 2 when it grows
+    P10 = "P10"  # slow-growing solid component < 4 mm: 4A
+    P11 = "P11"  # ground-glass nodule >= 30 mm getting smaller: 2
+    P12 = "P12"  # juxtapleural nodule stable, smaller or slow-growing: 1
+    P13 = "P13"  # cyst with more loculation or opacity: 4A
+    P14 = "P14"  # slow-growing subsegmental airway nodule: 4B
 
 
 class Lesion(StrEnum):
@@ -218,6 +251,21 @@ class CystChange(StrEnum):
     INCREASED_LOCULATION_OR_OPACITY = "increased_loculation_or_opacity"
 
 
+class CystComponent(StrEnum):
+    """`cyst.component` (v2026): the solid or ground-glass part of a multilocular cyst."""
+
+    NONE = "none"
+    GROUND_GLASS = "ground_glass"
+    SOLID = "solid"
+
+
+class Consolidation(StrEnum):
+    """`lungs.consolidation` (v2026)."""
+
+    NONE = "none"
+    SEGMENTAL_OR_LOBAR = "segmental_or_lobar"
+
+
 class FollowUpType(StrEnum):
     """Which exam of the screening pathway this one is (engine only)."""
 
@@ -317,7 +365,7 @@ class AssessmentStatus(StrEnum):
     COMPLETE = "complete"
     PROVISIONAL = "provisional"  # a lower bound: a missing measurement could raise it
     INSUFFICIENT = "insufficient"  # no category without the missing data
-    NOT_CATEGORIZED = "not_categorized"  # thin-walled cyst (P5), or no airway nodule
+    NOT_CATEGORIZED = "not_categorized"  # not in the table (thin-walled cyst), or no airway nodule
 
 
 class Notice(StrEnum):
@@ -337,17 +385,23 @@ class Notice(StrEnum):
     STEP_INTERVAL_UNKNOWN = "STEP_INTERVAL_UNKNOWN"  # stepped down, interval not known
     STEP_OTHER_INTERVAL = "STEP_OTHER_INTERVAL"  # prior 3 / 4A, seen at another interval
     NODULES_NOT_DESCRIBED = "NODULES_NOT_DESCRIBED"  # nodules were said, none is described
+    # v2026
+    JUXTAPLEURAL_UNCONFIRMED = "JUXTAPLEURAL_UNCONFIRMED"  # contact or tenting not said: by size
+    CYST_COMPONENT_SEPARATE = "CYST_COMPONENT_SEPARATE"  # a nodule of its own (note 11)
+    ZERO_NOT_REPEATED = "ZERO_NOT_REPEATED"  # no category 0 on consecutive exams (note 12)
+    CHRONIC_NODULAR_DISEASE = "CHRONIC_NODULAR_DISEASE"  # category 2 may be given (note 12)
 
 
 class ZeroReason(StrEnum):
-    """Why the exam is (or may be) category 0: E0-PRIOR, E0-NOT-EVALUABLE, E0-INFECTION.
+    """Why the exam is (or may be) category 0: the E0-* rows.
 
-    Infection only suggests 0 (`suggest_only`, notes 10b/10c); the others set it.
+    Infection and consolidation only suggest 0 (`suggest_only`); the others set it.
     """
 
     COMPARISON_PENDING = "comparison_pending"
     NOT_FULLY_EVALUABLE = "not_fully_evaluable"
     INFECTION = "infection"
+    CONSOLIDATION = "consolidation"  # v2026
 
 
 class RecommendationKey(StrEnum):
@@ -364,6 +418,10 @@ class RecommendationKey(StrEnum):
     LDCT_3M = "ldct_3m"
     CLINICAL_REFERRAL = "clinical_referral"  # e.g. bronchoscopy for a persistent airway nodule
     DIAGNOSTIC_WORKUP = "diagnostic_workup"  # engine only: the 4B / 4X list of the ontology
+    # v2026
+    ANNUAL_LDCT_REFERRAL = "annual_ldct_referral"  # suspected chronic nodular disease, category 2
+    MULTIDISCIPLINARY = "multidisciplinary"  # 4B with a negative PET/CT
+    REFERRAL_MULTIDISCIPLINARY = "referral_multidisciplinary"  # growing ground glass >= 30 mm
     NOT_APPLICABLE = "not_applicable"
 
 
@@ -414,6 +472,11 @@ class NoduleInput(BaseModel):
     prior_solid_component_mm: float | None = Field(default=None, gt=0)
     prior_solid_component_volume_mm3: float | None = Field(default=None, gt=0)
     follow_up_type: FollowUpType | None = None  # falls back to the exam's follow-up type
+    # v2026; None = not said, which is not "no"
+    pleural_contact: bool | None = None
+    pleural_tenting: bool | None = None
+    pet_ct_negative: bool = False
+    resolved: bool = False
     # airway.*
     airway_nodule: AirwayNodule | None = None
     airway_evolution: Evolution | None = None
@@ -421,6 +484,8 @@ class NoduleInput(BaseModel):
     # cyst.*
     cyst_type: CystType | None = None
     cyst_change: CystChange | None = None
+    cyst_component: CystComponent | None = None  # v2026
+    cyst_component_change: Evolution | None = None  # v2026
 
 
 class ExamInput(BaseModel):
@@ -443,6 +508,9 @@ class ExamInput(BaseModel):
     lungs_fully_evaluable: FullyEvaluable | None = None  # None = not said: evaluable
     lungs_nodule_count: NoduleCount | None = None  # when absent, counted from `nodules`
     lungs_other_findings: tuple[OtherLungFinding, ...] = ()
+    prior_category_0: bool = False  # v2026: the exam before this one was category 0
+    lungs_consolidation: Consolidation | None = None  # v2026
+    lungs_chronic_nodular_disease: bool = False  # v2026
     nodules: tuple[NoduleInput, ...] = ()
     lymph_mediastinal_hilar: LymphNodes | None = None
     incidental_significant: bool = False  # S finding said by the physician
@@ -517,7 +585,8 @@ class ExamAssessment(BaseModel):
     recommendation: RecommendationKey | None  # None while no category can be given
     nodules: list[NoduleAssessment] = Field(default_factory=list)
     complete: bool = True
-    suggest_0: bool = False  # E0-INFECTION: 0 is suggested, the lesion category kept
+    suggest_0: bool = False  # 0 is suggested, the lesion category kept
+    suggested_zero_reasons: list[ZeroReason] = Field(default_factory=list)  # ... and why
     suggested_recommendation: RecommendationKey | None = None  # if the suggested 0 is taken
     suggested_follow_up: FollowUpWindow | None = None  # ... and its LDCT window
     suggest_4x: bool = False
@@ -525,7 +594,7 @@ class ExamAssessment(BaseModel):
     s_reasons: list[str] = Field(default_factory=list)  # ontology field keys
     notices: list[Notice] = Field(default_factory=list)
     category_mismatch: bool = False  # the physician's exam category differs
-    consider_pet_ct: bool = False  # 4A-4X with a solid nodule or solid component >= 8 mm
+    consider_pet_ct: bool = False  # a solid nodule or solid component >= 8 mm
     follow_up: FollowUpWindow | None = None  # only when the recommendation is a scheduled LDCT
     nodule_count: NoduleCount = NoduleCount.NONE
     uspstf_eligible: bool | None = None  # None = not enough data; never blocks signing
@@ -534,5 +603,5 @@ class ExamAssessment(BaseModel):
     pulmonary_artery: VesselSize | None = None
     follow_up_type: FollowUpType | None = None
     follow_up_type_derived: bool = False
-    # P1-P5, P7: rules under the category that wait for a physician; P6: the S suggestion
+    # rules under the category that wait for a physician; P6: the S suggestion
     awaiting_review: list[RuleId] = Field(default_factory=list)

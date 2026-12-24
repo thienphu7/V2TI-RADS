@@ -7,6 +7,8 @@ TIRADS_FORM_ID = "tirads-acr-2017"
 TIRADS_FORM_VERSION = "1.0"
 # ACR Lung-RADS v2022 (ADR 0012 §4); offered only where V2R_FORMS lists it
 LUNGRADS_FORM_ID = "lungrads-2022"
+# ACR Lung-RADS v2026 (ADR 0015): a provisional draft, offered nowhere until physicians confirm it
+LUNGRADS_2026_FORM_ID = "lungrads-2026"
 
 
 class FormStandard(BaseModel):

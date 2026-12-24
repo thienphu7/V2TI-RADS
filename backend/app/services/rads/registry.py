@@ -9,7 +9,7 @@ from pathlib import Path
 
 from app.domain.tirads.dictation.extraction import extract
 from app.domain.tirads.rules import TiradsRules
-from app.forms import LUNGRADS_FORM_ID, TIRADS_FORM_ID
+from app.forms import LUNGRADS_2026_FORM_ID, LUNGRADS_FORM_ID, TIRADS_FORM_ID
 from app.schemas.templates import ReportTemplate
 from app.services.interfaces import Extractor
 from app.services.rads.base import RadsSystem
@@ -42,6 +42,7 @@ def _tirads(c: RadsContext) -> TiradsSystem:
 FACTORIES: dict[str, Callable[[RadsContext], RadsSystem]] = {
     TIRADS_FORM_ID: _tirads,
     LUNGRADS_FORM_ID: lambda c: LungRadsSystem.load(c.forms_root),
+    LUNGRADS_2026_FORM_ID: lambda c: LungRadsSystem.load(c.forms_root, LUNGRADS_2026_FORM_ID),
 }
 # active whatever V2R_FORMS lists: reports saved before forms existed are TI-RADS ones
 _ALWAYS_ACTIVE = (TIRADS_FORM_ID,)

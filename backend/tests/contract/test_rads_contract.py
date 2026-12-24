@@ -93,6 +93,30 @@ SAMPLES = {
         ("margin", "square"),
         "4A",
     ),
+    "lungrads-2026": Sample(
+        "không có phim cũ, một nốt đặc thùy trên phổi phải 9 x 7 mm",
+        {
+            "schema_version": "0.1",
+            "fields": _said(**{"exam.comparison": "none", "lungs.nodule_count": "single"}),
+            "nodules": [
+                {
+                    "quote": None,
+                    "fields": _said(
+                        lobe="right_upper",
+                        attenuation="solid",
+                        size={"long_mm": 9, "short_mm": 7},
+                        evolution="baseline",
+                    ),
+                }
+            ],
+        },
+        "lungrads-2026-normal",
+        "lungrads-2026-nodule",
+        ("exam.image_quality", "good"),
+        ("margin", "smooth"),
+        ("margin", "square"),
+        "4A",
+    ),
     FAKE_FORM_ID: Sample(
         "one worrying nodule",
         {
