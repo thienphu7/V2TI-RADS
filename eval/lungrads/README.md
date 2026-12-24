@@ -37,9 +37,13 @@ The request and the text sent are the app's own. `--version` picks the prompt of
 `--totals` hides the scores while a prompt is still being written.
 
 **Money.** `lung_budget.py` holds the owner's limit: 50,000 ₫ over all runs together. A call first
-reserves its worst case, and is not made when that could pass the cap. Answers are cached by request, text
-and repeat. The ledger and the raw answers are in `eval/results/lungrads/predictions/`, not in git; keep
-that folder, because the limit is counted from it.
+writes a reservation of its worst case, and is not made when that could pass the cap. The ledger is
+`lungrads-eval/ledger.jsonl` in the git folder that all worktrees share, read again under a file lock
+before each call, so runs side by side share one limit. A run that is stopped leaves its reservations:
+they stay counted in full, because those calls may have been billed. Keep the file: the limit is counted
+from it. A clone on another machine has its own ledger, so make paid runs from one machine.
+
+Answers are cached by request, text and repeat in `eval/results/lungrads/predictions/`, not in git.
 
 ## Measures
 

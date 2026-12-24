@@ -7,8 +7,8 @@
 
 The request (prompt, few-shot, schema, options) is built by the app, and so is the text the model
 reads (``slm_input``). Synthetic text only. Every call is cached by request, text and repeat, so a
-rerun pays for new calls only; the ledger of all runs is eval/results/lungrads/predictions/
-ledger.jsonl (not in git; its totals go into the dated result). ``--totals`` prints no score of a
+rerun pays for new calls only. All runs of all worktrees share one ledger (``lung_budget.py``; not
+in git, its totals go into the dated result). ``--totals`` prints no score of a
 single field or case: use it on the test cases while a prompt is still being written.
 """
 
@@ -29,7 +29,7 @@ from dotenv import dotenv_values
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from lung_budget import OWNER_LIMIT_VND, BudgetError, Ledger, cost_vnd
+from lung_budget import OWNER_LIMIT_VND, BudgetError, Ledger, cost_vnd, shared_ledger
 from lung_score import (
     FORM_ID,
     FORMS,
@@ -135,8 +135,7 @@ class Runner:
         messages = self.request.messages(text)
         body = chat_body(self.model, messages, self.request.schema, self.options, self.effort)
         once = self.worst_case_vnd(body)
-        reserved = 2 * once
-        self.ledger.reserve(reserved)
+        held = self.ledger.reserve(2 * once)
         row: Values = {"key": key, "id": case["id"], "repeat": repeat, "answer": None}
         row |= {"version": self.request.version, "error": None}
         used: Counter[str] = Counter()
@@ -168,7 +167,7 @@ class Runner:
                     row["error"] = f"invalid: {type(err).__name__}"
         finally:
             used.setdefault("calls", 0)
-            self.ledger.settle(reserved, vnd, run=self.request.version, id=case["id"], **used)
+            self.ledger.settle(held, vnd, run=self.request.version, id=case["id"], **used)
         row |= {"seconds": round(time.perf_counter() - start, 2), "vnd": round(vnd, 3), **used}
         if str(row["error"]).startswith("HTTP"):
             raise RuntimeError(f"{case['id']}: {row['error']}")  # not the model's answer
@@ -318,7 +317,10 @@ def main() -> int:
     cases = [json.loads(x) for x in CASES.read_text("utf-8").splitlines()]
     cases = [c for c in cases if c["split"] == a.split][: a.limit]
     prices = json.loads(PRICES.read_text("utf-8"))
-    ledger = Ledger(WORK / "ledger.jsonl", a.cap_vnd)
+    if (WORK / "ledger.jsonl").exists():
+        ap.error(f"{WORK / 'ledger.jsonl'} is from before the shared ledger: add its lines to "
+                 f"{shared_ledger(ROOT)}, then rename it")  # fmt: skip
+    ledger = Ledger(shared_ledger(ROOT), a.cap_vnd)
     offline = a.estimate or a.cached
     key = "" if offline else (dotenv_values(a.env_file).get("V2R_OPENAI_API_KEY") or "")
     if not (key or offline):
@@ -349,7 +351,8 @@ def main() -> int:
     print(f"ledger: {ledger.spent_vnd:.1f} VND in {sum(r['calls'] for r in ledger.rows)} calls, "
           f"{sum(r.get('prompt', 0) for r in ledger.rows)} prompt tokens "
           f"({sum(r.get('cached', 0) for r in ledger.rows)} cached), "
-          f"{sum(r.get('output', 0) for r in ledger.rows)} output tokens")  # fmt: skip
+          f"{sum(r.get('output', 0) for r in ledger.rows)} output tokens; "
+          f"{ledger.held_vnd:.1f} VND of it held for {len(ledger.held)} calls that never ended")  # fmt: skip
     if a.totals or not todo:
         return 0
     app = AppReading()

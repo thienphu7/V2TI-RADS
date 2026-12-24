@@ -7,7 +7,9 @@ a negation turned around is a wrong number. The budget is a hard limit set by th
 import copy
 import json
 import re
+import subprocess
 import sys
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -219,8 +221,8 @@ def test_the_cost_of_a_call_follows_the_price_list() -> None:
 
 def test_the_ledger_stops_before_the_limit_and_survives_a_restart(tmp_path: Path) -> None:
     ledger = lung_budget.Ledger(tmp_path / "ledger.jsonl", limit_vnd=100)
-    ledger.reserve(60)
-    ledger.settle(60, 50, run="r", calls=1, prompt=10, cached=0, output=5)
+    held = ledger.reserve(60)
+    ledger.settle(held, 50, run="r", calls=1, prompt=10, cached=0, output=5)
     again = lung_budget.Ledger(tmp_path / "ledger.jsonl", limit_vnd=100)
     assert again.spent_vnd == 50
     with pytest.raises(lung_budget.BudgetError):
@@ -228,6 +230,80 @@ def test_the_ledger_stops_before_the_limit_and_survives_a_restart(tmp_path: Path
     again.reserve(30)
     with pytest.raises(lung_budget.BudgetError):  # calls under way count too
         again.reserve(30)
+
+
+RACER = """
+import sys, time
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from lung_budget import BudgetError, Ledger
+folder, name = Path(sys.argv[2]), sys.argv[3]
+ledger = Ledger(folder / "ledger.jsonl")
+(folder / f"ready-{name}").touch()
+while not (folder / "go").exists():
+    time.sleep(0.001)
+taken = 0
+for _ in range(int(sys.argv[4])):
+    try:
+        ledger.reserve(float(sys.argv[5]))
+        taken += 1
+    except BudgetError:
+        pass
+print(taken)
+"""
+
+
+@pytest.mark.parametrize(
+    ("processes", "tries", "vnd", "allowed"), [(2, 1, 30_000, 1), (4, 20, 1_000, 50)]
+)
+def test_processes_running_together_share_one_limit(
+    tmp_path: Path, processes: int, tries: int, vnd: int, allowed: int
+) -> None:
+    """Each opens the ledger before any of them reserves, as two runs side by side do."""
+    args = [sys.executable, "-c", RACER, str(ROOT / "eval/lungrads"), str(tmp_path)]
+    runs = [
+        subprocess.Popen([*args, str(i), str(tries), str(vnd)], stdout=subprocess.PIPE, text=True)
+        for i in range(processes)
+    ]
+    try:
+        until = time.monotonic() + 30
+        while len(list(tmp_path.glob("ready-*"))) < processes:
+            assert time.monotonic() < until, "the processes did not start"
+            time.sleep(0.01)
+        (tmp_path / "go").touch()
+        taken = [int(r.communicate(timeout=60)[0]) for r in runs]
+    finally:
+        for r in runs:
+            r.kill()
+    assert sum(taken) == allowed
+    # they ended without settling, as a crashed run does: what they held stays spent
+    after = lung_budget.Ledger(tmp_path / "ledger.jsonl")
+    assert after.spent_vnd == allowed * vnd
+    if allowed * vnd == lung_budget.OWNER_LIMIT_VND:
+        with pytest.raises(lung_budget.BudgetError):
+            after.reserve(1)
+
+
+def test_a_ledger_that_cannot_be_read_allows_no_call(tmp_path: Path) -> None:
+    ledger = lung_budget.Ledger(tmp_path / "ledger.jsonl")
+    ledger.reserve(10)
+    with open(ledger.path, "a", encoding="utf-8") as f:
+        f.write('{"vnd": 12')  # a write cut off
+    with pytest.raises(lung_budget.BudgetError, match="cannot be read"):
+        ledger.reserve(10)
+
+
+def test_every_worktree_uses_the_same_ledger(tmp_path: Path) -> None:
+    def git(*args: str, cwd: Path) -> None:
+        who = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        subprocess.run(["git", *who, *args], cwd=cwd, check=True, capture_output=True)
+
+    main, other = tmp_path / "main", tmp_path / "other"
+    main.mkdir()
+    git("init", cwd=main)
+    git("commit", "--allow-empty", "-m", "x", cwd=main)
+    git("worktree", "add", str(other), cwd=main)
+    assert lung_budget.shared_ledger(main) == lung_budget.shared_ledger(other)
 
 
 def test_no_setting_can_raise_the_limit_over_the_owners(tmp_path: Path) -> None:
