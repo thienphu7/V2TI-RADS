@@ -58,11 +58,39 @@ def test_lists_can_be_narrowed_to_a_form(client) -> None:
     assert templates and {t["form_id"] for t in templates} == {"tirads-acr-2017"}
 
 
-def test_a_form_that_is_not_enabled_has_no_lists(client) -> None:
+def test_a_form_without_a_system_that_is_not_enabled_has_no_lists(client) -> None:
     for path in ("field-definitions", "templates", "reports"):
-        res = client.get(f"{API}/{path}", params={"form": "lungrads-2022"})
+        res = client.get(f"{API}/{path}", params={"form": "pirads-2.1"})
         assert res.status_code == 422, path
         assert res.json()["error"]["code"] == "FORM_NOT_ENABLED"
+
+
+def test_a_report_of_a_version_no_longer_offered_can_still_be_opened(
+    make_client, fake_engine
+) -> None:
+    """ADR 0015: a 2022 case keeps its form while new cases are v2026 ones."""
+    patient = {"patient_id": "p-demo-01"}
+    old, new = "lungrads-2022", "lungrads-2026"
+    with make_client(fake_engine, forms=f"tirads-acr-2017,{old}") as c:
+        body = {**patient, "form_id": old, "template_id": "lungrads-nodule"}
+        report = c.post(f"{API}/reports", json=body).json()
+        defined = c.get(f"{API}/field-definitions", params={"form": old}).json()
+        templates = c.get(f"{API}/templates", params={"form": old}).json()
+
+    with make_client(fake_engine, forms=f"tirads-acr-2017,{new}", signed_in=False) as c:
+        assert [f["id"] for f in c.get(f"{API}/forms").json()] == ["tirads-acr-2017", new]
+        # what the workspace asks for to show the case
+        assert c.get(f"{API}/reports/{report['id']}").json()["report"] == report["report"]
+        assert c.get(f"{API}/field-definitions", params={"form": old}).json() == defined
+        assert c.get(f"{API}/templates", params={"form": old}).json() == templates
+        # its template can be changed, and no new case is made with its form
+        url = f"{API}/reports/{report['id']}"
+        moved = c.patch(url, json={"template_id": "lungrads-normal"})
+        assert moved.status_code == 200, moved.text
+        refused = c.post(f"{API}/reports", json=body)
+        assert refused.json()["error"]["code"] == "FORM_NOT_ENABLED"
+        listed = {t["form_id"] for t in c.get(f"{API}/templates").json()}
+        assert listed == {"tirads-acr-2017", new}
 
 
 def test_an_enabled_form_without_a_layout_yet_says_so(

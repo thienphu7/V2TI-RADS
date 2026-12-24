@@ -4468,7 +4468,7 @@
   },
   "/api/v1/field-definitions": {
    "get": {
-    "description": "Fields, findings layout and scoring reference of one form (the default when not named).",
+    "description": "Fields, findings layout and scoring reference of one form (the default when not named).\n\nAlso those of a form no longer offered: its reports are still opened with them.",
     "operationId": "list_field_definitions_api_v1_field_definitions_get",
     "parameters": [
      {
