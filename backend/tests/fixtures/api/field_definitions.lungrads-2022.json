@@ -2455,7 +2455,39 @@
    }
   ],
   "category_path": "impression.category",
-  "s_path": "incidental.significant"
+  "s_path": "incidental.significant",
+  "texts": {
+   "awaiting_review": {
+    "P1": "nốt ổn định hoặc nhỏ đi, lần trước không phải mức 3 / 4A đúng hẹn, hạ một bậc theo kích thước",
+    "P2": "nốt kính mờ từ 30 mm tăng kích thước xếp mức 3",
+    "P3": "nốt đường thở dưới phân thùy tăng kích thước xếp như nốt đặc",
+    "P4": "nang thành dày hoặc đa thùy ổn định xếp mức 3",
+    "P5": "nang thành mỏng không phân loại",
+    "P6": "các phát hiện gợi ý S",
+    "P7": "mức 0 thắng mức theo nốt"
+   },
+   "notices": {
+    "CATEGORY_MISMATCH": "Mức Lung-RADS bác sĩ đọc khác mức tính theo dữ liệu.",
+    "CONSIDER_4X_GGN_GROWTH": "Nốt kính mờ tăng kích thước: cân nhắc 4X nếu tăng gấp đôi trong 1 năm.",
+    "EVOLUTION_NOT_APPLICABLE": "Diễn biến phần đặc chỉ dùng cho nốt bán đặc.",
+    "GROWTH_BELOW_THRESHOLD": "Diễn biến ghi tăng nhưng số đo chưa vượt ngưỡng tăng kích thước.",
+    "GROWTH_INTERVAL_OVER_12_MONTHS": "Nốt tăng quá ngưỡng nhưng hai lần chụp cách nhau hơn 12 tháng; bác sĩ xác nhận diễn biến.",
+    "GROWTH_INTERVAL_UNKNOWN": "Nốt tăng quá ngưỡng nhưng chưa rõ khoảng cách giữa hai lần chụp.",
+    "GROWTH_NOT_DICTATED": "Số đo cho thấy nốt tăng kích thước nhưng diễn biến không ghi là tăng.",
+    "MEAN_FROM_SINGLE_AXIS": "Có nốt chỉ đo một trục; đường kính trung bình lấy theo trục đó.",
+    "NODULES_NOT_DESCRIBED": "Đã đọc là có nốt nhưng chưa mô tả nốt nào.",
+    "NODULE_COUNT_MISMATCH": "Số lượng nốt đã đọc không khớp với số nốt được mô tả.",
+    "PRIOR_CATEGORY_UNKNOWN": "Có nốt ổn định hoặc nhỏ đi mà chưa rõ mức Lung-RADS lần trước.",
+    "SOLID_COMPONENT_NOT_MEASURED": "Nốt bán đặc chưa đo phần đặc; mức đang tính là mức thấp nhất.",
+    "STEP_INTERVAL_UNKNOWN": "Hạ bậc theo mức lần trước nhưng chưa rõ khoảng cách giữa hai lần chụp.",
+    "STEP_OTHER_INTERVAL": "Lần chụp này không phải tái khám đúng hẹn của mức 3 hoặc 4A."
+   },
+   "zero_reasons": {
+    "comparison_pending": "đang chờ phim chụp cũ để so sánh",
+    "infection": "tổn thương nghĩ tới viêm nhiễm",
+    "not_fully_evaluable": "không đánh giá được toàn bộ phổi"
+   }
+  }
  },
  "ontology_version": "0.1-draft+ae78915d",
  "rules_version": "ACR-LungRADS-v2022"

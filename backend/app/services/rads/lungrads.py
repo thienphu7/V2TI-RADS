@@ -38,7 +38,12 @@ from app.forms import LUNGRADS_FORM_ID, pack_folder, pack_ontology
 from app.forms.extraction import form_extraction_request
 from app.forms.fields import FieldKind
 from app.forms.ontology import PackOntology
-from app.messages.lungrads import LUNG_AXIS_LABELS, LUNG_LAYOUT_TEXT
+from app.messages.lungrads import (
+    LUNG_AXIS_LABELS,
+    LUNG_LAYOUT_TEXT,
+    NOTICE_TEXTS,
+    ZERO_REASON_TEXTS,
+)
 from app.messages.vi import AUDIT, SECTION_TITLES
 from app.schemas.findings import FieldState, FieldValue
 from app.schemas.lungrads import LungExtraction, LungRadsView
@@ -325,5 +330,14 @@ class LungRadsSystem:
                 "category_path": CATEGORY_PATH,
                 "s_path": S_PATH,
                 "categories": categories,
+                # what the codes of the result say; `s_reasons` and `missing` are field paths
+                "texts": {
+                    "notices": NOTICE_TEXTS,
+                    "zero_reasons": ZERO_REASON_TEXTS,
+                    "awaiting_review": {
+                        row["id"]: row["label"]
+                        for row in onto.assessment.get("awaiting_review") or []
+                    },
+                },
             },
         }

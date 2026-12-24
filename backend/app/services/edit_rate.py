@@ -46,7 +46,8 @@ def case_edits(service: ReportService, report: StoredReport) -> CaseEdits:
     engines = Counter(s.engine or "typed" for s in report.state.transcript)
     asr = engines.most_common(1)[0][0] if engines else "typed"
     record = report.state.slm
-    slm = record.model if record is not None and record.extraction is not None else "none"
+    answer = service.systems.of_report(report.form_id).answer
+    slm = record.model if record is not None and answer.read(record) is not None else "none"
     return CaseEdits(asr=asr, slm=slm, edits=edits, slots=len(fields))
 
 

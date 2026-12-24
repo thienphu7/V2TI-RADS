@@ -206,6 +206,7 @@
 .lung-rec b { font: 600 15px/1.3 var(--font-display); color: var(--lv); }
 .lung-rec-text { color: var(--ink); }
 .lung-fu { color: var(--muted); }
+.lung-review { padding: 1px 8px; border: 1px dashed var(--muted); border-radius: 999px; color: var(--muted); font-size: 12.5px; }
 .lung-na { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-weight: 600; color: var(--warn); }
 .lung-notes { margin: -4px 0 12px; }
 .lung-notes .rem { font-size: 13px; padding: 3px 0; }
