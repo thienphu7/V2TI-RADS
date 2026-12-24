@@ -60,6 +60,11 @@ class LungRadsView(BaseModel):
     rules_version: str
     consider_pet_ct: bool = False
     suggest_4x: bool = False
+    # which follow-up this exam is (`exam.follow_up_type`); derived = from the two dates
+    follow_up_type: str | None = None
+    follow_up_type_derived: bool = False
+    # proposed rules (P1-P7) the result rests on, until a physician decides on them
+    awaiting_review: list[str] = []
 
 
 # -- the LLM's answer (ADR 0013) ---------------------------------------------------------------

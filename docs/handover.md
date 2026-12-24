@@ -50,9 +50,7 @@ Found and left as they are, because fixing them changes results and needs a deci
 | **The LLM can turn a negation around.** "Không có vi vôi hóa" came back as micro-calcification in 2 of 9 runs of one dictation (2026-12-24) | A TR4 nodule showed as TR5. With the LLM as sole source, the rules' different reading is not shown; the only warning is a mismatch with a level the physician dictated | `slm_merge.py`, `V2R_SLM_SOLE_SOURCE` |
 | "T4", "t2" are read as "tirads 4", "tirads 2" in every form | A Lung-RADS dictation that names a vertebra or a tumour stage reaches the LLM changed | `domain/common/text.py` |
 | The words sent to speech recognition are the thyroid ones in every form | Lung terms get no help, and may be pulled towards thyroid words | `adapters/asr/biasing.py` |
-| The edit rate counts the LLM as "none" for Lung-RADS | The KPI is wrong for that form | `services/edit_rate.py` |
 | The result of a new system is not in `GET /reports/{id}` | Its UI cannot show an exam category yet | [adding a RADS system](adding-a-rads-system.md#5-ui) |
-| Three lines of the Lung-RADS report always print their default | `airway.description`, `cyst.description`, `devices.status` are not in the ontology | [lungrads-report.md](lungrads-report.md#follow-ups) |
 | A case opened through the API without `order` gets the thyroid order name | The UI always sends one | `schemas/reports.py` |
 | The active S button is dark on dark while the pointer is on it | Cosmetic | `workspace.css` |
 | `V2R_ASR_ENGINE` and `V2R_ASR_MODEL` only fill `/version` | The model named there is not the one in use | `core/config.py` |

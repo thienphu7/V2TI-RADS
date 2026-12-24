@@ -1,8 +1,20 @@
 // The Lung-RADS exam bar: which category is printed, computed or the physician's, what a click does,
-// and the reminders under it. Synthetic data shaped like the API contract (ReportRead.lungrads).
+// and the reminders under it. The reminders are tested on answers recorded from the API (synthetic cases of
+// backend/tests/golden, compared with the running code by its own test); the rest on data of the same shape.
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { categoryClick, followUpText, lungBar, sClick } from "./bar.js";
+
+const recorded = (name) => readFileSync(new URL(`../../../../backend/tests/fixtures/${name}`, import.meta.url), "utf8");
+const API_DEFS = JSON.parse(recorded("api/field_definitions.lungrads-2022.json"));
+const API_CASES = recorded("golden/lungrads_golden.jsonl").split("\n").filter(Boolean).map((x) => JSON.parse(x))
+  .filter((x) => x.kind === "case");
+// the golden rows keep the exam and nodule results; the fields are not needed for the texts under test
+const apiBar = (id) => {
+  const { lungrads, nodules } = API_CASES.find((c) => c.id === id).draft;
+  return lungBar({ lungrads, fields: {}, nodules: nodules.map((n, i) => ({ id: i + 1, index: i + 1, lungrads: n })) }, API_DEFS);
+};
 
 const CODES = ["0", "1", "2", "3", "4A", "4B", "4X"];
 const defs = {
@@ -92,15 +104,14 @@ test("S follows the report and a click toggles it; a heard S is confirmed first"
 });
 
 test("suggestions for 0 and S are reminders only, with their reasons", () => {
-  const bar = lungBar(report(view({ suggest_0: true, zero_reasons: ["Nghi viêm nhiễm"], suggest_s: true,
-    s_reasons: ["Vôi hóa mạch vành nặng"] })), defs);
+  const bar = apiBar("follow-up-with-reminders");
   assert.equal(bar.s.on, false);
   assert.ok(bar.s.hint);
   assert.equal(bar.cells.find((c) => c.code === "0").printed, false);
-  const kinds = bar.notes.map((n) => n.kind);
-  assert.deepEqual(kinds, ["suggest_0", "suggest_s"]);
-  assert.match(bar.notes[0].text, /mức 0.*Nghi viêm nhiễm/);
-  assert.match(bar.notes[1].text, /S.*Vôi hóa mạch vành nặng/);
+  assert.deepEqual(bar.notes.slice(0, 2).map((n) => n.kind), ["suggest_0", "suggest_s"]);
+  assert.match(bar.notes[0].text, /mức 0: tổn thương nghĩ tới viêm nhiễm/);
+  assert.match(bar.notes[1].text, /S: Vôi hóa động mạch vành; Tuyến vú hai bên.*chờ bác sĩ duyệt/);
+  assert.deepEqual(bar.s.reasons, ["Vôi hóa động mạch vành", "Tuyến vú hai bên"]);
   // already chosen: no reminder
   const done = lungBar(report(view({ category: "0", suggest_0: true, s: true, suggest_s: true })), defs);
   assert.deepEqual(done.notes, []);
@@ -109,12 +120,12 @@ test("suggestions for 0 and S are reminders only, with their reasons", () => {
 
 test("missing fields are named, a nodule's with its number, and lead to the field", () => {
   const bar = lungBar(report(view({ missing: ["nodules.9.size", "exam.prior_ct", "lungs.unknown"],
-    notices: ["Chưa có phim cũ để so sánh."] })), defs);
+    notices: ["A_CODE_FROM_A_NEWER_SERVER"] })), defs);
   assert.deepEqual(bar.notes.map((n) => [n.kind, n.text, n.field ?? null]), [
     ["missing", "Lung-RADS cần: Nốt 2 – Kích thước (trục dài x trục ngắn)", "nodules.9.size"],
     ["missing", "Lung-RADS cần: Phim CLVT trước", "exam.prior_ct"],
-    ["missing", "Lung-RADS cần: lungs.unknown", "lungs.unknown"],
-    ["notice", "Chưa có phim cũ để so sánh.", null],
+    ["missing", "Lung-RADS cần: một mục chưa có tên", "lungs.unknown"],
+    ["notice", "Có nhắc nhở khác của hệ thống; xem danh sách kiểm tra.", null],
   ]);
 });
 
@@ -124,6 +135,32 @@ test("not applicable (known lung cancer): no cells, no suggestions, a clear bann
   assert.equal(bar.applicable, false);
   assert.match(bar.banner, /^Không áp dụng Lung-RADS/);
   assert.deepEqual(bar.notes.map((n) => n.kind), ["notice"]);
+});
+
+test("no recorded case shows a code: every reminder is in words", () => {
+  const code = /[A-Z]{2,}_[A-Z]|[a-z0-9]+[._][a-z]+|\bP[1-7]\b/;
+  for (const { id } of API_CASES) {
+    const bar = apiBar(id);
+    const texts = [bar.banner, bar.title, bar.recommendation, bar.followUp, bar.examKind, ...bar.s.reasons,
+      ...bar.notes.map((n) => n.text)];
+    for (const text of texts.filter(Boolean)) assert.doesNotMatch(text, code, `${id}: ${text}`);
+  }
+});
+
+test("a category that rests on a proposed rule says it waits for a physician", () => {
+  const bar = apiBar("follow-up-with-reminders");
+  assert.ok(bar.awaitingReview);
+  const note = bar.notes.find((n) => n.kind === "review");
+  assert.match(note.text, /^Mức \w+ dựa trên quy tắc chờ bác sĩ duyệt: nốt ổn định/);
+  assert.equal(apiBar("solid-4mm").awaitingReview, false);
+  // P6 is about S only: the S reminder says it
+  assert.equal(apiBar("incidental").notes.some((n) => n.kind === "review"), false);
+});
+
+test("the kind of exam is shown, and that it was derived", () => {
+  assert.equal(apiBar("follow-up-with-reminders").examKind, "Định kỳ hằng năm (suy ra từ ngày chụp)");
+  assert.equal(apiBar("nothing-read").examKind, null);
+  assert.equal(lungBar(report(view({ follow_up_type: "fu_6m" })), API_DEFS).examKind, "Tái khám sau 6 tháng");
 });
 
 test("the follow-up window in words", () => {
