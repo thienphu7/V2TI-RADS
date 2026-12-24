@@ -12,7 +12,8 @@ from dataclasses import dataclass, field
 
 from app.domain.common.text import format_number
 from app.forms.tirads import get_ontology
-from app.messages.vi import OPTION_LABELS, SECTION_TITLES
+from app.messages.tirads import OPTION_LABELS
+from app.messages.vi import SECTION_TITLES
 from app.schemas.assessment import (
     NoduleAssessment,
     RecommendationAction,

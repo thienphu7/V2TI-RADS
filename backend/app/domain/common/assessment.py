@@ -1,6 +1,6 @@
 """The nodule assessment every report carries, where TI-RADS levels do not apply."""
 
-from app.messages.vi import RECOMMENDATION_TEXT
+from app.messages.vi import NOT_SCORED_TEXT
 from app.schemas.assessment import (
     NoduleAssessment,
     Points,
@@ -24,7 +24,5 @@ def not_scored(nodule_id: int, dimensions_mm: tuple[float, ...]) -> NoduleAssess
         tr_level=None,
         tr_status=TrStatus.NOT_SCORED,
         missing_features=[],
-        recommendation=Recommendation(
-            action=RecommendationAction.NONE, rationale=RECOMMENDATION_TEXT["not_scored"]
-        ),
+        recommendation=Recommendation(action=RecommendationAction.NONE, rationale=NOT_SCORED_TEXT),
     )

@@ -11,7 +11,7 @@ from app.domain.common.assessment import max_dimension
 from app.domain.common.text import format_number
 from app.domain.tirads.rules import TiradsRules
 from app.forms.tirads import get_ontology
-from app.messages.vi import FIELD_LABELS, RECOMMENDATION_TEXT
+from app.messages.tirads import FIELD_LABELS, RECOMMENDATION_TEXT
 from app.schemas.assessment import (
     NoduleAssessment,
     Points,

@@ -10,7 +10,7 @@ category bar from ``CATEGORY_PATH`` and ``S_PATH`` instead.
 
 from typing import Any
 
-from app.messages.vi import LUNG_LAYOUT_TEXT as T
+from app.messages.lungrads import LUNG_LAYOUT_TEXT as T
 
 # the exam category the physician reads, and the S modifier (ontology assessment.modifiers.S)
 CATEGORY_PATH = "impression.category"

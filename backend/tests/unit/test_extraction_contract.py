@@ -8,7 +8,7 @@ from app.domain.common.extraction_result import SegmentInput
 from app.domain.common.fields import merge
 from app.domain.tirads.dictation.extraction import extract
 from app.domain.tirads.fields import TIRADS_REGISTRY
-from app.messages.vi import OPTION_LABELS
+from app.messages.tirads import OPTION_LABELS
 from app.services.reports import to_contract
 
 SCHEMA = json.loads(Path("data/schemas/tirads_extraction.schema.json").read_text(encoding="utf-8"))

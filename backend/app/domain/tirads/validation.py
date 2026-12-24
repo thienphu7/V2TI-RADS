@@ -10,7 +10,7 @@ from typing import Any
 
 from app.domain.tirads.scoring import CATEGORIES, missing_labels
 from app.forms.tirads import get_ontology
-from app.messages.vi import (
+from app.messages.tirads import (
     COMPUTED_LEVEL_UNKNOWN,
     FIELD_LABELS,
     LEVEL_WITH_POINTS,

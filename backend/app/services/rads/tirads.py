@@ -41,15 +41,8 @@ from app.domain.tirads.validation import (
 from app.forms import TIRADS_FORM_ID
 from app.forms.tirads import get_ontology
 from app.forms.tirads.prompt import extraction_request
-from app.messages.vi import (
-    ACR_REFERENCE,
-    ACR_TERMS,
-    AUDIT,
-    FIELD_LABELS,
-    OPTION_LABELS,
-    PATH_LABELS,
-    SECTION_TITLES,
-)
+from app.messages.tirads import ACR_REFERENCE, ACR_TERMS, FIELD_LABELS, OPTION_LABELS, PATH_LABELS
+from app.messages.vi import AUDIT, SECTION_TITLES
 from app.schemas.assessment import Issue
 from app.schemas.extraction import TiradsExtraction
 from app.schemas.findings import FieldState, FieldValue

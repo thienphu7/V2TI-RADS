@@ -2,7 +2,7 @@
 
 The UI draws its findings panel from this layout (served in ``GET /field-definitions``) instead
 of row lists of its own, so a second RADS system brings its own layout and the UI stays the same.
-Text comes from ``messages/vi.py``; every path must be a field of the registry (``fields.py``).
+Text comes from ``messages/tirads.py``; every path must be a field of the registry (``fields.py``).
 
 Row paths of a repeated section (``repeat: nodules``) are relative to one lesion:
 ``lobe`` is ``nodules.<id>.lobe``, whose field definition is ``nodule.lobe``.
@@ -14,7 +14,7 @@ Row paths of a repeated section (``repeat: nodules``) are relative to one lesion
 
 from typing import Any
 
-from app.messages.vi import FINDINGS_LAYOUT_TEXT as T
+from app.messages.tirads import FINDINGS_LAYOUT_TEXT as T
 
 
 def _rows(*paths: str) -> list[dict[str, Any]]:

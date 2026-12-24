@@ -88,7 +88,7 @@ A type may appear only once, except `custom`.
 Both templates use the technique "Chụp CLVT phổi liều thấp không tiêm thuốc cản quang sàng lọc
 ung thư phổi."
 
-`load_lung_templates()` (`backend/app/services/lungrads_templates.py`) reads every
+`load_lung_templates()` (`backend/app/services/rads/lungrads.py`) reads every
 `*.json` file in the pack's `templates/` folder. An invalid file or a repeated id stops the
 caller, as for TI-RADS. The TI-RADS loader reads only `data/templates/*.json`, so the two sets
 never mix. A test checks this.
@@ -97,9 +97,10 @@ never mix. A test checks this.
 
 ```python
 from app.domain.lungrads.render import LungReportContext, LungRadsSuggestion, render_lung_report
-from app.services.lungrads_templates import load_lung_templates, load_lung_wording
+from app.services.rads.lungrads import LungRadsSystem
 
-templates, wording = load_lung_templates(), load_lung_wording()  # load once, at startup
+system = LungRadsSystem.load("data/forms")  # load once, at startup
+templates, wording = system.templates, system.wording
 doc = render_lung_report(
     LungReportContext(
         template=templates["lungrads-nodule"],
@@ -158,7 +159,7 @@ ask before signing.
 | Default sentences for findings not dictated, block labels, section titles | `DEFAULT_PHRASES`, `DEFAULT_LABELS` in the renderer | Template `phrases` override them per template |
 | Sentence frame (word order, "Nốt"/"Khối", punctuation) | Renderer code | Code change with a golden-test diff |
 
-`load_lung_wording()` reads the pack once and builds a `LungPackWording`. `wording_from_pack`
+`LungRadsSystem.load()` reads the pack once and builds a `LungPackWording`. `wording_from_pack`
 refuses a pack that lacks a phrase the renderer prints, and names every gap, so a pack edit
 cannot silently drop words from a report. The fields it reads are listed in `PHRASE_FIELDS`.
 Values that need no phrase are exempt: normal-type values (`normal`, `none`, `absent`, which

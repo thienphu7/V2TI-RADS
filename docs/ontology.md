@@ -26,7 +26,7 @@ flowchart LR
   O[data/ontology/tirads.yaml] --> R[Scoring rules<br/>domain/tirads/rules.py]
   O --> L[Dictation normalizer<br/>domain/tirads/dictation/lexicon.py]
   O --> V[Consistency checks<br/>domain/tirads/validation.py]
-  O --> M[Labels, ACR terms<br/>messages/vi.py, /field-definitions]
+  O --> M[Labels, ACR terms<br/>messages/tirads.py, /field-definitions]
   O --> T[Report phrases<br/>domain/tirads/render.py]
   O --> P[SLM prompt<br/>prompts/extraction/v2]
   O --> S[Extraction JSON Schema]

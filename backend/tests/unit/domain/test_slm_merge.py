@@ -352,7 +352,7 @@ def test_a_feature_read_differently_is_kept_with_the_other_reading() -> None:
     from app.domain.common.fields import merge
     from app.domain.tirads.fields import TIRADS_REGISTRY
     from app.domain.tirads.validation import disagreement_issues
-    from app.messages.vi import OPTION_LABELS
+    from app.messages.tirads import OPTION_LABELS
 
     r = rules(ONE_NODULE)
     merged, _ = merge_slm(r, contradicting_answer(), SRC)
