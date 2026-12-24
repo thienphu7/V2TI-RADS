@@ -16,6 +16,13 @@ MSG: dict[str, str] = {
         "{nodule}: Lung-RADS bác sĩ đọc ({stated}) khác mức tính ({computed})."
     ),
     "LUNGRADS_INCOMPLETE": "{where}chưa có {features}; chưa phân loại Lung-RADS đầy đủ.",
+    "LUNGRADS_NODULES_NOT_DESCRIBED": (
+        "Đã đọc số lượng nốt là {count} nhưng chưa mô tả nốt nào; chưa phân loại Lung-RADS được."
+    ),
+    "LUNGRADS_NODULE_COUNT_MISMATCH": (
+        "Số lượng nốt đọc là {count} nhưng có {described} nốt được mô tả; kiểm tra lại."
+    ),
+    "LUNGRADS_NOT_PRINTED": "Có trong dữ liệu nhưng không in trong báo cáo: {features}.",
     "LUNGRADS_NOT_APPLICABLE": (
         "Bệnh nhân đã chẩn đoán ung thư phổi: không phân loại Lung-RADS (ACR note 16)."
     ),

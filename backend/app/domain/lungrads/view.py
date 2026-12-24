@@ -102,7 +102,7 @@ def lung_view(
                 suggest_4x=a.suggest_4x,
             )
     count = fields.get("lungs.nodule_count")
-    if not assessment.nodules and (count is None or count.value is None):
+    if not nodule_ids and (count is None or count.value is None):
         missing.append("lungs.nodule_count")  # "no nodule" must be said, not assumed
     s_value = (fields.get(S_PATH) or _NONE).value is True
     s_reasons = [r for r in assessment.s_reasons if r != S_PATH]
@@ -137,7 +137,7 @@ def _exam_view(
     stated, confirmed = physician_category(fields)
     category = computed
     source: Literal["computed", "physician"] = "computed"
-    recommendation: RecommendationKey = assessment.recommendation
+    recommendation: RecommendationKey | None = assessment.recommendation
     window = assessment.follow_up
     if assessment.applicable and confirmed and stated is not None:
         if stated is not computed or not complete:
@@ -162,7 +162,7 @@ def _exam_view(
         category_source=source if assessment.applicable and category else None,
         s=False,
         complete=complete,
-        recommendation=recommendation.value,
+        recommendation=recommendation.value if recommendation else None,
         recommendation_text=" ".join(printed.management.split()) if printed else None,
         follow_up=_follow_up(window),
         suggest_0=assessment.suggest_0,

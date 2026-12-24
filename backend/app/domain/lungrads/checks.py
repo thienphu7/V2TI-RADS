@@ -7,12 +7,12 @@ the pack ontology's constraints, whose severity is capped at warning here.
 """
 
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
 from app.domain.common.registry import LESION_PREFIX
 from app.domain.lungrads.layout import CATEGORY_PATH, S_PATH
-from app.domain.lungrads.models import ExamAssessment
+from app.domain.lungrads.models import ExamAssessment, Notice
 from app.domain.lungrads.view import LungResult, physician_category
 from app.forms.ontology import PackOntology
 from app.messages.lungrads import MSG
@@ -21,6 +21,7 @@ from app.schemas.findings import FieldState, FieldValue
 
 _SEVERITY = {"error": Severity.WARNING, "warning": Severity.WARNING, "info": Severity.INFO}
 _NODULE_PATH_PREFIX = "nodules."
+_COUNT_PATH = "lungs.nodule_count"
 
 
 def _issue(code: str, severity: Severity, field: str | None, **kw: str) -> Issue:
@@ -118,7 +119,40 @@ def _nodule_issues(
     return issues
 
 
-def _exam_issues(result: LungResult, onto: PackOntology) -> list[Issue]:
+def _value_text(onto: PackOntology, path: str, st: FieldState | None) -> str:
+    """A choice or multi value by its pack labels, for a reminder; empty for other values."""
+    key = field_key(path)
+    if st is None or key not in onto.fields:
+        return ""
+    values = onto.values_of(key)
+    items = st.value if isinstance(st.value, list) else [st.value]
+    return ", ".join(values[v].label.lower() for v in items if isinstance(v, str) and v in values)
+
+
+def not_printed_issue(
+    paths: Sequence[str],
+    fields: Mapping[str, FieldState],
+    labels: Mapping[int, str],
+    onto: PackOntology,
+    named: Collection[str | None],
+) -> list[Issue]:
+    """One reminder for the values no sentence of the report says and no reminder names yet."""
+    lost = [p for p in paths if p not in named and field_key(p) in onto.fields]
+    if not lost:
+        return []
+    features = []
+    for path in lost:
+        parts = path.split(".")
+        nodule = labels.get(int(parts[1])) if parts[0] == "nodules" else None
+        value = _value_text(onto, path, fields.get(path))
+        name = f"{nodule}: {_label(onto, path)}" if nodule else _label(onto, path)
+        features.append(f"{name} ({value})" if value else name)
+    return [_issue("LUNGRADS_NOT_PRINTED", Severity.WARNING, lost[0], features="; ".join(features))]
+
+
+def _exam_issues(
+    result: LungResult, fields: Mapping[str, FieldState], onto: PackOntology
+) -> list[Issue]:
     view = result.exam
     issues: list[Issue] = []
     if not view.applicable:
@@ -134,6 +168,14 @@ def _exam_issues(result: LungResult, onto: PackOntology) -> list[Issue]:
                 features=", ".join(_label(onto, p) for p in exam_missing),
             )
         )
+    for notice in (Notice.NODULES_NOT_DESCRIBED, Notice.NODULE_COUNT_MISMATCH):
+        if notice in view.notices:
+            code = f"LUNGRADS_{notice.value}"
+            count = _value_text(onto, _COUNT_PATH, fields.get(_COUNT_PATH))
+            described = str(len(result.nodules))
+            issues.append(
+                _issue(code, Severity.WARNING, _COUNT_PATH, count=count, described=described)
+            )
     if view.suggest_0:
         issues.append(_issue("LUNGRADS_SUGGEST_0", Severity.INFO, "lungs.other_findings"))
     if view.suggest_s:
@@ -233,7 +275,7 @@ def lung_issues(
     labels = dict(nodules)
     return [
         *_category_issues(result, fields),
-        *_exam_issues(result, onto),
+        *_exam_issues(result, fields, onto),
         *_nodule_issues(assessment, result, fields, labels, onto),
         *constraint_issues(onto, fields, labels),
     ]

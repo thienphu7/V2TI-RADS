@@ -45,6 +45,14 @@
  "default_labels": {},
  "default_phrases": {},
  "fields": {
+  "adrenal.description": {
+   "acr_category": null,
+   "key": "adrenal.description",
+   "kind": "text",
+   "label": "Mô tả tuyến thượng thận",
+   "options": [],
+   "unit": null
+  },
   "adrenal.status": {
    "acr_category": null,
    "key": "adrenal.status",
@@ -71,6 +79,14 @@
    "key": "airway.contains_air",
    "kind": "flag",
    "label": "Có khí bên trong (nghĩ dịch tiết)",
+   "options": [],
+   "unit": null
+  },
+  "airway.description": {
+   "acr_category": null,
+   "key": "airway.description",
+   "kind": "text",
+   "label": "Mô tả đường dẫn khí",
    "options": [],
    "unit": null
   },
@@ -224,6 +240,14 @@
    ],
    "unit": null
   },
+  "breast.description": {
+   "acr_category": null,
+   "key": "breast.description",
+   "kind": "text",
+   "label": "Mô tả tuyến vú",
+   "options": [],
+   "unit": null
+  },
   "breast.status": {
    "acr_category": null,
    "key": "breast.status",
@@ -337,6 +361,14 @@
    ],
    "unit": null
   },
+  "cyst.description": {
+   "acr_category": null,
+   "key": "cyst.description",
+   "kind": "text",
+   "label": "Mô tả nang",
+   "options": [],
+   "unit": null
+  },
   "cyst.lobe": {
    "acr_category": null,
    "key": "cyst.lobe",
@@ -414,6 +446,35 @@
    "key": "devices.description",
    "kind": "text",
    "label": "Thiết bị y khoa",
+   "options": [],
+   "unit": null
+  },
+  "devices.status": {
+   "acr_category": null,
+   "key": "devices.status",
+   "kind": "choice",
+   "label": "Có thiết bị y khoa",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Không có",
+     "points": null,
+     "value": "none"
+    },
+    {
+     "acr_term": null,
+     "label": "Có",
+     "points": null,
+     "value": "present"
+    }
+   ],
+   "unit": null
+  },
+  "esophagus.description": {
+   "acr_category": null,
+   "key": "esophagus.description",
+   "kind": "text",
+   "label": "Mô tả thực quản",
    "options": [],
    "unit": null
   },
@@ -619,6 +680,14 @@
    "key": "exam.years_since_quit",
    "kind": "number",
    "label": "Số năm đã bỏ thuốc",
+   "options": [],
+   "unit": null
+  },
+  "heart.description": {
+   "acr_category": null,
+   "key": "heart.description",
+   "kind": "text",
+   "label": "Mô tả tim và màng ngoài tim",
    "options": [],
    "unit": null
   },
@@ -846,6 +915,14 @@
      "value": "present"
     }
    ],
+   "unit": null
+  },
+  "neck_base.description": {
+   "acr_category": null,
+   "key": "neck_base.description",
+   "kind": "text",
+   "label": "Mô tả vùng nền cổ",
+   "options": [],
    "unit": null
   },
   "neck_base.status": {
@@ -1677,6 +1754,14 @@
    ],
    "unit": null
   },
+  "soft_tissue.description": {
+   "acr_category": null,
+   "key": "soft_tissue.description",
+   "kind": "text",
+   "label": "Mô tả phần mềm",
+   "options": [],
+   "unit": null
+  },
   "soft_tissue.status": {
    "acr_category": null,
    "key": "soft_tissue.status",
@@ -2019,6 +2104,26 @@
       ]
      },
      {
+      "path": "airway.description",
+      "show_if": [
+       {
+        "equals": {
+         "path": "airway.nodule",
+         "value": "subsegmental"
+        }
+       },
+       {
+        "equals": {
+         "path": "airway.nodule",
+         "value": "segmental_or_proximal"
+        }
+       },
+       {
+        "has_value": "airway.description"
+       }
+      ]
+     },
+     {
       "path": "cyst.type"
      },
      {
@@ -2040,6 +2145,17 @@
        },
        {
         "has_value": "cyst.change"
+       }
+      ]
+     },
+     {
+      "path": "cyst.description",
+      "show_if": [
+       {
+        "has_value": "cyst.type"
+       },
+       {
+        "has_value": "cyst.description"
        }
       ]
      }
@@ -2088,6 +2204,9 @@
       "path": "heart.status"
      },
      {
+      "path": "heart.description"
+     },
+     {
       "path": "aorta.ascending_diameter_mm"
      },
      {
@@ -2112,6 +2231,9 @@
       "path": "esophagus.status"
      },
      {
+      "path": "esophagus.description"
+     },
+     {
       "path": "bones.status"
      },
      {
@@ -2121,16 +2243,31 @@
       "path": "soft_tissue.status"
      },
      {
+      "path": "soft_tissue.description"
+     },
+     {
       "path": "breast.status"
+     },
+     {
+      "path": "breast.description"
      },
      {
       "path": "neck_base.status"
      },
      {
+      "path": "neck_base.description"
+     },
+     {
       "path": "adrenal.status"
      },
      {
+      "path": "adrenal.description"
+     },
+     {
       "path": "upper_abdomen.description"
+     },
+     {
+      "path": "devices.status"
      },
      {
       "path": "devices.description"
@@ -2207,6 +2344,6 @@
   "category_path": "impression.category",
   "s_path": "incidental.significant"
  },
- "ontology_version": "0.1-draft+a7a5cd9f",
+ "ontology_version": "0.1-draft+b5354878",
  "rules_version": "ACR-LungRADS-v2022"
 }
