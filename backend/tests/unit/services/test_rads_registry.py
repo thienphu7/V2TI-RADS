@@ -11,7 +11,7 @@ from app.forms.extraction import SLM_OPTIONS
 from app.ontology.prompt import ExtractionRequest
 from app.schemas.extraction import TiradsExtraction
 from app.schemas.lungrads import LungExtraction
-from app.services.rads.base import LlmReader
+from app.services.rads.base import AnswerSlot, LlmReader
 from app.services.rads.registry import RadsContext, RadsRegistry
 from app.services.reports import load_rules
 from app.services.slm import SlmRunner
@@ -29,7 +29,7 @@ def test_each_built_in_system_answers_for_its_form(context) -> None:
 
     assert [s.form_id for s in registry.active()] == [TIRADS, LUNG]
     readers = [s.reader() for s in registry.active()]
-    assert [r.answer_model for r in readers] == [TiradsExtraction, LungExtraction]
+    assert [r.answer.model for r in readers] == [TiradsExtraction, LungExtraction]
     assert readers[0].request.version != readers[1].request.version
 
 
@@ -97,7 +97,7 @@ async def test_the_runner_stores_an_answer_where_its_system_says(context, form_i
 @pytest.mark.anyio
 async def test_the_runner_validates_with_the_answer_model_of_the_form() -> None:
     request = ExtractionRequest("s", (), {}, dict(SLM_OPTIONS), "v")
-    reader = LlmReader(request, _Answer, "extraction")
+    reader = LlmReader(request, AnswerSlot(_Answer))
     runner = SlmRunner(_Client({"unexpected": 1}), {"other-rads": reader}, lambda *_: None)
 
     assert (await runner.run("d", "t", "other-rads")).error_code == "SLM_INVALID_OUTPUT"

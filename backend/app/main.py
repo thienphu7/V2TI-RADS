@@ -40,7 +40,6 @@ from app.services.asr_engines import (
 from app.services.auth import AuthService
 from app.services.dictation import VadConfig
 from app.services.interfaces import SlmClient
-from app.services.rads.registry import RadsContext, RadsRegistry
 from app.services.reports import ReportService, load_builtin_templates, load_rules
 from app.services.seed import seed_demo
 from app.services.slm import SlmRunner
@@ -111,7 +110,6 @@ def create_app(
         rules = load_rules(settings.department_rules)
         voices = VoiceProfileService(db)
         forms = load_form_packs(settings.forms_dir, enabled_form_ids(settings))
-        context = RadsContext(forms.root, rules, settings.prompt_extraction_version)
         service = ReportService(
             db,
             rules,
@@ -119,7 +117,7 @@ def create_app(
             voices=voices,
             slm_sole_source=settings.slm_sole_source,
             forms=forms,
-            systems=RadsRegistry(context, forms.ids),
+            tirads_prompt_version=settings.prompt_extraction_version,
             # a draft pack (Lung-RADS 0.1-draft) is signed only outside hospital deployments:
             # local development (V2R_ENV=dev) and the online demo (owner decision 7)
             allow_draft_forms=settings.env == "dev" or settings.demo_mode,

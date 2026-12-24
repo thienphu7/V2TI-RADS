@@ -1,12 +1,13 @@
 from app.domain.dictation.extraction import SegmentInput, extract
 from app.domain.findings.fields import merge
 from app.domain.report.render import ReportContext, render_report
+from app.domain.tirads.findings import assess_nodule, features_of
 from app.domain.tirads.scoring import NoduleFeatures
 from app.domain.tirads.validation import check_nodule
 from app.schemas.assessment import Severity, SpanStatus
 from app.schemas.findings import FieldStatus, Override
 from app.schemas.reports import Order
-from app.services.reports import _assess, _features, load_builtin_templates
+from app.services.reports import load_builtin_templates
 from app.services.seed import PATIENTS
 
 TEMPLATES = load_builtin_templates("data/templates")
@@ -15,7 +16,7 @@ TEMPLATES = load_builtin_templates("data/templates")
 def build(lines: list[str], rules, overrides=None, confirmed=(), computed_volumes=False):
     ex = extract([SegmentInput(f"s{i}", t) for i, t in enumerate(lines)])
     fields, ids = merge(ex, overrides or {})
-    assessments = {nid: _assess(fields, nid, rules) for nid in ids}
+    assessments = {nid: assess_nodule(fields, nid, rules) for nid in ids}
     doc = render_report(
         ReportContext(
             template=TEMPLATES["nodule"],
@@ -191,5 +192,5 @@ def test_reports_signed_before_keep_the_computed_volume(rules) -> None:
 
 def test_features_helper_reads_effective_values(rules) -> None:
     fields, ids, *_ = build(["có nhân đặc giảm âm kích thước 9"], rules)
-    f = _features(fields, ids[0])
+    f = features_of(fields, ids[0])
     assert f == NoduleFeatures(composition="solid", echogenicity="hypoechoic", dimensions_mm=(9.0,))

@@ -9,12 +9,12 @@ from pydantic import ValidationError
 
 from app.domain.dictation.extraction import SegmentInput, extract
 from app.domain.findings.fields import merge
+from app.domain.tirads.findings import assess_nodule
 from app.domain.tirads.validation import check_nodule
 from app.ontology import Ontology, get_ontology, ontology_path
 from app.ontology.export import stale_files
 from app.ontology.prompt import system_prompt
 from app.schemas import extraction as contract
-from app.services.reports import _assess
 
 ONTO = get_ontology()
 
@@ -100,7 +100,7 @@ def test_prompt_names_every_said_value_and_every_inference() -> None:
 
 def _issues(rules, line: str) -> dict[str, object]:
     fields, ids = merge(extract([SegmentInput("s", line)]), {})
-    assessment = _assess(fields, ids[0], rules)
+    assessment = assess_nodule(fields, ids[0], rules)
     return {i.code: i for i in check_nodule(ids[0], "Nốt 1", fields, assessment)}
 
 

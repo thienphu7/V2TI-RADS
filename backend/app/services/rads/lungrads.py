@@ -1,29 +1,81 @@
-"""The Lung-RADS form as the case service uses it: pack ontology, field registry, rule set.
+"""Lung-RADS v2022 as shared code uses it: pack ontology, field registry, rule set, report.
 
 Read once at start from the pack folder (``data/forms/lungrads-2022/``) when ``V2R_FORMS`` lists
 it. Lung-RADS is read by ASR + LLM only (ADR 0011 §6, ADR 0012 §2): nothing here reads the
 transcript.
 """
 
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
+from app.domain.common.issues import nodule_label, report_issues
+from app.domain.dictation.extraction import ExtractionResult
+from app.domain.findings.fields import manual_anchor
 from app.domain.findings.registry import LONG_SHORT_AXES, FieldRegistry, registry_from_pack
-from app.domain.lungrads.checks import field_key
+from app.domain.lungrads.assess import assess_exam
+from app.domain.lungrads.checks import field_key, lung_issues
+from app.domain.lungrads.extraction import AnswerSegment, lung_extraction_result
+from app.domain.lungrads.inputs import exam_input
 from app.domain.lungrads.layout import CATEGORY_PATH, LUNGRADS_LAYOUT, S_PATH, unit_of
+from app.domain.lungrads.models import ExamAssessment
 from app.domain.lungrads.rules import LungRadsRules, rules_from_ontology
-from app.domain.report.lungrads import LungPackWording, wording_from_pack
+from app.domain.lungrads.view import LungResult, lung_view
+from app.domain.report.lungrads import (
+    DEFAULT_LABELS,
+    SECTION_TITLES,
+    LungPackWording,
+    LungRadsSuggestion,
+    LungReportContext,
+    render_lung_report,
+    wording_from_pack,
+)
 from app.domain.report.lungrads_template import LungReportTemplate, LungTemplateKind
+from app.domain.tirads.scoring import not_scored
 from app.forms import LUNGRADS_FORM_ID, pack_folder, pack_ontology
 from app.forms.extraction import form_extraction_request
 from app.forms.ontology import PackOntology
 from app.messages.vi import AUDIT, LUNG_AXIS_LABELS, LUNG_LAYOUT_TEXT
 from app.ontology import FieldKind
-from app.schemas.findings import FieldValue
-from app.schemas.lungrads import LungExtraction
+from app.schemas.findings import FieldState, FieldValue
+from app.schemas.lungrads import LungExtraction, LungRadsView
+from app.schemas.reports import NoduleView, Patient, StoredReport
+from app.schemas.templates import AnyTemplate
 from app.services.lungrads_templates import load_lung_templates
-from app.services.rads.base import LlmReader
+from app.services.rads.base import (
+    DATA_EVENTS,
+    SLM_EVENT,
+    AnswerSlot,
+    Assessed,
+    Dictation,
+    ExamCategory,
+    Findings,
+    LlmAnswer,
+    LlmReader,
+    Reading,
+    SwitchCase,
+    SystemView,
+)
+
+_ANSWER = AnswerSlot(LungExtraction, "lungrads_extraction")
+
+
+def _axes(fields: dict[str, FieldState], nid: int) -> tuple[float, ...]:
+    """Axes of a nodule size, for its "not scored" TI-RADS assessment."""
+    st = fields.get(f"nodules.{nid}.size")
+    value = st.value if st else None
+    if not isinstance(value, dict):
+        return ()
+    return tuple(float(v) for v in value.values() if isinstance(v, int | float) and v > 0)
+
+
+@dataclass(frozen=True)
+class _Scored:
+    """The engine's assessment and the views built from it (``Assessed.detail``)."""
+
+    exam: ExamAssessment
+    result: LungResult
 
 
 @dataclass(frozen=True)
@@ -37,11 +89,11 @@ class LungRadsSystem:
     wording: LungPackWording
     templates: dict[str, LungReportTemplate]
     folder: Path
-
-    @property
-    def form_id(self) -> str:
-        """Id of the Lung-RADS form pack."""
-        return LUNGRADS_FORM_ID
+    form_id: str = LUNGRADS_FORM_ID
+    name: str = "Lung-RADS"
+    answer: AnswerSlot = _ANSWER
+    custom_templates: bool = False
+    template_copy_key: Literal["lung_template_snapshot"] = "lung_template_snapshot"
 
     @classmethod
     def load(cls, forms_dir: str | Path) -> "LungRadsSystem":
@@ -92,7 +144,120 @@ class LungRadsSystem:
     def reader(self) -> LlmReader:
         """The LLM request of the pack (prompt in the pack, owner decision 1)."""
         request = form_extraction_request(self.ontology, self.folder, LUNGRADS_FORM_ID)
-        return LlmReader(request, LungExtraction, "lungrads_extraction")
+        return LlmReader(request, self.answer)
+
+    def read(self, dictation: Dictation, answer: LlmAnswer | None, waiting: bool) -> Reading:
+        """The LLM's reading alone: no rule ever reads this transcript (ADR 0012 §2).
+
+        Only an answer for this exact transcript is used. Without one (LLM off, failed, still
+        running, or the transcript changed since) the draft has no LLM values: the physician
+        fills the fields by hand, and the physician's own values are kept either way.
+        """
+        if answer is None or waiting or dictation.digest is None:
+            return Reading(ExtractionResult(suggestions={}, nodule_ids=[], nodule_evidence={}))
+        assert isinstance(answer.content, LungExtraction)
+        segments = [
+            AnswerSegment(id=s.id, text=s.text, at=s.started_at.isoformat())
+            for s in dictation.transcript
+        ]
+        result = lung_extraction_result(
+            answer.content, segments, self.registry, self.label, answer.model, dictation.digest
+        )
+        return Reading(result, len(result.suggestions))
+
+    def default_labels(self, template: AnyTemplate) -> Mapping[str, str]:
+        """Names of the default phrases, the same for every template of the pack."""
+        return DEFAULT_LABELS
+
+    def switch_target(self, case: SwitchCase) -> str | None:
+        """The nodule template, once a normal case has a nodule (read by the LLM or by hand)."""
+        if case.trigger not in DATA_EVENTS and case.trigger != SLM_EVENT:
+            return None
+        target = self.nodule_template()
+        current = self.templates.get(case.template_id)
+        if target is None or current is None or current.kind is not LungTemplateKind.NORMAL:
+            return None
+        return target.id if case.nodule_ids() else None
+
+    def assess(
+        self,
+        report: StoredReport,
+        patient: Callable[[], Patient | None],
+        fields: dict[str, FieldState],
+        ids: list[int],
+    ) -> Assessed:
+        """The exam category by the Lung-RADS engine; nodules get no TI-RADS level."""
+        exam_date = report.order.ordered_at.date()
+        known = patient()
+        exam = exam_input(fields, ids, exam_date, known.date_of_birth if known else None)
+        assessed = assess_exam(exam, self.rules)
+        categories = {c.code: c for c in self.ontology.categories()}
+        result = lung_view(assessed, fields, ids, categories, self.rules, exam_date)
+        return Assessed(
+            nodules={nid: not_scored(nid, _axes(fields, nid)) for nid in ids},
+            result={"lungrads": result.exam},
+            detail=_Scored(assessed, result),
+        )
+
+    def exam_category(self, result: Mapping[str, Any]) -> ExamCategory:
+        """The printed category and S."""
+        exam: LungRadsView | None = result.get("lungrads")
+        return ExamCategory(exam.category, exam.s) if exam else ExamCategory()
+
+    def build_view(
+        self,
+        report: StoredReport,
+        patient: Patient,
+        template: AnyTemplate,
+        found: Findings,
+        stale_sections: list[str],
+    ) -> SystemView:
+        """Lung-RADS result per nodule, the screening report and its reminders."""
+        assert isinstance(template, LungReportTemplate)
+        scored = found.assessed.detail
+        assert isinstance(scored, _Scored)
+        state = report.state
+        fields, ids, exam = found.fields, found.ids, scored.result.exam
+        # the engine's category is printed as a suggestion only once the exam is complete; S is
+        # never printed from a suggestion (the physician sets incidental.significant)
+        computed = exam.computed_category if exam.complete else None
+        doc = render_lung_report(
+            LungReportContext(
+                template=template,
+                order=report.order,
+                fields=fields,
+                nodule_ids=ids,
+                wording=self.wording,
+                suggestion=LungRadsSuggestion(category=computed, s_modifier=False),
+                section_edits=state.section_edits,
+                confirmed_defaults=state.confirmed_defaults,
+            )
+        )
+        nodules = [
+            NoduleView(
+                id=nid,
+                index=index,
+                assessment=found.assessed.nodules[nid],
+                anchor=found.extraction.nodule_anchors.get(nid, manual_anchor(nid)),
+                lungrads=scored.result.nodules.get(nid),
+            )
+            for index, nid in enumerate(ids, start=1)
+        ]
+        labels = [(n.id, nodule_label(n.index)) for n in nodules]
+        issues = [
+            *lung_issues(scored.exam, scored.result, fields, labels, self.ontology),
+            *report_issues(
+                fields,
+                report.order.clinical_diagnosis,
+                stale_sections,
+                SECTION_TITLES,
+                doc.defaults_in_use,
+                DEFAULT_LABELS,
+            ),
+        ]
+        return SystemView(
+            nodules=nodules, report=doc, issues=issues, rules_version=self.rules.rules_version
+        )
 
     def field_definitions(self) -> dict[str, Any]:
         """Labels, options, layout and categories, all from the pack ontology."""

@@ -1,0 +1,9 @@
+# A made-up form for the contract tests (tests/contract); it follows no medical standard.
+id: fake-rads-1
+version: "0.1-draft"
+title: Fake form of the contract tests
+classification: FAKE-RADS
+standard:
+  name: None (test data)
+  version: "1"
+modality: XX

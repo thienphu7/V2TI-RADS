@@ -127,6 +127,8 @@ class SlmRecord(BaseModel):
     extraction: TiradsExtraction | None = None
     # the answer for a Lung-RADS report (ADR 0013); absent from TI-RADS records
     lungrads_extraction: LungExtraction | None = Field(default=None, exclude_if=lambda v: v is None)
+    # the answer for a report of any later system, as JSON of that system's own answer model
+    answer: dict[str, Any] | None = Field(default=None, exclude_if=lambda v: v is None)
     error_code: str | None = None
     error_message: str | None = None
     finished_at: datetime
@@ -197,6 +199,8 @@ class FinalizedView(BaseModel):
     rules_version: str
     # Lung-RADS reports only (absent on TI-RADS ones)
     lungrads: LungRadsView | None = Field(default=None, exclude_if=lambda v: v is None)
+    # the exam result of any later system (kept with the report, not shown by the API)
+    result: dict[str, Any] | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class ReportState(BaseModel):

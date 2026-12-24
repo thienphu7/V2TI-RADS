@@ -186,7 +186,7 @@ class SlmRunner:
         for attempt in (1, 2):  # retry once when the answer does not fit the contract
             try:
                 raw = await self.client.complete_json(messages, request.schema, request.options)
-                answer = reader.answer_model.model_validate_json(raw)
+                answer = reader.answer.model.model_validate_json(raw)
                 code = message = None
                 break
             except ValidationError as err:
@@ -210,7 +210,7 @@ class SlmRunner:
             finished_at=datetime.now(UTC),
             duration_s=duration,
         )
-        return record.model_copy(update={reader.answer_key: answer})
+        return reader.answer.store(record, answer)
 
     async def aclose(self) -> None:
         """Stop the worker and close the client."""
