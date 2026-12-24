@@ -45,6 +45,14 @@
  "default_labels": {},
  "default_phrases": {},
  "fields": {
+  "adrenal.description": {
+   "acr_category": null,
+   "key": "adrenal.description",
+   "kind": "text",
+   "label": "Mô tả tuyến thượng thận",
+   "options": [],
+   "unit": null
+  },
   "adrenal.status": {
    "acr_category": null,
    "key": "adrenal.status",
@@ -71,6 +79,14 @@
    "key": "airway.contains_air",
    "kind": "flag",
    "label": "Có khí bên trong (nghĩ dịch tiết)",
+   "options": [],
+   "unit": null
+  },
+  "airway.description": {
+   "acr_category": null,
+   "key": "airway.description",
+   "kind": "text",
+   "label": "Mô tả đường dẫn khí",
    "options": [],
    "unit": null
   },
@@ -224,6 +240,14 @@
    ],
    "unit": null
   },
+  "breast.description": {
+   "acr_category": null,
+   "key": "breast.description",
+   "kind": "text",
+   "label": "Mô tả tuyến vú",
+   "options": [],
+   "unit": null
+  },
   "breast.status": {
    "acr_category": null,
    "key": "breast.status",
@@ -337,6 +361,14 @@
    ],
    "unit": null
   },
+  "cyst.description": {
+   "acr_category": null,
+   "key": "cyst.description",
+   "kind": "text",
+   "label": "Mô tả nang",
+   "options": [],
+   "unit": null
+  },
   "cyst.lobe": {
    "acr_category": null,
    "key": "cyst.lobe",
@@ -414,6 +446,35 @@
    "key": "devices.description",
    "kind": "text",
    "label": "Thiết bị y khoa",
+   "options": [],
+   "unit": null
+  },
+  "devices.status": {
+   "acr_category": null,
+   "key": "devices.status",
+   "kind": "choice",
+   "label": "Có thiết bị y khoa",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Không có",
+     "points": null,
+     "value": "none"
+    },
+    {
+     "acr_term": null,
+     "label": "Có",
+     "points": null,
+     "value": "present"
+    }
+   ],
+   "unit": null
+  },
+  "esophagus.description": {
+   "acr_category": null,
+   "key": "esophagus.description",
+   "kind": "text",
+   "label": "Mô tả thực quản",
    "options": [],
    "unit": null
   },
@@ -496,6 +557,45 @@
    "label": "Tổng liều tia DLP (mGy.cm)",
    "options": [],
    "unit": "mGy.cm"
+  },
+  "exam.follow_up_type": {
+   "acr_category": null,
+   "key": "exam.follow_up_type",
+   "kind": "choice",
+   "label": "Loại lần chụp",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Lần đầu",
+     "points": null,
+     "value": "baseline"
+    },
+    {
+     "acr_term": null,
+     "label": "Định kỳ hằng năm",
+     "points": null,
+     "value": "annual"
+    },
+    {
+     "acr_term": null,
+     "label": "Tái khám sau 6 tháng",
+     "points": null,
+     "value": "fu_6m"
+    },
+    {
+     "acr_term": null,
+     "label": "Tái khám sau 3 tháng",
+     "points": null,
+     "value": "fu_3m"
+    },
+    {
+     "acr_term": null,
+     "label": "Chụp lại sau 1-3 tháng (lần trước mức 0)",
+     "points": null,
+     "value": "fu_1_3m"
+    }
+   ],
+   "unit": null
   },
   "exam.image_quality": {
    "acr_category": null,
@@ -619,6 +719,14 @@
    "key": "exam.years_since_quit",
    "kind": "number",
    "label": "Số năm đã bỏ thuốc",
+   "options": [],
+   "unit": null
+  },
+  "heart.description": {
+   "acr_category": null,
+   "key": "heart.description",
+   "kind": "text",
+   "label": "Mô tả tim và màng ngoài tim",
    "options": [],
    "unit": null
   },
@@ -846,6 +954,14 @@
      "value": "present"
     }
    ],
+   "unit": null
+  },
+  "neck_base.description": {
+   "acr_category": null,
+   "key": "neck_base.description",
+   "kind": "text",
+   "label": "Mô tả vùng nền cổ",
+   "options": [],
    "unit": null
   },
   "neck_base.status": {
@@ -1324,6 +1440,30 @@
    "options": [],
    "unit": "mm"
   },
+  "nodule.prior_solid_component_mm": {
+   "acr_category": null,
+   "key": "nodule.prior_solid_component_mm",
+   "kind": "number",
+   "label": "Phần đặc trên phim trước (mm)",
+   "options": [],
+   "unit": "mm"
+  },
+  "nodule.prior_solid_component_volume_mm3": {
+   "acr_category": null,
+   "key": "nodule.prior_solid_component_volume_mm3",
+   "kind": "number",
+   "label": "Thể tích phần đặc trên phim trước (mm³)",
+   "options": [],
+   "unit": "mm³"
+  },
+  "nodule.prior_volume_mm3": {
+   "acr_category": null,
+   "key": "nodule.prior_volume_mm3",
+   "kind": "number",
+   "label": "Thể tích trên phim trước (mm³)",
+   "options": [],
+   "unit": "mm³"
+  },
   "nodule.proven_benign": {
    "acr_category": null,
    "key": "nodule.proven_benign",
@@ -1677,6 +1817,14 @@
    ],
    "unit": null
   },
+  "soft_tissue.description": {
+   "acr_category": null,
+   "key": "soft_tissue.description",
+   "kind": "text",
+   "label": "Mô tả phần mềm",
+   "options": [],
+   "unit": null
+  },
   "soft_tissue.status": {
    "acr_category": null,
    "key": "soft_tissue.status",
@@ -1784,6 +1932,20 @@
        },
        {
         "has_value": "exam.comparison_date"
+       }
+      ]
+     },
+     {
+      "path": "exam.follow_up_type",
+      "show_if": [
+       {
+        "equals": {
+         "path": "exam.comparison",
+         "value": "available"
+        }
+       },
+       {
+        "has_value": "exam.follow_up_type"
        }
       ]
      },
@@ -1939,6 +2101,42 @@
       "path": "prior_size"
      },
      {
+      "path": "prior_solid_component_mm",
+      "show_if": [
+       {
+        "equals": {
+         "path": "attenuation",
+         "value": "part_solid"
+        }
+       },
+       {
+        "has_value": "prior_solid_component_mm"
+       }
+      ]
+     },
+     {
+      "path": "prior_volume_mm3",
+      "show_if": [
+       {
+        "has_value": "volume_mm3"
+       },
+       {
+        "has_value": "prior_volume_mm3"
+       }
+      ]
+     },
+     {
+      "path": "prior_solid_component_volume_mm3",
+      "show_if": [
+       {
+        "has_value": "solid_component_volume_mm3"
+       },
+       {
+        "has_value": "prior_solid_component_volume_mm3"
+       }
+      ]
+     },
+     {
       "path": "prior_category"
      },
      {
@@ -2019,6 +2217,26 @@
       ]
      },
      {
+      "path": "airway.description",
+      "show_if": [
+       {
+        "equals": {
+         "path": "airway.nodule",
+         "value": "subsegmental"
+        }
+       },
+       {
+        "equals": {
+         "path": "airway.nodule",
+         "value": "segmental_or_proximal"
+        }
+       },
+       {
+        "has_value": "airway.description"
+       }
+      ]
+     },
+     {
       "path": "cyst.type"
      },
      {
@@ -2040,6 +2258,17 @@
        },
        {
         "has_value": "cyst.change"
+       }
+      ]
+     },
+     {
+      "path": "cyst.description",
+      "show_if": [
+       {
+        "has_value": "cyst.type"
+       },
+       {
+        "has_value": "cyst.description"
        }
       ]
      }
@@ -2088,6 +2317,9 @@
       "path": "heart.status"
      },
      {
+      "path": "heart.description"
+     },
+     {
       "path": "aorta.ascending_diameter_mm"
      },
      {
@@ -2112,6 +2344,9 @@
       "path": "esophagus.status"
      },
      {
+      "path": "esophagus.description"
+     },
+     {
       "path": "bones.status"
      },
      {
@@ -2121,16 +2356,31 @@
       "path": "soft_tissue.status"
      },
      {
+      "path": "soft_tissue.description"
+     },
+     {
       "path": "breast.status"
+     },
+     {
+      "path": "breast.description"
      },
      {
       "path": "neck_base.status"
      },
      {
+      "path": "neck_base.description"
+     },
+     {
       "path": "adrenal.status"
      },
      {
+      "path": "adrenal.description"
+     },
+     {
       "path": "upper_abdomen.description"
+     },
+     {
+      "path": "devices.status"
      },
      {
       "path": "devices.description"
@@ -2205,8 +2455,45 @@
    }
   ],
   "category_path": "impression.category",
-  "s_path": "incidental.significant"
+  "s_path": "incidental.significant",
+  "texts": {
+   "awaiting_review": {
+    "P1": "nốt ổn định hoặc nhỏ đi, lần trước không phải mức 3 / 4A đúng hẹn, hạ một bậc theo kích thước",
+    "P2": "nốt kính mờ từ 30 mm tăng kích thước xếp mức 3",
+    "P3": "nốt đường thở dưới phân thùy tăng kích thước xếp như nốt đặc",
+    "P4": "nang thành dày hoặc đa thùy ổn định xếp mức 3",
+    "P5": "nang thành mỏng không phân loại",
+    "P6": "các phát hiện gợi ý S",
+    "P7": "mức 0 thắng mức theo nốt"
+   },
+   "notices": {
+    "CATEGORY_MISMATCH": "Mức Lung-RADS bác sĩ đọc khác mức tính theo dữ liệu.",
+    "CHRONIC_NODULAR_DISEASE": "Nghi bệnh dạng nốt mạn tính: có thể xếp Lung-RADS 2.",
+    "CONSIDER_4X_GGN_GROWTH": "Nốt kính mờ tăng kích thước: cân nhắc 4X nếu tăng gấp đôi trong 1 năm.",
+    "CYST_COMPONENT_SEPARATE": "Nốt kèm theo nang cần mô tả thành một nốt riêng.",
+    "EVOLUTION_NOT_APPLICABLE": "Diễn biến phần đặc chỉ dùng cho nốt bán đặc.",
+    "GROWTH_BELOW_THRESHOLD": "Diễn biến ghi tăng nhưng số đo chưa vượt ngưỡng tăng kích thước.",
+    "GROWTH_INTERVAL_OVER_12_MONTHS": "Nốt tăng quá ngưỡng nhưng hai lần chụp cách nhau hơn 12 tháng; bác sĩ xác nhận diễn biến.",
+    "GROWTH_INTERVAL_UNKNOWN": "Nốt tăng quá ngưỡng nhưng chưa rõ khoảng cách giữa hai lần chụp.",
+    "GROWTH_NOT_DICTATED": "Số đo cho thấy nốt tăng kích thước nhưng diễn biến không ghi là tăng.",
+    "JUXTAPLEURAL_UNCONFIRMED": "Nốt cạnh màng phổi chưa ghi rõ tiếp xúc màng phổi và không co kéo; đang xếp theo kích thước.",
+    "MEAN_FROM_SINGLE_AXIS": "Có nốt chỉ đo một trục; đường kính trung bình lấy theo trục đó.",
+    "NODULES_NOT_DESCRIBED": "Đã đọc là có nốt nhưng chưa mô tả nốt nào.",
+    "NODULE_COUNT_MISMATCH": "Số lượng nốt đã đọc không khớp với số nốt được mô tả.",
+    "PRIOR_CATEGORY_UNKNOWN": "Có nốt ổn định hoặc nhỏ đi mà chưa rõ mức Lung-RADS lần trước.",
+    "SOLID_COMPONENT_NOT_MEASURED": "Nốt bán đặc chưa đo phần đặc; mức đang tính là mức thấp nhất.",
+    "STEP_INTERVAL_UNKNOWN": "Hạ bậc theo mức lần trước nhưng chưa rõ khoảng cách giữa hai lần chụp.",
+    "STEP_OTHER_INTERVAL": "Lần chụp này không phải tái khám đúng hẹn của mức 3 hoặc 4A.",
+    "ZERO_NOT_REPEATED": "Lần trước đã xếp Lung-RADS 0; không xếp 0 hai lần liên tiếp."
+   },
+   "zero_reasons": {
+    "comparison_pending": "đang chờ phim chụp cũ để so sánh",
+    "consolidation": "đông đặc phân thùy hoặc thùy phổi",
+    "infection": "tổn thương nghĩ tới viêm nhiễm",
+    "not_fully_evaluable": "không đánh giá được toàn bộ phổi"
+   }
+  }
  },
- "ontology_version": "0.1-draft+a7a5cd9f",
+ "ontology_version": "0.1-draft+ae78915d",
  "rules_version": "ACR-LungRADS-v2022"
 }

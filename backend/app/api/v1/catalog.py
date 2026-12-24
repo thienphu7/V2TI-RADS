@@ -122,8 +122,11 @@ async def delete_template(template_id: str, service: Service) -> None:
 
 @router.get("/field-definitions")
 async def list_field_definitions(service: Service, form: FormQuery = None) -> dict[str, Any]:
-    """Fields, findings layout and scoring reference of one form (the default when not named)."""
-    pack = service.form(form)
+    """Fields, findings layout and scoring reference of one form (the default when not named).
+
+    Also those of a form no longer offered: its reports are still opened with them.
+    """
+    pack = service.readable_form(form)
     system = service.systems.get(pack.id)
     if system is None:
         raise FormNotReadyError(f"Form {pack.id} has no fields or layout yet", {"form_id": pack.id})

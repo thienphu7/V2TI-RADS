@@ -8,12 +8,12 @@ order and the age from the patient's birth date. One airway nodule and one cyst 
 exam (owner decision 6, 2026-12-09).
 """
 
-import re
 from collections.abc import Mapping, Sequence
 from datetime import date
 from enum import StrEnum
 from typing import TypeGuard, TypeVar
 
+from app.domain.lungrads.dates import follow_up_kind, parse_date
 from app.domain.lungrads.models import (
     AirwayNodule,
     Attenuation,
@@ -22,13 +22,16 @@ from app.domain.lungrads.models import (
     CalcificationPattern,
     Category,
     Comparison,
+    Consolidation,
     CoronaryCalcification,
     CystChange,
+    CystComponent,
     CystType,
     Dims,
     Evolution,
     ExamInput,
     Fat,
+    FollowUpType,
     FullyEvaluable,
     Juxtapleural,
     Lesion,
@@ -46,8 +49,13 @@ from app.schemas.findings import FieldState, FieldValue
 AIRWAY_ID = "airway"
 CYST_ID = "cyst"
 _E = TypeVar("_E", bound=StrEnum)
-_ISO = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})")
-_DMY = re.compile(r"^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})")
+# A mass outside the lungs, by its field and value: it suggests S (proposal P6).
+_MASSES = (
+    ("breast.status", "mass"),
+    ("adrenal.status", "mass"),
+    ("soft_tissue.status", "mass"),
+    ("pleura.findings", "mass"),
+)
 
 
 class _Values:
@@ -111,28 +119,13 @@ class _Values:
         return Dims(long_mm=float(axes[0]), short_mm=float(axes[1]) if len(axes) > 1 else None)
 
     def text_date(self, path: str) -> date | None:
-        """The string value read as a date (ISO or day/month/year), else None."""
+        """The string value read as a date (``dates.parse_date``), else None."""
         v = self.raw(path)
         return parse_date(v) if isinstance(v, str) else None
 
 
 def _positive(value: float | None) -> TypeGuard[float]:
     return isinstance(value, int | float) and not isinstance(value, bool) and value > 0
-
-
-def parse_date(text: str) -> date | None:
-    """A date written as YYYY-MM-DD or DD/MM/YYYY; None for anything else."""
-    text = text.strip()
-    m = _ISO.match(text)
-    parts = (m.group(1), m.group(2), m.group(3)) if m else None
-    if parts is None and (m := _DMY.match(text)):
-        parts = (m.group(3), m.group(2), m.group(1))
-    if parts is None:
-        return None
-    try:
-        return date(int(parts[0]), int(parts[1]), int(parts[2]))
-    except ValueError:
-        return None
 
 
 def age_at(birth: date | None, on: date | None) -> int | None:
@@ -162,10 +155,17 @@ def _nodule(v: _Values, nid: int) -> NoduleInput:
         evolution=v.choice(p + "evolution", Evolution),
         prior_size=v.dims(p + "prior_size"),
         prior_category=v.choice(p + "prior_category", Category),
+        prior_volume_mm3=v.number(p + "prior_volume_mm3"),
+        prior_solid_component_mm=v.number(p + "prior_solid_component_mm"),
+        prior_solid_component_volume_mm3=v.number(p + "prior_solid_component_volume_mm3"),
         juxtapleural=v.choice(p + "juxtapleural", Juxtapleural),
         cavitary=v.flag(p + "cavitary") is True,
         suspicious_features=v.many(p + "suspicious_features", SuspiciousFeature),
         proven_benign=v.flag(p + "proven_benign") is True,
+        pleural_contact=v.flag(p + "pleural_contact"),
+        pleural_tenting=v.flag(p + "pleural_tenting"),
+        pet_ct_negative=v.flag(p + "pet_ct_negative") is True,
+        resolved=v.flag(p + "resolved") is True,
         physician_category=v.choice(p + "physician_category", Category),
     )
 
@@ -184,16 +184,51 @@ def _airway_and_cyst(v: _Values) -> list[NoduleInput]:
             )
         )
     cyst = v.choice("cyst.type", CystType)
-    if cyst is not None:
+    change = v.choice("cyst.change", CystChange)
+    component = v.choice("cyst.component", CystComponent)
+    if (
+        cyst is not None
+        or change not in (None, CystChange.BASELINE)
+        or component not in (None, CystComponent.NONE)
+    ):
         out.append(
             NoduleInput(
                 id=CYST_ID,
                 lesion=Lesion.CYST,
                 cyst_type=cyst,
-                cyst_change=v.choice("cyst.change", CystChange),
+                cyst_change=change,
+                cyst_component=component,
+                cyst_component_change=v.choice("cyst.component_change", Evolution),
             )
         )
     return out
+
+
+def _masses(v: _Values) -> tuple[str, ...]:
+    """Fields that name a mass in another organ."""
+    found = []
+    for path, wanted in _MASSES:
+        value = v.raw(path)
+        if value == wanted or (isinstance(value, list) and wanted in value):
+            found.append(path)
+    return tuple(found)
+
+
+def _follow_up(
+    v: _Values, exam_date: date | None, prior: date | None, nodules: Sequence[NoduleInput]
+) -> tuple[FollowUpType | None, bool]:
+    """The kind of exam, and whether it was derived: the dictated one, else from the dates."""
+    dictated = v.choice("exam.follow_up_type", FollowUpType)
+    if dictated is not None:
+        return dictated, False
+    if v.choice("exam.comparison", Comparison) is Comparison.NONE:
+        return FollowUpType.BASELINE, True
+    if exam_date is None or prior is None:
+        return None, False
+    after_0 = v.flag("exam.prior_category_0") is True or any(
+        n.prior_category is Category.C0 for n in nodules
+    )
+    return follow_up_kind((exam_date - prior).days, after_0), True
 
 
 def exam_input(
@@ -214,6 +249,11 @@ def exam_input(
         The exam with one lesion per nodule, then the airway nodule and the cyst, if any.
     """
     v = _Values(fields)
+    nodules = (*(_nodule(v, nid) for nid in nodule_ids), *_airway_and_cyst(v))
+    prior = v.text_date("exam.comparison_date")
+    if prior is not None and exam_date is not None and prior > exam_date:
+        prior = None  # a prior exam cannot be later than this one; checks.py asks for the date
+    follow_up_type, derived = _follow_up(v, exam_date, prior, nodules)
     return ExamInput(
         known_lung_cancer=v.flag("exam.known_lung_cancer") is True,
         age=age_at(birth_date, exam_date),
@@ -223,16 +263,22 @@ def exam_input(
         years_since_quit=v.number("exam.years_since_quit", positive=False),
         exam_date=exam_date,
         comparison=v.choice("exam.comparison", Comparison),
-        comparison_date=v.text_date("exam.comparison_date"),
+        comparison_date=prior,
+        follow_up_type=follow_up_type,
+        follow_up_type_derived=derived,
         lungs_fully_evaluable=v.choice("lungs.fully_evaluable", FullyEvaluable),
         lungs_nodule_count=v.choice("lungs.nodule_count", NoduleCount),
         lungs_other_findings=v.many("lungs.other_findings", OtherLungFinding),
-        nodules=(*(_nodule(v, nid) for nid in nodule_ids), *_airway_and_cyst(v)),
+        prior_category_0=v.flag("exam.prior_category_0") is True,
+        lungs_consolidation=v.choice("lungs.consolidation", Consolidation),
+        lungs_chronic_nodular_disease=v.flag("lungs.chronic_nodular_disease") is True,
+        nodules=nodules,
         lymph_mediastinal_hilar=v.choice("lymph.mediastinal_hilar", LymphNodes),
         incidental_significant=v.flag("incidental.significant") is True,
         aorta_ascending_diameter_mm=v.number("aorta.ascending_diameter_mm"),
         pulmonary_artery_diameter_mm=v.number("pulmonary_artery.diameter_mm"),
         coronary_calcification=v.choice("coronary.calcification", CoronaryCalcification),
         bones_status=v.choice("bones.status", BonesStatus),
+        extrapulmonary_masses=_masses(v),
         impression_category=v.choice("impression.category", Category),
     )

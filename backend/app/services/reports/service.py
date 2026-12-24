@@ -25,7 +25,7 @@ from app.core.errors import (
 from app.domain.common.fields import is_valid_value, manual_anchor, nodule_path_parts
 from app.domain.common.issues import nodule_label
 from app.domain.tirads.rules import TiradsRules
-from app.forms import FormPack, FormRegistry, builtin_forms
+from app.forms import FormPack, FormRegistry, builtin_forms, load_form_packs
 from app.messages.vi import AUDIT, SECTION_TITLES
 from app.schemas.assessment import Severity, TrStatus
 from app.schemas.findings import FieldStatus, Override
@@ -163,17 +163,24 @@ class ReportService:
         """An enabled form, or the default one when none is named."""
         return self._forms.get(form_id) if form_id else self._forms.default
 
+    def readable_form(self, form_id: str | None = None) -> FormPack:
+        """A form reports can be shown with: an enabled one, or one no longer offered.
+
+        A report keeps the form it was made with when new reports get another (ADR 0015).
+        """
+        if form_id is None or form_id in self._forms.ids or form_id not in self._systems:
+            return self.form(form_id)
+        return load_form_packs(self._forms.root, [form_id]).default
+
     def list_templates(self, form_id: str | None = None) -> list[AnyTemplate]:
         """Built-in templates first, then custom ones; only those of ``form_id`` when named.
 
         A form pack's own templates are listed after the others.
         """
-        templates = self._templates.all()
         if form_id is None:
             enabled = set(self._forms.ids)
-            return [t for t in templates if t.form_id in enabled]
-        form = self.form(form_id)
-        return [t for t in templates if t.form_id == form.id]
+            return [t for t in self._templates.all() if t.form_id in enabled]
+        return self._templates.of_form(self.readable_form(form_id).id)
 
     def get_template(self, template_id: str) -> AnyTemplate:
         """One template, of any form (creating a report checks that its form is enabled)."""
@@ -235,7 +242,7 @@ class ReportService:
         return self.view(report)
 
     def _switched_event(self, report: StoredReport) -> None:
-        tpl = self.get_template(report.template_id)
+        tpl = self._templates.of(report)
         self._store.add_event(
             report.id, "template_switched", AUDIT["template_switched"].format(template=tpl.name)
         )
@@ -341,8 +348,9 @@ class ReportService:
         report = self._load_draft(report_id)
         changes = []
         if body.template_id is not None and body.template_id != report.template_id:
-            tpl = self.get_template(body.template_id)
-            if tpl.form_id != report.form_id:
+            own = self._templates.of_form(report.form_id)
+            tpl = next((t for t in own if t.id == body.template_id), None)
+            if tpl is None:
                 raise TemplateNotFoundError(
                     f"Template {body.template_id} is not a {report.form_id} template"
                 )

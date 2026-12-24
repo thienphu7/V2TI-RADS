@@ -131,8 +131,12 @@ def test_a_quote_with_t4_is_found_also_when_an_older_answer_wrote_it_as_a_level(
 
 
 @pytest.mark.parametrize("version", ["v1", "v2"])
-def test_every_prompt_version_builds_and_its_examples_fit_the_contract(lung, version: str) -> None:
-    request = form_extraction_request(lung.ontology, lung.folder, "lungrads-2022", version)
+@pytest.mark.parametrize("form_id", ["lungrads-2022", "lungrads-2026"])
+def test_every_prompt_version_builds_and_its_examples_fit_the_contract(
+    form_id: str, version: str
+) -> None:
+    lung = LungRadsSystem.load(FORMS, form_id)
+    request = form_extraction_request(lung.ontology, lung.folder, form_id, version)
     assert f"-{version}-" in request.version and "{{" not in request.system
     shots = (lung.folder / "prompts/extraction" / version / "few_shots.jsonl").read_text("utf-8")
     for line in shots.splitlines():
@@ -147,3 +151,13 @@ def test_every_prompt_version_builds_and_its_examples_fit_the_contract(lung, ver
         result = read(lung, shot["gold"], *said.splitlines())
         count = sum(len(n["fields"]) for n in shot["gold"]["nodules"]) + len(shot["gold"]["fields"])
         assert len(result.suggestions) == count  # the form accepts every value
+
+
+def test_each_form_has_its_own_prompt_and_words_to_listen_for() -> None:
+    old, new = (LungRadsSystem.load(FORMS, f) for f in ("lungrads-2022", "lungrads-2026"))
+    asked = [s.reader().request for s in (old, new)]
+    assert [r.version.split("-onto")[0] for r in asked] == ["lungrads-2022", "lungrads-2026"]
+    assert all("-v2-" in r.version for r in asked)
+    assert "pleural_tenting" in asked[1].system and "pleural_tenting" not in asked[0].system
+    assert "đông đặc phân thùy" in new.keyterms() and "đông đặc phân thùy" not in old.keyterms()
+    assert max(len(old.keyterms()), len(new.keyterms())) <= 100

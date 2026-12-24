@@ -93,3 +93,17 @@ def test_a_value_the_physician_set_is_theirs() -> None:
     typed = state("nodules.1.fat", "present", "không chứa mỡ").model_copy(update={"evidence": None})
     assert not negated_quote_issues({"nodules.1.fat": mine}, {1: "Nốt 1"}, ONTO)
     assert not negated_quote_issues({"nodules.1.fat": typed}, {1: "Nốt 1"}, ONTO)
+
+
+def test_the_fields_only_v2026_has_are_watched_too() -> None:
+    onto, _ = pack_ontology(FORMS, "lungrads-2026")
+    for key, value, quote in [
+        ("lungs.consolidation", "segmental_or_lobar", "không có đông đặc"),
+        ("nodule.pleural_tenting", True, "không co kéo màng phổi"),
+        ("cyst.component", "solid", "không có phần đặc"),
+    ]:
+        assert denied(onto, key, value, quote)
+    assert not denied(onto, "nodule.pleural_tenting", False, "không co kéo màng phổi")
+    # a negation is how these two are said
+    assert not denied(onto, "nodule.resolved", True, "nốt cũ không còn thấy")
+    assert not denied(onto, "nodule.pet_ct_negative", True, "PET/CT không tăng chuyển hóa")

@@ -62,11 +62,12 @@ ALLOWED: dict[str, tuple[str, set[str]]] = {
             "TIRADS_FORM_ID",
             "TIRADS_FORM_VERSION",
             "LUNGRADS_FORM_ID",
+            "LUNGRADS_2026_FORM_ID",
         },
     ),
     "forms/__init__.py": (
         "re-exports the form ids; TI-RADS is what a deployment without V2R_FORMS offers",
-        {"TIRADS_FORM_ID", "TIRADS_FORM_VERSION", "LUNGRADS_FORM_ID"},
+        {"TIRADS_FORM_ID", "TIRADS_FORM_VERSION", "LUNGRADS_FORM_ID", "LUNGRADS_2026_FORM_ID"},
     ),
     "forms/ontology.py": ("a key written in the Lung-RADS pack", {"lung_rads_input"}),
     "services/rads/base.py": (

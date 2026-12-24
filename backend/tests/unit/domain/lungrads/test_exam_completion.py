@@ -192,9 +192,11 @@ def test_a_known_failing_criterion_decides_even_with_gaps() -> None:
 
 
 def test_suspicious_bone_and_a_mass_in_another_organ_suggest_s() -> None:
-    result = assess_exam(exam(bones_status=BonesStatus.SUSPICIOUS, extrapulmonary_mass=True))
+    result = assess_exam(
+        exam(bones_status=BonesStatus.SUSPICIOUS, extrapulmonary_masses=("breast.status",))
+    )
     assert result.suggest_s is True
-    assert result.s_reasons == ["bones.status", "extrapulmonary_mass"]
+    assert result.s_reasons == ["bones.status", "breast.status"]
 
 
 @pytest.mark.parametrize(

@@ -13,7 +13,7 @@ before the rename of 2026-12-09 still work when no `V2R_` twin is set, and log a
 | --- | --- | --- |
 | `V2R_ENV` | `dev` | `dev` opens sign-up and lets draft forms be signed; use another value in a hospital |
 | `V2R_DATABASE_URL` | empty | `postgresql+psycopg://…`; Docker Compose builds it from `POSTGRES_*` |
-| `V2R_FORMS` | `tirads-acr-2017` | Forms offered, comma-separated, the first is the default. `lungrads-2022` is a draft |
+| `V2R_FORMS` | `tirads-acr-2017` | Forms offered, comma-separated, the first is the default. `lungrads-2022` is a draft. `lungrads-2026` is provisional: not to be offered before the physicians confirm it ([ADR 0015](adr/0015-two-lung-rads-versions-side-by-side.md)). Reports of a form taken off the list still open, but the LLM no longer reads new dictation in them |
 | `V2R_SEED_DEMO` | `true` | Fictional patients and two earlier studies on first start |
 | `V2R_PATIENT_REGISTRATION` | `true` | Register an unknown PID from the dialog; `false` in production |
 | `V2R_ASR_MODES` | `fast,accurate` | Modes offered. `fast` alone keeps all audio on the machine |
@@ -171,7 +171,8 @@ added one, restore the backup taken before the upgrade.
   PYTHONPATH=backend uv run --all-extras python -m app.manage edit-rate
   ```
 
-  It shows Lung-RADS cases with LLM "none" ([known problem](handover.md#known-problems)).
+  Cases are grouped by speech engine and by the LLM that read them, Lung-RADS cases included. "none" means
+  that no LLM answer was used.
 
 ## Troubleshooting
 

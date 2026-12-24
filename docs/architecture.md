@@ -106,7 +106,7 @@ A system is four things with one id, the `form_id` stored in each report:
 
 | Part | TI-RADS | Lung-RADS |
 | --- | --- | --- |
-| Form pack: fields, wording, thresholds, prompt, templates | `data/forms/tirads-acr-2017/` | `data/forms/lungrads-2022/` |
+| Form pack: fields, wording, thresholds, prompt, templates | `data/forms/tirads-acr-2017/` | `data/forms/lungrads-2022/`, `lungrads-2026/` (provisional) |
 | Domain: score, checks, report | `domain/tirads/` | `domain/lungrads/` |
 | Implementation of `RadsSystem` | `services/rads/tirads.py` | `services/rads/lungrads.py` |
 | UI: texts, levels, findings panel | `ui/src/rads/tirads/` | `ui/src/rads/lungrads/` |
@@ -125,7 +125,8 @@ What differs between the two today:
 
 Reasons: [ADR 0011](adr/0011-cloud-asr-and-slm-sole-source.md) (LLM as the source of values),
 [ADR 0012](adr/0012-rads-form-packs-llm-only.md) (form packs),
-[ADR 0014](adr/0014-rads-systems-behind-one-interface.md) (this structure).
+[ADR 0014](adr/0014-rads-systems-behind-one-interface.md) (this structure),
+[ADR 0015](adr/0015-two-lung-rads-versions-side-by-side.md) (two versions of one system).
 
 ## Kept in memory
 

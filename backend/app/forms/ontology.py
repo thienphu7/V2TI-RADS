@@ -78,6 +78,8 @@ class PackCategory(_Lenient):
     name: str
     label: str
     management: str = ""
+    # texts that replace `management` for a recommendation (its key)
+    managements: Mapping[str, str] = {}
     recommendations: tuple[str, ...] = ()
 
 

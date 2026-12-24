@@ -74,6 +74,14 @@ One line in `FACTORIES` of `backend/app/services/rads/registry.py`:
 This is the only shared file of the backend that changes. The form is offered once `V2R_FORMS`
 lists it.
 
+### A new version of a system
+
+A new version of the standard is a new form, not a new system
+([ADR 0015](adr/0015-two-lung-rads-versions-side-by-side.md)): its own pack, the same domain package and
+class, one more line in `FACTORIES` and one more id in `forms` and `versions` of `system.js`. In the
+domain only what the standard changed gets a module per version. Never edit the pack of the old version
+to match the new one: saved reports are read with it.
+
 ## 5. UI
 
 - `ui/src/rads/pirads/system.js`: names, `forms`, order name, level colours, `lesionLevel`;

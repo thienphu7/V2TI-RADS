@@ -1,0 +1,13 @@
+# Lung-RADS 2026 form pack (ADR 0012, ADR 0015). Provisional draft next to lungrads-2022: no default
+# setting, deployment or demo lists it in V2R_FORMS before the physicians confirm it (ontology Q1).
+id: lungrads-2026
+version: "0.1-draft"
+title: Sàng lọc ung thư phổi bằng CLVT liều thấp (Lung-RADS v2026)
+classification: Lung-RADS
+standard:
+  name: ACR Lung-RADS
+  version: v2026
+  release: 2026-11
+  reference: https://www.acr.org/Clinical-Resources/Reporting-and-Data-Systems/Lung-Rads
+modality: LDCT
+locale: vi-VN

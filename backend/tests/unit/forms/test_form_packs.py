@@ -1,5 +1,6 @@
 """Form packs: one folder per RADS system under data/forms/, enabled by V2R_FORMS."""
 
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -46,7 +47,7 @@ def test_every_pack_in_the_repository_loads() -> None:
     # day a deployment turns it on.
     root = Path(__file__).resolve().parents[4] / FORMS_DIR
     ids = sorted(d.name for d in root.iterdir() if (d / "pack.yaml").is_file())
-    assert {"tirads-acr-2017", "lungrads-2022"} <= set(ids)
+    assert {"tirads-acr-2017", "lungrads-2022", "lungrads-2026"} <= set(ids)
     forms = load_form_packs(FORMS_DIR, ids)
     assert forms.ids == ids
 
@@ -59,6 +60,32 @@ def test_the_lung_rads_pack_reads_as_written_in_pr_90() -> None:
     assert lung.standard.reference is not None
     assert lung.modality == "LDCT"
     assert lung.locale == "vi-VN"
+
+
+def test_both_lung_rads_packs_are_drafts_of_their_own_version() -> None:
+    packs = load_form_packs(FORMS_DIR, ["lungrads-2022", "lungrads-2026"]).packs()
+    assert [(p.standard.version, p.standard.release) for p in packs] == [
+        ("v2022", "2022-11"),
+        ("v2026", "2026-11"),
+    ]
+    assert all(p.version.endswith("-draft") for p in packs)
+    assert len({p.title for p in packs}) == 2
+
+
+def test_no_setting_offers_lung_rads_2026_before_a_physician_confirms_it() -> None:
+    """ADR 0015: neither the default, a deployment file nor the demo turns the draft on."""
+    assert "lungrads-2026" not in Settings(_env_file=None).forms
+    root = Path(__file__).resolve().parents[4]
+    tracked = subprocess.run(
+        ["git", "grep", "-hE", r"V2R_FORMS[\"']?\s*[:=]", "--", ".", ":!backend/tests"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+    ).stdout.splitlines()
+    assert tracked  # the example settings name the variable
+    assert not [line for line in tracked if "lungrads-2026" in line]
 
 
 def test_an_unknown_key_in_a_pack_is_refused(tmp_path: Path) -> None:

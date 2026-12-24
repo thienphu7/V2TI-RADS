@@ -22,15 +22,20 @@ _NORMAL: Mapping[str, frozenset[FieldValue]] = {
     "incidental.significant": frozenset({False}),
     "lungs.nodule_count": frozenset({"none"}),
     "lungs.other_findings": frozenset(),
+    "lungs.consolidation": frozenset({"none"}),
+    "lungs.chronic_nodular_disease": frozenset({False}),
     "nodule.margin": frozenset({"smooth"}),
     "nodule.fat": frozenset({"absent"}),
     "nodule.calcification": frozenset({"none"}),
     "nodule.calcification_pattern": frozenset(),
     "nodule.cavitary": frozenset({False}),
     "nodule.juxtapleural": frozenset({"none"}),
+    "nodule.pleural_contact": frozenset({False}),
+    "nodule.pleural_tenting": frozenset({False}),
     "nodule.suspicious_features": frozenset(),
     "airway.nodule": frozenset({"none"}),
     "cyst.type": frozenset(),
+    "cyst.component": frozenset({"none"}),
     "pleura.status": frozenset({"normal"}),
     "pleura.findings": frozenset(),
     "lymph.mediastinal_hilar": frozenset({"absent"}),
@@ -44,6 +49,7 @@ _NORMAL: Mapping[str, frozenset[FieldValue]] = {
     "breast.status": frozenset({"normal"}),
     "neck_base.status": frozenset({"normal"}),
     "adrenal.status": frozenset({"normal"}),
+    "devices.status": frozenset({"none"}),
 }
 # "không" that is part of a finding, or that leaves it standing
 _NOT_A_DENIAL = re.compile(

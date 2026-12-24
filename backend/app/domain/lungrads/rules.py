@@ -1,13 +1,15 @@
-"""ACR Lung-RADS v2022 numbers as data: thresholds from the pack ontology, logic in Python.
+"""ACR Lung-RADS numbers as data: thresholds from the pack ontology, logic in Python.
 
-ADR 0012 §3: the numbers live in `data/forms/lungrads-2022/ontology.yaml` (`standard`,
+ADR 0012 §3: the numbers live in `data/forms/lungrads-*/ontology.yaml` (`standard`,
 `thresholds`, `assessment.categories`, `assessment.upgrades`, `eligibility`, `measurements`)
-and the logic in `assess.py`. `rules_from_ontology` builds the rule set from the parsed
-ontology (the caller reads the file: the domain does no I/O); `LUNGRADS_2022` is the default
-the engine uses, and a unit test keeps it equal to what the ontology says. Numbers the ontology
+and the logic in `assess.py`,
+`table_2022.py` and `table_2026.py`. `rules_from_ontology` builds the rule set from the parsed
+ontology (the caller reads the file: the domain does no I/O); `LUNGRADS_2022` (the
+default) and `LUNGRADS_2026` are the rule sets of the two versions, and a unit test keeps each equal
+to what its ontology says. Numbers the ontology
 does not hold yet (P1 step down, S triggers, follow-up months, recommendations) stay here.
-Every size boundary has a mean diameter (mm) and a volume (mm3) value; volume is used only when
-no diameter was read (ACR note 4).
+In v2022 every size boundary has a mean diameter (mm) and a volume (mm3) value; volume is used only
+when no diameter was read (its note 4). v2026 has no volumes.
 """
 
 from collections.abc import Mapping, Sequence
@@ -44,12 +46,12 @@ class LungRadsOntologyError(AppError):
 
 
 class SizeThreshold(BaseModel):
-    """One size boundary: a mean diameter and the equivalent volume."""
+    """One size boundary: a mean diameter and, in v2022, the equivalent volume."""
 
     model_config = ConfigDict(frozen=True)
 
     mm: float
-    mm3: float
+    mm3: float | None = None
 
 
 class LungRadsRules(BaseModel):
@@ -61,8 +63,9 @@ class LungRadsRules(BaseModel):
     source: str
     size_thresholds: dict[str, SizeThreshold]
     growth_mm: float  # growth = mean diameter increase above this ...
-    growth_mm3: float  # ... or volume increase above this when only volumes were read ...
-    growth_window_days: int  # ... within 12 months (note 6)
+    growth_inclusive: bool = False  # ... or equal to it (v2026) ...
+    growth_mm3: float | None = None  # ... or, only volumes read, volume increase above this ...
+    growth_window_days: int  # ... within 12 months
     category_order: tuple[Category, ...]  # lowest to highest lesion category
     step_down: dict[Category, Category]  # P1: one step below the size category
     four_x_eligible: tuple[Category, ...]  # categories a 4X suggestion may upgrade
@@ -104,11 +107,13 @@ FOLLOW_UP_MONTHS = {
     RecommendationKey.LDCT_3M: (3, 3),
     RecommendationKey.LDCT_6M: (6, 6),
     RecommendationKey.ANNUAL_LDCT: (12, 12),
+    RecommendationKey.ANNUAL_LDCT_REFERRAL: (12, 12),
 }
 ZERO_RECOMMENDATIONS = {
     ZeroReason.COMPARISON_PENDING: RecommendationKey.COMPARISON_PRIOR,
     ZeroReason.NOT_FULLY_EVALUABLE: RecommendationKey.ADDITIONAL_IMAGING,
     ZeroReason.INFECTION: RecommendationKey.LDCT_1_3M,
+    ZeroReason.CONSOLIDATION: RecommendationKey.LDCT_1_3M,
 }
 RECOMMENDATIONS = {
     Category.C1: RecommendationKey.ANNUAL_LDCT,
@@ -165,17 +170,17 @@ def _texts(data: Mapping[str, object], path: str) -> list[str]:
 
 
 def _size_thresholds(data: Mapping[str, object]) -> dict[str, SizeThreshold]:
-    """Every named threshold with a diameter and a volume (`d4` ... `pet_ct_solid`)."""
+    """Every named threshold with a diameter (`d4` ... `pet_ct_solid`), its volume if any."""
     thresholds = _get(data, "thresholds")
     if not isinstance(thresholds, Mapping):
         raise LungRadsOntologyError("Lung-RADS ontology `thresholds` is not a mapping")
     return {
         str(name): SizeThreshold(
             mm=_number(data, f"thresholds.{name}.mm"),
-            mm3=_number(data, f"thresholds.{name}.mm3"),
+            mm3=_number(data, f"thresholds.{name}.mm3") if "mm3" in value else None,
         )
         for name, value in thresholds.items()
-        if isinstance(value, Mapping) and {"mm", "mm3"} <= value.keys()
+        if isinstance(value, Mapping) and "mm" in value
     }
 
 
@@ -216,6 +221,9 @@ def rules_from_ontology(data: Mapping[str, object]) -> LungRadsRules:
     Raises:
         LungRadsOntologyError: If a value the engine reads is missing or not a number.
     """
+    growth = _get(data, "thresholds.growth")
+    inclusive = isinstance(growth, Mapping) and "mm_ge" in growth
+    volume = isinstance(growth, Mapping) and "mm3_gt" in growth
     aorta = _levels(data, "aorta.ascending_diameter_mm")
     artery = _levels(data, "pulmonary_artery.diameter_mm")
     if len(aorta) < 2 or not artery:
@@ -224,8 +232,9 @@ def rules_from_ontology(data: Mapping[str, object]) -> LungRadsRules:
         rules_version=_text(data, "standard.rules_version"),
         source=_text(data, "standard.source"),
         size_thresholds=_size_thresholds(data),
-        growth_mm=_number(data, "thresholds.growth.mm_gt"),
-        growth_mm3=_number(data, "thresholds.growth.mm3_gt"),
+        growth_mm=_number(data, f"thresholds.growth.{'mm_ge' if inclusive else 'mm_gt'}"),
+        growth_inclusive=inclusive,
+        growth_mm3=_number(data, "thresholds.growth.mm3_gt") if volume else None,
         growth_window_days=round(
             _number(data, "thresholds.growth.interval_months") * _DAYS_PER_MONTH
         ),
@@ -251,7 +260,7 @@ def rules_from_ontology(data: Mapping[str, object]) -> LungRadsRules:
     )
 
 
-# The default rule set, equal to rules_from_ontology(ontology.yaml) (checked by a unit test).
+# The rule set of each version, equal to rules_from_ontology(ontology.yaml) (a unit test checks).
 LUNGRADS_2022 = LungRadsRules(
     rules_version="ACR-LungRADS-v2022",
     source="ACR Lung-RADS v2022 Assessment Categories (release date November 2022)",
@@ -289,4 +298,18 @@ LUNGRADS_2022 = LungRadsRules(
     follow_up_months=FOLLOW_UP_MONTHS,
     zero_recommendations=ZERO_RECOMMENDATIONS,
     recommendations=RECOMMENDATIONS,
+)
+
+LUNGRADS_2026 = LUNGRADS_2022.model_copy(
+    update={
+        "rules_version": "ACR-LungRADS-v2026",
+        "source": "ACR Lung-RADS v2026 Assessment Categories (release date November 2026)",
+        "size_thresholds": {
+            key: SizeThreshold(mm=threshold.mm)
+            for key, threshold in LUNGRADS_2022.size_thresholds.items()
+        },
+        "growth_mm": 2.0,  # ACR v2026 note 3: 2 mm or more
+        "growth_inclusive": True,
+        "growth_mm3": None,
+    }
 )
