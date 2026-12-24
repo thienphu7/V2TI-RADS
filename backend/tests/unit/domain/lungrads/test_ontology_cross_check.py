@@ -30,16 +30,8 @@ ASSESSMENT = ONTOLOGY["assessment"]
 FIELDS = ONTOLOGY["fields"]
 THRESHOLDS = ONTOLOGY["thresholds"]
 
-# Engine rules with no ontology row, awaiting physician review
-# (docs/forms/lungrads/doi-chieu-ontology-pr90.md §3). Keep this list short: a rule leaves it
-# when the ontology gets a row for it.
-AWAITING_REVIEW = {
-    RuleId.P1: "stable or smaller solid / part-solid nodule, prior not 3 / 4A: one step down",
-    RuleId.P2: "ground-glass nodule >= 30 mm growing: 3",
-    RuleId.P3: "subsegmental airway nodule growing: as a solid nodule",
-    RuleId.P4: "thick-walled or multilocular cyst stable at follow-up: 3",
-    RuleId.P5: "thin-walled cyst: not categorized",
-}
+# Engine rules with no row in the ACR table: the pack lists them until a physician decides
+AWAITING_REVIEW = {RuleId(row["id"]) for row in ASSESSMENT["awaiting_review"]}
 # ontology inferences the engine applies itself
 ENGINE_INFERENCES = {RuleId.I02}
 # row values the engine scores under an awaiting-review rule instead of the row
@@ -69,7 +61,7 @@ def test_every_ontology_row_is_an_engine_rule() -> None:
 
 def test_every_engine_rule_has_an_ontology_row_or_awaits_review() -> None:
     without_row = {r for r in RuleId if r.value not in ROW_IDS}
-    assert without_row == set(AWAITING_REVIEW) | ENGINE_INFERENCES
+    assert without_row == AWAITING_REVIEW | ENGINE_INFERENCES
 
 
 def test_engine_inferences_are_ontology_inferences() -> None:

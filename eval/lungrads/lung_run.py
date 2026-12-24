@@ -8,7 +8,7 @@
 The request (prompt, few-shot, schema, options) is built by the app, and so is the text the model
 reads (``slm_input``). Synthetic text only. Every call is cached by request, text and repeat, so a
 rerun pays for new calls only; the ledger of all runs is eval/results/lungrads/predictions/
-ledger.jsonl (not in git; its totals go into the dated result). ``--totals`` prints no score of a
+ledger.sqlite3 (not in git; its totals go into the dated result). ``--totals`` prints no score of a
 single field or case: use it on the test cases while a prompt is still being written.
 """
 
@@ -108,17 +108,51 @@ class Runner:
         return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
     def worst_case_vnd(self, body: Values) -> float:
-        """More tokens than the request can have, all uncached, and the longest answer."""
-        chars = len(json.dumps(body, ensure_ascii=False))
+        """Conservatively estimate uncached input and the longest allowed answer."""
+        # UTF-8 bytes plus room for provider framing and the structured output wrapper.
+        input_tokens = len(json.dumps(body, ensure_ascii=False).encode("utf-8")) + 256
         limit = int(self.request.options["num_predict"])
-        return cost_vnd(self.model, chars // 2, 0, limit, self.prices)
+        return cost_vnd(self.model, input_tokens, 0, limit, self.prices)
 
-    def _post(self, body: Values) -> httpx.Response:
+    def _attempt(
+        self, body: Values, case_id: str, used: Counter[str]
+    ) -> tuple[httpx.Response, float]:
+        estimated = self.worst_case_vnd(body)
+        entry = self.ledger.reserve(estimated)
+        spent = estimated
+        receipt: dict[str, int] = {"calls": 1}
+        try:
+            response = self._http.post("/chat/completions", json=body)
+            if 400 <= response.status_code < 500 and response.status_code != 408:
+                spent = 0.0  # the provider rejected the request
+            elif response.is_success:
+                usage = response.json().get("usage") or {}
+                receipt.update(
+                    prompt=usage.get("prompt_tokens") or 0,
+                    cached=(usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0,
+                    output=usage.get("completion_tokens") or 0,
+                )
+                if receipt["prompt"]:
+                    spent = cost_vnd(
+                        self.model,
+                        receipt["prompt"],
+                        receipt["cached"],
+                        receipt["output"],
+                        self.prices,
+                    )
+            return response, spent
+        finally:
+            self.ledger.settle(entry, spent, run=self.request.version, id=case_id, **receipt)
+            used.update(receipt)
+
+    def _post(self, body: Values, case_id: str, used: Counter[str]) -> tuple[httpx.Response, float]:
         """One answered request; a refused option is dropped as the app does."""
+        spent = 0.0
         for attempt in range(6):
             for name in self._refused:
                 body = adapt_body(body, f"'{name}'") or body
-            r = self._http.post("/chat/completions", json=body)
+            r, cost = self._attempt(body, case_id, used)
+            spent += cost
             if r.status_code == 400:
                 fix = adapt_body(body, str(r.json().get("error", {}).get("message", "")))
                 if fix is not None:
@@ -129,7 +163,7 @@ class Runner:
                 time.sleep(self._wait_s * (attempt + 1))
                 continue
             break
-        return r
+        return r, spent
 
     def ask(self, case: Values, repeat: int) -> Values:
         """The answer for one case, with the app's single retry of an invalid one."""
@@ -139,41 +173,23 @@ class Runner:
         text = self.text_of(case)
         messages = self.request.messages(text)
         body = chat_body(self.model, messages, self.request.schema, self.options, self.effort)
-        once = self.worst_case_vnd(body)
-        reserved = 2 * once
-        self.ledger.reserve(reserved)
         row: Values = {"key": key, "id": case["id"], "repeat": repeat, "answer": None}
         row |= {"version": self.request.version, "error": None}
         used: Counter[str] = Counter()
         vnd, start = 0.0, time.perf_counter()
-        try:
-            for _ in (1, 2):
-                vnd += once  # until its real cost is known
-                r = self._post(body)
-                if r.status_code >= 400:
-                    vnd -= once
-                    row["error"] = f"HTTP {r.status_code}"
-                    break
-                answer = r.json()
-                u = answer.get("usage") or {}
-                tokens = {
-                    "prompt": u.get("prompt_tokens") or 0,
-                    "cached": (u.get("prompt_tokens_details") or {}).get("cached_tokens") or 0,
-                    "output": u.get("completion_tokens") or 0,
-                }
-                used.update({"calls": 1, **tokens})
-                if tokens["prompt"]:
-                    vnd += cost_vnd(self.model, *tokens.values(), self.prices) - once
-                try:
-                    raw = answer_text(answer)
-                    LungExtraction.model_validate_json(raw)
-                    row |= {"answer": raw, "error": None}
-                    break
-                except ValueError as err:
-                    row["error"] = f"invalid: {type(err).__name__}"
-        finally:
-            used.setdefault("calls", 0)
-            self.ledger.settle(reserved, vnd, run=self.request.version, id=case["id"], **used)
+        for _ in (1, 2):
+            r, spent = self._post(body, case["id"], used)
+            vnd += spent
+            if r.status_code >= 400:
+                row["error"] = f"HTTP {r.status_code}"
+                break
+            try:
+                raw = answer_text(r.json())
+                LungExtraction.model_validate_json(raw)
+                row |= {"answer": raw, "error": None}
+                break
+            except ValueError as err:
+                row["error"] = f"invalid: {type(err).__name__}"
         row |= {"seconds": round(time.perf_counter() - start, 2), "vnd": round(vnd, 3), **used}
         if str(row["error"]).startswith("HTTP"):
             raise RuntimeError(f"{case['id']}: {row['error']}")  # not the model's answer
@@ -345,8 +361,8 @@ def main() -> int:
         body = chat_body(a.model, messages, runner.request.schema, runner.options, a.effort)
         worst = runner.worst_case_vnd(body)
         chars = len(json.dumps(body, ensure_ascii=False))
-        print(f"request {chars} characters; at most {worst:.0f} VND a call, "
-              f"{worst * len(new):.0f} VND for the new ones")  # fmt: skip
+        print(f"request {chars} characters; reserve {worst:.0f} VND per attempt, "
+              f"{worst * len(new):.0f} VND for one attempt per new reading")  # fmt: skip
         return 0
     if a.cached:
         todo = [t for t in todo if t not in new]
@@ -357,10 +373,12 @@ def main() -> int:
         except BudgetError as err:
             print(f"stopped by the budget: {err}", file=sys.stderr)
             todo = [(c, r) for c, r in todo if runner.key_of(c, r) in runner.cache]
-    print(f"ledger: {ledger.spent_vnd:.1f} VND in {sum(r['calls'] for r in ledger.rows)} calls, "
-          f"{sum(r.get('prompt', 0) for r in ledger.rows)} prompt tokens "
-          f"({sum(r.get('cached', 0) for r in ledger.rows)} cached), "
-          f"{sum(r.get('output', 0) for r in ledger.rows)} output tokens")  # fmt: skip
+    receipts = ledger.rows
+    total = sum(r["vnd"] for r in receipts)
+    print(f"ledger: {total:.1f} VND in {sum(r['calls'] for r in receipts)} calls, "
+          f"{sum(r.get('prompt', 0) for r in receipts)} prompt tokens "
+          f"({sum(r.get('cached', 0) for r in receipts)} cached), "
+          f"{sum(r.get('output', 0) for r in receipts)} output tokens")  # fmt: skip
     if a.totals or not todo:
         return 0
     app = AppReading()

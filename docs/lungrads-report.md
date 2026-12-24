@@ -85,6 +85,8 @@ A type may appear only once, except `custom`.
 | `normal.json` | `lungrads-normal` | No nodules | Prints the breast line, as the normal sample does |
 | `nodule.json` | `lungrads-nodule` | One or more nodules | Breast line off, as in samples 1 and 2 |
 
+A block that is off is still printed when something was said of its organ, normal or not.
+
 Both templates use the technique "Chụp CLVT phổi liều thấp không tiêm thuốc cản quang sàng lọc
 ung thư phổi."
 
@@ -125,17 +127,48 @@ Paths follow the pack ontology:
 
 - exam and organ fields: `exam.comparison`, `exam.comparison_date`, `exam.dlp_mgy_cm`,
   `exam.known_lung_cancer`, `lungs.other_findings`, `lungs.other_description`,
-  `airway.nodule`, `cyst.type`, `cyst.lobe`, `pleura.*`, `lymph.*`, `heart.status`,
-  `aorta.*`, `pulmonary_artery.diameter_mm`, `coronary.*`, `valve.description`, `bones.*`,
-  `upper_abdomen.description`, `devices.description`, `incidental.*`, `impression.category`,
+  `lungs.fully_evaluable`, `lungs.nodule_count`, `airway.*`, `cyst.*`, `pleura.*`, `lymph.*`,
+  `heart.*`, `aorta.*`, `pulmonary_artery.diameter_mm`, `coronary.*`, `valve.description`,
+  `esophagus.*`, `bones.*`, `soft_tissue.*`, `breast.*`, `neck_base.*`, `adrenal.*`,
+  `upper_abdomen.description`, `devices.*`, `incidental.*`, `impression.category`,
   `impression.other`, `recommendation`;
 - one group per nodule, `nodules.<id>.<field>`, with fields `attenuation`, `lobe`, `size`,
-  `mean_diameter_mm`, `solid_component_mm`, `volume_mm3`, `series`, `image`, `juxtapleural`,
+  `mean_diameter_mm`, `solid_component_*`, `volume_mm3`, `series`, `image`, `juxtapleural`,
   `shape_2d`, `shape_3d`, `margin`, `calcification`, `calcification_pattern`, `fat`, `cavitary`,
-  `other_description`, `evolution` and `prior_size`.
+  `suspicious_features`, `other_description`, `proven_benign`, `evolution`, `prior_size` and
+  `prior_category`.
 
-ADR 0012 §4 asks the pack to align these names with the engine's models. The renderer follows
-when that happens.
+### What the engine reads besides the values
+
+- **Dates.** `domain/lungrads/dates.py` reads `exam.comparison_date` as YYYY-MM-DD, day/month/year
+  or spoken Vietnamese ("hai mươi lăm tháng tám năm hai nghìn không trăm hai mươi sáu"). An
+  incomplete or impossible date is not guessed: a reminder asks for it. A date that is not
+  written with the day first is printed as DD/MM/YYYY.
+- **Kind of exam.** `exam.follow_up_type`, printed only when the physician said it. Otherwise it is
+  derived from the two dates (up to 59 days: 1–3 months, 136: 3 months, 273: 6 months, then
+  yearly) and shown as derived. "3 → 2" needs the 6-month exam and "4A → 3" the 3-month one; at
+  another interval the category is never lower than that step, and a reminder says so. The limits
+  are ours and wait for a physician's review.
+- **Growth.** An increase above the limit is always reminded when the dictation says otherwise, for
+  the nodule and for the solid component, also after 12 months. Only with nothing said, and within
+  12 months, does it count as growth.
+- **S** is suggested for a mass in the breast, adrenal gland, soft tissue or pleura as well.
+- **Rules P1–P7**, where the ACR table says nothing, are rows of `assessment.awaiting_review` in the
+  pack. A category that rests on one is marked "chờ bác sĩ duyệt".
+
+### Nothing is lost, nothing is contradicted
+
+Two rules hold for every field (design of 2026-12-24):
+
+1. An abnormal value never prints the normal sentence of its organ. "Khác" or "bất thường" without
+   a description prints `[mô tả?]`.
+2. A value is in the report, or a reminder names it. `unprinted_fields` returns the fields no
+   generated sentence says, and `LUNGRADS_NOT_PRINTED` names them. Fields left out on purpose are
+   listed in `NOT_IN_REPORT`: screening eligibility, image quality, how a nodule was measured, and
+   the category read for one nodule, which is compared instead.
+
+`backend/tests/unit/domain/lungrads/test_report_completeness.py` sets every value of every field in
+both templates, so a new pack field is held to both rules without a new test.
 
 ### Provenance
 
@@ -163,15 +196,16 @@ ask before signing.
 refuses a pack that lacks a phrase the renderer prints, and names every gap, so a pack edit
 cannot silently drop words from a report. The fields it reads are listed in `PHRASE_FIELDS`.
 Values that need no phrase are exempt: normal-type values (`normal`, `none`, `absent`, which
-print the template's default sentence), `other` (the dictated description is printed) and
-`baseline` (a first exam has no evolution). The trailing period of `management` is dropped
+print the template's default sentence), `other` (the dictated description is printed, or
+`[mô tả?]`), `yes` and `baseline` (a first exam has no evolution). The names of a wide aorta or
+pulmonary artery come from `measurements`. The trailing period of `management` is dropped
 because the renderer ends the sentence itself.
 
 ### Wording rules
 
 | Rule | Why |
 | --- | --- |
-| A block prints, in order: the dictated description; else the phrase for the dictated status; else the default sentence (marked). | Free text such as sample 1's "Không thấy hạch to bất thường trung thất. Rốn phổi phải có hạch nhỏ …" is more precise than any fixed phrase. |
+| A block prints, in order: the dictated description, after the finding the status names when the description does not repeat it ("có khối. …"); else the phrase for the dictated status; else the default sentence (marked). | Free text such as sample 1's "Không thấy hạch to bất thường trung thất. Rốn phổi phải có hạch nhỏ …" is more precise than any fixed phrase. |
 | With a label: "Label: fragment." Without: "Fragment." with a capital first letter. | Matches the samples ("Tim và màng ngoài tim: trong giới hạn bình thường." / "Không thấy bất thường phần mềm."). |
 | Nodule sentence: "Nốt/Khối" + attenuation + lobe, then (Se, Im), size, solid component, volume, features, free description, then "– evolution (trước ~ prior size)". | The order of the department form. |
 | Mean diameter = (long + short axis) / 2, rounded half up to 0.1 mm. A dictated mean diameter wins. | ACR Lung-RADS v2022, note 4. |
@@ -179,8 +213,10 @@ because the renderer ends the sentence itself.
 | A part-solid nodule without a solid component prints `[phần đặc?]`. | Part-solid nodules of 6 mm or more are classified by the solid component. |
 | Evolution is asked for (`[diễn biến?]`) only when a prior exam is available. | Without a prior exam the nodule is baseline. |
 | No lung lesion: one sentence, "Hai phổi và đường dẫn khí bình thường, …". With lesions: the lesions, then "Nhu mô phổi còn lại: …", then the airway. | Normal sample, and sample 1. |
+| "Nhiều nốt" or "đơn độc" without a described nodule prints "… [mô tả nốt?]" in the description and the conclusion, and no category. | "Không có nốt" was never said (A1). |
+| Lungs that cannot be fully evaluated: "Không đánh giá được toàn bộ phổi." instead of the normal sentence. | A4. |
 | An airway nodule replaces the "đường dẫn khí bình thường" wording. | So the normal sentence never contradicts a finding. |
-| Measured aorta and pulmonary artery diameters print with the department's reference levels (42 / 50 mm, 31 mm). | Normal template. |
+| Measured aorta and pulmonary artery diameters print with the department's reference levels (42 / 50 mm, 31 mm), and the sentence before them follows the diameters ("Giãn động mạch chủ lên."). | Normal template; A7. |
 | The dose line is always printed: "Tổng liều tia DLP: … mGy.cm", `[DLP?]` when missing. | Samples 1 and 2. |
 
 ### Conclusion
@@ -191,8 +227,8 @@ because the renderer ends the sentence itself.
    is missing). No Lung-RADS line and no default recommendation are printed.
 3. Otherwise:
    - one line per nodule, with attenuation, lobe, mean diameter, benign calcification and
-     evolution. When there are no nodules, the normal conclusion is printed instead, as a
-     default.
+     evolution; then one line for a cyst and one for an airway nodule. The normal conclusion is
+     printed, as a default, only without any of them and with lungs that were fully evaluated.
    - `impression.other`, if dictated.
    - The Lung-RADS line, worded as on the department form ("Nốt nghi ngờ hoặc không xác định –
      phân loại Lung-RADS 4A – dựa trên Lung-RADS phiên bản 2022."):
@@ -200,9 +236,11 @@ because the renderer ends the sentence itself.
        suggestion, marked `suggested`; otherwise `[phân loại Lung-RADS?]`;
      - `S` is appended when `incidental.significant` is true, or when the engine suggests it
        and the physician has not said otherwise;
+     - category 0 gives its reason: "Chưa hoàn chỉnh (không đánh giá được toàn bộ phổi) – …";
      - category 1 with nodules says "Nốt có đặc điểm lành tính điển hình", because the form's
        "Không có nốt nhu mô phổi" would contradict the description.
-   - "Các bất thường có ý nghĩa khác: …": `incidental.description`, else a default.
+   - "Các bất thường có ý nghĩa khác: …": `incidental.description`; else the findings that suggest
+     S, marked `suggested`; else `[mô tả bất thường?]` when S is on; else a default.
    - "Khuyến nghị: …": the physician's `recommendation` choices if any. Otherwise the ACR
      management text of the printed category, as a default the physician must confirm.
 
@@ -277,8 +315,8 @@ Done by the core work (branch `feat/lungrads-form`):
   nodule template once it has a nodule. `GET /templates?form=lungrads-2022` lists them; the UI
   offers no template editing for Lung-RADS cases.
 
-Still open: the renderer reads `airway.description`, `cyst.description` and `devices.status`,
-which the ontology does not define, so those lines always print their default phrase.
+The phrases added with the rules of 2026-12-24 (features behind 4X, changes of a solid component or
+a cyst, reasons of a category 0) are ours, not the department's: they wait for a physician's review.
 
 ## Template tests
 

@@ -6,6 +6,7 @@ databases in use hold rows like these. The ``legacy`` rows lack the keys added s
 release (form, template copy, kept extraction and view), as rows signed back then do.
 """
 
+import copy
 import json
 from pathlib import Path
 from typing import Any
@@ -38,6 +39,33 @@ def insert_row(store: SqlStore, body: dict[str, Any]) -> None:
         )
 
 
+# Rebuilt reports whose text was corrected on purpose (design of 2026-12-24, A6): S was on, and the
+# line still said that nothing significant was seen. An open draft is always rebuilt. The legacy row
+# is made up: signed views are kept since before the first Lung-RADS report could be signed.
+REBUILT = {"lungrads_draft", "lungrads_legacy_finalized"}
+# Keys added to the Lung-RADS result since the fixture, with the value an old row reads as.
+ADDED_LUNG_KEYS = {"follow_up_type": None, "follow_up_type_derived": False, "awaiting_review": []}
+
+
+def corrected(view: dict[str, Any]) -> dict[str, Any]:
+    """The view as it was, with the S line asking for the finding instead of denying it."""
+    view = copy.deepcopy(view)
+    spans = [sp for s in view["report"]["sections"] for x in s["lines"] for sp in x["spans"]]
+    (denied,) = [sp for sp in spans if sp["default_key"] == "conclusion_other"]
+    denied.update(
+        default_key=None,
+        field="incidental.description",
+        status="missing",
+        text="[mô tả bất thường?]",
+    )
+    unconfirmed = view["report"]["defaults_in_use"]
+    if "conclusion_other" in unconfirmed:
+        unconfirmed.remove("conclusion_other")
+        for issue in [*view["issues"], *view["checklist"]]:
+            issue["message"] = issue["message"].replace(", bất thường khác", "")
+    return view
+
+
 @pytest.mark.parametrize("name", ROWS)
 def test_a_stored_report_reads_as_it_did(name: str) -> None:
     service, store = lung.new_service()
@@ -52,7 +80,14 @@ def test_a_stored_report_reads_as_it_did(name: str) -> None:
     finally:
         store.close()
 
-    assert not tirads.diff_golden([{"id": name, **ROWS[name]["view"]}], [{"id": name, **view}])
+    then = corrected(ROWS[name]["view"]) if name in REBUILT else ROWS[name]["view"]
+    # a field added to the form since then shows as empty: an addition, not a change
+    added = {k for k in view["fields"].keys() - then["fields"].keys()}
+    assert all(view["fields"].pop(k)["value"] is None for k in added)
+    new = {k: (view["lungrads"] or {}).pop(k, v) for k, v in ADDED_LUNG_KEYS.items()}
+    if name == "lungrads_finalized":
+        assert new == ADDED_LUNG_KEYS  # the signed view is shown as kept, not computed again
+    assert not tirads.diff_golden([{"id": name, **then}], [{"id": name, **view}])
 
 
 @pytest.mark.parametrize("name", [n for n in ROWS if "legacy" not in n])
@@ -62,4 +97,7 @@ def test_a_stored_report_keeps_its_keys(name: str) -> None:
 
     saved = StoredReport.model_validate(body).model_dump(mode="json")
 
+    kept = (saved["state"].get("finalized_view") or {}).get("lungrads") or {}
+    for key, empty in ADDED_LUNG_KEYS.items():  # an older version ignores them
+        assert kept.pop(key, empty) == empty
     assert json.loads(json.dumps(saved)) == body

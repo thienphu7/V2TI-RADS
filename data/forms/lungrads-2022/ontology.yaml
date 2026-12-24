@@ -1,12 +1,10 @@
 # Lung-RADS 2022 form pack (ADR 0012): ACR Lung-RADS v2022 knowledge for low-dose CT (LDCT)
 # lung cancer screening reports. Pack metadata is in pack.yaml next to this file.
 #
-# STATUS: DRAFT, not loaded by the app yet; `make check` does not read it.
-# Still to do before merge (ADR 0012 §4), blocked on code not yet on the remote:
-#   - align field and value names with backend/app/domain/lungrads/models.py
-#     (branch feat/lungrads-rules);
-#   - rename rule ids to the `L-*` ids of the physician-review spec and merge that spec's open
-#     questions into `open_questions` below.
+# STATUS: DRAFT. A report made with it cannot be signed on a hospital deployment while the pack
+# version ends in `draft`. What the physicians still have to settle is in `open_questions`; report
+# phrases added on 2026-12-24 (features behind 4X, changes of the solid component and of a cyst,
+# descriptions of an abnormal organ) wait for their review too.
 #
 # Read by ASR + LLM only (ADR 0011 §6, ADR 0012 §2): no dictation grammar, no regex `patterns`,
 # no rule extraction. `say` phrases teach the LLM prompt and feed ASR hotwords; `asr` lists
@@ -131,7 +129,9 @@ fields:
       title: So sánh với phim trước
       target: exam.comparison
       notes:
-        - '"đối chiếu với phim chụp ... ngày ..." -> available; ghi ngày vào exam.comparison_date.'
+        - >-
+          "đối chiếu với phim chụp ... ngày ..." -> available; ghi ngày vào exam.comparison_date
+          dạng YYYY-MM-DD.
     values:
       none:
         label: Không có phim trước
@@ -148,6 +148,39 @@ fields:
   exam.comparison_date:
     label: Ngày phim đối chiếu
     kind: text
+    description: >-
+      Dạng YYYY-MM-DD; bác sĩ nhập tay có thể ghi ngày/tháng/năm. Thiếu ngày, tháng hoặc năm thì
+      ghi đúng như bác sĩ nói, không tự thêm.
+
+  exam.follow_up_type:
+    label: Loại lần chụp
+    kind: choice
+    lung_rads_input: true
+    description: >-
+      Lần chụp này là lần đầu, định kỳ hằng năm hay tái khám theo hẹn. Mức 3 chỉ hạ bậc ở lần
+      6 tháng, 4A ở lần 3 tháng (ACR v2022). Bác sĩ không nói thì hệ thống suy ra từ hai ngày
+      chụp và ghi rõ là suy ra; không điền trường này khi bác sĩ không nói.
+    values:
+      baseline:
+        label: Lần đầu
+        report: chụp sàng lọc lần đầu
+        say: [chụp sàng lọc lần đầu]
+      annual:
+        label: Định kỳ hằng năm
+        report: chụp sàng lọc định kỳ hằng năm
+        say: [chụp định kỳ hằng năm]
+      fu_6m:
+        label: Tái khám sau 6 tháng
+        report: chụp tái khám sau 6 tháng
+        say: [tái khám sau sáu tháng]
+      fu_3m:
+        label: Tái khám sau 3 tháng
+        report: chụp tái khám sau 3 tháng
+        say: [tái khám sau ba tháng]
+      fu_1_3m:
+        label: Chụp lại sau 1-3 tháng (lần trước mức 0)
+        report: chụp lại sau 1-3 tháng
+        say: [chụp lại sau một đến ba tháng]
 
   exam.dlp_mgy_cm:
     label: Tổng liều tia DLP (mGy.cm)
@@ -182,6 +215,7 @@ fields:
         label: Có
       'no':
         label: Không
+        report: không đánh giá được toàn bộ phổi
         say: [không đánh giá được toàn bộ phổi]
 
   lungs.nodule_count:
@@ -596,6 +630,22 @@ fields:
     kind: dims
     lung_rads_input: true
 
+  nodule.prior_solid_component_mm:
+    label: Phần đặc trên phim trước (mm)
+    kind: number
+    lung_rads_input: true
+    description: Chỉ cho nốt bán đặc; dùng để biết phần đặc có tăng hay không.
+
+  nodule.prior_volume_mm3:
+    label: Thể tích trên phim trước (mm³)
+    kind: number
+    lung_rads_input: true
+
+  nodule.prior_solid_component_volume_mm3:
+    label: Thể tích phần đặc trên phim trước (mm³)
+    kind: number
+    lung_rads_input: true
+
   nodule.prior_category:
     label: Lung-RADS lần trước
     kind: choice
@@ -645,16 +695,20 @@ fields:
       lymphadenopathy:
         label: Hạch to
         acr: Lymphadenopathy
+        report: kèm hạch to
       metastatic_disease:
         label: Di căn rõ
         acr: Frank metastatic disease
+        report: kèm tổn thương di căn rõ
       ggn_doubling:
         label: Nốt kính mờ tăng gấp đôi trong 1 năm
         acr: GGN that doubles in size in 1 year
+        report: tăng gấp đôi kích thước trong 1 năm
       pleural_invasion:
         # department sample 1: "nghi ngờ có xâm lấn màng phổi"
         label: Nghi xâm lấn màng phổi
         acr: Suspected pleural invasion
+        report: nghi ngờ xâm lấn màng phổi
         say: [xâm lấn màng phổi]
       other:
         label: Khác
@@ -720,6 +774,10 @@ fields:
     lung_rads_input: true
     description: ACR note 11c - có khí, không có mô mềm bên dưới -> Lung-RADS 2.
 
+  airway.description:
+    label: Mô tả đường dẫn khí
+    kind: text
+
   # ---- cyst: atypical pulmonary cyst ---------------------------------------------------------
   cyst.type:
     label: Nang không điển hình
@@ -759,17 +817,27 @@ fields:
         label: Lần đầu
       stable:
         label: Ổn định
+        report: ổn định so với phim đối chiếu
       growing_cystic_component:
         label: Phần nang tăng kích thước
+        report: phần nang tăng kích thước so với phim đối chiếu
       growing_wall:
         label: Thành dày lên / nốt thành tăng
+        report: thành nang dày lên hoặc nốt thành tăng kích thước so với phim đối chiếu
       became_multilocular:
         label: Trở thành nhiều ngăn
+        report: trở thành nang nhiều ngăn so với phim đối chiếu
       growing_multilocular:
         label: Nang nhiều ngăn tăng kích thước
+        report: nang nhiều ngăn tăng kích thước so với phim đối chiếu
       increased_loculation_or_opacity:
         label: Tăng số ngăn hoặc tăng / mới đám mờ
+        report: tăng số ngăn hoặc có đám mờ mới / tăng so với phim đối chiếu
     description: Tăng = > 1,5 mm (đường kính trung bình hoặc bề dày thành) trong 12 tháng.
+
+  cyst.description:
+    label: Mô tả nang
+    kind: text
 
   # ---- other organs, in the order of the Vietnamese report -----------------------------------
   pleura.status:
@@ -843,6 +911,10 @@ fields:
       abnormal:
         label: Bất thường
         report: có bất thường
+
+  heart.description:
+    label: Mô tả tim và màng ngoài tim
+    kind: text
 
   aorta.ascending_diameter_mm:
     label: Đường kính ngang động mạch chủ lên (mm)
@@ -919,6 +991,10 @@ fields:
         label: Bất thường
         report: có bất thường
 
+  esophagus.description:
+    label: Mô tả thực quản
+    kind: text
+
   bones.status:
     label: Xương
     kind: choice
@@ -958,6 +1034,10 @@ fields:
       other:
         label: Khác
 
+  soft_tissue.description:
+    label: Mô tả phần mềm
+    kind: text
+
   breast.status:
     label: Tuyến vú hai bên
     kind: choice
@@ -968,6 +1048,10 @@ fields:
       mass:
         label: Có khối
         report: có khối
+
+  breast.description:
+    label: Mô tả tuyến vú
+    kind: text
 
   neck_base.status:
     label: Vùng nền cổ (tuyến giáp)
@@ -980,6 +1064,10 @@ fields:
         label: Bất thường
         report: có bất thường
 
+  neck_base.description:
+    label: Mô tả vùng nền cổ
+    kind: text
+
   adrenal.status:
     label: Tuyến thượng thận hai bên
     kind: choice
@@ -991,10 +1079,25 @@ fields:
         label: Có khối
         report: có khối
 
+  adrenal.description:
+    label: Mô tả tuyến thượng thận
+    kind: text
+
   upper_abdomen.description:
     label: Bụng trên (trong trường chụp)
     kind: text
     description: Vd "nhu mô gan giảm tỷ trọng so với nhu mô lách dạng gan nhiễm mỡ" (mẫu 2).
+
+  devices.status:
+    label: Có thiết bị y khoa
+    kind: choice
+    values:
+      none:
+        label: Không có
+        report: không có
+      present:
+        label: Có
+        report: có thiết bị y khoa
 
   devices.description:
     label: Thiết bị y khoa
@@ -1464,6 +1567,41 @@ assessment:
         increase suspicion (spiculation, lymphadenopathy, frank metastatic disease, GGN doubling
         in 1 year)
       message: '{nodule}: mức {category} kèm {features}; gợi ý nâng lên 4X, bác sĩ xác nhận.'
+
+  # Rules the engine applies where the ACR table says nothing. They are proposals of the team, not
+  # reviewed (docs/forms/lungrads/doi-chieu-ontology-pr90.md §3): a result that rests on one is
+  # marked "chờ bác sĩ duyệt". A row moves to `rules` above, or goes, with the physicians' answer
+  # (question P-5; P6 is P-4).
+  awaiting_review:
+    - id: P1
+      label: nốt ổn định hoặc nhỏ đi, lần trước không phải mức 3 / 4A đúng hẹn, hạ một bậc theo kích thước
+      question: >-
+        Nốt đặc / bán đặc ổn định hoặc nhỏ đi, không biết mức lần trước hoặc chụp không đúng hẹn:
+        hạ một bậc từ mức theo kích thước (3 -> 2, 4A -> 3, 4B giữ 4B)?
+    - id: P2
+      category: "3"
+      label: nốt kính mờ từ 30 mm tăng kích thước xếp mức 3
+      question: Nốt kính mờ >= 30 mm lớn lên xếp mức 3, nhắc xét 4X nếu to gấp đôi trong 1 năm?
+    - id: P3
+      label: nốt đường thở dưới phân thùy tăng kích thước xếp như nốt đặc
+      question: Nốt đường thở dưới phân thùy lớn lên xếp như nốt đặc lớn lên theo kích thước?
+    - id: P4
+      category: "3"
+      label: nang thành dày hoặc đa thùy ổn định xếp mức 3
+      question: Nang thành dày hoặc đa thùy ổn định ở lần 3 tháng hạ từ 4A xuống 3?
+    - id: P5
+      category: "1"
+      label: nang thành mỏng không phân loại
+      question: Nang thành mỏng một ngăn không phân loại, cả lần chụp xếp mức 1 nếu không có gì khác?
+    - id: P6
+      label: các phát hiện gợi ý S
+      question: >-
+        Gợi ý S khi động mạch chủ lên >= 42 mm, thân chung động mạch phổi >= 31 mm, vôi hóa vành
+        vừa / nặng, xương nghi ngờ, khối ở tuyến vú, tuyến thượng thận, phần mềm, màng phổi?
+    - id: P7
+      category: "0"
+      label: mức 0 thắng mức theo nốt
+      question: Vừa có lý do mức 0 (chờ phim cũ, không đánh giá được toàn bộ phổi) vừa có nốt từ mức 3 thì xếp 0?
 
 # --------------------------------------------------------------------------------------------
 # USPSTF 2021 eligibility (suggestion for exam.uspstf_eligible; never overrides the physician).

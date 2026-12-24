@@ -51,9 +51,7 @@ Found and left as they are, because fixing them changes results and needs a deci
 | "8 năm" is read as "8 5", "25/9/2026" as "25 phần 9 2026" | The LLM has to guess: years since quitting smoking came out as 8.5 in all 6 test readings. The Lung-RADS prompt v2 explains the dates, not the years | `domain/common/text.py` |
 | "không giãn phế nang, không xơ hóa" can be read as both findings | A reminder shows on the case; the prompt is not fixed ([result](../eval/results/2026-12-24-lungrads-prompt-v2.md)) | `data/forms/lungrads-2022/prompts/` |
 | Nhanh mode expects the thyroid words in every form; the lung words of the cloud mode are not measured | Lung terms get no help in Nhanh, and may be pulled towards thyroid words | `adapters/asr/biasing.py`, `forms/keyterms.py` |
-| The edit rate counts the LLM as "none" for Lung-RADS | The KPI is wrong for that form | `services/edit_rate.py` |
 | The result of a new system is not in `GET /reports/{id}` | Its UI cannot show an exam category yet | [adding a RADS system](adding-a-rads-system.md#5-ui) |
-| Three lines of the Lung-RADS report always print their default | `airway.description`, `cyst.description`, `devices.status` are not in the ontology | [lungrads-report.md](lungrads-report.md#follow-ups) |
 | A case opened through the API without `order` gets the thyroid order name | The UI always sends one | `schemas/reports.py` |
 | The active S button is dark on dark while the pointer is on it | Cosmetic | `workspace.css` |
 | `V2R_ASR_ENGINE` and `V2R_ASR_MODEL` only fill `/version` | The model named there is not the one in use | `core/config.py` |

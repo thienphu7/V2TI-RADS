@@ -24,6 +24,8 @@ ALLOWED = {
     "forms/keyterms.py",
     "domain/common/text.py",
     "domain/tirads/dictation/extraction.py",
+    # a date as the physician says it, in the value of one field
+    "domain/lungrads/dates.py",
     # the enrollment reading: dictation wording a physician reads aloud once
     "domain/tirads/dictation/enrollment.py",
     # the report body itself (sections, sentence fragments), reviewed as clinical wording

@@ -171,7 +171,8 @@ added one, restore the backup taken before the upgrade.
   PYTHONPATH=backend uv run --all-extras python -m app.manage edit-rate
   ```
 
-  It shows Lung-RADS cases with LLM "none" ([known problem](handover.md#known-problems)).
+  Cases are grouped by speech engine and by the LLM that read them, Lung-RADS cases included. "none" means
+  that no LLM answer was used.
 
 ## Troubleshooting
 

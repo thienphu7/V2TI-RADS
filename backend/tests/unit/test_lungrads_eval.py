@@ -7,6 +7,7 @@ a negation turned around is a wrong number. The budget is a hard limit set by th
 import copy
 import json
 import re
+import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
@@ -219,8 +220,8 @@ def test_the_cost_of_a_call_follows_the_price_list() -> None:
 
 def test_the_ledger_stops_before_the_limit_and_survives_a_restart(tmp_path: Path) -> None:
     ledger = lung_budget.Ledger(tmp_path / "ledger.jsonl", limit_vnd=100)
-    ledger.reserve(60)
-    ledger.settle(60, 50, run="r", calls=1, prompt=10, cached=0, output=5)
+    entry = ledger.reserve(60)
+    ledger.settle(entry, 50, run="r", calls=1, prompt=10, cached=0, output=5)
     again = lung_budget.Ledger(tmp_path / "ledger.jsonl", limit_vnd=100)
     assert again.spent_vnd == 50
     with pytest.raises(lung_budget.BudgetError):
@@ -230,9 +231,41 @@ def test_the_ledger_stops_before_the_limit_and_survives_a_restart(tmp_path: Path
         again.reserve(30)
 
 
+def test_existing_receipts_are_imported_once_and_count_against_the_cap(tmp_path: Path) -> None:
+    path = tmp_path / "ledger.jsonl"
+    path.write_text('{"vnd":49000,"calls":1}\n', encoding="utf-8")
+    ledger = lung_budget.Ledger(path)
+    with pytest.raises(lung_budget.BudgetError):
+        ledger.reserve(1001)
+    entry = ledger.reserve(1000)
+    ledger.settle(entry, 500, calls=1)
+    restarted = lung_budget.Ledger(path)
+    assert restarted.spent_vnd == 49_500
+    assert len(restarted.rows) == 2
+
+
 def test_no_setting_can_raise_the_limit_over_the_owners(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="50,000"):
         lung_budget.Ledger(tmp_path / "ledger.jsonl", limit_vnd=50_001)
+
+
+def test_paid_calls_in_separate_processes_share_one_cap(tmp_path: Path) -> None:
+    path = tmp_path / "ledger.jsonl"
+    ledger = lung_budget.Ledger(path)
+    ledger.reserve(30_000)
+    reserve_again = (
+        "import sys; from pathlib import Path; "
+        "from lung_budget import Ledger; Ledger(Path(sys.argv[1])).reserve(30_000)"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", reserve_again, str(path)],
+        cwd=ROOT / "eval/lungrads",
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=False,
+    )
+    assert result.returncode != 0 and "BudgetError" in result.stderr
 
 
 def test_the_model_reads_the_dictation_as_the_app_prepares_it() -> None:
@@ -284,7 +317,7 @@ def test_a_call_is_paid_once_and_read_from_the_cache_after(tmp_path: Path) -> No
     again, unused = _runner(tmp_path, [500])
     assert again.ask(case, 0) == first and not unused
     assert again.ledger.spent_vnd == pytest.approx(2 * (9000 * 0.1 + 700 * 0.5) / 1e6 * 26200)
-    text = (tmp_path / "calls.jsonl").read_text("utf-8") + (tmp_path / "ledger.jsonl").read_text()
+    text = (tmp_path / "calls.jsonl").read_text("utf-8") + json.dumps(again.ledger.rows)
     assert "sk-test" not in text
 
 
@@ -294,7 +327,7 @@ def test_an_invalid_answer_is_asked_again_once_like_the_app_does(tmp_path: Path)
     assert runner.ask(case, 0)["answer"] and len(seen) == 2
     broken, seen = _runner(tmp_path / "b", ["{}"])
     out = broken.ask(case, 0)
-    assert out["answer"] is None and len(seen) == 2 and len(broken.ledger.rows) == 1
+    assert out["answer"] is None and len(seen) == 2 and len(broken.ledger.rows) == 2
 
 
 def test_the_run_stops_before_the_limit(tmp_path: Path) -> None:
@@ -309,6 +342,15 @@ def test_a_call_without_an_answer_is_booked_at_its_worst_case(tmp_path: Path) ->
     with pytest.raises(httpx.ReadTimeout):
         runner.ask(BY_ID["LRD-01"], 0)
     assert runner.ledger.spent_vnd > 20  # it may have been billed
+
+
+def test_a_retry_reserves_its_own_budget(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(lung_run.Runner, "worst_case_vnd", lambda self, body: 30)
+    runner, seen = _runner(tmp_path, [500, lung_score.answer_of(BY_ID["LRD-01"])], limit=50)
+    with pytest.raises(lung_budget.BudgetError):
+        runner.ask(BY_ID["LRD-01"], 0)
+    assert len(seen) == 1
+    assert runner.ledger.spent_vnd == 30
 
 
 def test_the_summary_counts_a_low_category_only_when_nothing_warns() -> None:

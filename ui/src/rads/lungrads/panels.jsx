@@ -52,8 +52,10 @@ function LungBar({ bar, readonly, h }) {
       <div className="lung-rec">
         <b>{bar.title}</b>
         {bar.printed && <span>{bar.printed.label}</span>}
+        {bar.awaitingReview && <span className="lung-review">chờ bác sĩ duyệt</span>}
         {bar.recommendation && <span className="lung-rec-text">{bar.recommendation}</span>}
         {bar.followUp && <span className="lung-fu">{bar.followUp}</span>}
+        {bar.examKind && <span className="lung-fu">Lần chụp này: {bar.examKind}</span>}
       </div>
     </div>
   );
@@ -65,7 +67,7 @@ function LungNotes({ notes, onFocus }) {
   return (
     <div className="lung-notes">
       {notes.map((n, i) => (
-        <div key={i} className={`rem ${n.kind === "notice" ? "info" : "warning"}`}><i />
+        <div key={i} className={`rem ${n.kind === "notice" || n.kind === "review" ? "info" : "warning"}`}><i />
           {n.field ? <span className="go" onClick={() => onFocus(n.field)}>{n.text}</span> : <span>{n.text}</span>}
         </div>
       ))}

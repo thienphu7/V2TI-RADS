@@ -2,13 +2,14 @@
 
 Rule ids are the pack ontology's (`assessment` block of data/forms/lungrads-2022/ontology.yaml):
 E0-* / E1-* exam rules, N* nodule rows, A* airway rows, C* cyst rows and the X-4X upgrade; plus
-inference I02 and P1-P5, engine rules the ontology has no row for yet, awaiting physician review
+inference I02 and P1-P7, engine rules the ACR table has no row for, awaiting physician review
 (docs/forms/lungrads/doi-chieu-ontology-pr90.md §3). A lesion keeps the highest category of the
 rows it matches; the exam takes the highest lesion category (note 1) unless an exam rule sets 0.
 4X and S are only suggested; the physician decides.
 """
 
 import calendar
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
@@ -147,11 +148,12 @@ def growth_check_volume(
 def evolution_conflict(evolution: Evolution | None, growth: GrowthCheck) -> Notice | None:
     """Notice when the dictated evolution disagrees with the measurements.
 
-    The dictated evolution is never changed; the physician decides.
+    The dictated evolution is never changed; the physician decides. An increase above the limit
+    is always said, whatever the interval, unless the dictation already agrees.
     """
-    if growth.exceeds_threshold and evolution in (None, Evolution.GROWING):
+    if growth.exceeds_threshold and evolution is not Evolution.SLOW_GROWING:
         if growth.within_window is False:
-            # physician to confirm: over 12 months may be slow growth (note 8)
+            # question P-3: over 12 months it may be slow growth (note 8)
             return Notice.GROWTH_INTERVAL_OVER_12_MONTHS
         if growth.within_window is None:
             return Notice.GROWTH_INTERVAL_UNKNOWN
@@ -159,6 +161,7 @@ def evolution_conflict(evolution: Evolution | None, growth: GrowthCheck) -> Noti
         return Notice.GROWTH_BELOW_THRESHOLD
     if growth.is_growth and evolution in (
         Evolution.BASELINE,
+        Evolution.NEW,
         Evolution.STABLE,
         Evolution.DECREASING,
         Evolution.SLOW_GROWING,
@@ -200,6 +203,7 @@ class _Lesion:
     prior_s: _Size
     attenuation: Attenuation | None = None
     evolution: Evolution = Evolution.BASELINE
+    solid_evolution: Evolution | None = None
     fired: list[RuleId] = field(default_factory=list)
     notices: list[Notice] = field(default_factory=list)
     missing: list[str] = field(default_factory=list)
@@ -293,6 +297,8 @@ def _stepped(x: _Lesion, size: Hit, proposal: RuleId) -> Category:
     follow_up = n.follow_up_type or exam.follow_up_type
     if n.proven_benign and prior in (None, Category.C4B, Category.C4X):
         return x.take((Category.C2, RuleId.N2_PROVEN_BENIGN))
+    if prior in (Category.C3, Category.C4A) and follow_up is None:
+        x.notices.append(Notice.STEP_INTERVAL_UNKNOWN)
     if prior is Category.C3 and follow_up in (None, FollowUpType.FU_6M):
         return x.take((Category.C2, RuleId.N2_STEP_FROM_3))
     if prior is Category.C4A and follow_up in (None, FollowUpType.FU_3M):
@@ -308,8 +314,13 @@ def _stepped(x: _Lesion, size: Hit, proposal: RuleId) -> Category:
         return size[0]
     if prior is None:
         x.notices.append(Notice.PRIOR_CATEGORY_UNKNOWN)
-    # one step below the size category
-    return x.rules.step_down.get(size[0], size[0])
+    # one step below the size category ...
+    stepped = x.rules.step_down.get(size[0], size[0])
+    if prior in (Category.C3, Category.C4A):
+        # ... and, at another interval than the ACR step's, never lower than that step
+        x.notices.append(Notice.STEP_OTHER_INTERVAL)
+        return max(stepped, x.rules.step_down[prior], key=x.rules.rank)
+    return stepped
 
 
 def _prior_size(x: _Lesion, attenuation: Attenuation) -> Hit | None:
@@ -359,7 +370,7 @@ def _part_solid(x: _Lesion) -> Category | None:
         return x.take((Category.C4B, RuleId.N4B_SLOW_GROWING))
     if evo is Evolution.NEW:
         return _new_part_solid(x)
-    if evo is Evolution.GROWING or x.n.solid_component_evolution in _COMPONENT_CHANGE:
+    if evo is Evolution.GROWING or x.solid_evolution in _COMPONENT_CHANGE:
         # physician to confirm: a growing part-solid nodule is categorized by its solid
         # component as a new or growing one (the rows read nodule.solid_component_evolution)
         if not x.need(s, _SOLID_COMPONENT):
@@ -524,9 +535,9 @@ def _measure(notices: list[Notice], dims: Dims | None, mean: float | None) -> fl
 
 def _resolve_evolution(
     x: _Lesion, mean: float | None, prior_mean: float | None
-) -> GrowthCheck | None:
+) -> tuple[GrowthCheck | None, Notice | None]:
     n, exam = x.n, x.exam
-    growth = None
+    growth, notice = None, None
     if mean is not None and prior_mean is not None:
         growth = growth_check(mean, prior_mean, exam.exam_date, exam.comparison_date, x.rules)
     elif n.volume_mm3 is not None and n.prior_volume_mm3 is not None:
@@ -547,7 +558,35 @@ def _resolve_evolution(
         else:
             evo = Evolution.STABLE  # a size-range crossing still applies (note 5)
     x.evolution = evo
-    return growth
+    return growth, notice
+
+
+def _solid_growth(x: _Lesion) -> tuple[GrowthCheck | None, Notice | None]:
+    """Growth of the solid component; sets the evolution the part-solid rows read.
+
+    What was said of the nodule speaks for its component too: against it, measured growth is
+    only reminded. With nothing said, growth within 12 months counts, as it does for a nodule.
+    """
+    n, exam = x.n, x.exam
+    x.solid_evolution = n.solid_component_evolution
+    if n.attenuation is not Attenuation.PART_SOLID:
+        return None, None
+    dates = exam.exam_date, exam.comparison_date
+    if x.s.mm is not None and x.prior_s.mm is not None:
+        growth = growth_check(x.s.mm, x.prior_s.mm, *dates, x.rules)
+    elif x.s.mm3 is not None and x.prior_s.mm3 is not None:
+        growth = growth_check_volume(x.s.mm3, x.prior_s.mm3, *dates, x.rules)
+    else:
+        return None, None
+    said = n.solid_component_evolution or n.evolution
+    notice = evolution_conflict(said, growth)
+    if n.solid_component_evolution is None and notice is Notice.GROWTH_BELOW_THRESHOLD:
+        notice = None  # the nodule was said to grow, not its component
+    if notice is not None and notice not in x.notices:
+        x.notices.append(notice)
+    if said is None and growth.is_growth:
+        x.solid_evolution = Evolution.GROWING
+    return growth, notice
 
 
 def assess_nodule(
@@ -562,6 +601,7 @@ def assess_nodule(
     mean = _measure(notices, n.size, n.mean_diameter_mm)
     solid_mean = round_mm(n.solid_component_mm) if n.solid_component_mm is not None else None
     prior_mean = _measure([], n.prior_size, None)
+    prior_solid = n.prior_solid_component_mm
     x = _Lesion(
         n=n,
         exam=exam,
@@ -569,11 +609,15 @@ def assess_nodule(
         d=_Size(mean, n.volume_mm3),
         s=_Size(solid_mean, n.solid_component_volume_mm3),
         prior_d=_Size(prior_mean, n.prior_volume_mm3),
-        prior_s=_Size(n.prior_solid_component_mm, n.prior_solid_component_volume_mm3),
+        prior_s=_Size(
+            round_mm(prior_solid) if prior_solid is not None else None,
+            n.prior_solid_component_volume_mm3,
+        ),
         notices=notices,
     )
     is_cyst = n.lesion is Lesion.CYST
-    growth = None if is_cyst else _resolve_evolution(x, mean, prior_mean)
+    growth, growth_notice = (None, None) if is_cyst else _resolve_evolution(x, mean, prior_mean)
+    solid_growth, solid_notice = _solid_growth(x)
     category = _categorize(x)
     if category is None:
         status = (
@@ -597,6 +641,9 @@ def assess_nodule(
         solid_component_mm=solid_mean,
         evolution=None if is_cyst else x.evolution,
         growth=growth,
+        growth_notice=growth_notice,
+        solid_growth=solid_growth,
+        solid_growth_notice=solid_notice,
         missing=x.missing,
         notices=x.notices,
         suggest_4x=suggest_4x,
@@ -638,9 +685,33 @@ def _s_reasons(exam: ExamInput, rules: LungRadsRules) -> list[str]:
         ),
         ("coronary.calcification", exam.coronary_calcification in rules.s_coronary_calcification),
         ("bones.status", exam.bones_status is BonesStatus.SUSPICIOUS),
-        ("extrapulmonary_mass", exam.extrapulmonary_mass),
     )
-    return [name for name, fired in triggers if fired]
+    return [*(name for name, fired in triggers if fired), *exam.extrapulmonary_masses]
+
+
+# rules under the category of a lesion that wait for a physician (P6 and P7 are of the exam)
+_PROPOSED = frozenset({RuleId.P1, RuleId.P2, RuleId.P3, RuleId.P4, RuleId.P5})
+
+
+def _awaiting_review(
+    category: Category | None,
+    zero: Sequence[ZeroReason],
+    nodules: list[NoduleAssessment],
+    s_reasons: list[str],
+    rules: LungRadsRules,
+) -> list[RuleId]:
+    """Proposed rules the result rests on: under the deciding lesion, category 0, S."""
+    found: list[RuleId] = []
+    if zero:
+        if any(a.category and rules.rank(a.category) > rules.rank(Category.C2) for a in nodules):
+            found.append(RuleId.P7)
+    else:
+        for a in nodules:
+            decides = a.category is category or (a.category is None and category is Category.C1)
+            found += [r for r in a.rules if decides and r in _PROPOSED and r not in found]
+    if any(r != "incidental.significant" for r in s_reasons):
+        found.append(RuleId.P6)
+    return found
 
 
 def _vessel(size_mm: float | None, dilated: float, aneurysm: float | None) -> VesselSize | None:
@@ -689,7 +760,8 @@ def uspstf_eligibility(
 
 
 def _nodule_count(exam: ExamInput, notices: list[Notice]) -> NoduleCount:
-    described = len(exam.nodules)
+    """The dictated count, else the described nodules (a cyst or airway nodule is not one)."""
+    described = sum(n.lesion is Lesion.NODULE for n in exam.nodules)
     if described == 0:
         counted = NoduleCount.NONE
     elif described == 1:
@@ -700,7 +772,10 @@ def _nodule_count(exam: ExamInput, notices: list[Notice]) -> NoduleCount:
     if dictated is None:
         return counted
     order = list(NoduleCount)
-    if order.index(dictated) < order.index(counted):
+    several = dictated in (NoduleCount.MULTIPLE_LT10, NoduleCount.MULTIPLE_GT10)
+    if described == 0 and dictated is not NoduleCount.NONE:
+        notices.append(Notice.NODULES_NOT_DESCRIBED)
+    elif order.index(dictated) < order.index(counted) or (several and described == 1):
         notices.append(Notice.NODULE_COUNT_MISMATCH)
     return dictated
 
@@ -713,10 +788,10 @@ def _add_months(start: date, months: int) -> date:
 
 
 def _follow_up_window(
-    recommendation: RecommendationKey, exam_date: date | None, rules: LungRadsRules
+    recommendation: RecommendationKey | None, exam_date: date | None, rules: LungRadsRules
 ) -> FollowUpWindow | None:
     """Next low-dose CT, counted from this exam (ACR note 2)."""
-    months = rules.follow_up_months.get(recommendation)
+    months = rules.follow_up_months.get(recommendation) if recommendation else None
     if months is None:
         return None
     low, high = months
@@ -810,25 +885,37 @@ def assess_exam(exam: ExamInput, rules: LungRadsRules = LUNGRADS_2022) -> ExamAs
         pulmonary_artery=_vessel(
             exam.pulmonary_artery_diameter_mm, rules.pulmonary_artery_dilated_mm, None
         ),
+        follow_up_type=exam.follow_up_type,
+        follow_up_type_derived=exam.follow_up_type_derived,
     )
     if exam.known_lung_cancer:
         return not_applicable  # `not_applicable_when` (ACR note 16)
     nodules = [assess_nodule(n, exam, i, rules) for i, n in enumerate(exam.nodules, start=1)]
     categories = [a.category for a in nodules if a.category is not None]
-    nodule_category = max(categories, key=rules.rank, default=Category.C1)
+    # nodules were said but none is described: "no nodule" (category 1) would be wrong
+    undescribed = Notice.NODULES_NOT_DESCRIBED in notices
+    nodule_category = max(categories, key=rules.rank, default=None if undescribed else Category.C1)
     reasons = _zero_reasons(exam)
     fired = [_ZERO_RULES[reason] for reason in reasons]
-    if not exam.nodules and nodule_count is NoduleCount.NONE:
+    if (
+        nodule_count is NoduleCount.NONE
+        and not categories
+        and not any(n.lesion is Lesion.NODULE for n in exam.nodules)
+    ):
         fired.append(RuleId.E1_NO_NODULES)
     # E0-INFECTION is suggest_only (notes 10b/10c): the physician may keep the size category
     zero = [reason for reason in reasons if reason is not ZeroReason.INFECTION]
+    category: Category | None
+    recommendation: RecommendationKey | None
     if zero:
         # physician to confirm (proposal P7): category 0 wins over every other category
         category = Category.C0
         recommendation = rules.zero_recommendations[zero[0]]
     else:
         category = nodule_category
-        recommendation = recommendation_for(nodule_category, nodules, rules)
+        recommendation = (
+            recommendation_for(nodule_category, nodules, rules) if nodule_category else None
+        )
     suggest_0 = category is not Category.C0 and ZeroReason.INFECTION in reasons
     suggested = rules.zero_recommendations[ZeroReason.INFECTION] if suggest_0 else None
     s_reasons = _s_reasons(exam, rules)
@@ -845,7 +932,8 @@ def assess_exam(exam: ExamInput, rules: LungRadsRules = LUNGRADS_2022) -> ExamAs
             "zero_reasons": zero,
             "recommendation": recommendation,
             "nodules": nodules,
-            "complete": all(
+            "complete": not undescribed
+            and all(
                 a.status in (AssessmentStatus.COMPLETE, AssessmentStatus.NOT_CATEGORIZED)
                 for a in nodules
             ),
@@ -857,6 +945,7 @@ def assess_exam(exam: ExamInput, rules: LungRadsRules = LUNGRADS_2022) -> ExamAs
             "suggest_4x": any(a.suggest_4x for a in nodules),
             "suggest_s": bool(s_reasons),
             "s_reasons": s_reasons,
+            "awaiting_review": _awaiting_review(category, zero, nodules, s_reasons, rules),
             "notices": notices,
             "category_mismatch": mismatch,
             "consider_pet_ct": _consider_pet_ct(category, exam, nodules, rules),
