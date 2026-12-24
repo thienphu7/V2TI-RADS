@@ -41,15 +41,15 @@ def transcript_text(lines: Sequence[str]) -> str:
     return "\n".join(line.strip() for line in lines if line.strip())
 
 
-def slm_input(lines: Sequence[str], level_shorthand: bool = True) -> str:
+def slm_input(lines: Sequence[str], level_shorthand: bool = True, years: bool = False) -> str:
     """Transcript lines as the SLM reads them: through the app's number reader, like the rules.
 
     Spoken sizes are ambiguous as words ("năm tám" = 58, or 5 and 8) and the few-shot inputs
     are written with digits. The answer stays identified by ``transcript_hash`` of the lines
-    as dictated, so a stored answer keeps matching its transcript. ``level_shorthand`` comes
-    from the form's ``LlmReader``.
+    as dictated, so a stored answer keeps matching its transcript. ``level_shorthand`` and
+    ``years`` come from the form's ``LlmReader``.
     """
-    read = (with_digits(line, level_shorthand) for line in lines if line.strip())
+    read = (with_digits(line, level_shorthand, years) for line in lines if line.strip())
     return "\n".join(line for line in read if line)
 
 
@@ -111,7 +111,8 @@ class SlmRunner:
 
     def input_for(self, form_id: str, lines: Sequence[str]) -> str:
         """The transcript as the model reads it for a form."""
-        return slm_input(lines, self._readers[form_id].level_shorthand)
+        reader = self._readers[form_id]
+        return slm_input(lines, reader.level_shorthand, reader.years)
 
     def state_of(self, report_id: str, digest: str) -> SlmState | None:
         """QUEUED or RUNNING when a run for this transcript is under way, else None."""

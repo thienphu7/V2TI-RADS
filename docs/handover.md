@@ -50,7 +50,7 @@ Found and left as they are, because fixing them changes results and needs a deci
 | Problem | Effect | Where |
 | --- | --- | --- |
 | **The LLM can turn a negation around.** "Không có vi vôi hóa" came back as micro-calcification in 2 of 9 runs of one dictation (2026-12-24) | A TR4 nodule showed as TR5. With the LLM as sole source, the rules' different reading is not shown; the only warning is a mismatch with a level the physician dictated | `slm_merge.py`, `V2R_SLM_SOLE_SOURCE` |
-| "8 năm" is read as "8 5", "25/9/2026" as "25 phần 9 2026" | The LLM has to guess: years since quitting smoking came out as 8.5 in all 6 test readings of the first run. The Lung-RADS prompt v2 explains the dates, not the years | `domain/common/text.py` |
+| TI-RADS reads "năm" (year) as 5: "sau 1 năm" becomes "sau 1 5"; every form reads "25/9/2026" as "25 phần 9 2026" | Kept for TI-RADS because its prompt and rules were measured with it; other forms tell the year from the 5 ([result](../eval/results/2026-12-25-lungrads-years.md)). The Lung-RADS prompt explains the dates | `domain/common/text.py`, `LlmReader.years` |
 | "không giãn phế nang, không xơ hóa" can be read as both findings | A reminder shows on the case; the prompt is not fixed ([result](../eval/results/2026-12-24-lungrads-merged-forms.md)) | `data/forms/lungrads-<version>/prompts/` |
 | Nhanh mode expects the thyroid words in every form; the lung words of the cloud mode are not measured | Lung terms get no help in Nhanh, and may be pulled towards thyroid words | `adapters/asr/biasing.py`, `forms/keyterms.py` |
 | The result of a new system is not in `GET /reports/{id}` | Its UI cannot show an exam category yet | [adding a RADS system](adding-a-rads-system.md#5-ui) |

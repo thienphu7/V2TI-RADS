@@ -130,6 +130,15 @@ def test_a_quote_with_t4_is_found_also_when_an_older_answer_wrote_it_as_a_level(
     assert result.nodule_anchors == {1: "seg:s2"}
 
 
+@pytest.mark.parametrize("quote", ["nốt ổn định 2 năm nay", "nốt ổn định 25 nay"])
+def test_a_quote_with_years_is_found_also_when_an_older_answer_read_a_five(
+    lung, quote: str
+) -> None:
+    answer = {"schema_version": "0.1", "fields": {}, "nodules": [{"quote": quote, "fields": {}}]}
+    result = read(lung, answer, "tim không to", "có nốt ổn định hai năm nay")
+    assert result.nodule_anchors == {1: "seg:s2"}
+
+
 @pytest.mark.parametrize("version", ["v1", "v2"])
 @pytest.mark.parametrize("form_id", ["lungrads-2022", "lungrads-2026"])
 def test_every_prompt_version_builds_and_its_examples_fit_the_contract(

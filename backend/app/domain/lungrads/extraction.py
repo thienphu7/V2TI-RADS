@@ -44,11 +44,13 @@ class _Quotes:
 
     def __init__(self, segments: Sequence[AnswerSegment]) -> None:
         self.segments = list(segments)
-        # the last reading is what answers stored before 2026-12-24 quote ("T4" as a level)
+        # the last two readings are what older answers quote: "năm" as a 5 (before 2026-12-25)
+        # and "T4" as a level (before 2026-12-24)
         self._texts = [
             (
                 s,
                 _norm(s.text),
+                _norm(with_digits(s.text, level_shorthand=False, years=True)),
                 _norm(with_digits(s.text, level_shorthand=False)),
                 _norm(with_digits(s.text)),
             )

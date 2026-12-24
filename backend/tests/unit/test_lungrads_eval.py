@@ -434,7 +434,7 @@ def test_no_prompt_example_comes_from_a_test_case() -> None:
     folder = ROOT / "data/forms"
     files = [*folder.glob("lungrads-*/prompts/extraction/*/few_shots.jsonl")]
     shots = [json.loads(x) for p in files for x in p.open("rb")]
-    texts = {slm_input(c["input"].splitlines(), False) for c in CASES if c["split"] == "test"}
+    texts = {slm_input(c["input"].splitlines(), False, True) for c in CASES if c["split"] == "test"}
     assert len(files) == 4 and not {s["input"] for s in shots} & texts
 
 

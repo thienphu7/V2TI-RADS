@@ -62,11 +62,14 @@ class LlmReader:
     """How the LLM reads one form: what it is asked and what it answers.
 
     ``level_shorthand``: "T4" in the dictation means a level of this form, not a vertebra.
+    ``years``: "năm" after a count or before a date means a year, not a 5. Off for TI-RADS only,
+    which was measured without it.
     """
 
     request: ExtractionRequest
     answer: AnswerSlot
     level_shorthand: bool = False
+    years: bool = True
 
 
 @dataclass(frozen=True)

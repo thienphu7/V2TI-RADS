@@ -371,15 +371,120 @@ def format_number(value: float) -> str:
     return text or "0"
 
 
-def with_digits(text: str, level_shorthand: bool = True) -> str:
+# -- "năm" the year ----------------------------------------------------------------------------
+# "năm" is both "year" and "5". Read as 5, "ba mươi năm" (30 years) becomes 35 and "8 năm" two
+# numbers. A year is marked before the numbers are read; where the words do not decide, "năm"
+# stays a 5. TI-RADS does not ask for this: its prompt and rules were measured without it.
+_YEAR = "năm_"
+_YEAR_WORDS = re.compile(r"\d+(?:[.,]\d+)?|\w+|[^\w\s]")
+_CALENDAR_YEAR = re.compile(r"(?:19|20)\d\d$")
+_NAMES_A_YEAR = {"ngoái", "nay", "kia", "qua"}  # "năm ngoái"
+_COUNTS_YEARS = {"hằng", "hàng", "mỗi", "từng", "nhiều", "vài", "mấy", "cả", "các"}
+_PACK = {"gói", "bao"}
+# before a count: a size or a position in the body, so the number goes on ("kích thước mười năm")
+_BEFORE_A_FIVE = {
+    "thước", "kt", "kính", "dày", "đặc", "nhân", "x", "chấm", "phẩy",
+    "thùy", "số", "thứ", "sườn", "sống", "ngực",
+}  # fmt: skip
+# after it: a unit, another dimension, a decimal, an age ("sáu mươi năm tuổi")
+_AFTER_A_FIVE = {
+    "nhân", "x", "chấm", "phẩy", "phần", "phân", "mm", "cm", "ml", "li", "ly", "mi", "xen",
+    "xăng", "milimet", "milimét", "centimet", "tuổi", "%",
+}  # fmt: skip
+# a duration: needed when "năm" could also be the last digit ("mười năm": 10 years or 15)
+_BEFORE_A_DURATION = {
+    "thuốc", "hút", "bỏ", "cai", "cách", "sau", "trong", "suốt", "dõi", "định", "tháng",
+}  # fmt: skip
+_AFTER_A_DURATION = {"trước", "nay", "qua", "liền", "gần"}
+_ABOUT = {"được", "khoảng", "hơn", "gần", "tầm", "chừng", "đã", "lá", "đây", "là"}
+
+
+def _mark_years(text: str) -> str:
+    """Clean text with each "năm" that means a year marked, and spoken calendar years as digits."""
+    s = clean_text(text)
+    found = list(_YEAR_WORDS.finditer(s))
+    words = [m.group() for m in found]
+    edits: list[tuple[int, int, str]] = []
+    for i, word in enumerate(words):
+        if word != "năm" or (edits and found[i].start() < edits[-1][1]):
+            continue
+        calendar = _spoken_calendar_year(words, i + 1)
+        if calendar is not None:
+            year, end = calendar
+            edits.append((found[i].start(), found[end - 1].end(), f"{_YEAR} {year}"))
+        elif _is_year(words, i):
+            edits.append((found[i].start(), found[i].end(), _YEAR))
+    for start, stop, new in reversed(edits):
+        s = s[:start] + new + s[stop:]
+    return s
+
+
+def _spoken_calendar_year(words: list[str], i: int) -> tuple[int, int] | None:
+    """Read "hai nghìn không trăm hai mươi sáu" or "hai không hai sáu" as 2026, and its end."""
+    if words[i : i + 1] != ["hai"]:
+        return None
+    if words[i + 1 : i + 2] in (["nghìn"], ["ngàn"]):
+        j = i + 2
+        if words[j : j + 2] == ["không", "trăm"]:
+            j += 2
+        if words[j : j + 1] in (["linh"], ["lẻ"]):
+            j += 1
+    elif words[i + 1 : i + 2] == ["không"]:
+        j = i + 2
+    else:
+        return None
+    rest = _read_integer(words, j, allow_pair=True) if j < len(words) else None
+    if rest is None or not isinstance(rest[0], int) or rest[0] > 99:
+        return None
+    return 2000 + rest[0], rest[1]
+
+
+def _is_year(words: list[str], i: int) -> bool:
+    """Whether the "năm" at ``i`` means a year."""
+    before = words[i - 1] if i else ""
+    after = words[i + 1] if i + 1 < len(words) else ""
+    if _CALENDAR_YEAR.match(after) or before in _PACK | _COUNTS_YEARS:
+        return True
+    if before == "-" and i >= 2 and words[i - 2] in _PACK:  # "gói-năm"
+        return True
+    count = _count_before(words, i)
+    if count is None:
+        return after in _NAMES_A_YEAR and before != "thùy"
+    k = count - 1
+    while k >= 0 and words[k] in _ABOUT:
+        k -= 1
+    lead = words[k] if k >= 0 else ""
+    if after in _AFTER_A_FIVE or lead in _BEFORE_A_FIVE:
+        return False
+    longer = _read_integer(words[: i + 1], count, allow_pair=True)
+    if longer is None or longer[1] <= i:
+        return True  # "8 năm", "ba mươi lăm năm": the number is complete without it
+    return lead in _BEFORE_A_DURATION or after in _AFTER_A_DURATION
+
+
+def _count_before(words: list[str], i: int) -> int | None:
+    """Where the whole number that ends right before ``words[i]`` starts."""
+    for k in range(max(0, i - 6), i):
+        number = _read_integer(words[:i], k, allow_pair=True)
+        if number is not None and number[1] == i:
+            return k
+    return None
+
+
+def with_digits(text: str, level_shorthand: bool = True, years: bool = False) -> str:
     """A dictated line as the rules read it: canonical words, spoken numbers as digits.
 
     "thùy phải kích thước mười một nhân năm tám" -> "thùy phải kích thước 11 nhân 58".
-    ``level_shorthand`` as for ``tokenize``.
+    ``level_shorthand`` as for ``tokenize``. ``years``: tell "năm" the year from "năm" the 5.
     """
+    tokens = tokenize(_mark_years(text) if years else text, level_shorthand)
     return " ".join(
-        format_number(t.value) if t.value is not None else t.text.replace("_", " ")
-        for t in tokenize(text, level_shorthand)
+        "năm"
+        if t.text == _YEAR
+        else format_number(t.value)
+        if t.value is not None
+        else t.text.replace("_", " ")
+        for t in tokens
     )
 
 
