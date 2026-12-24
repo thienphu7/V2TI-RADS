@@ -7,8 +7,8 @@
 
 The request (prompt, few-shot, schema, options) is built by the app, and so is the text the model
 reads (``slm_input``). Synthetic text only. Every call is cached by request, text and repeat, so a
-rerun pays for new calls only; the ledger of all runs is eval/results/lungrads/predictions/
-ledger.sqlite3 (not in git; its totals go into the dated result). ``--totals`` prints no score of a
+rerun pays for new calls only. All runs of all worktrees share one ledger (``shared_ledger``; not in
+git, its totals go into the dated result). ``--totals`` prints no score of a
 single field or case: use it on the test cases while a prompt is still being written.
 """
 
@@ -29,7 +29,7 @@ from dotenv import dotenv_values
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from lung_budget import OWNER_LIMIT_VND, BudgetError, Ledger, cost_vnd
+from lung_budget import OWNER_LIMIT_VND, BudgetError, Ledger, cost_vnd, shared_ledger
 from lung_score import (
     FORM_ID,
     FORMS,
@@ -344,7 +344,11 @@ def main() -> int:
     cases = [json.loads(x) for x in CASES.read_text("utf-8").splitlines()]
     cases = [c for c in cases if c["split"] == a.split][: a.limit]
     prices = json.loads(PRICES.read_text("utf-8"))
-    ledger = Ledger(WORK / "ledger.jsonl", a.cap_vnd)
+    shared = shared_ledger(ROOT)
+    for old in (WORK / "ledger.jsonl", WORK / "ledger.sqlite3"):
+        if old.exists():  # money already spent must not drop out of the count
+            ap.error(f"{old} counts towards the limit: move it to {shared.parent} first")
+    ledger = Ledger(shared, a.cap_vnd)
     offline = a.estimate or a.cached
     key = "" if offline else (dotenv_values(a.env_file).get("V2R_OPENAI_API_KEY") or "")
     if not (key or offline):

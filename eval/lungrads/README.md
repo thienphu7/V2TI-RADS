@@ -36,12 +36,13 @@ python eval/lungrads/lung_run.py --split test --repeats 3 --cached       # score
 The request and the text sent are the app's own. `--version` picks the prompt of the form pack,
 `--totals` hides the scores while a prompt is still being written.
 
-**Money.** `lung_budget.py` applies the 50,000 ₫ limit to all workers and processes using the same
-local ledger. Every HTTP attempt, including a retry, reserves an upper estimate before sending.
+**Money.** `lung_budget.py` applies the 50,000 ₫ limit to all workers, processes and worktrees
+of one clone. Every HTTP attempt, including a retry, reserves an upper estimate before sending.
 If a process stops before recording the cost, its reservation still counts toward the limit.
-The first use of `ledger.sqlite3` imports the old `ledger.jsonl`. Stop old runners before switching
-and keep the ledger and answer cache together in `eval/results/lungrads/predictions/`.
-Answers are cached by request, text and repeat.
+The ledger is `lungrads-eval/ledger.sqlite3` in the git folder that the worktrees share; its first use
+imports a `ledger.jsonl` beside it. Keep it, because the limit is counted from it. A clone on another
+machine has its own, so make paid runs from one machine.
+Answers are cached by request, text and repeat in `eval/results/lungrads/predictions/`, not in git.
 
 ## Measures
 

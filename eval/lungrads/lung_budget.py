@@ -8,6 +8,7 @@ and processes. A stopped process leaves its reservation in the ledger because it
 import json
 import math
 import sqlite3
+import subprocess
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from pathlib import Path
@@ -25,6 +26,16 @@ def cost_vnd(model: str, prompt: int, cached: int, output: int, prices: dict[str
     p = prices["llm"][model]
     usd = (prompt - cached) * p["in"] + cached * p["cached_in"] + output * p["out"]
     return usd / 1e6 * prices["vnd_per_usd"]
+
+
+def shared_ledger(folder: Path) -> Path:
+    """The one ledger of this repository, the same file from every worktree.
+
+    It is in the git folder the worktrees share, so removing a worktree does not lose it.
+    """
+    git = ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"]
+    out = subprocess.run(git, cwd=folder, check=True, capture_output=True, encoding="utf-8")
+    return Path(out.stdout.strip()) / "lungrads-eval" / "ledger.jsonl"
 
 
 class Ledger:

@@ -9,6 +9,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -266,6 +267,69 @@ def test_paid_calls_in_separate_processes_share_one_cap(tmp_path: Path) -> None:
         check=False,
     )
     assert result.returncode != 0 and "BudgetError" in result.stderr
+
+
+RACER = """
+import sys, time
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from lung_budget import BudgetError, Ledger
+folder, name = Path(sys.argv[2]), sys.argv[3]
+ledger = Ledger(folder / "ledger.jsonl")
+(folder / f"ready-{name}").touch()
+while not (folder / "go").exists():
+    time.sleep(0.001)
+taken = 0
+for _ in range(int(sys.argv[4])):
+    try:
+        ledger.reserve(float(sys.argv[5]))
+        taken += 1
+    except BudgetError:
+        pass
+print(taken)
+"""
+
+
+@pytest.mark.parametrize(
+    ("processes", "tries", "vnd", "allowed"), [(2, 1, 30_000, 1), (4, 20, 1_000, 50)]
+)
+def test_processes_running_together_share_one_limit(
+    tmp_path: Path, processes: int, tries: int, vnd: int, allowed: int
+) -> None:
+    """Each opens the ledger before any of them reserves, as two runs side by side do."""
+    args = [sys.executable, "-c", RACER, str(ROOT / "eval/lungrads"), str(tmp_path)]
+    runs = [
+        subprocess.Popen([*args, str(i), str(tries), str(vnd)], stdout=subprocess.PIPE, text=True)
+        for i in range(processes)
+    ]
+    try:
+        until = time.monotonic() + 30
+        while len(list(tmp_path.glob("ready-*"))) < processes:
+            assert time.monotonic() < until, "the processes did not start"
+            time.sleep(0.01)
+        (tmp_path / "go").touch()
+        taken = [int(r.communicate(timeout=60)[0]) for r in runs]
+    finally:
+        for r in runs:
+            r.kill()
+    assert sum(taken) == allowed
+    # they ended without settling, as a stopped run does: what they held still counts
+    left = lung_budget.OWNER_LIMIT_VND - allowed * vnd
+    with pytest.raises(lung_budget.BudgetError):
+        lung_budget.Ledger(tmp_path / "ledger.jsonl").reserve(left + 1)
+
+
+def test_every_worktree_uses_the_same_ledger(tmp_path: Path) -> None:
+    def git(*args: str, cwd: Path) -> None:
+        who = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        subprocess.run(["git", *who, *args], cwd=cwd, check=True, capture_output=True)
+
+    main, other = tmp_path / "main", tmp_path / "other"
+    main.mkdir()
+    git("init", cwd=main)
+    git("commit", "--allow-empty", "-m", "x", cwd=main)
+    git("worktree", "add", str(other), cwd=main)
+    assert lung_budget.shared_ledger(main) == lung_budget.shared_ledger(other)
 
 
 def test_the_model_reads_the_dictation_as_the_app_prepares_it() -> None:
