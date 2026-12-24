@@ -30,6 +30,7 @@ that topic is the one to fix the other from, and the code decides over both.
 | Open decisions and known problems | [handover.md](handover.md) |
 | Why something was decided | [adr/](adr) |
 | Online demo | [deploy/cloudrun](../deploy/cloudrun/README.md) |
+| Who built what | [team/contributions.md](team/contributions.md) |
 | Landing-page film | [video/README.md](../video/README.md) |
 
 `superpowers/` holds dated design notes and plans of finished work. They are history, not

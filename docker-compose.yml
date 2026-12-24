@@ -26,7 +26,7 @@ services:
     # Ollama version. Pull the model once: docker compose exec ollama ollama pull qwen3.5:4b
     image: ollama/ollama:0.40.15
     restart: unless-stopped
-    # 11434 is also the port of an Ollama app on the host: quit that app (see README)
+    # 11434 is also the port of an Ollama app on the host: quit that app (see docs/operations.md)
     ports: ["127.0.0.1:11434:11434"]
     volumes:
       - ollama:/root/.ollama

@@ -6,7 +6,8 @@ variable is described in [`.env.example`](../.env.example); this page explains t
 ## Settings
 
 All settings are environment variables with the prefix `V2R_`, read from `.env` or the environment
-(`backend/app/core/config.py`). `V2T_` names from before 2026-12-09 still work and log a warning.
+(`backend/app/core/config.py`). `V2T_` names from
+before the rename of 2026-12-09 still work when no `V2R_` twin is set, and log a warning.
 
 | Variable | Default in code | Purpose |
 | --- | --- | --- |
@@ -19,6 +20,7 @@ All settings are environment variables with the prefix `V2R_`, read from `.env` 
 | `V2R_ASR_DEFAULT_ENGINE` | `fast` (`accurate` in `.env.example`) | Mode active at start |
 | `V2R_ASR_ZIPFORMER_DIR` | empty | Model folder of Nhanh |
 | `V2R_ASR_CLOUD_API_KEY` | empty | ElevenLabs key of Tối ưu |
+| `V2R_ASR_KEEP_LOADED` | `true` | Keep the local engine in memory while Tối ưu is active, so switching is instant |
 | `V2R_SLM_BACKEND`, `V2R_SLM_MODEL` | `off`, `qwen3.5:4b` | `ollama`, `openai` (any compatible API, needs `V2R_SLM_API_KEY`) or `off` |
 | `V2R_SLM_SOLE_SOURCE` | `true` | The LLM alone fills a TI-RADS draft; the rules only when it is off or failed |
 | `V2R_DEPARTMENT_RULES` | `true` | Department FNA rules ([ADR 0005](adr/0005-department-fna-rules.md)); `off` is pure ACR |
@@ -33,7 +35,7 @@ All settings are environment variables with the prefix `V2R_`, read from `.env` 
 | Command | Does |
 | --- | --- |
 | `make up` | Everything in Docker: app, PostgreSQL, Ollama. The compose file asks for an NVIDIA GPU |
-| `make dev` | The same with `backend/`, `data/` and `ui/dist` mounted, so Python edits restart the server |
+| `make dev` | The same with `backend/`, `data/` and `ui/dist` mounted, so Python and data edits restart the server; UI edits show after `make ui-build`. Rebuild (`make up`) only when dependencies change |
 | `make down` | Stops either; data stays in the volumes |
 | `make db`, then `make run` | PostgreSQL in Docker, the app on this machine |
 
@@ -60,7 +62,8 @@ For a new migration, edit `tables.py`, then review what this writes by hand:
 uv run --all-extras alembic revision --autogenerate -m "add x"
 ```
 
-pgAdmin signs in with `PGADMIN_EMAIL` and `PGADMIN_PASSWORD`, and asks for `POSTGRES_PASSWORD` once.
+pgAdmin signs in with `PGADMIN_EMAIL` and `PGADMIN_PASSWORD`, and asks for `POSTGRES_PASSWORD` once. The
+database is already registered there under *Voice2RADS*; `make up` never starts pgAdmin.
 Passwords go into a URL: use letters, digits, `-`, `_`, `.`.
 
 **Backup.** The repository has no scheduled backup; the hospital deployment needs one. By hand:
@@ -92,7 +95,8 @@ Get the local model at its pinned revision
 python eval/asr/download.py --models-dir <folder> --only gipformer1.5-68m
 ```
 
-With both set, Nhanh stays loaded and decodes a pass the API could not. Without either, the physician
+The folder holds the encoder, decoder and joiner `.onnx` files, `tokens.txt` and `bpe.model`. With both
+set, Nhanh stays loaded and decodes a pass the API could not. Without either, the physician
 types. PhoWhisper is no longer a mode of the app.
 
 ## Language model
@@ -121,8 +125,22 @@ docker compose exec ollama ollama pull qwen3.5:4b   # app in Docker
 ```
 
 with `V2R_SLM_BACKEND=ollama`. The Docker service uses port 11434, so quit an Ollama app on the host.
-`OLLAMA_MODELS_DIR` reuses the host's model folder. The 2026-12-08 KPI benchmark measured the API
+`OLLAMA_MODELS_DIR` reuses the host's model folder. On a 4 GB GPU part of the model runs on the CPU, which
+is slow. The app sends the same prompt, examples, schema and options as the SLM benchmark, and logs the
+request version at start. The 2026-12-08 KPI benchmark measured the API
 pipeline, not this one.
+
+## Demo patients
+
+With `V2R_SEED_DEMO=true` an empty database starts with 20 fictional patients:
+
+| PID | Patient (fictional) | Note |
+| --- | --- | --- |
+| 24010501 | Nguyễn Thị Lan | Earlier printed study (Lịch sử khám), 6 months ago |
+| 24010503 | Lê Thị Hoa | Earlier printed study, 1 year ago |
+| 24010502, 24010504 – 24010520 | Trần Văn Minh, Phạm Quốc Bảo, … | No earlier study |
+
+An unknown PID can be registered from the dialog while `V2R_PATIENT_REGISTRATION=true`.
 
 ## Deploying
 
@@ -169,6 +187,6 @@ added one, restore the backup taken before the upgrade.
 | ASR libraries vanished from `.venv` | A plain `uv run` or `uv sync` removed them. Use `make`, or add `--all-extras` |
 | "Using energy VAD" in the log | faster-whisper is missing: `uv sync --all-extras` |
 | Ollama port 11434 is taken | Quit the Ollama app on the host |
-| LLM errors with a local model | It is too slow for `V2R_SLM_TIMEOUT_S`, or not pulled |
+| LLM errors with a local model | It is not pulled, or too slow: use a smaller model or raise `V2R_SLM_TIMEOUT_S` |
 | Lung-RADS case stays empty after dictation | The LLM is off or failed; that form has no rules to fall back on |
 | Lung-RADS case cannot be signed | Its pack is a draft: only `V2R_ENV=dev` or the demo may sign it |

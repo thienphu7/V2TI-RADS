@@ -1,13 +1,14 @@
-"""Regenerate the team contribution analytics shown in the README.
+"""Regenerate the team contribution analytics shown in docs/team/contributions.md.
 
 Reads the Git history of one revision (by default the pinned analysis cutoff, so a rerun gives
 the same numbers) and the cached pull-request data, then writes:
 
 - ``docs/contribution-data/commits.csv``: one row per non-merge commit, with its member,
   category, layers and line counts;
-- ``docs/contribution-data/summary.json``: every number the README and the charts show;
+- ``docs/contribution-data/summary.json``: every number the page and the charts show;
 - ``docs/assets/contributions/*.svg``: the charts (light and dark mode);
-- the README blocks between ``<!-- contrib:NAME:start -->`` and ``<!-- contrib:NAME:end -->``.
+- the blocks of ``docs/team/contributions.md`` between ``<!-- contrib:NAME:start -->`` and
+  ``<!-- contrib:NAME:end -->``.
 
 Standard library only. Usage (from the repository root)::
 
@@ -15,7 +16,7 @@ Standard library only. Usage (from the repository root)::
     python scripts/generate_contributions.py --rev develop   # analyse a newer develop
     python scripts/generate_contributions.py --refresh-prs   # re-download PR data with `gh`
 
-Methodology and limitations are described in the README ("Methodology & limitations").
+Methodology and limitations are described on that page ("Methodology and limitations").
 """
 
 from __future__ import annotations
@@ -34,7 +35,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "docs" / "contribution-data"
 CHART_DIR = ROOT / "docs" / "assets" / "contributions"
-README = ROOT / "README.md"
+PAGE = ROOT / "docs" / "team" / "contributions.md"
 PR_CACHE = DATA_DIR / "pull_requests.json"
 
 # Last develop commit before the README redesign: the documentation change itself is not counted.
@@ -445,7 +446,7 @@ def share(part: float, whole: float) -> float:
 
 
 def analyse(rev: str, refresh_prs: bool) -> dict:
-    """Compute every number the README and the charts use."""
+    """Compute every number the page and the charts use."""
     sha = run_git("rev-parse", rev).strip()
     commits, merges, bots = read_commits(sha)
     for c in commits:
@@ -1134,7 +1135,7 @@ def chart_profile(s: dict, m: str) -> str:
     return svg_document(width, height, "".join(body), f"Contribution profile of {v['name']}")
 
 
-# ---------------------------------------------------------------- README blocks
+# ---------------------------------------------------------------- page blocks
 
 ROLE_MARK = {
     "Primary": "🟢 **Primary**",
@@ -1215,21 +1216,21 @@ def block_ownership(s: dict) -> str:
     return "\n".join(rows)
 
 
-def replace_block(readme: str, name: str, content: str) -> str:
-    """Replace the text between the start and end markers of a README block."""
+def replace_block(page: str, name: str, content: str) -> str:
+    """Replace the text between the start and end markers of a block of the page."""
     pattern = re.compile(
         rf"(<!-- contrib:{name}:start -->\n).*?(<!-- contrib:{name}:end -->)", re.DOTALL
     )
-    if not pattern.search(readme):
-        return readme
-    return pattern.sub(lambda mt: mt.group(1) + content + "\n" + mt.group(2), readme)
+    if not pattern.search(page):
+        return page
+    return pattern.sub(lambda mt: mt.group(1) + content + "\n" + mt.group(2), page)
 
 
 # ---------------------------------------------------------------- output
 
 
-def write_outputs(s: dict, update_readme: bool) -> None:
-    """Write data files, charts and README blocks."""
+def write_outputs(s: dict, update_page: bool) -> None:
+    """Write data files, charts and the blocks of the page."""
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     CHART_DIR.mkdir(parents=True, exist_ok=True)
     commits: list[Commit] = s.pop("commits")
@@ -1307,11 +1308,11 @@ def write_outputs(s: dict, update_readme: bool) -> None:
         charts[f"profile-{m}.svg"] = chart_profile(s, m)
     for name, content in charts.items():
         (CHART_DIR / name).write_text(content, encoding="utf-8", newline=NL)
-    if update_readme and README.exists():
-        readme = README.read_text(encoding="utf-8")
-        readme = replace_block(readme, "overview", block_overview(s))
-        readme = replace_block(readme, "ownership", block_ownership(s))
-        README.write_text(readme, encoding="utf-8", newline=NL)
+    if update_page and PAGE.exists():
+        page = PAGE.read_text(encoding="utf-8")
+        page = replace_block(page, "overview", block_overview(s))
+        page = replace_block(page, "ownership", block_ownership(s))
+        PAGE.write_text(page, encoding="utf-8", newline=NL)
 
 
 def main() -> None:
@@ -1319,10 +1320,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--rev", default=CUTOFF_REV, help="revision to analyse (default: cutoff)")
     parser.add_argument("--refresh-prs", action="store_true", help="re-download PRs with gh")
-    parser.add_argument("--no-readme", action="store_true", help="do not touch README.md")
+    parser.add_argument("--no-page", action="store_true", help="do not touch the page")
     args = parser.parse_args()
     summary = analyse(args.rev, args.refresh_prs)
-    write_outputs(summary, update_readme=not args.no_readme)
+    write_outputs(summary, update_page=not args.no_page)
     t = summary["totals"]
     print(
         f"{t['non_merge_commits']} commits, {t['prs_landed']} PRs, "

@@ -30,6 +30,42 @@ flowchart LR
    recommendation.**
 7. The report is printed from a template and checked. A red item blocks **Hoàn tất**.
 
+```mermaid
+sequenceDiagram
+    autonumber
+    actor P as Physician
+    participant UI as Workspace (browser)
+    participant WS as Dictation WebSocket
+    participant ASR as Speech recognition
+    participant EX as Extraction + scoring
+    participant SLM as LLM (API or Ollama)
+    participant DB as PostgreSQL
+
+    P->>UI: speaks (mic on, or F9)
+    UI->>WS: 100 ms PCM chunks
+    Note over WS,ASR: Nhanh: decoded live, a line after each pause.<br/>Tối ưu: the whole pass is sent to the API at stop.
+    WS->>ASR: audio
+    ASR->>WS: text
+    alt Nhanh, and the text starts with the wake word "Trợ lý ơi"
+        WS-->>UI: command (next nodule, preview, finish, …) — never stored
+    else content
+        WS->>DB: store transcript segment
+    end
+    P->>UI: stops dictation
+    UI->>WS: stop (session ends)
+    WS->>SLM: one SLM job for this transcript (queued, background)
+    SLM-->>EX: answer stored with the case for this transcript
+    EX-->>UI: report: findings, level, reminders
+    P->>UI: confirms / corrects → overrides stored, never replaced by later dictation
+    P->>UI: Hoàn tất → A4 preview → In báo cáo
+```
+
+TI-RADS details: department FNA rules stricter than ACR are on by default
+([ADR 0005](adr/0005-department-fna-rules.md)), department dictation conventions are in
+[ADR 0007](adr/0007-department-dictation-conventions.md), and what is derived from its ontology is in
+[ontology.md](ontology.md). A level the physician dictates is compared with the computed one, never used
+to score.
+
 ## What is stored, what is computed
 
 Stored: transcript, LLM answer, the physician's values, edited sections, confirmed defaults, order.
