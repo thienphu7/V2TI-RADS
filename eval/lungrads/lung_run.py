@@ -29,7 +29,14 @@ from dotenv import dotenv_values
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from lung_budget import OWNER_LIMIT_VND, BudgetError, Ledger, cost_vnd, shared_ledger
+from lung_budget import (
+    OWNER_LIMIT_VND,
+    BudgetError,
+    Ledger,
+    cost_vnd,
+    old_worktree_ledgers,
+    shared_ledger,
+)
 from lung_score import (
     FORM_ID,
     FORMS,
@@ -345,9 +352,10 @@ def main() -> int:
     cases = [c for c in cases if c["split"] == a.split][: a.limit]
     prices = json.loads(PRICES.read_text("utf-8"))
     shared = shared_ledger(ROOT)
-    for old in (WORK / "ledger.jsonl", WORK / "ledger.sqlite3"):
-        if old.exists():  # money already spent must not drop out of the count
-            ap.error(f"{old} counts towards the limit: move it to {shared.parent} first")
+    old = old_worktree_ledgers(ROOT, WORK.relative_to(ROOT))
+    if old:
+        paths = ", ".join(map(str, old))
+        ap.error(f"reconcile existing ledgers into {shared.parent} before running: {paths}")
     ledger = Ledger(shared, a.cap_vnd)
     offline = a.estimate or a.cached
     key = "" if offline else (dotenv_values(a.env_file).get("V2R_OPENAI_API_KEY") or "")

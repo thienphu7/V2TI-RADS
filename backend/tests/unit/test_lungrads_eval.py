@@ -330,6 +330,11 @@ def test_every_worktree_uses_the_same_ledger(tmp_path: Path) -> None:
     git("commit", "--allow-empty", "-m", "x", cwd=main)
     git("worktree", "add", str(other), cwd=main)
     assert lung_budget.shared_ledger(main) == lung_budget.shared_ledger(other)
+    relative = Path("eval/results/lungrads/predictions")
+    old = main / relative / "ledger.jsonl"
+    old.parent.mkdir(parents=True)
+    old.write_text('{"vnd":49000,"calls":1}\n', encoding="utf-8")
+    assert lung_budget.old_worktree_ledgers(other, relative) == [old.resolve()]
 
 
 def test_the_model_reads_the_dictation_as_the_app_prepares_it() -> None:
