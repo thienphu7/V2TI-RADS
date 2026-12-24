@@ -184,13 +184,14 @@ def _airway_and_cyst(v: _Values) -> list[NoduleInput]:
             )
         )
     cyst = v.choice("cyst.type", CystType)
-    if cyst is not None:
+    change = v.choice("cyst.change", CystChange)
+    if cyst is not None or change not in (None, CystChange.BASELINE):
         out.append(
             NoduleInput(
                 id=CYST_ID,
                 lesion=Lesion.CYST,
                 cyst_type=cyst,
-                cyst_change=v.choice("cyst.change", CystChange),
+                cyst_change=change,
             )
         )
     return out

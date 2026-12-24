@@ -331,7 +331,8 @@ class Notice(StrEnum):
     SOLID_COMPONENT_NOT_MEASURED = "SOLID_COMPONENT_NOT_MEASURED"
     EVOLUTION_NOT_APPLICABLE = "EVOLUTION_NOT_APPLICABLE"  # solid component evolution, no part
     CATEGORY_MISMATCH = "CATEGORY_MISMATCH"  # the physician's category differs
-    NODULE_COUNT_MISMATCH = "NODULE_COUNT_MISMATCH"  # dictated count below the described nodules
+    NODULE_COUNT_MISMATCH = "NODULE_COUNT_MISMATCH"  # dictated count and described nodules disagree
+    NODULES_NOT_DESCRIBED = "NODULES_NOT_DESCRIBED"  # nodules were said, none is described
 
 
 class ZeroReason(StrEnum):
@@ -505,7 +506,7 @@ class ExamAssessment(BaseModel):
     nodule_category: Category | None  # highest lesion category (note 1), before category 0
     rules: list[RuleId] = Field(default_factory=list)
     zero_reasons: list[ZeroReason] = Field(default_factory=list)  # reasons that set 0
-    recommendation: RecommendationKey
+    recommendation: RecommendationKey | None  # None while no category can be given
     nodules: list[NoduleAssessment] = Field(default_factory=list)
     complete: bool = True
     suggest_0: bool = False  # E0-INFECTION: 0 is suggested, the lesion category kept

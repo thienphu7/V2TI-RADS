@@ -162,7 +162,9 @@ so their responses are unchanged.
   `category_source` (`computed` / `physician`), `s`, `complete`, `recommendation` (ontology key)
   and `recommendation_text`, `follow_up` (`months_min`, `months_max`, `earliest`, `latest`),
   `suggest_0` / `zero_reasons`, `suggest_s` / `s_reasons`, `suggest_4x`, `consider_pet_ct`,
-  `missing` (field paths the table still needs), `notices`, `rules`, `rules_version`. Each
+  `missing` (field paths the table still needs), `notices`, `rules`, `rules_version`.
+  `category` and `recommendation` are null while nodules were said but none is described
+  (`notices`: `NODULES_NOT_DESCRIBED`). Each
   `nodules[i].lungrads` gives `{category, mean_diameter_mm, complete, rules, missing,
   suggest_4x}`; `nodules[i].assessment` is a "not scored" TI-RADS assessment.
 - **Physician category and S** are plain overrides: `PUT /reports/{id}/overrides/impression.category`
@@ -170,6 +172,7 @@ so their responses are unchanged.
   with `true` / `false`. A category heard in dictation that differs from a complete computed
   one is the only Lung-RADS error (`LUNGRADS_MISMATCH`, blocks Hoàn tất until the physician
   sets the category); 0 for infection, 4X, S and the pack's constraints are reminders.
+  `LUNGRADS_NOT_PRINTED` names the values the report text does not say.
 - **LLM:** the same model and runner as TI-RADS, with the pack's own request (ADR 0013).
   `slm.request_version` starts with `lungrads-2022-`. Values read by the LLM are `suggested`
   with `evidence.source = "slm"` and the LLM's quote; without an answer for the current

@@ -689,7 +689,8 @@ def uspstf_eligibility(
 
 
 def _nodule_count(exam: ExamInput, notices: list[Notice]) -> NoduleCount:
-    described = len(exam.nodules)
+    """The dictated count, else the described nodules (a cyst or airway nodule is not one)."""
+    described = sum(n.lesion is Lesion.NODULE for n in exam.nodules)
     if described == 0:
         counted = NoduleCount.NONE
     elif described == 1:
@@ -700,7 +701,10 @@ def _nodule_count(exam: ExamInput, notices: list[Notice]) -> NoduleCount:
     if dictated is None:
         return counted
     order = list(NoduleCount)
-    if order.index(dictated) < order.index(counted):
+    several = dictated in (NoduleCount.MULTIPLE_LT10, NoduleCount.MULTIPLE_GT10)
+    if described == 0 and dictated is not NoduleCount.NONE:
+        notices.append(Notice.NODULES_NOT_DESCRIBED)
+    elif order.index(dictated) < order.index(counted) or (several and described == 1):
         notices.append(Notice.NODULE_COUNT_MISMATCH)
     return dictated
 
@@ -713,10 +717,10 @@ def _add_months(start: date, months: int) -> date:
 
 
 def _follow_up_window(
-    recommendation: RecommendationKey, exam_date: date | None, rules: LungRadsRules
+    recommendation: RecommendationKey | None, exam_date: date | None, rules: LungRadsRules
 ) -> FollowUpWindow | None:
     """Next low-dose CT, counted from this exam (ACR note 2)."""
-    months = rules.follow_up_months.get(recommendation)
+    months = rules.follow_up_months.get(recommendation) if recommendation else None
     if months is None:
         return None
     low, high = months
@@ -815,20 +819,30 @@ def assess_exam(exam: ExamInput, rules: LungRadsRules = LUNGRADS_2022) -> ExamAs
         return not_applicable  # `not_applicable_when` (ACR note 16)
     nodules = [assess_nodule(n, exam, i, rules) for i, n in enumerate(exam.nodules, start=1)]
     categories = [a.category for a in nodules if a.category is not None]
-    nodule_category = max(categories, key=rules.rank, default=Category.C1)
+    # nodules were said but none is described: "no nodule" (category 1) would be wrong
+    undescribed = Notice.NODULES_NOT_DESCRIBED in notices
+    nodule_category = max(categories, key=rules.rank, default=None if undescribed else Category.C1)
     reasons = _zero_reasons(exam)
     fired = [_ZERO_RULES[reason] for reason in reasons]
-    if not exam.nodules and nodule_count is NoduleCount.NONE:
+    if (
+        nodule_count is NoduleCount.NONE
+        and not categories
+        and not any(n.lesion is Lesion.NODULE for n in exam.nodules)
+    ):
         fired.append(RuleId.E1_NO_NODULES)
     # E0-INFECTION is suggest_only (notes 10b/10c): the physician may keep the size category
     zero = [reason for reason in reasons if reason is not ZeroReason.INFECTION]
+    category: Category | None
+    recommendation: RecommendationKey | None
     if zero:
         # physician to confirm (proposal P7): category 0 wins over every other category
         category = Category.C0
         recommendation = rules.zero_recommendations[zero[0]]
     else:
         category = nodule_category
-        recommendation = recommendation_for(nodule_category, nodules, rules)
+        recommendation = (
+            recommendation_for(nodule_category, nodules, rules) if nodule_category else None
+        )
     suggest_0 = category is not Category.C0 and ZeroReason.INFECTION in reasons
     suggested = rules.zero_recommendations[ZeroReason.INFECTION] if suggest_0 else None
     s_reasons = _s_reasons(exam, rules)
@@ -845,7 +859,8 @@ def assess_exam(exam: ExamInput, rules: LungRadsRules = LUNGRADS_2022) -> ExamAs
             "zero_reasons": zero,
             "recommendation": recommendation,
             "nodules": nodules,
-            "complete": all(
+            "complete": not undescribed
+            and all(
                 a.status in (AssessmentStatus.COMPLETE, AssessmentStatus.NOT_CATEGORIZED)
                 for a in nodules
             ),

@@ -1,12 +1,10 @@
 # Lung-RADS 2022 form pack (ADR 0012): ACR Lung-RADS v2022 knowledge for low-dose CT (LDCT)
 # lung cancer screening reports. Pack metadata is in pack.yaml next to this file.
 #
-# STATUS: DRAFT, not loaded by the app yet; `make check` does not read it.
-# Still to do before merge (ADR 0012 §4), blocked on code not yet on the remote:
-#   - align field and value names with backend/app/domain/lungrads/models.py
-#     (branch feat/lungrads-rules);
-#   - rename rule ids to the `L-*` ids of the physician-review spec and merge that spec's open
-#     questions into `open_questions` below.
+# STATUS: DRAFT. A report made with it cannot be signed on a hospital deployment while the pack
+# version ends in `draft`. What the physicians still have to settle is in `open_questions`; report
+# phrases added on 2026-12-24 (features behind 4X, changes of the solid component and of a cyst,
+# descriptions of an abnormal organ) wait for their review too.
 #
 # Read by ASR + LLM only (ADR 0011 §6, ADR 0012 §2): no dictation grammar, no regex `patterns`,
 # no rule extraction. `say` phrases teach the LLM prompt and feed ASR hotwords; `asr` lists
@@ -182,6 +180,7 @@ fields:
         label: Có
       'no':
         label: Không
+        report: không đánh giá được toàn bộ phổi
         say: [không đánh giá được toàn bộ phổi]
 
   lungs.nodule_count:
@@ -645,16 +644,20 @@ fields:
       lymphadenopathy:
         label: Hạch to
         acr: Lymphadenopathy
+        report: kèm hạch to
       metastatic_disease:
         label: Di căn rõ
         acr: Frank metastatic disease
+        report: kèm tổn thương di căn rõ
       ggn_doubling:
         label: Nốt kính mờ tăng gấp đôi trong 1 năm
         acr: GGN that doubles in size in 1 year
+        report: tăng gấp đôi kích thước trong 1 năm
       pleural_invasion:
         # department sample 1: "nghi ngờ có xâm lấn màng phổi"
         label: Nghi xâm lấn màng phổi
         acr: Suspected pleural invasion
+        report: nghi ngờ xâm lấn màng phổi
         say: [xâm lấn màng phổi]
       other:
         label: Khác
@@ -720,6 +723,10 @@ fields:
     lung_rads_input: true
     description: ACR note 11c - có khí, không có mô mềm bên dưới -> Lung-RADS 2.
 
+  airway.description:
+    label: Mô tả đường dẫn khí
+    kind: text
+
   # ---- cyst: atypical pulmonary cyst ---------------------------------------------------------
   cyst.type:
     label: Nang không điển hình
@@ -759,17 +766,27 @@ fields:
         label: Lần đầu
       stable:
         label: Ổn định
+        report: ổn định so với phim đối chiếu
       growing_cystic_component:
         label: Phần nang tăng kích thước
+        report: phần nang tăng kích thước so với phim đối chiếu
       growing_wall:
         label: Thành dày lên / nốt thành tăng
+        report: thành nang dày lên hoặc nốt thành tăng kích thước so với phim đối chiếu
       became_multilocular:
         label: Trở thành nhiều ngăn
+        report: trở thành nang nhiều ngăn so với phim đối chiếu
       growing_multilocular:
         label: Nang nhiều ngăn tăng kích thước
+        report: nang nhiều ngăn tăng kích thước so với phim đối chiếu
       increased_loculation_or_opacity:
         label: Tăng số ngăn hoặc tăng / mới đám mờ
+        report: tăng số ngăn hoặc có đám mờ mới / tăng so với phim đối chiếu
     description: Tăng = > 1,5 mm (đường kính trung bình hoặc bề dày thành) trong 12 tháng.
+
+  cyst.description:
+    label: Mô tả nang
+    kind: text
 
   # ---- other organs, in the order of the Vietnamese report -----------------------------------
   pleura.status:
@@ -843,6 +860,10 @@ fields:
       abnormal:
         label: Bất thường
         report: có bất thường
+
+  heart.description:
+    label: Mô tả tim và màng ngoài tim
+    kind: text
 
   aorta.ascending_diameter_mm:
     label: Đường kính ngang động mạch chủ lên (mm)
@@ -919,6 +940,10 @@ fields:
         label: Bất thường
         report: có bất thường
 
+  esophagus.description:
+    label: Mô tả thực quản
+    kind: text
+
   bones.status:
     label: Xương
     kind: choice
@@ -958,6 +983,10 @@ fields:
       other:
         label: Khác
 
+  soft_tissue.description:
+    label: Mô tả phần mềm
+    kind: text
+
   breast.status:
     label: Tuyến vú hai bên
     kind: choice
@@ -968,6 +997,10 @@ fields:
       mass:
         label: Có khối
         report: có khối
+
+  breast.description:
+    label: Mô tả tuyến vú
+    kind: text
 
   neck_base.status:
     label: Vùng nền cổ (tuyến giáp)
@@ -980,6 +1013,10 @@ fields:
         label: Bất thường
         report: có bất thường
 
+  neck_base.description:
+    label: Mô tả vùng nền cổ
+    kind: text
+
   adrenal.status:
     label: Tuyến thượng thận hai bên
     kind: choice
@@ -991,10 +1028,25 @@ fields:
         label: Có khối
         report: có khối
 
+  adrenal.description:
+    label: Mô tả tuyến thượng thận
+    kind: text
+
   upper_abdomen.description:
     label: Bụng trên (trong trường chụp)
     kind: text
     description: Vd "nhu mô gan giảm tỷ trọng so với nhu mô lách dạng gan nhiễm mỡ" (mẫu 2).
+
+  devices.status:
+    label: Có thiết bị y khoa
+    kind: choice
+    values:
+      none:
+        label: Không có
+        report: không có
+      present:
+        label: Có
+        report: có thiết bị y khoa
 
   devices.description:
     label: Thiết bị y khoa

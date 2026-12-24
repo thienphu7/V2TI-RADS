@@ -52,7 +52,6 @@ Found and left as they are, because fixing them changes results and needs a deci
 | The words sent to speech recognition are the thyroid ones in every form | Lung terms get no help, and may be pulled towards thyroid words | `adapters/asr/biasing.py` |
 | The edit rate counts the LLM as "none" for Lung-RADS | The KPI is wrong for that form | `services/edit_rate.py` |
 | The result of a new system is not in `GET /reports/{id}` | Its UI cannot show an exam category yet | [adding a RADS system](adding-a-rads-system.md#5-ui) |
-| Three lines of the Lung-RADS report always print their default | `airway.description`, `cyst.description`, `devices.status` are not in the ontology | [lungrads-report.md](lungrads-report.md#follow-ups) |
 | A case opened through the API without `order` gets the thyroid order name | The UI always sends one | `schemas/reports.py` |
 | The active S button is dark on dark while the pointer is on it | Cosmetic | `workspace.css` |
 | `V2R_ASR_ENGINE` and `V2R_ASR_MODEL` only fill `/version` | The model named there is not the one in use | `core/config.py` |

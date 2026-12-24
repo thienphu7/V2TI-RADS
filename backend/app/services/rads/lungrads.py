@@ -17,7 +17,7 @@ from app.domain.common.fields import manual_anchor
 from app.domain.common.issues import nodule_label, report_issues
 from app.domain.common.registry import LONG_SHORT_AXES, FieldRegistry, registry_from_pack
 from app.domain.lungrads.assess import assess_exam
-from app.domain.lungrads.checks import field_key, lung_issues
+from app.domain.lungrads.checks import field_key, lung_issues, not_printed_issue
 from app.domain.lungrads.extraction import AnswerSegment, lung_extraction_result
 from app.domain.lungrads.inputs import exam_input
 from app.domain.lungrads.layout import CATEGORY_PATH, LUNGRADS_LAYOUT, S_PATH, unit_of
@@ -28,6 +28,7 @@ from app.domain.lungrads.render import (
     LungRadsSuggestion,
     LungReportContext,
     render_lung_report,
+    unprinted_fields,
     wording_from_pack,
 )
 from app.domain.lungrads.rules import LungRadsRules, rules_from_ontology
@@ -233,18 +234,17 @@ class LungRadsSystem:
         # the engine's category is printed as a suggestion only once the exam is complete; S is
         # never printed from a suggestion (the physician sets incidental.significant)
         computed = exam.computed_category if exam.complete else None
-        doc = render_lung_report(
-            LungReportContext(
-                template=template,
-                order=report.order,
-                fields=fields,
-                nodule_ids=ids,
-                wording=self.wording,
-                suggestion=LungRadsSuggestion(category=computed, s_modifier=False),
-                section_edits=state.section_edits,
-                confirmed_defaults=state.confirmed_defaults,
-            )
+        context = LungReportContext(
+            template=template,
+            order=report.order,
+            fields=fields,
+            nodule_ids=ids,
+            wording=self.wording,
+            suggestion=LungRadsSuggestion(category=computed, s_reasons=tuple(exam.s_reasons)),
+            section_edits=state.section_edits,
+            confirmed_defaults=state.confirmed_defaults,
         )
+        doc = render_lung_report(context)
         nodules = [
             NoduleView(
                 id=nid,
@@ -256,8 +256,13 @@ class LungRadsSystem:
             for index, nid in enumerate(ids, start=1)
         ]
         labels = [(n.id, nodule_label(n.index)) for n in nodules]
+        findings = lung_issues(scored.exam, scored.result, fields, labels, self.ontology)
+        named = {issue.field for issue in findings}
         issues = [
-            *lung_issues(scored.exam, scored.result, fields, labels, self.ontology),
+            *findings,
+            *not_printed_issue(
+                unprinted_fields(context), fields, dict(labels), self.ontology, named
+            ),
             *report_issues(
                 fields,
                 report.order.clinical_diagnosis,
