@@ -38,6 +38,27 @@ def shared_ledger(folder: Path) -> Path:
     return Path(out.stdout.strip()) / "lungrads-eval" / "ledger.jsonl"
 
 
+def old_worktree_ledgers(folder: Path, relative_dir: Path) -> list[Path]:
+    """Find ledgers at the pre-migration location in every worktree of this clone."""
+    result = subprocess.run(
+        ["git", "worktree", "list", "--porcelain", "-z"],
+        cwd=folder,
+        check=True,
+        capture_output=True,
+        encoding="utf-8",
+    )
+    paths = []
+    for field in result.stdout.split("\0"):
+        if field.startswith("worktree "):
+            directory = Path(field.removeprefix("worktree ")) / relative_dir
+            paths.extend(
+                path.resolve()
+                for path in (directory / "ledger.jsonl", directory / "ledger.sqlite3")
+                if path.is_file()
+            )
+    return paths
+
+
 class Ledger:
     """Share one cap among runners using the same local ledger."""
 

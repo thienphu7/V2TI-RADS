@@ -42,8 +42,11 @@ through the engine, with no model.
 of one clone. Every HTTP attempt, including a retry, reserves an upper estimate before sending.
 If a process stops before recording the cost, its reservation still counts toward the limit.
 The ledger is `lungrads-eval/ledger.sqlite3` in the git folder that the worktrees share; its first use
-imports a `ledger.jsonl` beside it. Keep it, because the limit is counted from it. A clone on another
-machine has its own, so make paid runs from one machine.
+imports a `ledger.jsonl` beside it. Stop old runners before switching. If the command reports an old
+ledger, carry its expenses and outstanding reservations into the shared ledger before running.
+With one old ledger and no shared ledger, move the old ledger into the shared folder. If both files
+exist or several worktrees report history, reconcile the records before archiving the originals.
+A separate clone has its own ledger, so make paid runs from one clone.
 Answers are cached by request, text and repeat in `eval/results/lungrads/predictions/`, not in git.
 
 ## Measures
