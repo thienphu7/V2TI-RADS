@@ -1,6 +1,6 @@
 """The Lung-RADS findings column: sections, rows and when a row shows.
 
-Same structure as the TI-RADS layout (``domain/findings/layout.py``), served in
+Same structure as the TI-RADS layout (``domain/tirads/layout.py``), served in
 ``GET /field-definitions?form=lungrads-2022``: Thông tin ca | Phổi | Nốt (one per nodule) |
 Đường thở / Nang | Ngoài phổi + S | Kết luận. Every path is a field of the Lung-RADS pack
 ontology; lesion rows are relative to one nodule (``attenuation`` is ``nodules.<id>.attenuation``,

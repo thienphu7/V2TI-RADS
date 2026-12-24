@@ -8,7 +8,8 @@ reports that were already finalized: new "suggested" values, new nodules and new
 
 from collections.abc import Sequence
 
-from app.domain.dictation.extraction import ExtractionResult, SegmentInput, extract
+from app.domain.common.extraction_result import ExtractionResult, SegmentInput
+from app.domain.tirads.dictation.extraction import extract
 from app.schemas.reports import ReportCreate, ReportRead, ReportStatus, SegmentSource
 from app.services.reports import ReportService, load_builtin_templates
 

@@ -2,7 +2,7 @@
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.ontology import Ontology
+from app.forms.tirads import Ontology
 
 
 class LevelRange(BaseModel):

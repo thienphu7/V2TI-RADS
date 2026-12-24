@@ -1,6 +1,6 @@
 """Physician-facing Vietnamese messages, keyed by issue code, field and option."""
 
-from app.ontology import get_ontology
+from app.forms.tirads import get_ontology
 
 MSG: dict[str, str] = {
     "MISSING_FEATURE": "{nodule}: chưa mô tả {feature}.",
@@ -82,7 +82,7 @@ COMPUTED_LEVEL_UNKNOWN = "chưa đủ đặc điểm để tính"
 NODULE_LABEL = "Nốt {index}"
 NON_MASS_LABEL = "Vùng không tạo khối {index}"
 
-# The findings column (domain/findings/layout.py): section tabs, titles and the score strip.
+# The findings column (domain/tirads/layout.py): section tabs, titles and the score strip.
 FINDINGS_LAYOUT_TEXT: dict[str, str] = {
     "gland_tab": "Tuyến giáp",
     "gland_short": "TG",
@@ -172,6 +172,14 @@ RECOMMENDATION_TEXT: dict[str, str] = {
     "undetermined_provisional": (
         "Chưa xác định được: TI-RADS mới tạm tính {tr} (thiếu {features}), mức thật có thể cao hơn"
     ),
+}
+
+# titles of the report sections, the same for every system
+SECTION_TITLES: dict[str, str] = {
+    "diagnosis": "CHẨN ĐOÁN",
+    "technique": "KỸ THUẬT",
+    "description": "MÔ TẢ",
+    "conclusion": "KẾT LUẬN",
 }
 
 SIDE_LABELS: dict[str, str] = {"right": "phải", "left": "trái"}

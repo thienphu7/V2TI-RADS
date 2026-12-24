@@ -17,7 +17,7 @@ from types import ModuleType
 
 import pytest
 
-from app.ontology import get_ontology
+from app.forms.tirads import get_ontology
 
 ROOT = Path(__file__).resolve().parents[3]
 CASES = [

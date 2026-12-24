@@ -3,7 +3,7 @@
 import pytest
 
 from app.adapters.asr.fake import FakeAsrEngine
-from app.domain.dictation.enrollment import enrollment_script
+from app.domain.tirads.dictation.enrollment import enrollment_script
 from tests.conftest import decide_voice_consent
 from tests.helpers import API, create_report, first_lobe, say, utterance
 

@@ -7,13 +7,15 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from app.domain.dictation.extraction import SegmentInput, extract
-from app.domain.findings.fields import merge
+from app.domain.common.extraction_result import SegmentInput
+from app.domain.common.fields import merge
+from app.domain.tirads.dictation.extraction import extract
+from app.domain.tirads.fields import TIRADS_REGISTRY
 from app.domain.tirads.findings import assess_nodule
 from app.domain.tirads.validation import check_nodule
-from app.ontology import Ontology, get_ontology, ontology_path
-from app.ontology.export import stale_files
-from app.ontology.prompt import system_prompt
+from app.forms.tirads import Ontology, get_ontology, ontology_path
+from app.forms.tirads.export import stale_files
+from app.forms.tirads.prompt import system_prompt
 from app.schemas import extraction as contract
 
 ONTO = get_ontology()
@@ -99,7 +101,7 @@ def test_prompt_names_every_said_value_and_every_inference() -> None:
 
 
 def _issues(rules, line: str) -> dict[str, object]:
-    fields, ids = merge(extract([SegmentInput("s", line)]), {})
+    fields, ids = merge(extract([SegmentInput("s", line)]), {}, TIRADS_REGISTRY)
     assessment = assess_nodule(fields, ids[0], rules)
     return {i.code: i for i in check_nodule(ids[0], "Nốt 1", fields, assessment)}
 
@@ -154,7 +156,7 @@ def test_benchmark_gold_fits_the_ontology() -> None:
 
     import jsonschema
 
-    from app.ontology.artifacts import extraction_schema
+    from app.forms.tirads.artifacts import extraction_schema
 
     schema = extraction_schema(ONTO)
     for line in BENCH_CASES.read_text(encoding="utf-8").splitlines():

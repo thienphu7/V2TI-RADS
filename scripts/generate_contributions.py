@@ -91,7 +91,7 @@ LAYERS: tuple[tuple[str, str], ...] = (
     ("Web UI", r"^ui/(?!public/media/)"),
     ("Intro film", r"^video/|^ui/public/media/"),
     ("Domain logic", r"^backend/app/domain/"),
-    ("Ontology & data", r"^backend/app/(ontology|prompts)/|^data/"),
+    ("Ontology & data", r"^backend/app/(ontology|forms/tirads|prompts)/|^data/"),
     ("Adapters & storage", r"^backend/app/adapters/|^backend/migrations/|^alembic\.ini$"),
     ("API & services", r"^backend/app/"),
     ("Evaluation", r"^eval/|^notebooks/"),
@@ -105,12 +105,12 @@ FEATURES: tuple[tuple[str, str, str], ...] = (
     (
         "voice_commands",
         "Voice commands (wake word)",
-        r"domain/dictation/commands\.py|tests/.*command|workspace/noduleStep|audio/cue\.js",
+        r"domain/(dictation|common)/commands\.py|tests/.*command|workspace/noduleStep|audio/cue\.js",
     ),
     (
         "voice_profiles",
         "Voice profiles & enrollment reading",
-        r"domain/dictation/(voice|enrollment)\.py|services/(voice_profiles|enrollment)\.py"
+        r"domain/(tirads/)?dictation/(voice|enrollment)\.py|services/(voice_profiles|enrollment)\.py"
         r"|api/v1/voice_|schemas/voice_profiles|VoiceEnrollment|EnrollmentResult|useEnrollment"
         r"|voiceProfile|saveProposals|tests/.*(voice_profile|enrollment)",
     ),
@@ -137,13 +137,14 @@ FEATURES: tuple[tuple[str, str, str], ...] = (
     (
         "extraction",
         "Rule-based dictation extraction",
-        r"domain/dictation/|domain/findings/|tests/.*(extraction|lexicon|dictation|text)"
+        r"domain/(tirads/)?dictation/|domain/findings/|domain/tirads/(fields|layout)\.py"
+        r"|domain/common/(fields|registry|text|extraction_result)\.py|tests/.*(extraction|lexicon|dictation|text)"
         r"|manual-tests|repeat-merge|merge-policy|fullstack-oracle|adr/0007",
     ),
     (
         "tirads",
         "ACR TI-RADS ontology, scoring & department rules",
-        r"domain/tirads/|backend/app/ontology/|^data/ontology/|^data/schemas/|docs/ontology"
+        r"domain/tirads/(?!render\.py)|backend/app/(ontology|forms/tirads)/|^data/ontology/|^data/schemas/|docs/ontology"
         r"|adr/000[45]|tests/.*(tirads|scoring|ontology|rules|validation)",
     ),
     (
@@ -161,7 +162,7 @@ FEATURES: tuple[tuple[str, str, str], ...] = (
     (
         "report",
         "Report templates, completion & A4 print",
-        r"domain/report/|services/reports(\.py|/)|api/v1/(reports|catalog)\.py|schemas/(reports|templates"
+        r"domain/report/|domain/tirads/render\.py|services/reports(\.py|/)|api/v1/(reports|catalog)\.py|schemas/(reports|templates"
         r"|findings|assessment|extraction)|^data/templates/|views/Preview|workspace/(ReportPanel"
         r"|Dialogs)|tests/.*report",
     ),

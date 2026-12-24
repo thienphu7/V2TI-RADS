@@ -54,8 +54,8 @@ from app.adapters.slm.openai_compat import (
     chat_body,
     provider_options,
 )
-from app.ontology import get_ontology
-from app.ontology.export import stale_files
+from app.forms.tirads import get_ontology
+from app.forms.tirads.export import stale_files
 
 MODELS = ROOT / "eval/slm/models.json"
 PRED_DIR = ROOT / "eval/results/slm/predictions"

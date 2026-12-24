@@ -56,8 +56,8 @@ from prompt import expected_cases, is_final  # noqa: E402
 
 from app.domain.tirads.rules import rules_from_ontology  # noqa: E402
 from app.domain.tirads.scoring import NoduleFeatures, assess  # noqa: E402
-from app.ontology import get_ontology  # noqa: E402
-from app.ontology.artifacts import extraction_schema  # noqa: E402
+from app.forms.tirads import get_ontology  # noqa: E402
+from app.forms.tirads.artifacts import extraction_schema  # noqa: E402
 
 CASES = ROOT / "eval/slm/data/cases.jsonl"
 PRED_DIR = ROOT / "eval/results/slm/predictions"

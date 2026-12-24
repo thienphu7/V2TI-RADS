@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 import pytest
 
 from app.core.errors import VoiceProfileChangedError
-from app.domain.dictation.voice import VoiceVariantSpec, compile_variants
+from app.domain.tirads.dictation.voice import VoiceVariantSpec, compile_variants
 from app.schemas.voice_profiles import VoiceProfileVersion, VoiceVariantCreate
 from app.services.voice_profiles import VoiceProfileService
 

@@ -1,7 +1,7 @@
 # Lung-RADS report
 
 How the app writes a low-dose chest CT (LDCT) lung cancer screening report. This is the
-Lung-RADS counterpart of the TI-RADS report (`domain/report/render.py`, ADR 0003).
+Lung-RADS counterpart of the TI-RADS report (`domain/tirads/render.py`, ADR 0003).
 
 ## Scope and ownership (ADR 0012)
 

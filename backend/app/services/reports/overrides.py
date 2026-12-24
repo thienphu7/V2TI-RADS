@@ -4,9 +4,9 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 
 from app.core.errors import InvalidFieldError, NoduleMovedError
+from app.domain.common.extraction_result import ExtractionResult
+from app.domain.common.fields import ResolvedOverrides, manual_anchor, nodule_path_parts
 from app.domain.common.issues import orphaned_override_issue
-from app.domain.dictation.extraction import ExtractionResult
-from app.domain.findings.fields import ResolvedOverrides, manual_anchor, nodule_path_parts
 from app.schemas.assessment import Issue
 from app.schemas.findings import Override
 from app.schemas.reports import ReportEvent, StoredReport

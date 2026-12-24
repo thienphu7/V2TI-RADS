@@ -17,9 +17,9 @@ from app.adapters.slm.ollama import OllamaClient
 from app.adapters.storage.tables import report_events
 from app.core.config import Settings
 from app.core.errors import SlmModelMissingError, SlmUnavailableError
+from app.forms.tirads import get_ontology
+from app.forms.tirads.prompt import extraction_request
 from app.main import create_app
-from app.ontology import get_ontology
-from app.ontology.prompt import extraction_request
 from app.schemas.asr import EngineMode
 from app.schemas.extraction import (
     EchogenicFociField,

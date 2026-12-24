@@ -12,10 +12,10 @@ import json
 from pathlib import Path
 from typing import Any
 
-from app.domain.findings.registry import LESION_PREFIX
+from app.domain.common.registry import LESION_PREFIX
+from app.forms.fields import FieldKind
 from app.forms.ontology import PackField, PackOntology
-from app.ontology import FieldKind
-from app.ontology.prompt import SLM_OPTIONS, ExtractionRequest, few_shot_turns
+from app.forms.request import SLM_OPTIONS, ExtractionRequest, few_shot_turns
 
 # the order gives the clinical diagnosis; the LLM is not asked for it
 NOT_ASKED = frozenset({"exam.clinical_diagnosis"})

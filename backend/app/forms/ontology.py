@@ -1,6 +1,6 @@
 """The ontology of a form pack (``data/forms/<form_id>/ontology.yaml``), read leniently.
 
-The TI-RADS ontology has its own strict model (``app.ontology``); a pack ontology is read here
+The TI-RADS ontology has its own strict model (``app.forms.tirads``); a pack ontology is read here
 with the parts the app uses typed (fields, values, categories, inferences, constraints) and
 everything else kept as written, so a pack's author can add review notes and open questions
 without a code change. Each file is parsed once per process (``load_pack_ontology``); like the
@@ -17,7 +17,7 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from app.ontology.model import FieldKind
+from app.forms.fields import FieldKind
 
 ONTOLOGY_FILE = "ontology.yaml"
 # `values_from` naming the category list instead of another field

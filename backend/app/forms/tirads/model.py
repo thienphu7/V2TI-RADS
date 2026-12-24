@@ -10,23 +10,13 @@ import hashlib
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from enum import StrEnum
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.forms.fields import FieldKind
+
 NODULE_PREFIX = "nodule."
-
-
-class FieldKind(StrEnum):
-    """How a field is edited in the findings panel."""
-
-    CHOICE = "choice"
-    MULTI = "multi"
-    DIMS = "dims"
-    NUMBER = "number"
-    TEXT = "text"
-    FLAG = "flag"
 
 
 class _Frozen(BaseModel):

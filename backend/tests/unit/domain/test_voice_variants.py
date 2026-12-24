@@ -2,8 +2,9 @@
 
 import pytest
 
-from app.domain.dictation.extraction import SegmentInput, extract
-from app.domain.dictation.voice import (
+from app.domain.common.extraction_result import SegmentInput
+from app.domain.tirads.dictation.extraction import extract
+from app.domain.tirads.dictation.voice import (
     VariantProblem,
     VoiceVariantSpec,
     check_variant,

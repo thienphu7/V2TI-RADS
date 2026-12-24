@@ -1,14 +1,14 @@
 """Files derived from the ontology: extraction JSON Schema, rules JSON and a Cypher graph.
 
 They are committed so that tools outside the app (Ollama's ``format``, the benchmark, Neo4j,
-reviewers) can read them; ``python -m app.ontology.export`` rewrites them and a test fails when
+reviewers) can read them; ``python -m app.forms.tirads.export`` rewrites them and a test fails when
 a committed copy no longer matches the ontology.
 """
 
 import json
 from typing import Any
 
-from app.ontology.model import NODULE_PREFIX, NotIn, Ontology
+from app.forms.tirads.model import NODULE_PREFIX, NotIn, Ontology
 from app.schemas.assessment import TiradsAssessment
 
 JsonDict = dict[str, Any]

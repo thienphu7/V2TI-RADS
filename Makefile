@@ -53,10 +53,10 @@ fmt:
 	$(UV_RUN) ruff check --fix .
 
 ontology:  # rewrite schema, rules JSON, prompts and Cypher from data/ontology/tirads.yaml
-	cd backend && $(UV_RUN) python -m app.ontology.export
+	cd backend && $(UV_RUN) python -m app.forms.tirads.export
 
 check:
-	cd backend && $(UV_RUN) python -m app.ontology.export --check
+	cd backend && $(UV_RUN) python -m app.forms.tirads.export --check
 	$(UV_RUN) ruff format --check .
 	$(UV_RUN) ruff check .
 	$(UV_RUN) mypy backend/app

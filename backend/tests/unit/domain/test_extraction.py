@@ -1,6 +1,7 @@
 import pytest
 
-from app.domain.dictation.extraction import SegmentInput, extract
+from app.domain.common.extraction_result import SegmentInput
+from app.domain.tirads.dictation.extraction import extract
 
 
 def run(*lines: str) -> dict[str, object]:

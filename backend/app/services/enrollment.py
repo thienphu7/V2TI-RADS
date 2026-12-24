@@ -7,7 +7,7 @@ a working session.
 """
 
 from app.core.errors import AsrFailedError, EnrollmentScriptChangedError
-from app.domain.dictation.enrollment import (
+from app.domain.tirads.dictation.enrollment import (
     MIN_READING_MATCH,
     PhraseStatus,
     analyse_reading,

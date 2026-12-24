@@ -2,7 +2,7 @@
 
 Sixteen Vietnamese thyroid ultrasound dictation scripts grounded in the repository ontology
 (`data/ontology/tirads.yaml`, ACR TI-RADS 2017) and dictation lexicon
-(`backend/app/domain/dictation/lexicon.py`). They are designed for voice-actor recording,
+(`backend/app/domain/tirads/dictation/lexicon.py`). They are designed for voice-actor recording,
 ASR error analysis (confusion pairs / WER / CER), log collection for fine-tuning, and
 end-to-end extraction checks.
 

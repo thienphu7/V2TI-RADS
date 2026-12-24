@@ -1,5 +1,6 @@
-from app.domain.dictation.extraction import SegmentInput, extract
-from app.domain.dictation.slm_merge import SlmSource, merge_slm
+from app.domain.common.extraction_result import SegmentInput
+from app.domain.tirads.dictation.extraction import extract
+from app.domain.tirads.dictation.slm_merge import SlmSource, merge_slm
 from app.schemas.extraction import (
     CompositionField,
     EchogenicFociField,
@@ -348,7 +349,8 @@ def test_gland_and_lymph_gaps_are_filled() -> None:
 
 
 def test_a_feature_read_differently_is_kept_with_the_other_reading() -> None:
-    from app.domain.findings.fields import merge
+    from app.domain.common.fields import merge
+    from app.domain.tirads.fields import TIRADS_REGISTRY
     from app.domain.tirads.validation import disagreement_issues
     from app.messages.vi import OPTION_LABELS
 
@@ -361,7 +363,7 @@ def test_a_feature_read_differently_is_kept_with_the_other_reading() -> None:
     # one source alone, or both agreeing, asks nothing
     assert merged.suggestions["nodules.1.margin"].alternative is None
     assert merged.suggestions["nodules.1.echogenicity"].alternative is None
-    fields, _ = merge(merged, {})
+    fields, _ = merge(merged, {}, TIRADS_REGISTRY)
     issues = disagreement_issues(fields, "nodules.1.", "Nốt 1: ")
     assert [i.field for i in issues] == ["nodules.1.composition"]
     assert "Nốt 1: " in issues[0].message
@@ -436,14 +438,15 @@ def test_lobe_dimensions_in_another_order_are_the_same_reading() -> None:
 
 
 def test_a_physician_choice_clears_the_disagreement() -> None:
-    from app.domain.findings.fields import merge
+    from app.domain.common.fields import merge
+    from app.domain.tirads.fields import TIRADS_REGISTRY
     from app.schemas.findings import Override
 
     r = rules(ONE_NODULE)
     merged, _ = merge_slm(r, contradicting_answer(), SRC)
     # the physician picks the rules' reading ("Chọn …")
     ov = {"nodules.1.composition": Override(value="solid", at="2026-11-20T00:00:00Z")}
-    fields, _ = merge(merged, ov)
+    fields, _ = merge(merged, ov, TIRADS_REGISTRY)
     assert fields["nodules.1.composition"].value == "solid"
     assert fields["nodules.1.composition"].alternative is None
 
@@ -470,7 +473,7 @@ def test_as_sole_source_every_value_is_the_slms_and_the_rules_fill_nothing() -> 
 # the contract had no volume. Schema 1.3 holds every field of the form, so the SLM alone fills
 # the whole draft and the rules stay the fallback for when it fails (ADR 0011).
 def test_as_sole_source_the_slm_fills_every_field_of_the_form() -> None:
-    from app.ontology import get_ontology
+    from app.forms.tirads import get_ontology
     from app.schemas.extraction import DefinitionField, NonMassLesion, Postop, PredominantField
 
     answer = TiradsExtraction(

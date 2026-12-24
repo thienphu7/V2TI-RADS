@@ -19,12 +19,13 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 
-from app.domain.dictation.text import format_number
+from app.domain.common.text import format_number
 from app.domain.report.lungrads_template import (
     LungBlockType,
     LungReportTemplate,
     LungTemplateBlock,
 )
+from app.messages.vi import SECTION_TITLES
 from app.schemas.assessment import (
     ReportDocument,
     ReportLine,
@@ -89,12 +90,6 @@ DEFAULT_LABELS: dict[str, str] = {
     "conclusion_normal": "kết luận bình thường",
     "conclusion_other": "bất thường khác",
     "recommendation": "khuyến nghị",
-}
-SECTION_TITLES = {
-    "diagnosis": "CHẨN ĐOÁN",
-    "technique": "KỸ THUẬT",
-    "description": "MÔ TẢ",
-    "conclusion": "KẾT LUẬN",
 }
 
 # Normal-type values print the template's default phrase, "other" values need the dictated

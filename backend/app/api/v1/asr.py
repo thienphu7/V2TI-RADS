@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect, status
 
 from app.api.deps import get_app_settings, get_engines, get_profile_user_id, require_user
 from app.core.errors import AppError
-from app.domain.dictation.commands import DEFAULT_WAKE_WORD, Command, CommandGate, Routed
+from app.domain.common.commands import DEFAULT_WAKE_WORD, Command, CommandGate, Routed
 from app.messages.vi import ASR_ENGINE
 from app.schemas.asr import ActiveEngineWrite, AsrStatus, CommandMode, EngineMode
 from app.schemas.reports import SegmentSource

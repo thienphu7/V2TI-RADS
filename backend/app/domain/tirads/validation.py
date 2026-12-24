@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.domain.tirads.scoring import CATEGORIES, missing_labels
+from app.forms.tirads import get_ontology
 from app.messages.vi import (
     COMPUTED_LEVEL_UNKNOWN,
     FIELD_LABELS,
@@ -18,7 +19,6 @@ from app.messages.vi import (
     OPTION_LABELS,
     SIDE_LABELS,
 )
-from app.ontology import get_ontology
 from app.schemas.assessment import Issue, NoduleAssessment, Severity, TrStatus
 from app.schemas.findings import FieldState, FieldStatus
 

@@ -56,9 +56,11 @@ textnorm = _load("asr_textnorm", ROOT / "eval/asr/textnorm.py")
 slm_score = _load("slm_score", ROOT / "eval/slm/score.py")
 runner = _load("slm_runner", ROOT / "eval/slm/run_benchmark.py")
 
-from app.domain.dictation.extraction import SegmentInput, extract  # noqa: E402
-from app.domain.dictation.text import format_number, tokenize  # noqa: E402
-from app.domain.findings.fields import merge  # noqa: E402
+from app.domain.common.extraction_result import SegmentInput  # noqa: E402
+from app.domain.common.fields import merge  # noqa: E402
+from app.domain.common.text import format_number, tokenize  # noqa: E402
+from app.domain.tirads.dictation.extraction import extract  # noqa: E402
+from app.domain.tirads.fields import TIRADS_REGISTRY  # noqa: E402
 from app.services.reports import to_contract  # noqa: E402
 
 CASES = ROOT / "eval/slm/data/cases.jsonl"
@@ -139,7 +141,7 @@ def itn(text: str) -> str:
 
 def rules(segments: list[str]) -> str:
     ex = extract([SegmentInput(id=f"s{i}", text=t) for i, t in enumerate(segments) if t])
-    fields, ids = merge(ex, {})
+    fields, ids = merge(ex, {}, TIRADS_REGISTRY)
     return json.dumps(to_contract(fields, ids).model_dump(mode="json"), ensure_ascii=False)
 
 

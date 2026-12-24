@@ -13,9 +13,9 @@ from app.adapters.slm.openai_compat import (
 )
 from app.core.config import Settings
 from app.core.errors import SlmModelMissingError, SlmTimeoutError, SlmUnavailableError
+from app.forms.tirads import get_ontology
+from app.forms.tirads.prompt import extraction_request
 from app.main import build_slm
-from app.ontology import get_ontology
-from app.ontology.prompt import extraction_request
 from app.services.rads.registry import RadsContext, RadsRegistry
 from app.services.reports import load_rules
 

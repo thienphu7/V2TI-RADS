@@ -14,9 +14,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
-from app.ontology import get_ontology  # noqa: E402
-from app.ontology.artifacts import extraction_schema  # noqa: E402
-from app.ontology.prompt import system_prompt  # noqa: E402
+from app.forms.tirads import get_ontology  # noqa: E402
+from app.forms.tirads.artifacts import extraction_schema  # noqa: E402
+from app.forms.tirads.prompt import system_prompt  # noqa: E402
 
 CASES_PATH = ROOT / "eval/slm/data/cases.jsonl"
 OPTIONS = {"temperature": 0, "seed": 0, "num_ctx": 8192, "num_predict": 3072}

@@ -56,11 +56,13 @@ from app.adapters.slm.openai_compat import (  # noqa: E402
     chat_body,
     provider_options,
 )
-from app.domain.dictation.extraction import SegmentInput, extract  # noqa: E402
-from app.domain.dictation.slm_merge import SlmSource, merge_slm  # noqa: E402
-from app.domain.findings.fields import merge  # noqa: E402
-from app.ontology import get_ontology  # noqa: E402
-from app.ontology.prompt import extraction_request  # noqa: E402
+from app.domain.common.extraction_result import SegmentInput  # noqa: E402
+from app.domain.common.fields import merge  # noqa: E402
+from app.domain.tirads.dictation.extraction import extract  # noqa: E402
+from app.domain.tirads.dictation.slm_merge import SlmSource, merge_slm  # noqa: E402
+from app.domain.tirads.fields import TIRADS_REGISTRY  # noqa: E402
+from app.forms.tirads import get_ontology  # noqa: E402
+from app.forms.tirads.prompt import extraction_request  # noqa: E402
 from app.schemas.extraction import TiradsExtraction  # noqa: E402
 from app.services.reports import to_contract  # noqa: E402
 from app.services.slm import slm_input  # noqa: E402
@@ -197,7 +199,7 @@ def draft(lines: list[str], slm_rec: dict | None, model: str, slm_only: bool = F
         ex = TiradsExtraction.model_validate_json(slm_rec["extraction"])
         last = segs[-1].id if segs else "s0"
         rules, _ = merge_slm(rules, ex, SlmSource(model=model, segment_id=last))
-    fields, ids = merge(rules, {})
+    fields, ids = merge(rules, {}, TIRADS_REGISTRY)
     return json.dumps(to_contract(fields, ids).model_dump(mode="json"), ensure_ascii=False)
 
 

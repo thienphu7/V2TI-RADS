@@ -10,10 +10,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+from app.domain.common.assessment import not_scored
+from app.domain.common.extraction_result import ExtractionResult
+from app.domain.common.fields import manual_anchor
 from app.domain.common.issues import nodule_label, report_issues
-from app.domain.dictation.extraction import ExtractionResult
-from app.domain.findings.fields import manual_anchor
-from app.domain.findings.registry import LONG_SHORT_AXES, FieldRegistry, registry_from_pack
+from app.domain.common.registry import LONG_SHORT_AXES, FieldRegistry, registry_from_pack
 from app.domain.lungrads.assess import assess_exam
 from app.domain.lungrads.checks import field_key, lung_issues
 from app.domain.lungrads.extraction import AnswerSegment, lung_extraction_result
@@ -24,7 +25,6 @@ from app.domain.lungrads.rules import LungRadsRules, rules_from_ontology
 from app.domain.lungrads.view import LungResult, lung_view
 from app.domain.report.lungrads import (
     DEFAULT_LABELS,
-    SECTION_TITLES,
     LungPackWording,
     LungRadsSuggestion,
     LungReportContext,
@@ -32,12 +32,11 @@ from app.domain.report.lungrads import (
     wording_from_pack,
 )
 from app.domain.report.lungrads_template import LungReportTemplate, LungTemplateKind
-from app.domain.tirads.scoring import not_scored
 from app.forms import LUNGRADS_FORM_ID, pack_folder, pack_ontology
 from app.forms.extraction import form_extraction_request
+from app.forms.fields import FieldKind
 from app.forms.ontology import PackOntology
-from app.messages.vi import AUDIT, LUNG_AXIS_LABELS, LUNG_LAYOUT_TEXT
-from app.ontology import FieldKind
+from app.messages.vi import AUDIT, LUNG_AXIS_LABELS, LUNG_LAYOUT_TEXT, SECTION_TITLES
 from app.schemas.findings import FieldState, FieldValue
 from app.schemas.lungrads import LungExtraction, LungRadsView
 from app.schemas.reports import NoduleView, Patient, StoredReport

@@ -17,7 +17,7 @@ from fastapi import APIRouter, Depends, Request
 from app.api.deps import get_app_settings, get_engines, get_voice_profile_user
 from app.core.config import Settings
 from app.core.errors import AudioTooLongError, EmptyAudioError
-from app.domain.dictation.enrollment import enrollment_script
+from app.domain.tirads.dictation.enrollment import enrollment_script
 from app.schemas.auth import UserRead
 from app.schemas.voice_profiles import (
     EnrollmentAnalysisRead,

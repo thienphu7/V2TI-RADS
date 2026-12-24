@@ -10,9 +10,9 @@ import re
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 
-from app.domain.dictation.text import format_number
-from app.messages.vi import OPTION_LABELS
-from app.ontology import get_ontology
+from app.domain.common.text import format_number
+from app.forms.tirads import get_ontology
+from app.messages.vi import OPTION_LABELS, SECTION_TITLES
 from app.schemas.assessment import (
     NoduleAssessment,
     RecommendationAction,
@@ -63,12 +63,6 @@ def default_labels(template: ReportTemplate) -> dict[str, str]:
     return {**DEFAULT_LABELS, **sections}
 
 
-SECTION_TITLES = {
-    "diagnosis": "CHẨN ĐOÁN",
-    "technique": "KỸ THUẬT",
-    "description": "MÔ TẢ",
-    "conclusion": "KẾT LUẬN",
-}
 # Report phrases per value come from the ontology (data/ontology/tirads.yaml, `report`).
 _ONTOLOGY = get_ontology()
 _LOBE_TEXT = _ONTOLOGY.report_phrases("nodule.lobe")

@@ -1,8 +1,8 @@
-"""Field registry and the merge of suggestions with physician overrides.
+"""Field paths, and the merge of suggestions with physician overrides, for any RADS system.
 
-Paths: ``gland.<key>``, ``nodules.<id>.<key>``, ``lymph.<side>.<key>``, ``comparison``,
-``postop.<key>``, ``impression``. Dictated nodules are numbered 1, 2, ... in dictation order,
-re-issued on every read; a physician can add (``nodules.<id>._added``, ids from 1000) or
+Which fields exist is the form's own ``FieldRegistry``: one path per report field, and
+``nodules.<id>.<key>`` for each nodule. Dictated nodules are numbered 1, 2, ... in dictation
+order, re-issued on every read; a physician can add (``nodules.<id>._added``, ids from 1000) or
 remove (``nodules.<id>._removed``) one. Physician values on a nodule carry the nodule's anchor
 and are re-keyed to wherever that nodule is numbered now (``resolve_overrides``).
 """
@@ -12,92 +12,25 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TypeGuard
 
-from app.domain.dictation.extraction import ExtractionResult
-from app.domain.findings.registry import FieldRegistry, FieldSpec
-from app.ontology import FieldKind, get_ontology
+from app.domain.common.extraction_result import ExtractionResult
+from app.domain.common.registry import FieldRegistry, FieldSpec
+from app.forms.fields import FieldKind
 from app.schemas.findings import FieldState, FieldStatus, FieldValue, Override
-from app.schemas.forms import TIRADS_FORM_ID
 
-
-def _spec(key: str) -> FieldSpec:
-    field = get_ontology().field(key)
-    return FieldSpec(key, field.kind, field.acr_category)
-
-
-GLAND_FIELDS = {
-    key: _spec(key)
-    for key in (
-        "gland.right_lobe",
-        "gland.left_lobe",
-        "gland.right_lobe_volume",
-        "gland.left_lobe_volume",
-        "gland.isthmus_thickness_mm",
-        "gland.echotexture",
-        "gland.vascularity",
-        "gland.mobility",
-    )
-}
-NODULE_FIELDS = {
-    key: _spec(f"nodule.{key}")
-    for key in (
-        "kind",
-        "lobe",
-        "segment",
-        "detail",
-        "size",
-        "volume",
-        "composition",
-        "predominant",
-        "echogenicity",
-        "shape",
-        "margin",
-        "definition",
-        "echogenic_foci",
-        "foci_unspecified",
-        "physician_tirads",
-        "other_description",
-    )
-}
-# concrete path -> ontology field (lymph fields are the same field on each side)
-OTHER_FIELDS = {
-    path: _spec(key)
-    for path, key in (
-        ("lymph.right.status", "lymph.status"),
-        ("lymph.right.description", "lymph.description"),
-        ("lymph.left.status", "lymph.status"),
-        ("lymph.left.description", "lymph.description"),
-        ("lymph.unsided.description", "lymph.description"),
-        ("comparison", "comparison"),
-        ("postop.procedure", "postop.procedure"),
-        ("postop.remnant", "postop.remnant"),
-        ("postop.bed", "postop.bed"),
-        ("impression", "impression"),
-    )
-}
 _NODULE_PATH = re.compile(r"^nodules\.(\d+)\.(\w+)$")
 MANUAL_ANCHOR_PREFIX = "manual:"
-_DIM_KEYS = ("length_mm", "width_mm", "ap_mm")
-# the default registry of every function below: TI-RADS, as it was before forms existed
-TIRADS_REGISTRY = FieldRegistry(
-    form_id=TIRADS_FORM_ID,
-    report={**GLAND_FIELDS, **OTHER_FIELDS},
-    lesion=NODULE_FIELDS,
-    dim_keys=_DIM_KEYS,
-)
 
 
-def spec_for(path: str, registry: FieldRegistry | None = None) -> FieldSpec | None:
-    """Registry entry for a concrete path (TI-RADS unless another registry is given)."""
-    registry = registry or TIRADS_REGISTRY
+def spec_for(path: str, registry: FieldRegistry) -> FieldSpec | None:
+    """Registry entry for a concrete path."""
     m = _NODULE_PATH.match(path)
     if m:
         return registry.lesion.get(m.group(2))
     return registry.report.get(path)
 
 
-def is_valid_value(path: str, value: FieldValue, registry: FieldRegistry | None = None) -> bool:
+def is_valid_value(path: str, value: FieldValue, registry: FieldRegistry) -> bool:
     """Whether a physician value fits the field (None = marked not determinable)."""
-    registry = registry or TIRADS_REGISTRY
     m = _NODULE_PATH.match(path)
     if m and m.group(2) in ("_added", "_removed"):
         return isinstance(value, bool)
@@ -213,9 +146,8 @@ def nodule_ids(extraction: ExtractionResult, overrides: Mapping[str, Override]) 
     return sorted(ids - removed)
 
 
-def all_paths(ids: list[int], registry: FieldRegistry | None = None) -> list[str]:
+def all_paths(ids: list[int], registry: FieldRegistry) -> list[str]:
     """Every field path of a case with the given nodules."""
-    registry = registry or TIRADS_REGISTRY
     paths = list(registry.report)
     for nid in ids:
         paths.extend(f"nodules.{nid}.{key}" for key in registry.lesion)
@@ -225,7 +157,7 @@ def all_paths(ids: list[int], registry: FieldRegistry | None = None) -> list[str
 def merge(
     extraction: ExtractionResult,
     overrides: Mapping[str, Override],
-    registry: FieldRegistry | None = None,
+    registry: FieldRegistry,
 ) -> tuple[dict[str, FieldState], list[int]]:
     """Effective value per field: physician override, else suggestion, else missing."""
     ids = nodule_ids(extraction, overrides)

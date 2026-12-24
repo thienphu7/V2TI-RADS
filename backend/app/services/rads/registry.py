@@ -7,7 +7,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from app.domain.dictation.extraction import extract
+from app.domain.tirads.dictation.extraction import extract
 from app.domain.tirads.rules import TiradsRules
 from app.forms import LUNGRADS_FORM_ID, TIRADS_FORM_ID
 from app.schemas.templates import ReportTemplate
@@ -25,7 +25,7 @@ class RadsContext:
     tirads_rules: TiradsRules
     tirads_prompt_version: str = "v2"
     tirads_templates: Mapping[str, ReportTemplate] = field(default_factory=dict)
-    tirads_extractor: Extractor = extract
+    tirads_extractor: Extractor | None = None  # None: the TI-RADS rules
     slm_sole_source: bool = True
 
 
@@ -34,7 +34,7 @@ def _tirads(c: RadsContext) -> TiradsSystem:
         rules=c.tirads_rules,
         prompt_version=c.tirads_prompt_version,
         templates=c.tirads_templates,
-        extractor=c.tirads_extractor,
+        extractor=c.tirads_extractor or extract,
         slm_sole_source=c.slm_sole_source,
     )
 

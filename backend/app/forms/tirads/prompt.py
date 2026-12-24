@@ -9,13 +9,14 @@ prompt with the few-shot turns, schema and decoding options exactly as the bench
 
 import hashlib
 import json
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from app.ontology.model import FieldKind, Ontology
+from app.forms.fields import FieldKind
+from app.forms.request import SLM_OPTIONS, ExtractionRequest, few_shot_turns
+from app.forms.tirads.model import Ontology
 
-PROMPTS_DIR = Path(__file__).resolve().parents[1] / "prompts" / "extraction"
+PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts" / "extraction"
 
 EVIDENCE_NULL = 'Mọi trường "evidence" để null.'
 EVIDENCE_QUOTE = (
@@ -64,45 +65,6 @@ def system_prompt(onto: Ontology, version: str = "v2", evidence: bool = True) ->
     return out.strip() + "\n"
 
 
-# Decoding options of the SLM benchmark (eval/slm/prompt.py). The app sends the same ones so that
-# a model's benchmark score holds in the app; changing them changes the request version.
-SLM_OPTIONS: dict[str, int | float] = {
-    "temperature": 0,
-    "seed": 0,
-    "num_ctx": 8192,
-    "num_predict": 3072,
-}
-USER_PREFIX = "Lời bác sĩ:\n"
-
-
-@dataclass(frozen=True)
-class ExtractionRequest:
-    """Everything an SLM receives besides the transcript, and the version that identifies it."""
-
-    system: str
-    few_shot: tuple[dict[str, str], ...]
-    schema: dict[str, Any]
-    options: dict[str, int | float]
-    version: str
-
-    def messages(self, transcript: str) -> list[dict[str, str]]:
-        """Chat messages for one transcript (lines joined by newlines)."""
-        return [
-            {"role": "system", "content": self.system},
-            *self.few_shot,
-            {"role": "user", "content": USER_PREFIX + transcript},
-        ]
-
-
-def few_shot_turns(examples: list[dict[str, Any]]) -> tuple[dict[str, str], ...]:
-    """Few-shot examples ({input, gold}) as user/assistant turns."""
-    turns: list[dict[str, str]] = []
-    for ex in examples:
-        turns.append({"role": "user", "content": USER_PREFIX + ex["input"]})
-        turns.append({"role": "assistant", "content": json.dumps(ex["gold"], ensure_ascii=False)})
-    return tuple(turns)
-
-
 def request_version(
     onto: Ontology,
     system: str,
@@ -123,7 +85,7 @@ def request_version(
 
 def extraction_request(onto: Ontology, version: str = "v2") -> ExtractionRequest:
     """The app's SLM request: the benchmark prompt (null evidence), few-shot cases and schema."""
-    from app.ontology.artifacts import extraction_schema  # avoid an import cycle at load time
+    from app.forms.tirads.artifacts import extraction_schema  # avoid an import cycle at load time
 
     path = PROMPTS_DIR / version / "few_shots.jsonl"
     examples = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]

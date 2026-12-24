@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass
 from enum import StrEnum
 
-from app.ontology import get_ontology
+from app.forms.tirads import get_ontology
 
 N = r"#\d+"
 # the word that names each side of the neck (lobe values right / left)

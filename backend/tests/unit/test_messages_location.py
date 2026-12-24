@@ -16,19 +16,20 @@ ALLOWED = {
     "messages/consent.py",
     # what the physician says: patterns and vocabulary matched in the transcript
     "adapters/asr/biasing.py",
-    "domain/dictation/commands.py",
-    "domain/dictation/lexicon.py",
-    "domain/dictation/text.py",
-    "domain/dictation/extraction.py",
+    "domain/common/commands.py",
+    "domain/tirads/dictation/lexicon.py",
+    "domain/common/text.py",
+    "domain/tirads/dictation/extraction.py",
     # the enrollment reading: dictation wording a physician reads aloud once
-    "domain/dictation/enrollment.py",
+    "domain/tirads/dictation/enrollment.py",
     # the report body itself (sections, sentence fragments), reviewed as clinical wording
-    "domain/report/render.py",
+    "domain/tirads/render.py",
     "domain/report/lungrads.py",
     # SLM request and generated schema text (CONVENTIONS §1: prompts are Vietnamese)
-    "ontology/artifacts.py",
-    "ontology/prompt.py",
+    "forms/tirads/artifacts.py",
+    "forms/tirads/prompt.py",
     "forms/extraction.py",
+    "forms/request.py",
     # fictional demo patients, cases and order defaults
     "services/seed.py",
     "schemas/reports.py",

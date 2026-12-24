@@ -1,7 +1,9 @@
-from app.domain.dictation.extraction import SegmentInput, extract
-from app.domain.findings.fields import merge
-from app.domain.report.render import ReportContext, render_report
+from app.domain.common.extraction_result import SegmentInput
+from app.domain.common.fields import merge
+from app.domain.tirads.dictation.extraction import extract
+from app.domain.tirads.fields import TIRADS_REGISTRY
 from app.domain.tirads.findings import assess_nodule, features_of
+from app.domain.tirads.render import ReportContext, render_report
 from app.domain.tirads.scoring import NoduleFeatures
 from app.domain.tirads.validation import check_nodule
 from app.schemas.assessment import Severity, SpanStatus
@@ -15,7 +17,7 @@ TEMPLATES = load_builtin_templates("data/templates")
 
 def build(lines: list[str], rules, overrides=None, confirmed=(), computed_volumes=False):
     ex = extract([SegmentInput(f"s{i}", t) for i, t in enumerate(lines)])
-    fields, ids = merge(ex, overrides or {})
+    fields, ids = merge(ex, overrides or {}, TIRADS_REGISTRY)
     assessments = {nid: assess_nodule(fields, nid, rules) for nid in ids}
     doc = render_report(
         ReportContext(
