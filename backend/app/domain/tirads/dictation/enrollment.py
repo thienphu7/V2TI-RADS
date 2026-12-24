@@ -22,8 +22,9 @@ from dataclasses import dataclass
 from enum import StrEnum
 from functools import cache
 
+from app.domain.common.extraction_result import SegmentInput
 from app.domain.common.text import clean_text
-from app.domain.tirads.dictation.extraction import SegmentInput, extract
+from app.domain.tirads.dictation.extraction import extract
 from app.domain.tirads.dictation.lexicon import OPEN_NODULE
 from app.domain.tirads.dictation.voice import (
     VariantProblem,

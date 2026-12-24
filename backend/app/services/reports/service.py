@@ -24,11 +24,9 @@ from app.core.errors import (
 )
 from app.domain.common.fields import is_valid_value, manual_anchor, nodule_path_parts
 from app.domain.common.issues import nodule_label
-from app.domain.tirads.dictation.extraction import extract
-from app.domain.tirads.render import SECTION_TITLES
 from app.domain.tirads.rules import TiradsRules
 from app.forms import FormPack, FormRegistry, builtin_forms
-from app.messages.vi import AUDIT
+from app.messages.vi import AUDIT, SECTION_TITLES
 from app.schemas.assessment import Severity, TrStatus
 from app.schemas.findings import FieldStatus, Override
 from app.schemas.forms import FormStandard, FormSummary
@@ -94,7 +92,7 @@ class ReportService:
         store: ReportStore,
         rules: TiradsRules,
         builtin_templates: dict[str, ReportTemplate],
-        extractor: Extractor = extract,
+        extractor: Extractor | None = None,
         clock: Callable[[], datetime] = now,
         voices: VoiceProfileService | None = None,
         slm_sole_source: bool = True,
@@ -105,7 +103,7 @@ class ReportService:
         """Wire the service to its store, the RADS systems and the voice profiles.
 
         ``rules``, ``builtin_templates``, ``extractor`` and ``tirads_prompt_version`` are the
-        TI-RADS system's; a form pack brings its own.
+        TI-RADS system's (``extractor`` None: its own rules); a form pack brings its own.
         ``slm_sole_source`` (ADR 0011): the SLM answer alone fills the draft; the rules' values
         are shown only while the SLM is off or after it failed. False: the rules fill its gaps.
         ``forms``: the enabled forms (V2R_FORMS); None = TI-RADS alone.

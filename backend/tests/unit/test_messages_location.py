@@ -29,6 +29,7 @@ ALLOWED = {
     "forms/tirads/artifacts.py",
     "forms/tirads/prompt.py",
     "forms/extraction.py",
+    "forms/request.py",
     # fictional demo patients, cases and order defaults
     "services/seed.py",
     "schemas/reports.py",

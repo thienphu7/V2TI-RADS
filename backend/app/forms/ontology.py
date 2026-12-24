@@ -17,7 +17,7 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from app.forms.tirads.model import FieldKind
+from app.forms.fields import FieldKind
 
 ONTOLOGY_FILE = "ontology.yaml"
 # `values_from` naming the category list instead of another field

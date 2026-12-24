@@ -18,8 +18,8 @@ the same lesion listed twice.
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
+from app.domain.common.extraction_result import ExtractionResult
 from app.domain.common.text import tokenize
-from app.domain.tirads.dictation.extraction import ExtractionResult
 from app.messages.vi import FIELD_LABELS, OPTION_LABELS
 from app.schemas.extraction import NoduleSize, TiradsExtraction
 from app.schemas.findings import Evidence, FieldValue, Suggestion

@@ -6,9 +6,10 @@ import pytest
 
 from app.domain.common.fields import is_valid_value, spec_for
 from app.domain.common.registry import registry_from_pack
+from app.domain.tirads.fields import TIRADS_REGISTRY
 from app.forms import LUNGRADS_FORM_ID, pack_ontology
+from app.forms.fields import FieldKind
 from app.forms.ontology import PackOntologyError, read_pack_ontology
-from app.forms.tirads import FieldKind
 
 
 def lung():
@@ -62,8 +63,8 @@ def test_lung_values_are_checked_against_the_lung_registry() -> None:
 
 
 def test_tirads_keeps_its_own_fields_by_default() -> None:
-    assert spec_for("gland.right_lobe") is not None
-    assert spec_for("impression.category") is None
-    assert not is_valid_value("nodules.1.size", {"long_mm": 6.2})
-    assert not is_valid_value("nodules.1.attenuation", "solid")
-    assert not is_valid_value("gland.isthmus_thickness_mm", 0)
+    assert spec_for("gland.right_lobe", TIRADS_REGISTRY) is not None
+    assert spec_for("impression.category", TIRADS_REGISTRY) is None
+    assert not is_valid_value("nodules.1.size", {"long_mm": 6.2}, TIRADS_REGISTRY)
+    assert not is_valid_value("nodules.1.attenuation", "solid", TIRADS_REGISTRY)
+    assert not is_valid_value("gland.isthmus_thickness_mm", 0, TIRADS_REGISTRY)

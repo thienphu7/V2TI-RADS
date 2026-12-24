@@ -40,9 +40,11 @@ def _load(name: str, path: Path):
 
 slm_score = _load("slm_score", ROOT / "eval/slm/score.py")
 
+from app.domain.common.extraction_result import SegmentInput  # noqa: E402
 from app.domain.common.fields import merge  # noqa: E402
-from app.domain.tirads.dictation.extraction import SegmentInput, extract  # noqa: E402
+from app.domain.tirads.dictation.extraction import extract  # noqa: E402
 from app.domain.tirads.dictation.slm_merge import SlmSource, merge_slm  # noqa: E402
+from app.domain.tirads.fields import TIRADS_REGISTRY  # noqa: E402
 from app.schemas.extraction import TiradsExtraction  # noqa: E402
 from app.services.reports import to_contract  # noqa: E402
 
@@ -69,7 +71,7 @@ def build(policy: str, lines: list[str], llm_raw: str | None) -> str:
         if answer is not None:
             source = SlmSource(model="llm", segment_id=segments[-1].id)
             found, _ = merge_slm(found, answer, source, slm_first=policy == "llm+rules")
-    fields, ids = merge(found, {})
+    fields, ids = merge(found, {}, TIRADS_REGISTRY)
     return json.dumps(to_contract(fields, ids).model_dump(mode="json"), ensure_ascii=False)
 
 

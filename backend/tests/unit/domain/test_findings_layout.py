@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from app.domain.common.fields import GLAND_FIELDS, NODULE_FIELDS, OTHER_FIELDS
+from app.domain.tirads.fields import GLAND_FIELDS, NODULE_FIELDS, OTHER_FIELDS
 from app.domain.tirads.layout import HIDDEN_FIELDS, TIRADS_LAYOUT, unit_of
 
 SECTIONS: list[dict[str, Any]] = TIRADS_LAYOUT["sections"]

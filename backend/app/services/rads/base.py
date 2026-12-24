@@ -11,11 +11,11 @@ from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel
 
+from app.domain.common.extraction_result import ExtractionResult
 from app.domain.common.fields import ResolvedOverrides
 from app.domain.common.registry import FieldRegistry
-from app.domain.tirads.dictation.extraction import ExtractionResult
 from app.domain.tirads.dictation.lexicon import CompiledRule
-from app.forms.tirads.prompt import ExtractionRequest
+from app.forms.request import ExtractionRequest
 from app.schemas.assessment import Issue, NoduleAssessment, ReportDocument
 from app.schemas.extraction import TiradsExtraction
 from app.schemas.findings import FieldState, FieldValue

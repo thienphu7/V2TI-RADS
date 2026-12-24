@@ -7,8 +7,10 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
+from app.domain.common.extraction_result import SegmentInput
 from app.domain.common.fields import merge
-from app.domain.tirads.dictation.extraction import SegmentInput, extract
+from app.domain.tirads.dictation.extraction import extract
+from app.domain.tirads.fields import TIRADS_REGISTRY
 from app.domain.tirads.findings import assess_nodule
 from app.domain.tirads.validation import check_nodule
 from app.forms.tirads import Ontology, get_ontology, ontology_path
@@ -99,7 +101,7 @@ def test_prompt_names_every_said_value_and_every_inference() -> None:
 
 
 def _issues(rules, line: str) -> dict[str, object]:
-    fields, ids = merge(extract([SegmentInput("s", line)]), {})
+    fields, ids = merge(extract([SegmentInput("s", line)]), {}, TIRADS_REGISTRY)
     assessment = assess_nodule(fields, ids[0], rules)
     return {i.code: i for i in check_nodule(ids[0], "Nốt 1", fields, assessment)}
 

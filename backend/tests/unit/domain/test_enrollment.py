@@ -1,11 +1,12 @@
 """The enrollment reading: built from the rules' own words, compared with what ASR heard."""
 
+from app.domain.common.extraction_result import SegmentInput
 from app.domain.tirads.dictation.enrollment import (
     PhraseStatus,
     analyse_reading,
     enrollment_script,
 )
-from app.domain.tirads.dictation.extraction import SegmentInput, extract
+from app.domain.tirads.dictation.extraction import extract
 from app.domain.tirads.dictation.voice import VOICE_FIELDS, VariantProblem
 from app.forms.tirads import get_ontology
 

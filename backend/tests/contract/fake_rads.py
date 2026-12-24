@@ -13,11 +13,11 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from app.domain.common.assessment import not_scored
+from app.domain.common.extraction_result import ExtractionResult
 from app.domain.common.fields import manual_anchor
 from app.domain.common.issues import report_issues
 from app.domain.common.registry import FieldRegistry, registry_from_pack
-from app.domain.tirads.dictation.extraction import ExtractionResult
-from app.domain.tirads.scoring import not_scored
 from app.forms import pack_folder, pack_ontology
 from app.forms.extraction import form_extraction_request
 from app.forms.ontology import PackOntology

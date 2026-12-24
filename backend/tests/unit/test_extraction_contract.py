@@ -4,8 +4,10 @@ from pathlib import Path
 import jsonschema
 import pytest
 
+from app.domain.common.extraction_result import SegmentInput
 from app.domain.common.fields import merge
-from app.domain.tirads.dictation.extraction import SegmentInput, extract
+from app.domain.tirads.dictation.extraction import extract
+from app.domain.tirads.fields import TIRADS_REGISTRY
 from app.messages.vi import OPTION_LABELS
 from app.services.reports import to_contract
 
@@ -61,7 +63,7 @@ def test_effective_findings_match_the_extraction_schema() -> None:
             SegmentInput("f", "kết luận nhân rất giảm âm thùy phải T5"),
         ]
     )
-    fields, ids = merge(ex, {})
+    fields, ids = merge(ex, {}, TIRADS_REGISTRY)
     contract = to_contract(fields, ids).model_dump(mode="json")
     jsonschema.validate(contract, SCHEMA)
     assert contract["nodules"][0]["composition"] == {"value": "solid", "evidence": "đặc"}
@@ -71,5 +73,5 @@ def test_effective_findings_match_the_extraction_schema() -> None:
 
 
 def test_empty_case_matches_the_extraction_schema() -> None:
-    fields, ids = merge(extract([]), {})
+    fields, ids = merge(extract([]), {}, TIRADS_REGISTRY)
     jsonschema.validate(to_contract(fields, ids).model_dump(mode="json"), SCHEMA)

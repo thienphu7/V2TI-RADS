@@ -25,7 +25,7 @@ class RadsContext:
     tirads_rules: TiradsRules
     tirads_prompt_version: str = "v2"
     tirads_templates: Mapping[str, ReportTemplate] = field(default_factory=dict)
-    tirads_extractor: Extractor = extract
+    tirads_extractor: Extractor | None = None  # None: the TI-RADS rules
     slm_sole_source: bool = True
 
 
@@ -34,7 +34,7 @@ def _tirads(c: RadsContext) -> TiradsSystem:
         rules=c.tirads_rules,
         prompt_version=c.tirads_prompt_version,
         templates=c.tirads_templates,
-        extractor=c.tirads_extractor,
+        extractor=c.tirads_extractor or extract,
         slm_sole_source=c.slm_sole_source,
     )
 

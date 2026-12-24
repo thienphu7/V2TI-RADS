@@ -54,6 +54,7 @@ if str(REPO_ROOT / "backend") not in sys.path:  # run as a script, outside pytes
 from app.adapters.storage import migrations  # noqa: E402
 from app.adapters.storage.sql import SqlStore  # noqa: E402
 from app.core.errors import FinalizationBlockedError  # noqa: E402
+from app.forms.request import ExtractionRequest  # noqa: E402
 from app.forms.tirads import get_ontology  # noqa: E402
 from app.forms.tirads.artifacts import (  # noqa: E402
     assessment_schema,
@@ -61,7 +62,7 @@ from app.forms.tirads.artifacts import (  # noqa: E402
     extraction_schema,
     rules_document,
 )
-from app.forms.tirads.prompt import ExtractionRequest, extraction_request, system_prompt  # noqa: E402
+from app.forms.tirads.prompt import extraction_request, system_prompt  # noqa: E402
 from app.schemas.extraction import TiradsExtraction  # noqa: E402
 from app.schemas.reports import (  # noqa: E402
     ReportCreate,

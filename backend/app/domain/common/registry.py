@@ -1,16 +1,14 @@
 """Field registries: which field paths a form has and what values each accepts.
 
-TI-RADS builds its registry from ``data/ontology/tirads.yaml`` in ``fields.py`` (the default
-everywhere). A form pack builds its own from the pack ontology (``registry_from_pack``): fields
+A form pack builds its registry from the pack ontology (``registry_from_pack``): fields
 ``nodule.<key>`` are per lesion and used as ``nodules.<id>.<key>``; every other field is one
 per report under its own key.
 """
 
 from dataclasses import dataclass, field
 
+from app.forms.fields import FieldKind
 from app.forms.ontology import PackOntology
-from app.forms.tirads import FieldKind
-from app.messages.vi import OPTION_LABELS
 
 LESION_PREFIX = "nodule."
 # axes of a Lung-RADS `dims` field (ACR note 4: long and short axis)
@@ -24,15 +22,7 @@ class FieldSpec:
     key: str
     kind: FieldKind
     acr_category: str | None = None
-    # allowed values of a pack field; None = the TI-RADS ontology's option labels
-    values: tuple[str, ...] | None = None
-
-    @property
-    def options(self) -> tuple[str, ...]:
-        """Allowed values for choice fields."""
-        if self.values is not None:
-            return self.values
-        return tuple(OPTION_LABELS.get(self.key, {}))
+    options: tuple[str, ...] = ()  # allowed values of a choice or multi field
 
 
 @dataclass(frozen=True)

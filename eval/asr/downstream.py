@@ -39,8 +39,10 @@ sys.path.insert(0, str(ROOT / "eval" / "slm"))
 
 from score import SLOT_SCORES, score_case  # noqa: E402  (eval/slm/score.py)
 
+from app.domain.common.extraction_result import SegmentInput  # noqa: E402
 from app.domain.common.fields import merge  # noqa: E402
-from app.domain.tirads.dictation.extraction import SegmentInput, extract  # noqa: E402
+from app.domain.tirads.dictation.extraction import extract  # noqa: E402
+from app.domain.tirads.fields import TIRADS_REGISTRY  # noqa: E402
 from app.services.reports import to_contract  # noqa: E402
 
 CASES = ROOT / "eval/slm/data/cases.jsonl"
@@ -64,7 +66,7 @@ def split_ids(
 
 def contract(segments: list[str]) -> str:
     ex = extract([SegmentInput(id=f"s{i}", text=t) for i, t in enumerate(segments)])
-    fields, ids = merge(ex, {})
+    fields, ids = merge(ex, {}, TIRADS_REGISTRY)
     return json.dumps(to_contract(fields, ids).model_dump(mode="json"), ensure_ascii=False)
 
 

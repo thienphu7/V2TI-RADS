@@ -9,11 +9,8 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any, Literal
 
+from app.domain.common.extraction_result import ExtractionResult, SegmentInput
 from app.domain.common.fields import (
-    GLAND_FIELDS,
-    NODULE_FIELDS,
-    OTHER_FIELDS,
-    TIRADS_REGISTRY,
     manual_anchor,
     nodule_path_parts,
     spec_for,
@@ -23,14 +20,13 @@ from app.domain.common.registry import FieldRegistry
 from app.domain.common.text import with_digits
 from app.domain.tirads.contract import to_contract
 from app.domain.tirads.dictation.dictated_order import in_dictated_order
-from app.domain.tirads.dictation.extraction import ExtractionResult, SegmentInput
 from app.domain.tirads.dictation.slm_merge import SlmSource, merge_slm
+from app.domain.tirads.fields import GLAND_FIELDS, NODULE_FIELDS, OTHER_FIELDS, TIRADS_REGISTRY
 from app.domain.tirads.findings import assess_nodule, is_non_mass
 from app.domain.tirads.layout import TIRADS_LAYOUT, unit_of
 from app.domain.tirads.render import (
     DEFAULT_LABELS,
     DEFAULT_PHRASES,
-    SECTION_TITLES,
     ReportContext,
     default_labels,
     render_report,
@@ -52,6 +48,7 @@ from app.messages.vi import (
     FIELD_LABELS,
     OPTION_LABELS,
     PATH_LABELS,
+    SECTION_TITLES,
 )
 from app.schemas.assessment import Issue
 from app.schemas.extraction import TiradsExtraction
@@ -259,13 +256,13 @@ class TiradsSystem:
         """Label of a concrete field path, from the ontology."""
         if path in PATH_LABELS:
             return PATH_LABELS[path]
-        spec, parts = spec_for(path), nodule_path_parts(path)
+        spec, parts = spec_for(path, self.registry), nodule_path_parts(path)
         unknown = parts[1] if parts else path  # a field an older version had
         return FIELD_LABELS.get(spec.key, unknown) if spec else unknown
 
     def describe(self, path: str, value: FieldValue) -> str:
         """A value as the audit trail and reminders print it."""
-        spec = spec_for(path)
+        spec = spec_for(path, self.registry)
         if value is None:
             return AUDIT["value_unknown"]
         if spec is None:

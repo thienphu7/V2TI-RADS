@@ -1,12 +1,12 @@
 """From effective field values to the TI-RADS assessment of each nodule."""
 
+from app.domain.common.assessment import not_scored
 from app.domain.tirads.render import dims_list
 from app.domain.tirads.rules import TiradsRules
 from app.domain.tirads.scoring import (
     NoduleFeatures,
     assess,
     location_tags,
-    not_scored,
     with_physician_level,
 )
 from app.schemas.assessment import NoduleAssessment, TrStatus

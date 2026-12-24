@@ -195,7 +195,8 @@ def test_tens_cut_from_its_unit_before_a_dimension_are_rejoined(lines, expected)
 
 def test_lobe_length_and_volume_both_reach_the_report() -> None:
     """D2 with the dictated volume (PR #75): 50 mm goes to the lobe, 3.7 to its volume."""
-    from app.domain.tirads.dictation.extraction import SegmentInput, extract
+    from app.domain.common.extraction_result import SegmentInput
+    from app.domain.tirads.dictation.extraction import extract
 
     text = "thùy trái kích thước mười ba nhân mười một nhân năm mươi ba chấm bảy"
     found = extract([SegmentInput(id="s0", text=text)]).suggestions

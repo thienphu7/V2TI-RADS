@@ -13,7 +13,6 @@ import yaml
 from app.core.config import get_settings
 from app.forms.tirads.model import (
     Constraint,
-    FieldKind,
     Inference,
     Ontology,
     OntologyField,
@@ -23,7 +22,6 @@ from app.forms.tirads.model import (
 
 __all__ = [
     "Constraint",
-    "FieldKind",
     "Inference",
     "Ontology",
     "OntologyField",

@@ -7,6 +7,7 @@ dictation). A TI-RADS level the physician has confirmed reading becomes the repo
 
 from dataclasses import dataclass, replace
 
+from app.domain.common.assessment import max_dimension
 from app.domain.common.text import format_number
 from app.domain.tirads.rules import TiradsRules
 from app.forms.tirads import get_ontology
@@ -53,11 +54,6 @@ def location_tags(
     return frozenset(tags)
 
 
-def max_dimension(dimensions_mm: tuple[float, ...]) -> float | None:
-    """Largest dimension, used for the FNA / follow-up thresholds."""
-    return max(dimensions_mm) if dimensions_mm else None
-
-
 def _category_points(features: NoduleFeatures, rules: TiradsRules) -> dict[str, int | None]:
     table = rules.points
     out: dict[str, int | None] = {}
@@ -90,21 +86,6 @@ def _with_defaults(
         if getattr(features, cat, None) is None:
             filled[cat] = tuple(value) if isinstance(value, list) else value
     return replace(features, **filled), list(filled)  # type: ignore[arg-type]
-
-
-def not_scored(nodule_id: int, dimensions_mm: tuple[float, ...]) -> NoduleAssessment:
-    """Assessment of a non-mass lesion: described in the report, never given a TI-RADS level."""
-    return NoduleAssessment(
-        nodule_id=nodule_id,
-        max_dimension_mm=max_dimension(dimensions_mm),
-        points=Points(),
-        tr_level=None,
-        tr_status=TrStatus.NOT_SCORED,
-        missing_features=[],
-        recommendation=Recommendation(
-            action=RecommendationAction.NONE, rationale=RECOMMENDATION_TEXT["not_scored"]
-        ),
-    )
 
 
 def assess(nodule_id: int, features: NoduleFeatures, rules: TiradsRules) -> NoduleAssessment:

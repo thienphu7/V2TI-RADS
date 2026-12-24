@@ -174,6 +174,14 @@ RECOMMENDATION_TEXT: dict[str, str] = {
     ),
 }
 
+# titles of the report sections, the same for every system
+SECTION_TITLES: dict[str, str] = {
+    "diagnosis": "CHẨN ĐOÁN",
+    "technique": "KỸ THUẬT",
+    "description": "MÔ TẢ",
+    "conclusion": "KẾT LUẬN",
+}
+
 SIDE_LABELS: dict[str, str] = {"right": "phải", "left": "trái"}
 LOBE_LABEL = "thùy {side}"
 LEVEL_WITH_POINTS = "{level}, {points} điểm"

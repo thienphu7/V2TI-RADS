@@ -7,8 +7,7 @@ from typing import Any
 import pytest
 from pydantic import BaseModel, ConfigDict
 
-from app.forms.extraction import SLM_OPTIONS
-from app.forms.tirads.prompt import ExtractionRequest
+from app.forms.request import SLM_OPTIONS, ExtractionRequest
 from app.schemas.extraction import TiradsExtraction
 from app.schemas.lungrads import LungExtraction
 from app.services.rads.base import AnswerSlot, LlmReader
