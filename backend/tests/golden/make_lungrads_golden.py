@@ -308,6 +308,43 @@ CASES = (
         (("nốt 5 x 5 mm", {"attenuation": "liquid", "size": _dims(5, 5), "composition": "x"}),),
     ),
     Case("nothing-read", {"một hai ba bốn": {}}),
+    # every kind of reminder at once; also read by the test of the exam bar (ui/src/rads/lungrads)
+    Case(
+        "follow-up-with-reminders",
+        {
+            "so sánh với phim ngày hai mươi tháng năm năm hai nghìn không trăm hai mươi tư": {
+                "exam.comparison": "available",
+                "exam.comparison_date": "hai mươi tháng năm năm hai nghìn không trăm hai mươi tư",
+            },
+            "có vài nốt phổi": {"lungs.nodule_count": "multiple_lt10"},
+            "đông đặc nghi viêm": {"lungs.other_findings": ["infection"]},
+            "vôi hóa động mạch vành nặng": {"coronary.calcification": "severe"},
+            "có khối tuyến vú phải": {"breast.status": "mass"},
+        },
+        (
+            (
+                "nốt đặc thùy trên phổi phải 8,8 mm, trước 6 mm, ổn định, lần trước mức 3",
+                {
+                    "attenuation": "solid",
+                    "lobe": "right_upper",
+                    "mean_diameter_mm": 8.8,
+                    "prior_size": {"long_mm": 6},
+                    "evolution": "stable",
+                    "prior_category": "3",
+                },
+            ),
+            (
+                "nốt đặc thùy dưới phổi trái 16 mm ổn định",
+                {
+                    "attenuation": "solid",
+                    "lobe": "left_lower",
+                    "size": {"long_mm": 16},
+                    "evolution": "stable",
+                },
+            ),
+            ("nốt bán đặc thùy lưỡi", {"attenuation": "part_solid", "lobe": "lingula"}),
+        ),
+    ),
 )
 
 

@@ -56,7 +56,19 @@ def _label(onto: PackOntology, path: str) -> str:
     return label[:1].lower() + label[1:]
 
 
-def _category_issues(result: LungResult, fields: Mapping[str, FieldState]) -> list[Issue]:
+def _named(onto: PackOntology, path: str, labels: Mapping[int, str]) -> str:
+    """A field in words, with its nodule: "Nốt 2: tỷ trọng"."""
+    parts = path.split(".")
+    nodule = labels.get(int(parts[1])) if parts[0] == "nodules" else None
+    return f"{nodule}: {_label(onto, path)}" if nodule else _label(onto, path)
+
+
+def _category_issues(
+    result: LungResult,
+    fields: Mapping[str, FieldState],
+    labels: Mapping[int, str],
+    onto: PackOntology,
+) -> list[Issue]:
     view = result.exam
     stated, confirmed = physician_category(fields)
     computed = view.computed_category
@@ -74,7 +86,7 @@ def _category_issues(result: LungResult, fields: Mapping[str, FieldState]) -> li
             "LUNGRADS_MISMATCH_PROVISIONAL",
             Severity.WARNING,
             CATEGORY_PATH,
-            features=", ".join(view.missing),
+            features=", ".join(_named(onto, p, labels) for p in view.missing),
             **kw,
         )
     ]
@@ -203,10 +215,8 @@ def not_printed_issue(
         return []
     features = []
     for path in lost:
-        parts = path.split(".")
-        nodule = labels.get(int(parts[1])) if parts[0] == "nodules" else None
         value = _value_text(onto, path, fields.get(path))
-        name = f"{nodule}: {_label(onto, path)}" if nodule else _label(onto, path)
+        name = _named(onto, path, labels)
         features.append(f"{name} ({value})" if value else name)
     return [_issue("LUNGRADS_NOT_PRINTED", Severity.WARNING, lost[0], features="; ".join(features))]
 
@@ -370,7 +380,7 @@ def lung_issues(
     """Every Lung-RADS issue of a report, in display order."""
     labels = dict(nodules)
     return [
-        *_category_issues(result, fields),
+        *_category_issues(result, fields, labels, onto),
         *_exam_issues(result, fields, onto, exam_date),
         *_nodule_issues(assessment, result, fields, labels, onto),
         *constraint_issues(onto, fields, labels),

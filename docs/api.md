@@ -156,7 +156,8 @@ so their responses are unchanged.
   `axes: [{key: "long_mm", label}, {key: "short_mm", label}]`. `layout.score_categories` is
   `[]`; the layout has no `non_mass` variant. The new key `lungrads` gives
   `{category_path: "impression.category", s_path: "incidental.significant", categories:
-  [{code, label, management}]}`.
+  [{code, label, management}], texts: {notices, zero_reasons, awaiting_review}}`; `texts` gives the
+  Vietnamese text of each code of the result. The codes themselves stay as they are.
 - **Case view:** `lungrads` (`LungRadsView`): `applicable` (false for a known lung cancer),
   `category` (printed: the physician's when set, else the computed one), `computed_category`,
   `category_source` (`computed` / `physician`), `s`, `complete`, `recommendation` (ontology key)
