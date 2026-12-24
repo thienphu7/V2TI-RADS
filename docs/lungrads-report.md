@@ -268,7 +268,12 @@ The report of `lungrads-2026` has the same sections, blocks and rules. It differ
 | Suspected chronic nodular disease | "Nghĩ tới bệnh dạng nốt mạn tính." |
 | Prior category 0 | "Lung-RADS lần chụp trước: 0." |
 | Solid or ground-glass part of a cyst | After the cyst, with its change |
-| Management | Follows the recommendation, not the category alone: a 4B with a negative PET/CT goes to a multidisciplinary discussion (`managements` of the category in the pack) |
+| Management | A 4B with a negative PET/CT calls for multidisciplinary discussion. A slow-growing solid or part-solid 4B qualifies for discussion alongside its diagnostic options when the single-interval growth threshold is unmet. |
+
+The category 2 exception for a new solid nodule at the 1–3 month repeat requires evidence of a
+prior category 0. To step a stable or decreasing 4B finding down at three months, select the
+follow-up explicitly scheduled in place of diagnostic evaluation. Ordinary three-month follow-up
+and a date-derived interval keep the prior 4B classification.
 
 These sentences are ours. No physician has reviewed them.
 

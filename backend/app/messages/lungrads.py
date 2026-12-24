@@ -87,12 +87,12 @@ MSG: dict[str, str] = {
     ),
     # the two reminders above after a category 4B, which steps down only in v2026
     "LUNGRADS_STEP_INTERVAL_UNKNOWN_4B": (
-        "{nodule}: hạ bậc từ mức {prior} lần trước, nhưng chưa rõ khoảng cách giữa hai lần chụp "
-        "(mức 4B cần chụp lại sau 3 tháng); bác sĩ kiểm tra lại."
+        "{nodule}: giữ mức {prior} lần trước vì chưa rõ khoảng cách giữa hai lần chụp "
+        "(chỉ xét hạ mức nếu đây là CT 3 tháng thay cho đánh giá chẩn đoán)."
     ),
     "LUNGRADS_STEP_OTHER_INTERVAL_4B": (
-        "{nodule}: lần trước mức {prior}, nhưng lần chụp này không phải tái khám sau 3 tháng; ACR "
-        "không ghi mức cho trường hợp này, bác sĩ kiểm tra lại."
+        "{nodule}: giữ mức {prior} lần trước vì chưa xác nhận đây là CT 3 tháng "
+        "thay cho đánh giá chẩn đoán."
     ),
     "LUNGRADS_COMPARISON_DATE": (
         "Ngày phim đối chiếu “{date}” không đọc được hoặc sau ngày chụp này nên chưa tính được "
@@ -143,7 +143,7 @@ NOTICE_TEXTS: dict[str, str] = {
 NOTICE_TEXTS_OF: dict[str, dict[str, str]] = {
     "ACR-LungRADS-v2026": {
         "STEP_OTHER_INTERVAL": (
-            "Lần chụp này không phải tái khám đúng hẹn của mức 3, 4A hoặc 4B lần trước."
+            "Lần chụp này chưa đủ điều kiện hạ mức theo lịch và loại tái khám."
         ),
     },
 }

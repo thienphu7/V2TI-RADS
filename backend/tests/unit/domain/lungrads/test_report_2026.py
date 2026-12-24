@@ -125,6 +125,83 @@ def test_a_prior_category_0_and_its_dates_make_this_the_1_to_3_month_ct() -> Non
     assert (view.follow_up_type, view.category) == ("fu_1_3m", "2")
 
 
+@pytest.mark.parametrize(
+    "prior_zero",
+    [
+        {},
+        {"exam.prior_category_0": False},
+        {"exam.prior_category_0": False, "exam.follow_up_type": "fu_1_3m"},
+    ],
+)
+def test_a_short_interval_alone_does_not_apply_the_category_0_exception(
+    prior_zero: Values,
+) -> None:
+    values: Values = {
+        **NODULE,
+        **prior_zero,
+        "exam.comparison": "available",
+        "exam.comparison_date": "2026-11-01",
+        "nodules.1.mean_diameter_mm": 16,
+        "nodules.1.evolution": "new",
+        "lungs.consolidation": "segmental_or_lobar",
+    }
+    view = view_of(values)
+    assert view.category == "4B"
+    assert view.suggest_0 and "ZERO_NOT_REPEATED" not in view.notices
+
+
+def test_a_prior_4b_needs_the_alternative_to_workup_to_step_down() -> None:
+    values: Values = {
+        **NODULE,
+        "exam.comparison": "available",
+        "exam.comparison_date": "2026-09-01",
+        "nodules.1.mean_diameter_mm": 16,
+        "nodules.1.evolution": "stable",
+        "nodules.1.prior_category": "4B",
+    }
+    assert view_of(values).category == "4B"
+    assert view_of({**values, "exam.follow_up_type": "fu_3m"}).category == "4B"
+    scheduled = {**values, "exam.follow_up_type": "fu_3m_instead_of_workup"}
+    assert view_of(scheduled).category == "4A"
+    assert view_of({**scheduled, "exam.comparison_date": "2026-06-01"}).category == "4B"
+
+
+@pytest.mark.parametrize(
+    "lesion",
+    [
+        {"nodules.1.attenuation": "solid"},
+        {"nodules.1.attenuation": "part_solid", "nodules.1.solid_component_mm": 6},
+    ],
+)
+def test_a_slow_growing_4b_recommends_multidisciplinary_review(lesion: Values) -> None:
+    values: Values = {
+        **NODULE,
+        **lesion,
+        "exam.comparison": "available",
+        "exam.comparison_date": "2025-12-01",
+        "nodules.1.mean_diameter_mm": 16,
+        "nodules.1.evolution": "slow_growing",
+    }
+    view = view_of(values)
+    assert view.category == "4B"
+    assert "hội chẩn đa chuyên khoa" in view.recommendation_text.casefold()
+    assert "hội chẩn đa chuyên khoa" in report(values)[0].casefold()
+
+
+def test_stated_slow_growth_with_measured_growth_keeps_the_standard_4b_recommendation() -> None:
+    view = view_of(
+        {
+            **NODULE,
+            "exam.comparison": "available",
+            "exam.comparison_date": "2026-06-01",
+            "nodules.1.mean_diameter_mm": 16,
+            "nodules.1.prior_size": {"long_mm": 11, "short_mm": 11},
+            "nodules.1.evolution": "slow_growing",
+        }
+    )
+    assert (view.category, view.recommendation) == ("4B", "diagnostic_workup")
+
+
 def test_the_reminders_of_v2026() -> None:
     _, issues = report(
         {
@@ -156,7 +233,7 @@ def test_a_prior_4b_is_named_in_the_step_reminder() -> None:
             "nodules.1.prior_category": "4B",
         }
     )
-    assert "4B" in issues["LUNGRADS_STEP_INTERVAL_UNKNOWN"].split("(")[1]
+    assert "giữ mức 4B" in issues["LUNGRADS_STEP_INTERVAL_UNKNOWN"]
 
 
 def test_a_known_cancer_cites_the_note_of_the_version() -> None:

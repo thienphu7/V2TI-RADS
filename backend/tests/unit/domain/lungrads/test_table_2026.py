@@ -233,7 +233,7 @@ def test_a_resolved_nodule_leaves_the_exam_to_the_others() -> None:
     [
         ("3", "fu_6m", 7, "2"),
         ("4A", "fu_3m", 10, "3"),
-        ("4B", "fu_3m", 16, "4A"),
+        ("4B", "fu_3m_instead_of_workup", 16, "4A"),
     ],
 )
 def test_one_step_at_the_expected_interval(
@@ -244,9 +244,9 @@ def test_one_step_at_the_expected_interval(
     assert (result.category, result.awaiting_review) == (category, [])
 
 
-def test_a_stable_4b_with_no_known_interval_steps_and_asks_for_it() -> None:
+def test_a_stable_4b_with_no_known_interval_stays_4b_and_asks_for_it() -> None:
     a = one(nodule(16, evolution="stable", prior_category="4B"))
-    assert a.category == Category.C4A and Notice.STEP_INTERVAL_UNKNOWN in a.notices
+    assert a.category == Category.C4B and Notice.STEP_INTERVAL_UNKNOWN in a.notices
 
 
 @pytest.mark.parametrize(("prior", "category"), [(None, "4B"), ("4B", "4B")])
@@ -288,7 +288,7 @@ def test_infection_suggests_category_0_only_with_a_solid_nodule(
 
 @pytest.mark.parametrize(
     "after",
-    [{"prior_category_0": True}, {"follow_up_type": "fu_1_3m"}, {"prior_category": "0"}],
+    [{"prior_category_0": True}, {"prior_category": "0"}],
 )
 def test_category_0_is_not_suggested_twice(after: dict[str, Any]) -> None:
     result = whole(nodule(9), lungs_consolidation="segmental_or_lobar", **after)
@@ -299,7 +299,7 @@ def test_category_0_is_not_suggested_twice(after: dict[str, Any]) -> None:
 @pytest.mark.parametrize("mm", [3, 7, 20])
 def test_a_new_solid_nodule_after_a_category_0_is_category_2(mm: float) -> None:
     n = nodule(mm, evolution="new")
-    assert one(n, follow_up_type="fu_1_3m").category == Category.C2
+    assert one(n, follow_up_type="fu_1_3m", prior_category_0=True).category == Category.C2
 
 
 # --- chronic nodular disease, PET/CT, referral ------------------------------------------------
@@ -334,6 +334,10 @@ def test_pet_ct_is_for_category_4b(n: NoduleInput, pet: bool) -> None:
         ([nodule(16)], RecommendationKey.DIAGNOSTIC_WORKUP),
         ([nodule(16, pet_ct_negative=True)], RecommendationKey.MULTIDISCIPLINARY),
         ([nodule(16, pet_ct_negative=True), nodule(17)], RecommendationKey.DIAGNOSTIC_WORKUP),
+        (
+            [nodule(16, evolution="slow_growing"), nodule(17)],
+            RecommendationKey.DIAGNOSTIC_WORKUP_MULTIDISCIPLINARY,
+        ),
         (
             [nodule(31, "ground_glass", evolution="growing")],
             RecommendationKey.REFERRAL_MULTIDISCIPLINARY,
