@@ -26,6 +26,7 @@ No GPU, model or API key is needed to run the app: you type the dictation instea
 
 - [ ] In `.env`:
   - set `POSTGRES_PASSWORD`, and put the same password in `V2R_DATABASE_URL` (letters, digits, `-`, `_`, `.`);
+  - if another PostgreSQL uses port 5432, change `POSTGRES_PORT` and the port in `V2R_DATABASE_URL`;
   - set `V2R_SLM_BACKEND=off` until you have a model or a key;
   - set `V2R_FORMS=tirads-acr-2017,lungrads-2022` to see both systems.
 - [ ] Install, start the database, start the app:
@@ -47,6 +48,9 @@ No GPU, model or API key is needed to run the app: you type the dictation instea
 
 `uv sync --all-extras` downloads about 2 GB of CUDA libraries. Without a GPU, replace
 `--all-extras` with `--extra dev --extra asr-cpu` in the plain commands.
+
+Docker names its containers and data after the folder. Two clones in folders with the same name share
+one database: give the second folder another name, or set `COMPOSE_PROJECT_NAME`.
 
 If a step fails, see [Troubleshooting](operations.md#troubleshooting).
 

@@ -89,7 +89,7 @@ Get the local model at its pinned revision
 ([ADR 0010](adr/0010-fast-asr-engine-gipformer.md); setup in [eval/asr](../eval/asr/README.md)):
 
 ```bash
-python eval/asr/download.py --help
+python eval/asr/download.py --models-dir <folder> --only gipformer1.5-68m
 ```
 
 With both set, Nhanh stays loaded and decodes a pass the API could not. Without either, the physician
@@ -160,6 +160,7 @@ added one, restore the backup taken before the upgrade.
 | Symptom | Cause and fix |
 | --- | --- |
 | Port 8000 is taken | Docker: set `V2R_PORT`. `make run`: stop the other program, the port is fixed in the Makefile |
+| Port 5432 is taken | Change `POSTGRES_PORT` and the port in `V2R_DATABASE_URL` |
 | "outdated schema" at start | `make migrate` |
 | Password error from PostgreSQL | The volume keeps the password of its first start. Use that one, or change it inside PostgreSQL |
 | Microphone button is disabled | No speech engine is ready: check the folder or key, then `GET /asr/engines` |
