@@ -2,7 +2,7 @@
 // and the reminders under it. Synthetic data shaped like the API contract (ReportRead.lungrads).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { categoryClick, followUpText, lungBar, sClick } from "./lungrads.js";
+import { categoryClick, followUpText, lungBar, sClick } from "./bar.js";
 
 const CODES = ["0", "1", "2", "3", "4A", "4B", "4X"];
 const defs = {

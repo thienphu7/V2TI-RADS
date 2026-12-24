@@ -14,7 +14,7 @@ import {
   ALL_SYSTEMS, listedRows, searchesAllSystems, shownSystem, statusCounts, systemChoices, systemPrefKey,
 } from "../caselist.js";
 import { readPref, writePref } from "../prefs.js";
-import { liveSystems, radsOf } from "../rads.js";
+import { liveSystems, radsOf } from "../rads/index.js";
 import { fmtDate, toast, workflowStatus } from "../util.js";
 
 const FILTERS = [["all", "Tất cả"], ["draft", "Đang soạn"], ["ready", "Chờ in"], ["printed", "Đã in"]];

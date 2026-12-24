@@ -12,7 +12,7 @@ import { Icon, Spinner, ThemeToggle } from "../components/common.jsx";
 import PatientHistory from "../components/PatientHistory.jsx";
 import PidChip from "../components/PidChip.jsx";
 import { readPref, writePref } from "../prefs.js";
-import { radsOf, templatesEditable } from "../rads.js";
+import { lesionLevel, radsOf, templatesEditable } from "../rads/index.js";
 import { capitalize, fmtNum, sameValue, toast } from "../util.js";
 import DictationControl from "../workspace/DictationControl.jsx";
 import { BlockedDialog, DeleteNoduleDialog, FinalizeDialog, TemplateEditor, WaitSlmDialog } from "../workspace/Dialogs.jsx";
@@ -25,7 +25,7 @@ import "../workspace/workspace.css";
 
 const AUTO_FOLLOW_MS = 15000;
 
-/** What tells one nodule from another on screen: its name, location, size and level (TI-RADS or Lung-RADS). */
+/** What tells one nodule from another on screen: its name, location, size and level. */
 function noduleFacts(n, report, defs) {
   const name = n.non_mass ? `vùng không tạo khối ${n.index}` : `Nốt ${n.index}`;
   const value = (k) => report.fields[`nodules.${n.id}.${k}`]?.value;
@@ -34,8 +34,7 @@ function noduleFacts(n, report, defs) {
   const size = value("size");
   const dims = size && typeof size === "object" ? Object.values(size).filter((v) => v !== null) : [];
   const sizeLabel = dims.length ? `${dims.map(fmtNum).join(" × ")} mm` : null;
-  const lung = n.lungrads?.category ? `Lung-RADS ${n.lungrads.category}` : null;
-  const tr = n.non_mass ? null : n.lungrads ? lung : n.assessment?.tr_level;
+  const tr = n.non_mass ? null : lesionLevel(n).label;
   const meta = [lobeLabel, sizeLabel].filter(Boolean).join(" · ");
   // "Nốt 2 (thùy trái, 6 × 5 × 4 mm, TR3)" for the toast after the delete
   const parts = [lobeLabel?.toLowerCase(), sizeLabel, tr].filter(Boolean);
@@ -427,8 +426,8 @@ export default function Workspace({ id }) {
     try {
       if (choice === "delete") {
         if (!window.confirm(`Xóa mẫu “${tpl.name}”?`)) return;
-        // the report moves to another template of its own form ("nodule" for TI-RADS, as before)
-        const fallback = radsOf(report).id === "tirads" ? "nodule" : ref.templates.find((t) => t.id !== tpl.id)?.id;
+        // the report moves to another template of its own form (the system's default, else any other)
+        const fallback = radsOf(report).defaultTemplate ?? ref.templates.find((t) => t.id !== tpl.id)?.id;
         await api.updateReport(id, { template_id: fallback });
         await api.deleteTemplate(tpl.id);
       } else if (choice === "new" || choice === "update") {

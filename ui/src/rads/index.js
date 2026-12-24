@@ -1,53 +1,22 @@
-// The reporting systems the app knows. `live` here is the fallback when the server has not said which forms
+// The reporting systems the app knows: the only list. To add one, write its folder next to this file
+// (system.js: texts, form, levels) and add it to RADS_SYSTEMS here and to panels.jsx.
+//
+// `live` in a system is the fallback when the server has not said which forms
 // are ready (TI-RADS only); liveSystems() derives it from GET /forms. A system that is not live is shown as
 // "in development" and no case can be opened for it. `forms` lists the backend form packs of a system
 // (data/forms/<form_id>, ADR 0012: one id per standard version); a report's form_id is one of them. Reports
 // made before forms existed carry none and are TI-RADS.
+import lungrads from "./lungrads/system.js";
+import { PIRADS, PLANNED_SYSTEMS } from "./planned.js";
+import tirads from "./tirads/system.js";
 
-export const RADS_SYSTEMS = [
-  {
-    id: "tirads", forms: ["tirads-acr-2017"], name: "TI-RADS", standard: "ACR TI-RADS", version: "2017",
-    modality: "Siêu âm", exam: "Tuyến giáp", live: true, customTemplates: true,
-    scores: "Từng nốt: điểm 5 nhóm đặc điểm, mức TR1–TR5, chỉ định chọc hút hoặc theo dõi",
-    example: "Nhân thùy phải, giảm âm…",
-    order: "Siêu âm tuyến giáp và hạch vùng cổ", diagnosis: "VD: Theo dõi bướu nhân tuyến giáp",
-  },
-  {
-    id: "pirads", forms: [], name: "PI-RADS", standard: "ACR–ESUR PI-RADS", version: "v2.1",
-    modality: "MRI", exam: "Tuyến tiền liệt", live: false,
-    scores: "Từng tổn thương: PI-RADS 1–5 theo vùng ngoại vi hoặc vùng chuyển tiếp",
-    example: "Vùng ngoại vi trái, hạn chế khuếch tán…",
-  },
-  {
-    id: "lungrads", forms: ["lungrads-2022"], name: "Lung-RADS", standard: "ACR Lung-RADS", version: "v2022",
-    modality: "CT liều thấp", exam: "Sàng lọc ung thư phổi", live: false,
-    scores: "Cả lần chụp: mức 0–4X, so sánh với phim trước",
-    example: "Nốt đặc thùy trên phổi phải, 7 mm…",
-    order: "CT liều thấp sàng lọc ung thư phổi", diagnosis: "VD: Sàng lọc ung thư phổi ở người nguy cơ cao",
-  },
-];
+export { PLANNED_SYSTEMS };
 
-/** Systems considered for later: shown on the landing page as planned, never offered for a case. */
-export const PLANNED_SYSTEMS = [
-  {
-    id: "birads", name: "BI-RADS", standard: "ACR BI-RADS", version: "Atlas 2013",
-    modality: "Nhũ ảnh, siêu âm, MRI", exam: "Vú", planned: true,
-    scores: "Từng tổn thương và cả lần khám: BI-RADS 0–6, mức 4 chia 4A/4B/4C",
-  },
-  {
-    id: "lirads", name: "LI-RADS", standard: "ACR LI-RADS", version: "CT/MRI v2018",
-    modality: "CT, MRI, siêu âm", exam: "Gan", planned: true,
-    scores: "Từng tổn thương ở người có nguy cơ ung thư gan: LR-1 đến LR-5, LR-M",
-  },
-  {
-    id: "orads", name: "O-RADS", standard: "ACR O-RADS", version: "US v2022",
-    modality: "Siêu âm, MRI", exam: "Buồng trứng, phần phụ", planned: true,
-    scores: "Khối phần phụ: O-RADS 0–5 theo nguy cơ ác tính",
-  },
-];
+/** In the order they are offered. */
+export const RADS_SYSTEMS = [tirads, PIRADS, lungrads];
 
-export const DEFAULT_RADS = "tirads";
-const DEFAULT_FORM = "tirads-acr-2017";
+export const DEFAULT_RADS = tirads.id;
+const DEFAULT_FORM = tirads.forms[0];
 
 /** The form a new case of this system is opened with (its first pack), if it has one. */
 export function formOf(system) {
@@ -83,21 +52,33 @@ export function liveSystems(forms) {
   }));
 }
 
-// Lung-RADS categories on the colour scale of the TI-RADS levels (0: neutral … 4B/4X: highest)
-const LUNG_TONES = { 0: "0", 1: "1", 2: "2", 3: "3", "4A": "4", "4B": "5", "4X": "5" };
+const TONES = Object.assign({}, ...RADS_SYSTEMS.map((s) => s.tones));
 
-/** Colour step ("0"–"5") of a level: a TI-RADS level ("TR4") by its number, a Lung-RADS category by suspicion. */
-export function levelTone(level) {
+/** Colour step ("0"–"5") of a level: from the tones of its system, else its number ("TR4"). `system` is
+ *  needed only where two systems use the same code. */
+export function levelTone(level, system) {
   if (!level) return "0";
-  return LUNG_TONES[level] ?? level.replace(/\D/g, "");
+  return system?.tones?.[level] ?? TONES[level] ?? level.replace(/\D/g, "");
 }
 
-/** The level a case-list or history row shows: the Lung-RADS category (with " S"), else the highest TI-RADS level. */
+/** The level a case-list or history row shows: the exam category (with " S"), else the highest TI-RADS level. */
 export function rowLevel(row) {
   if (row?.category) {
-    return { text: `${row.category}${row.s ? " S" : ""}`, system: "lungrads", tone: levelTone(row.category) };
+    // a history row has no form_id: its category is from the first system that gives one to the exam
+    const own = radsOf(row);
+    const system = own.examCategory ? own : RADS_SYSTEMS.find((s) => s.examCategory);
+    return { text: `${row.category}${row.s ? " S" : ""}`, system: system.id, tone: levelTone(row.category, system) };
   }
-  return row?.highest_tr ? { text: row.highest_tr, system: "tirads", tone: levelTone(row.highest_tr) } : null;
+  return row?.highest_tr ? { text: row.highest_tr, system: DEFAULT_RADS, tone: levelTone(row.highest_tr) } : null;
+}
+
+/** The level of one lesion ({ tr, provisional, label }), from the system that scored it. */
+export function lesionLevel(lesion) {
+  for (const s of RADS_SYSTEMS) {
+    const level = s.id === DEFAULT_RADS ? null : s.lesionLevel?.(lesion);
+    if (level) return level;
+  }
+  return tirads.lesionLevel(lesion);
 }
 
 /** The new-case form after choosing a system (or re-checking the current one): the template stays when it

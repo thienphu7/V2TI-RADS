@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
-import { rowLevel } from "../rads.js";
+import { radsOf, rowLevel } from "../rads/index.js";
 import { fmtOrderTime, printStatus, toast } from "../util.js";
 import { Drawer, Icon } from "./common.jsx";
 
@@ -78,9 +78,9 @@ export default function PatientHistory({ patient, currentId, onClose }) {
               <b>{fmtOrderTime(s.ordered_at)}</b>
               <span className={`badge ${st.cls}`}>{st.label}</span>
               {s.category ? (
-                // Lung-RADS: the exam category (with S), shown even without a nodule
+                // one category for the exam (with S), shown even without a nodule
                 <span className="muted small">{s.nodule_count > 0 && `${s.nodule_count} nốt · `}
-                  <span className="tr">Lung-RADS {rowLevel(s).text}</span></span>
+                  <span className="tr">{radsOf(rowLevel(s).system).name} {rowLevel(s).text}</span></span>
               ) : s.nodule_count > 0 && <span className="muted small">{s.nodule_count} nốt · <span className="tr">{s.highest_tr}</span></span>}
             </div>
             <div className="muted small">{s.order_name} · {s.template_name}</div>

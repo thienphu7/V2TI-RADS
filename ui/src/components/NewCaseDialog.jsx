@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
 import { Modal } from "./common.jsx";
-import { DEFAULT_RADS, formOf, liveSystems, radsOf, switchSystem, systemToMoveTo, templatesOf } from "../rads.js";
+import { DEFAULT_RADS, formOf, liveSystems, radsOf, switchSystem, systemToMoveTo, templatesOf } from "../rads/index.js";
 import { age, fmtDate, genderLabel, toast } from "../util.js";
 
 const PID_RE = /^\d{1,12}$/;
@@ -20,7 +20,7 @@ export default function NewCaseDialog({ templates, onDone, initialRads = null, s
   const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   const [form, setForm] = useState(() => {
     const base = {
-      rads: DEFAULT_RADS, template: "nodule", diagnosis: "",
+      rads: DEFAULT_RADS, template: radsOf(DEFAULT_RADS).defaultTemplate, diagnosis: "",
       order_name: radsOf(DEFAULT_RADS).order, ordered_at: local, exam_type: "Ngoại trú",
     };
     return initialRads ? switchSystem(base, initialRads, templates) : base;

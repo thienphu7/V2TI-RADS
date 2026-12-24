@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import {
-  DEFAULT_RADS, PLANNED_SYSTEMS, RADS_SYSTEMS, formOf, levelTone, liveSystems, radsOf, rowLevel, switchSystem, systemToMoveTo, templatesEditable, templatesOf,
-} from "./rads.js";
+  DEFAULT_RADS, PLANNED_SYSTEMS, RADS_SYSTEMS, formOf, lesionLevel, levelTone, liveSystems, radsOf, rowLevel, switchSystem, systemToMoveTo, templatesEditable, templatesOf,
+} from "./index.js";
 
 test("without an answer from the server only TI-RADS can be used, and it is the default", () => {
   assert.deepEqual(RADS_SYSTEMS.filter((s) => s.live).map((s) => s.id), [DEFAULT_RADS]);
@@ -155,4 +158,27 @@ test("the new-case dialog leaves its system alone until the server has said whic
   assert.equal(systemToMoveTo("lungrads", null), null); // not answered yet
   assert.equal(systemToMoveTo("lungrads", both), null); // offered: stays
   assert.equal(systemToMoveTo("lungrads", tiradsOnly), "tirads"); // not offered: the first live one
+});
+
+test("the level of a lesion comes from the system that scored it", () => {
+  assert.deepEqual(lesionLevel({ assessment: { tr_level: "TR4", tr_status: "partial" } }), { tr: "TR4", provisional: true, label: "TR4" });
+  assert.deepEqual(lesionLevel({ lungrads: { category: "4A" }, assessment: { tr_status: "not_scored" } }),
+    { tr: "4A", provisional: false, label: "Lung-RADS 4A" });
+  // a lung nodule without a category yet is not a TI-RADS one
+  assert.deepEqual(lesionLevel({ lungrads: { category: null } }), { tr: null, provisional: false, label: null });
+});
+
+test("a code two systems share takes the colour of the system asked for", () => {
+  assert.equal(levelTone("4A"), "4");
+  assert.equal(levelTone("4A", { tones: { "4A": "3" } }), "3");
+});
+
+test("only ui/src/rads names a system in code; shared screens ask it", () => {
+  const src = fileURLToPath(new URL("..", import.meta.url));
+  const named = /\blungrads\b|["'`](tirads|lungrads|pirads)["'`]|-acr-2017|lungrads-2022/;
+  const files = readdirSync(src, { recursive: true }).map((f) => f.replaceAll("\\", "/"))
+    .filter((f) => /\.jsx?$/.test(f) && !f.endsWith(".test.js") && !f.startsWith("rads/"));
+  assert.ok(files.length > 20);
+  const code = (f) => readFileSync(join(src, f), "utf8").split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join("\n");
+  assert.deepEqual(files.filter((f) => named.test(code(f))), []);
 });
