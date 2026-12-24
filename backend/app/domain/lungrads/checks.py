@@ -13,6 +13,7 @@ from typing import Any
 from app.domain.common.registry import LESION_PREFIX
 from app.domain.lungrads.layout import CATEGORY_PATH, S_PATH
 from app.domain.lungrads.models import ExamAssessment
+from app.domain.lungrads.negation import negated_quote_issues
 from app.domain.lungrads.view import LungResult, physician_category
 from app.forms.ontology import PackOntology
 from app.messages.lungrads import MSG
@@ -235,5 +236,6 @@ def lung_issues(
         *_category_issues(result, fields),
         *_exam_issues(result, onto),
         *_nodule_issues(assessment, result, fields, labels, onto),
+        *negated_quote_issues(fields, labels, onto),
         *constraint_issues(onto, fields, labels),
     ]
