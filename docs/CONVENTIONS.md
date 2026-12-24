@@ -9,7 +9,7 @@ This document defines the engineering standards for the Voice2RADS repository. I
 1. **One way to do one thing.** Once a tool or pattern is chosen here, it MUST be used consistently. To change it, open a PR against this document first.
 2. **Automate enforcement.** Formatting, linting, type checks and tests run in pre-commit and CI. Code review focuses on logic and design.
 3. **Small, frequent changes.** A PR SHOULD stay under ~400 changed lines.
-4. **The SLM extracts, the rules decide.** The SLM only extracts features; TI-RADS points and levels are always computed by the rule engine.
+4. **The LLM extracts, code decides.** The LLM (`slm` in the code) only extracts features; points, levels, categories and recommendations are always computed by deterministic code.
 
 **Language policy**
 
@@ -17,7 +17,7 @@ This document defines the engineering standards for the Voice2RADS repository. I
 | --- | --- |
 | Code identifiers, comments, docstrings | English |
 | Branch names, commits, PRs, reviews | English |
-| JSON fields, enums, API paths | English, following the ACR TI-RADS lexicon |
+| JSON fields, enums, API paths | English, following the lexicon of the standard |
 | README and `docs/` | English |
 | Physician-facing UI text and validation messages | Vietnamese |
 | SLM prompts and synthetic transcripts | Vietnamese, matching the clinical input |
@@ -26,56 +26,55 @@ This document defines the engineering standards for the Voice2RADS repository. I
 
 ## 2. Repository Structure
 
-A single repository, `voice2rads`, organized by responsibility rather than by person. New top-level directories MUST NOT be added without updating this section.
+A single repository, `voice2rads`, organized by responsibility rather than by person. New top-level directories MUST NOT be added without updating this section. Which file to edit for which change is in [codebase-map.md](codebase-map.md).
 
 ```
 voice2rads/
-├─ .github/
-│  ├─ workflows/ci.yml          # lint, type check and tests on every PR
-│  └─ PULL_REQUEST_TEMPLATE.md
+├─ .github/                     # CI, CODEOWNERS, pull request template
 ├─ backend/
 │  ├─ app/
-│  │  ├─ main.py                # FastAPI app factory, routers, middleware
-│  │  ├─ core/                  # config.py, logging.py, errors.py
-│  │  ├─ api/v1/                # routers: transcriptions.py, reports.py, health.py
-│  │  ├─ schemas/               # Pydantic request/response models
-│  │  ├─ services/              # pipeline orchestration: asr → extract → assess → render
-│  │  ├─ domain/tirads/         # scoring, rules, validation (pure Python, no I/O)
-│  │  ├─ adapters/
-│  │  │  ├─ asr/                # phowhisper.py, whisper.py, fake.py
-│  │  │  ├─ slm/                # ollama.py, fake.py
-│  │  │  ├─ patients/           # local.py: patient directory by PID (ADR 0008)
-│  │  │  └─ storage/            # tables.py, sql.py (SQLAlchemy Core), migrations.py
-│  │  ├─ ontology/              # loads data/forms/tirads-acr-2017/ontology.yaml, generates schemas and prompts
-│  │  ├─ prompts/               # extraction/v2/system.template.md (+ generated system.md)
-│  │  ├─ messages/vi.py         # all physician-facing text
-│  │  └─ manage.py              # python -m app.manage migrate | reset-demo
+│  │  ├─ main.py, manage.py     # app factory; python -m app.manage migrate | reset-demo | edit-rate
+│  │  ├─ core/                  # settings, logging, errors, passwords
+│  │  ├─ api/v1/                # HTTP and WebSocket routes
+│  │  ├─ schemas/               # Pydantic models of the API and of stored reports
+│  │  ├─ services/              # the case, dictation, LLM queue, accounts
+│  │  │  ├─ rads/               # RadsSystem interface, registry, one module per system
+│  │  │  └─ reports/            # what a case does
+│  │  ├─ domain/                # pure Python, no I/O
+│  │  │  ├─ common/             # used by two or more systems
+│  │  │  └─ tirads/, lungrads/  # one folder per system
+│  │  ├─ forms/                 # reads form packs, builds the LLM request
+│  │  ├─ messages/              # physician-facing text
+│  │  └─ adapters/              # asr/, slm/, patients/, storage/
 │  ├─ migrations/               # Alembic revisions; the only place the schema changes
-│  └─ tests/                    # unit/, integration/, fixtures/
-├─ ui/                          # React + Vite app, built to ui/dist and served by FastAPI
-├─ video/                       # source and render script of the landing-page intro film (output in ui/public/media)
+│  └─ tests/                    # unit/, integration/, contract/, golden/, model/, fixtures/
+├─ ui/                          # React + Vite, built to ui/dist and served by FastAPI
+│  └─ src/rads/                 # registry of the systems in the UI, one folder per system
 ├─ data/
-│  ├─ ontology/                 # tirads.yaml: the ACR TI-RADS knowledge everything derives from
-│  ├─ schemas/                  # tirads_extraction.schema.json, tirads_rules.json, tirads_assessment.schema.json (all generated)
-│  ├─ synthetic/                # synthetic transcripts + gold labels (JSONL)
-│  └─ templates/                # report templates
-├─ eval/                        # evaluation scripts and results/
-├─ notebooks/                   # experiments; never imported by app/
-├─ docs/                        # CONVENTIONS.md, api.md, workflow.md, adr/; assets/ and contribution-data/ for the README
-├─ scripts/                     # repository scripts that are not part of the app (generate_contributions.py)
-├─ docker/  docker-compose.yml
+│  ├─ forms/<form_id>/          # form pack: ontology, prompts, templates, generated schemas
+│  └─ templates/                # printed report headers
+├─ eval/                        # benchmarks and results/
+├─ deploy/cloudrun/             # online demo
+├─ docker/  docker-compose*.yml
+├─ docs/                        # index in docs/README.md
+├─ video/                       # source of the landing-page film (output in ui/public/media)
+├─ scripts/  notebooks/         # not imported by app/
 ├─ pyproject.toml  uv.lock  alembic.ini  .pre-commit-config.yaml
-└─ .env.example  Makefile  README.md
+└─ .env.example  Makefile  README.md  CONTRIBUTING.md
 ```
 
 **Layering rules** (imports flow one way):
 
 - `api` → `services` → `domain`. `services` reach `adapters` only through interfaces.
-- `domain/tirads` is pure Python: no FastAPI, file or network I/O.
-- `adapters` implement `AsrEngine`, `SlmClient`, `ReportStore` and `PatientDirectory`; switching PhoWhisper/Whisper, Ollama/vLLM or one PostgreSQL server for another is a configuration change, not a code change.
+- `domain` is pure Python: no FastAPI, file or network I/O.
+- `domain/<system>` never imports another system; `domain/common` holds only what two or more use.
+- Shared code does not name a RADS system. `services/rads/registry.py` and `ui/src/rads/` map a form to its implementation (ADR 0014). `tests/unit/test_boundaries.py` checks these rules and lists each exception with its reason.
+- `adapters` implement `AsrEngine`, `SlmClient`, `ReportStore` and `PatientDirectory`; switching the speech engine, the LLM or the PostgreSQL server is a configuration change, not a code change.
 - `ui/` talks to the backend over HTTP only (REST under `/api/v1` plus the dictation WebSocket); it never imports backend code. In production the built `ui/dist` is served by FastAPI, so one process serves API and UI.
 
 **Never committed:** `.env`, model weights, audio files, notebook outputs, `__pycache__`, `.venv`. These are covered by `.gitignore`; large files are shared via the team drive.
+
+## 3. Git Workflow
 
 The team follows GitHub Flow with an integration branch: `main` holds production releases only and `develop` collects finished, tested work. All work lands in `develop` through short-lived branches merged by pull request; `develop` is merged into `main` by a release PR.
 
@@ -177,21 +176,11 @@ The API is REST/JSON on FastAPI under `/api/v1`. The contract is agreed in `docs
 
 **Resource naming**
 
-- Plural, lowercase, kebab-case nouns: `/transcriptions`, `/reports`. No verbs in paths (`/extract-entities`, `/speech-to-text`).
+- Plural, lowercase, kebab-case nouns: `/reports`, `/voice-profiles`. No verbs in paths (`/extract-entities`, `/speech-to-text`).
 - Non-CRUD actions are sub-resources: `POST /reports/{report_id}/validation`.
 - Path parameters end in `_id`.
 
-**MVP endpoints**
-
-| Method | Path | Purpose |
-| --- | --- | --- |
-| `POST` | `/api/v1/transcriptions` | Audio (multipart) → transcript |
-| `POST` | `/api/v1/extractions` | Text → raw SLM extraction (`tirads_extraction` schema) |
-| `POST` | `/api/v1/reports` | Full pipeline: audio or text → extraction + assessment |
-| `GET` | `/api/v1/reports/{report_id}` | Retrieve a report |
-| `POST` | `/api/v1/reports/{report_id}/validation` | Re-run the rule engine after physician edits |
-| `GET` | `/api/v1/health` | Liveness and loaded models |
-| `GET` | `/api/v1/version` | App, ASR model, SLM model, prompt, schema and rules versions |
+The endpoints are listed in [api.md](api.md), their only home.
 
 **Payload conventions**
 
@@ -230,8 +219,8 @@ Prompts, schemas and rules are treated as code: versioned, tested and measured. 
 **Pipeline responsibilities**
 
 1. ASR converts audio to text without altering content.
-2. The SLM extracts features into `tirads_extraction.schema.json`; unmentioned features stay `null`, and each value carries its verbatim `evidence`.
-3. The rule engine (`domain/tirads`, driven by the ontology `data/forms/tirads-acr-2017/ontology.yaml`) produces `tirads_assessment.schema.json`: points, TR level, recommendation, missing features and issues.
+2. The SLM extracts features into the answer schema of the form (`tirads_extraction.schema.json` for TI-RADS); unmentioned features stay `null`, and each value carries its verbatim `evidence`.
+3. Deterministic code in `domain/<system>`, driven by the pack's ontology, computes the level or category, the recommendation, missing features and issues.
 4. The final report is rendered from a template; the SLM never writes the conclusion.
 
 **Schemas**
@@ -270,7 +259,7 @@ CI MUST be green to merge, and it runs without a GPU: ASR and SLM are replaced b
 
 - `backend/tests/` mirrors `app/` (e.g. `tests/unit/domain/tirads/test_scoring.py`).
 - Test names describe behavior: `test_anechoic_nodule_reported_as_tr4_raises_issue`.
-- Three tiers: `unit` (no I/O, < 5 s), `integration` (API with fake adapters), `model` (real models, marked `@pytest.mark.model`, excluded from CI).
+- Tiers: `unit` (no network), `contract` (every RADS system through one case), `integration` (API with fake adapters), `model` (real models, marked `@pytest.mark.model`, excluded from CI).
 - Every bug fix starts with a test that reproduces it.
 
 **Database** (ADR 0006)
@@ -279,12 +268,12 @@ CI MUST be green to merge, and it runs without a GPU: ASR and SLM are replaced b
 - The schema changes only through an Alembic revision in `backend/migrations/` (`uv run alembic revision --autogenerate`, then review it by hand). The app never creates or alters tables; it refuses to start on an outdated schema. A merged migration is never edited: fix it with a new one.
 - `backend/tests/integration/test_storage.py` runs on PostgreSQL when `V2R_TEST_DATABASE_URL` is set; CI sets it with a `postgres` service.
 
-**CI pipeline** (`.github/workflows/ci.yml`, on every PR and push to `main`): `ruff format --check` → `ruff check` → `mypy` → `pytest -m "not model"` with coverage → schema/Pydantic consistency check.
+**CI pipeline** (`.github/workflows/ci.yml`, on every PR and push to `main` or `develop`): job `check` runs `ruff format --check` → `ruff check` → `mypy` → `pytest -m "not model"` with coverage; job `ui` runs `npm test` → `npm run build`.
 
 **Environment**
 
 - `make setup`, `make run` (API + built UI), `make ui-dev` (Vite dev server with hot reload, proxied to the API), `make ui-build`, `make video` (re-render the landing-page film), `make up` (Docker Compose: api with the UI and local ASR, postgres, and ollama for the SLM), `make db`, `make migrate`, `make reset-demo`, `make pgadmin` (development only), `make check`, `make ontology`, `make bench-check` / `make bench` / `make bench-score`. Every routine command lives in the `Makefile`.
 - `uv sync` is only needed after dependencies change; daily runs use `make run` or `make up`.
 - Default ports: API and UI `8000`, Vite dev server `5173`, Ollama `11434`, PostgreSQL `5432`, pgAdmin `5050`. Docker publishes every port on `127.0.0.1` only.
-- A new clone MUST run the demo with fake adapters in under 10 minutes by following the README.
+- A new clone MUST run without models or keys by following `docs/onboarding.md`.
 - Secrets and API keys stay in local `.env` and GitHub Secrets; `.env.example` holds placeholders only. A leaked key is revoked immediately.

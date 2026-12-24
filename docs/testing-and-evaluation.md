@@ -1,0 +1,60 @@
+# Testing and evaluation
+
+Tests say the code does what was decided. Evaluation says how well a model or rule reads dictation.
+
+## Tests
+
+```bash
+make check                    # generated files, ruff, mypy, pytest
+npm --prefix ui test
+npm --prefix ui run build
+```
+
+CI runs these on every pull request, with PostgreSQL. No test needs a GPU, a key or a network.
+
+| Suite | In | Proves |
+| --- | --- | --- |
+| Unit | `backend/tests/unit/` | Scoring, extraction, checks, report text |
+| Integration | `backend/tests/integration/` | The API with fake speech and LLM |
+| Contract | `backend/tests/contract/` | Every registered RADS system takes a case from dictation to signing; a made-up one shows that adding a system edits no shared code |
+| Boundaries | `unit/test_boundaries.py`, `ui/src/rads/index.test.js` | No import across systems or layers; shared code names no system |
+| Golden | `unit/golden/`, `unit/domain/test_lungrads_report.py` | Output is byte for byte what it was |
+| Stored reports | `unit/services/test_stored_reports.py` | Reports saved by older versions still load |
+| Messages | `unit/test_messages_location.py` | Physician-facing text is in `app/messages/` |
+| UI | `ui/src/**/*.test.js` | Logic of the screens; no browser |
+| Real model | `backend/tests/model/`, `pytest -m model` | Not in CI; needs `V2R_TEST_AUDIO` |
+
+Storage tests use SQLite unless `V2R_TEST_DATABASE_URL` names a PostgreSQL; ten tests are skipped
+without it. They use a schema of their own and leave the data alone.
+
+### Golden files
+
+A red golden test means the output changed. If you did not intend it, fix the code. If you did, the
+new file is a clinical change: review the diff with a physician and explain it in the pull request.
+
+### By hand
+
+[three-templates.md](manual-tests/three-templates.md) has dictation scripts with expected results.
+Not covered by any automatic test: a real microphone, the look of a page, printing.
+
+## Evaluation
+
+| Question | Tool | Data |
+| --- | --- | --- |
+| Which LLM reads best? | [`eval/slm`](../eval/slm/README.md): `make bench-check`, `make bench`, `make bench-score` | 180 synthetic TI-RADS dictations |
+| Which speech model? | [`eval/asr`](../eval/asr/README.md) | Recordings of synthetic scripts, not in the repository |
+| Edit rate, latency, cost of the whole pipeline | `eval/e2e/run_e2e.py`; needs API keys and costs money | 38 recorded test cases |
+| Does a rule change help on physicians' dictation? | `eval/real/check.py` | Simulated cases read by a physician, encrypted; the key is outside git |
+| How much do physicians change in use? | `python -m app.manage edit-rate` | Signed cases in the database |
+
+Targets set by the board: under 25 s, under 500 ₫ and under 10 % edits per field
+([ADR 0011](adr/0011-cloud-asr-and-slm-sole-source.md)). The chosen pipeline reached them on synthetic
+dictation by one reader. It has not been measured on real dictation, and Lung-RADS has no benchmark.
+
+Rules for a result:
+
+- Change one thing; compare before and after on the same cases.
+- Give the number of cases and an interval, not only a percentage.
+- An LLM can answer the same request differently, even at temperature 0. Repeat runs before
+  concluding from one case.
+- Write a dated file in `eval/results/`; do not edit an old one.
