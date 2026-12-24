@@ -59,6 +59,8 @@ from app.services.rads.base import (
     SystemView,
 )
 
+# measured better than v1 on the same cases (eval/results/2026-12-24-lungrads-prompt-v2.md)
+PROMPT_VERSION = "v2"
 _ANSWER = AnswerSlot(LungExtraction, "lungrads_extraction")
 
 
@@ -160,7 +162,9 @@ class LungRadsSystem:
 
     def reader(self) -> LlmReader:
         """The LLM request of the pack (prompt in the pack, owner decision 1)."""
-        request = form_extraction_request(self.ontology, self.folder, LUNGRADS_FORM_ID)
+        request = form_extraction_request(
+            self.ontology, self.folder, LUNGRADS_FORM_ID, PROMPT_VERSION
+        )
         return LlmReader(request, self.answer)
 
     def read(self, dictation: Dictation, answer: LlmAnswer | None, waiting: bool) -> Reading:

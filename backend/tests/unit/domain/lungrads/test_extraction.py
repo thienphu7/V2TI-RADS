@@ -29,7 +29,7 @@ def read(lung: LungRadsSystem, answer: dict, *texts: str):
 def test_the_prompt_and_schema_name_every_field_and_the_inference_hints(lung) -> None:
     request = lung.reader().request
     assert request.schema["$id"] == "voice2rads/lungrads_extraction/0.1"
-    assert request.version.startswith("lungrads-2022-onto0.1-draft-v1-")
+    assert request.version.startswith("lungrads-2022-onto0.1-draft-v2-")
     exam, nodule = asked_fields(lung.ontology)
     assert set(request.schema["properties"]["fields"]["properties"]) == set(exam)
     item = request.schema["properties"]["nodules"]["items"]
@@ -147,7 +147,3 @@ def test_every_prompt_version_builds_and_its_examples_fit_the_contract(lung, ver
         result = read(lung, shot["gold"], *said.splitlines())
         count = sum(len(n["fields"]) for n in shot["gold"]["nodules"]) + len(shot["gold"]["fields"])
         assert len(result.suggestions) == count  # the form accepts every value
-
-
-def test_v1_stays_the_prompt_in_use_until_v2_is_measured_better(lung) -> None:
-    assert "-v1-" in lung.reader().request.version

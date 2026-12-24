@@ -9,7 +9,7 @@ Where to make a change. Paths under `app/` are in `backend/`.
 | A TI-RADS field, value, phrase, point or threshold | `data/forms/tirads-acr-2017/ontology.yaml` | `make ontology`; commit the generated files; evaluate |
 | What the LLM is told (TI-RADS) | `…/prompts/extraction/v<N>/system.template.md`, as a new version | `make ontology`; evaluate before and after |
 | A Lung-RADS field, value, rule row or phrase | `data/forms/lungrads-2022/ontology.yaml` | Physicians' review; `test_lungrads_*` |
-| What the LLM is told (Lung-RADS) | `data/forms/lungrads-2022/prompts/extraction/v1/` | [ADR 0013](adr/0013-lungrads-extraction-contract.md) |
+| What the LLM is told (Lung-RADS) | `data/forms/lungrads-2022/prompts/extraction/v<N>/`, as a new version; the one in use is `PROMPT_VERSION` in `services/rads/lungrads.py` | [ADR 0013](adr/0013-lungrads-extraction-contract.md); evaluate before and after ([`eval/lungrads`](../eval/lungrads/README.md)) |
 | Which phrases the TI-RADS rules hear | `app/domain/tirads/dictation/lexicon.py`, `extraction.py` | Golden tests |
 | How rules and LLM are merged (TI-RADS) | `app/domain/tirads/dictation/slm_merge.py` | Evaluate |
 | How a level or category is computed | `app/domain/tirads/scoring.py`; `app/domain/lungrads/rules.py`, `assess.py` | Cite the source |

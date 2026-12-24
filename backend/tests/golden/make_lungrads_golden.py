@@ -411,7 +411,9 @@ def case_snapshot(service: ReportService, store: SqlStore, case: Case) -> dict[s
     return {
         "kind": "case",
         "id": case.id,
-        "slm_messages_sha": tirads._sha(tirads._canon(request.messages(slm_input(stored)))),
+        "slm_messages_sha": tirads._sha(
+            tirads._canon(request.messages(slm_input(stored, level_shorthand=False)))
+        ),
         "without_answer_sha": tirads._sha(tirads._canon(view_snapshot(waiting))),
         "draft": view_snapshot(service.get(rid)),
         "signed": _signed(service, rid),
