@@ -4,7 +4,8 @@ The system prompt and the JSON schema are generated from the ontology
 (data/forms/tirads-acr-2017/ontology.yaml) by the same code the app uses, so the benchmark
 measures exactly what the app would send. PROMPT_VERSION hashes the system prompt, the schema, the
 few-shot turns and the decoding options: if any of them changes, runs go to new
-prediction files and are scored separately, so results produced under different conditions are never mixed.
+prediction files and are scored separately, so results produced under different conditions
+are never mixed.
 """
 
 import hashlib
