@@ -24,7 +24,7 @@ ALLOWED = {
     "domain/tirads/dictation/enrollment.py",
     # the report body itself (sections, sentence fragments), reviewed as clinical wording
     "domain/tirads/render.py",
-    "domain/report/lungrads.py",
+    "domain/lungrads/render.py",
     # SLM request and generated schema text (CONVENTIONS §1: prompts are Vietnamese)
     "forms/tirads/artifacts.py",
     "forms/tirads/prompt.py",

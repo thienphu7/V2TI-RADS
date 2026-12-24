@@ -5,8 +5,8 @@ from pathlib import Path
 
 import yaml
 
-from app.domain.report.lungrads import LungPackWording, wording_from_pack
-from app.domain.report.lungrads_template import LungReportTemplate
+from app.domain.lungrads.render import LungPackWording, wording_from_pack
+from app.domain.lungrads.template import LungReportTemplate
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 LUNGRADS_PACK_DIR = REPO_ROOT / "data" / "forms" / "lungrads-2022"

@@ -9,7 +9,7 @@ Lung-RADS counterpart of the TI-RADS report (`domain/tirads/render.py`, ADR 0003
 | --- | --- | --- | --- |
 | Pack knowledge: fields, Vietnamese wording, Lung-RADS table, open questions | `data/forms/lungrads-2022/ontology.yaml` | Pack author | On develop (PR #90); report phrases in this change |
 | Report templates | `data/forms/lungrads-2022/templates/` | Pack author | This document |
-| Report renderer | `backend/app/domain/report/lungrads.py` | Pack author | This document |
+| Report renderer | `backend/app/domain/lungrads/render.py` | Pack author | This document |
 | Lung-RADS engine (category, 4X, S, growth) | `backend/app/domain/lungrads/` | Core work | On develop (PR #95) |
 | Form-pack loader, `form_id` on reports, LLM wiring, API, UI | Core | Core work | Branch `feat/lungrads-form` |
 
@@ -41,7 +41,7 @@ DLP: … mGy.cm".
 
 ## Templates
 
-A lung template (`LungReportTemplate`, `backend/app/domain/report/lungrads_template.py`) holds:
+A lung template (`LungReportTemplate`, `backend/app/domain/lungrads/template.py`) holds:
 
 - `id`, `name`, `kind` (`normal` | `nodule` | `custom`), `technique`;
 - `form_id`, which defaults to `lungrads-2022`;
@@ -96,7 +96,7 @@ never mix. A test checks this.
 ## Renderer
 
 ```python
-from app.domain.report.lungrads import LungReportContext, LungRadsSuggestion, render_lung_report
+from app.domain.lungrads.render import LungReportContext, LungRadsSuggestion, render_lung_report
 from app.services.lungrads_templates import load_lung_templates, load_lung_wording
 
 templates, wording = load_lung_templates(), load_lung_wording()  # load once, at startup

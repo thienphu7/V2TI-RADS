@@ -162,7 +162,7 @@ FEATURES: tuple[tuple[str, str, str], ...] = (
     (
         "report",
         "Report templates, completion & A4 print",
-        r"domain/report/|domain/tirads/render\.py|services/reports(\.py|/)|api/v1/(reports|catalog)\.py|schemas/(reports|templates"
+        r"domain/report/|domain/(tirads/render|lungrads/(render|template))\.py|services/reports(\.py|/)|api/v1/(reports|catalog)\.py|schemas/(reports|templates"
         r"|findings|assessment|extraction)|^data/templates/|views/Preview|workspace/(ReportPanel"
         r"|Dialogs)|tests/.*report",
     ),

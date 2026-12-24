@@ -135,7 +135,7 @@ so their responses are unchanged.
   PR #92): `lungrads-normal` and `lungrads-nodule`, listed by `GET /templates` as
   `LungReportTemplate` (`id`, `name`, `form_id`, `kind`, `builtin: true`, `technique`, `blocks`
   of the MÔ TẢ section, `phrases`; see docs/lungrads-report.md). They are read-only. The report
-  body is written by the pack's renderer (`domain/report/lungrads.py`, PR #97) from the field
+  body is written by the pack's renderer (`domain/lungrads/render.py`, PR #97) from the field
   values and the ontology wording, in the same `ReportDocument` shape as TI-RADS. The printed
   category is the one in `impression.category` (dictated: `suggested`; set by hand: `confirmed`),
   else the computed one once the exam is `complete` (span `suggested`), else a missing span; S

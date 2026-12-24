@@ -7,7 +7,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.core.config import get_settings
-from app.domain.report.lungrads_template import (
+from app.domain.lungrads.template import (
     LUNGRADS_FORM_ID,
     LungBlockType,
     LungReportTemplate,

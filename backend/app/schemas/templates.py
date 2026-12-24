@@ -4,7 +4,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.domain.report.lungrads_template import LungReportTemplate
+from app.domain.lungrads.template import LungReportTemplate
 from app.schemas.forms import TIRADS_FORM_ID
 
 

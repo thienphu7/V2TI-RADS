@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from app.domain.report.lungrads import (
+from app.domain.lungrads.render import (
     DASH,
     PHRASE_FIELDS,
     LungRadsSuggestion,

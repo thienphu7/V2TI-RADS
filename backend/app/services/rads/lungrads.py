@@ -21,9 +21,7 @@ from app.domain.lungrads.extraction import AnswerSegment, lung_extraction_result
 from app.domain.lungrads.inputs import exam_input
 from app.domain.lungrads.layout import CATEGORY_PATH, LUNGRADS_LAYOUT, S_PATH, unit_of
 from app.domain.lungrads.models import ExamAssessment
-from app.domain.lungrads.rules import LungRadsRules, rules_from_ontology
-from app.domain.lungrads.view import LungResult, lung_view
-from app.domain.report.lungrads import (
+from app.domain.lungrads.render import (
     DEFAULT_LABELS,
     LungPackWording,
     LungRadsSuggestion,
@@ -31,7 +29,9 @@ from app.domain.report.lungrads import (
     render_lung_report,
     wording_from_pack,
 )
-from app.domain.report.lungrads_template import LungReportTemplate, LungTemplateKind
+from app.domain.lungrads.rules import LungRadsRules, rules_from_ontology
+from app.domain.lungrads.template import LungReportTemplate, LungTemplateKind
+from app.domain.lungrads.view import LungResult, lung_view
 from app.forms import LUNGRADS_FORM_ID, pack_folder, pack_ontology
 from app.forms.extraction import form_extraction_request
 from app.forms.fields import FieldKind
