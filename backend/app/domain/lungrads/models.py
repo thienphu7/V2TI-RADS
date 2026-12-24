@@ -274,6 +274,7 @@ class FollowUpType(StrEnum):
     FU_6M = "fu_6m"
     FU_3M = "fu_3m"
     FU_1_3M = "fu_1_3m"
+    FU_3M_INSTEAD_OF_WORKUP = "fu_3m_instead_of_workup"  # v2026, explicitly selected
 
 
 class Comparison(StrEnum):
@@ -422,6 +423,7 @@ class RecommendationKey(StrEnum):
     ANNUAL_LDCT_REFERRAL = "annual_ldct_referral"  # suspected chronic nodular disease, category 2
     MULTIDISCIPLINARY = "multidisciplinary"  # 4B with a negative PET/CT
     REFERRAL_MULTIDISCIPLINARY = "referral_multidisciplinary"  # growing ground glass >= 30 mm
+    DIAGNOSTIC_WORKUP_MULTIDISCIPLINARY = "diagnostic_workup_multidisciplinary"
     NOT_APPLICABLE = "not_applicable"
 
 
@@ -508,7 +510,7 @@ class ExamInput(BaseModel):
     lungs_fully_evaluable: FullyEvaluable | None = None  # None = not said: evaluable
     lungs_nodule_count: NoduleCount | None = None  # when absent, counted from `nodules`
     lungs_other_findings: tuple[OtherLungFinding, ...] = ()
-    prior_category_0: bool = False  # v2026: the exam before this one was category 0
+    prior_category_0: bool | None = None  # v2026: prior exam was category 0, or unknown
     lungs_consolidation: Consolidation | None = None  # v2026
     lungs_chronic_nodular_disease: bool = False  # v2026
     nodules: tuple[NoduleInput, ...] = ()

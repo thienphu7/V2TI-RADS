@@ -3,6 +3,8 @@
 Question: PR 119 added fields and ISO dates to the `lungrads-2022` form, which changes the prompt. Is prompt
 v2 still better than v1? And what categories does the draft `lungrads-2026` form give?
 Earlier run, before 119: [2026-12-24-lungrads-prompt-v2.md](2026-12-24-lungrads-prompt-v2.md).
+The v2026 scores below predate the follow-up and 4B management corrections. The updated v2026
+request and engine need a fresh benchmark before those scores can be applied to them.
 
 ## Short answer
 

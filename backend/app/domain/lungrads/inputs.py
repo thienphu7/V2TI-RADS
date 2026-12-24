@@ -225,8 +225,11 @@ def _follow_up(
         return FollowUpType.BASELINE, True
     if exam_date is None or prior is None:
         return None, False
-    after_0 = v.flag("exam.prior_category_0") is True or any(
-        n.prior_category is Category.C0 for n in nodules
+    prior_zero = v.flag("exam.prior_category_0")
+    after_0 = (
+        prior_zero
+        if prior_zero is not None
+        else any(n.prior_category is Category.C0 for n in nodules)
     )
     return follow_up_kind((exam_date - prior).days, after_0), True
 
@@ -269,7 +272,7 @@ def exam_input(
         lungs_fully_evaluable=v.choice("lungs.fully_evaluable", FullyEvaluable),
         lungs_nodule_count=v.choice("lungs.nodule_count", NoduleCount),
         lungs_other_findings=v.many("lungs.other_findings", OtherLungFinding),
-        prior_category_0=v.flag("exam.prior_category_0") is True,
+        prior_category_0=v.flag("exam.prior_category_0"),
         lungs_consolidation=v.choice("lungs.consolidation", Consolidation),
         lungs_chronic_nodular_disease=v.flag("lungs.chronic_nodular_disease") is True,
         nodules=nodules,

@@ -7,6 +7,7 @@ each marked as awaiting a physician on every result that rests on it.
 
 from collections.abc import Sequence
 
+from app.domain.lungrads.dates import follow_up_kind
 from app.domain.lungrads.lesion import (
     COMPONENT_CHANGE,
     MEAN,
@@ -20,7 +21,7 @@ from app.domain.lungrads.lesion import (
     Steps,
     Table,
     ZeroCheck,
-    follow_up,
+    crossed,
     new_part_solid,
     part_solid_size,
     stepped,
@@ -70,7 +71,10 @@ READINGS = (WHOLE_HALF_UP, WHOLE_HALF_DOWN)
 STEPS: Steps = {
     Category.C3: (FollowUpType.FU_6M, (Category.C2, RuleId.N2_STEP_FROM_3)),
     Category.C4A: (FollowUpType.FU_3M, (Category.C3, RuleId.N3_STEP_FROM_4A)),
-    Category.C4B: (FollowUpType.FU_3M, (Category.C4A, RuleId.N4A_STEP_FROM_4B)),
+    Category.C4B: (
+        FollowUpType.FU_3M_INSTEAD_OF_WORKUP,
+        (Category.C4A, RuleId.N4A_STEP_FROM_4B),
+    ),
 }
 _JUXTAPLEURAL = frozenset(
     {Juxtapleural.PERIFISSURAL, Juxtapleural.COSTAL_PLEURA, Juxtapleural.MEDIASTINAL_PLEURA}
@@ -142,7 +146,8 @@ def _solid(x: LesionState) -> Category | None:
 
 
 def _new_solid(x: LesionState, d: Size) -> Hit:
-    if (x.n.follow_up_type or x.exam.follow_up_type) is FollowUpType.FU_1_3M:
+    kind = x.n.follow_up_type or x.exam.follow_up_type
+    if kind is FollowUpType.FU_1_3M and _after_zero(x.exam, x.n.prior_category):
         # note 12: at the 1-3 month CT after a category 0, whatever the size
         return Category.C2, RuleId.N2_NEW_AFTER_0
     if not x.ge(d, D4):
@@ -157,9 +162,24 @@ def _new_solid(x: LesionState, d: Size) -> Hit:
 def _stable(x: LesionState, size: Hit, prior_size: Hit | None) -> Category:
     """Stable or smaller: < 6 mm is a row of the table, unless a prior 3-4B steps down."""
     prior = x.n.prior_category or x.exam.prior_category
-    if size[0] is Category.C2 and prior not in STEPS:
+    if (size[0] is Category.C2 and prior not in STEPS) or crossed(x, size, prior_size):
         return x.take(size)
-    return follow_up(x, size, prior_size, STEPS)
+    return _step(x, size, RuleId.P1)
+
+
+def _step(x: LesionState, size: Hit, proposal: RuleId) -> Category:
+    """Keep 4B unless this is the specified repeat CT in place of diagnostic evaluation."""
+    prior = x.n.prior_category or x.exam.prior_category
+    kind = x.n.follow_up_type or x.exam.follow_up_type
+    on_schedule = kind is FollowUpType.FU_3M_INSTEAD_OF_WORKUP
+    if on_schedule and x.exam.exam_date is not None and x.exam.comparison_date is not None:
+        days = (x.exam.exam_date - x.exam.comparison_date).days
+        on_schedule = follow_up_kind(days) is FollowUpType.FU_3M
+    if prior is Category.C4B and not on_schedule:
+        notice = Notice.STEP_INTERVAL_UNKNOWN if kind is None else Notice.STEP_OTHER_INTERVAL
+        x.notices.append(notice)
+        return x.take((Category.C4B, proposal))
+    return stepped(x, size, proposal, STEPS)
 
 
 # --- part-solid and ground-glass --------------------------------------------------------------
@@ -278,7 +298,7 @@ def _cyst(x: LesionState) -> Category | None:
     else:
         size = (Category.C4A, RuleId.C4A_THICK_WALLED)
     if change is CystChange.STABLE:
-        return stepped(x, size, RuleId.P4, STEPS)
+        return _step(x, size, RuleId.P4)
     return x.take(size)
 
 
@@ -295,7 +315,7 @@ def _multilocular_component(x: LesionState, change: CystChange) -> Category | No
     if not unchanged:
         return x.take(size)
     if change in (CystChange.STABLE, CystChange.BASELINE):
-        return stepped(x, size, RuleId.P4, STEPS)
+        return _step(x, size, RuleId.P4)
     return x.take((Category.C4B, RuleId.P4))  # the cyst itself changed: no step down
 
 
@@ -337,13 +357,13 @@ def categorize(x: LesionState) -> Category | None:
 # --- exam -------------------------------------------------------------------------------------
 
 
-def _after_zero(exam: ExamInput) -> bool:
-    return (
-        exam.prior_category_0
-        or exam.follow_up_type is FollowUpType.FU_1_3M
-        or exam.prior_category is Category.C0
-        or any(n.prior_category is Category.C0 for n in exam.nodules)
-    )
+def _after_zero(exam: ExamInput, lesion_prior: Category | None = None) -> bool:
+    """Actual evidence of a prior category 0, independent of the time between exams."""
+    if exam.prior_category_0 is not None:
+        return exam.prior_category_0
+    if exam.prior_category is not None:
+        return exam.prior_category is Category.C0
+    return lesion_prior is Category.C0 or any(n.prior_category is Category.C0 for n in exam.nodules)
 
 
 def _large_solid(
@@ -385,6 +405,15 @@ def zero(exam: ExamInput, nodules: Sequence[NoduleAssessment], rules: LungRadsRu
 _AIRWAY_4B = frozenset({RuleId.A4B_PERSISTENT, RuleId.A4B_SUBSEGMENTAL_GROWING, RuleId.P14})
 
 
+def _slow_growing_4b(nodule: NoduleAssessment) -> bool:
+    """A slow-growth rule without measurements meeting the single-interval growth threshold."""
+    if RuleId.N4B_SOLID_SLOW in nodule.rules:
+        return nodule.growth is None or not nodule.growth.is_growth
+    if RuleId.N4B_PART_SOLID_SLOW in nodule.rules:
+        return nodule.solid_growth is None or not nodule.solid_growth.is_growth
+    return False
+
+
 def recommend(
     category: Category,
     nodules: Sequence[NoduleAssessment],
@@ -405,6 +434,8 @@ def recommend(
         return RecommendationKey.REFERRAL_MULTIDISCIPLINARY
     if exam.nodules and all(exam.nodules[i].pet_ct_negative for i in at_4b):
         return RecommendationKey.MULTIDISCIPLINARY
+    if any(_slow_growing_4b(nodules[i]) for i in at_4b):
+        return RecommendationKey.DIAGNOSTIC_WORKUP_MULTIDISCIPLINARY
     return rules.recommendations[category]
 
 

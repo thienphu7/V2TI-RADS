@@ -196,9 +196,11 @@ so their responses are unchanged.
   `pleural_tenting`) has `yes_no: true` in its definition. More codes: `zero_reasons` may hold
   `consolidation`; `notices` may hold `JUXTAPLEURAL_UNCONFIRMED`, `CYST_COMPONENT_SEPARATE`,
   `ZERO_NOT_REPEATED`, `CHRONIC_NODULAR_DISEASE`, each with a reminder `LUNGRADS_<code>`;
-  `awaiting_review` holds `P1`, `P4`, `P6`–`P14`. `recommendation_text` follows
-  `recommendation`, which has three more keys: `annual_ldct_referral`, `multidisciplinary`,
-  `referral_multidisciplinary`. `mean_diameter_mm` is in whole millimetres.
+  `awaiting_review` holds `P1`, `P4`, `P6`–`P14`. The additional `follow_up_type` value
+  `fu_3m_instead_of_workup` records an explicit three-month repeat in place of diagnostic workup
+  after 4B. The dates alone never select it. `recommendation_text` follows `recommendation`, which
+  also accepts `annual_ldct_referral`, `multidisciplinary`, `referral_multidisciplinary` and
+  `diagnostic_workup_multidisciplinary`. `mean_diameter_mm` is in whole millimetres.
 - **Draft pack:** while the pack version ends in `draft` (`0.1-draft`), Hoàn tất is blocked by
   `FORM_DRAFT` unless `V2R_ENV=dev` or `V2R_DEMO_MODE=true`.
 
