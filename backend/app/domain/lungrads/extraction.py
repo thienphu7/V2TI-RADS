@@ -44,14 +44,23 @@ class _Quotes:
 
     def __init__(self, segments: Sequence[AnswerSegment]) -> None:
         self.segments = list(segments)
-        self._texts = [(s, _norm(s.text), _norm(with_digits(s.text))) for s in segments]
+        # the last reading is what answers stored before 2026-12-24 quote ("T4" as a level)
+        self._texts = [
+            (
+                s,
+                _norm(s.text),
+                _norm(with_digits(s.text, level_shorthand=False)),
+                _norm(with_digits(s.text)),
+            )
+            for s in segments
+        ]
 
     def find(self, quote: str | None) -> AnswerSegment | None:
         """The first segment containing the quote, or None when the quote is empty or not found."""
         q = _norm(quote or "")
         if not q:
             return None
-        return next((s for s, raw, digits in self._texts if q in raw or q in digits), None)
+        return next((s for s, *texts in self._texts if any(q in t for t in texts)), None)
 
 
 def _value(raw: LungAnswerValue) -> FieldValue:

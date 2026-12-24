@@ -6,7 +6,7 @@ rule (a high-risk nodule is category 2, anything else 1) means nothing medically
 """
 
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -20,6 +20,7 @@ from app.domain.common.issues import report_issues
 from app.domain.common.registry import FieldRegistry, registry_from_pack
 from app.forms import pack_folder, pack_ontology
 from app.forms.extraction import form_extraction_request
+from app.forms.keyterms import pack_keyterms
 from app.forms.ontology import PackOntology
 from app.schemas.assessment import ReportDocument, ReportLine, ReportSection, ReportSpan
 from app.schemas.findings import Evidence, FieldState, FieldValue, Suggestion
@@ -98,6 +99,9 @@ class FakeSystem:
     def reader(self) -> LlmReader:
         request = form_extraction_request(self.ontology, self.folder, self.form_id)
         return LlmReader(request, self.answer)
+
+    def keyterms(self) -> Sequence[str]:
+        return pack_keyterms(self.ontology)
 
     def read(self, dictation: Dictation, answer: LlmAnswer | None, waiting: bool) -> Reading:
         if answer is None or waiting:

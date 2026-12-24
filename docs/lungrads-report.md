@@ -3,6 +3,10 @@
 How the app writes a low-dose chest CT (LDCT) lung cancer screening report. This is the
 Lung-RADS counterpart of the TI-RADS report (`domain/tirads/render.py`, ADR 0003).
 
+Two versions of the standard have a form each: `lungrads-2022`, described here, and the provisional
+`lungrads-2026` ([ADR 0015](adr/0015-two-lung-rads-versions-side-by-side.md)). One renderer writes both;
+[Lung-RADS v2026](#lung-rads-v2026) lists what differs.
+
 ## Scope and ownership (ADR 0012)
 
 | Piece | Where | Owner | State |
@@ -248,6 +252,30 @@ Default sentences, the version wording ("dựa trên Lung-RADS phiên bản 2022
 texts can be overridden per template through `phrases` (keys in `DEFAULT_PHRASES`, plus
 `management_<category>`). This lets the department print "phiên bản 2.0" if it settles open
 question Q1 that way.
+
+## Lung-RADS v2026
+
+The report of `lungrads-2026` has the same sections, blocks and rules. It differs in:
+
+| Finding | Printed |
+| --- | --- |
+| Version | "dựa trên Lung-RADS phiên bản 2026" |
+| Two axes measured | The mean in whole millimetres, the one the category rests on. 6 x 5 mm prints 6 mm and category 3; the reminder says that the rounding of a half waits for the physicians (P8) |
+| Pleural contact, tenting | After "nằm sát màng phổi …", both as yes and as no: "tiếp xúc màng phổi tạng, không co kéo màng phổi" |
+| Nodule that is gone | "không còn thấy trên phim này"; size, attenuation and evolution are not asked for |
+| Negative PET/CT | "PET/CT âm tính" |
+| Consolidation | "Ghi nhận đông đặc phân thùy hoặc thùy phổi." It suggests category 0, which only the physician sets |
+| Suspected chronic nodular disease | "Nghĩ tới bệnh dạng nốt mạn tính." |
+| Prior category 0 | "Lung-RADS lần chụp trước: 0." |
+| Solid or ground-glass part of a cyst | After the cyst, with its change |
+| Management | A 4B with a negative PET/CT calls for multidisciplinary discussion. A slow-growing solid or part-solid 4B qualifies for discussion alongside its diagnostic options when the single-interval growth threshold is unmet. |
+
+The category 2 exception for a new solid nodule at the 1–3 month repeat requires evidence of a
+prior category 0. To step a stable or decreasing 4B finding down at three months, select the
+follow-up explicitly scheduled in place of diagnostic evaluation. Ordinary three-month follow-up
+and a date-derived interval keep the prior 4B classification.
+
+These sentences are ours. No physician has reviewed them.
 
 ## Golden reports
 

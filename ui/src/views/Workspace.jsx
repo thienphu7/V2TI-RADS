@@ -12,7 +12,7 @@ import { Icon, Spinner, ThemeToggle } from "../components/common.jsx";
 import PatientHistory from "../components/PatientHistory.jsx";
 import PidChip from "../components/PidChip.jsx";
 import { readPref, writePref } from "../prefs.js";
-import { lesionLevel, radsOf, templatesEditable } from "../rads/index.js";
+import { lesionLevel, radsOf, templatesEditable, versionOf } from "../rads/index.js";
 import { capitalize, fmtNum, sameValue, toast } from "../util.js";
 import DictationControl from "../workspace/DictationControl.jsx";
 import { BlockedDialog, DeleteNoduleDialog, FinalizeDialog, TemplateEditor, WaitSlmDialog } from "../workspace/Dialogs.jsx";
@@ -504,7 +504,7 @@ export default function Workspace({ id }) {
           </button>
           <div className="wx-who">
             <PidChip pid={p.pid} label={false} />
-            <span className="rads-chip" title={`${rads.standard} ${rads.version} · ${rads.modality} ${rads.exam.toLowerCase()}`}>
+            <span className="rads-chip" title={`${rads.standard} ${versionOf(report)} · ${rads.modality} ${rads.exam.toLowerCase()}`}>
               {rads.name}</span>
           </div>
         </div>

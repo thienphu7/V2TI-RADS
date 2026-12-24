@@ -45,11 +45,18 @@ class ReportTemplates:
 
     def all(self) -> list[AnyTemplate]:
         """Every template: built-in ones physicians can add to, theirs, then the packs' own."""
-        active = self._systems.active()
+        return self._of(self._systems.active())
+
+    def of_form(self, form_id: str) -> list[AnyTemplate]:
+        """The templates of one form, even one no longer offered."""
+        system = self._systems.get(form_id)
+        return [t for t in self._of([system] if system else []) if t.form_id == form_id]
+
+    def _of(self, systems: list[RadsSystem]) -> list[AnyTemplate]:
         return [
-            *(t for s in active if s.custom_templates for t in s.templates.values()),
+            *(t for s in systems if s.custom_templates for t in s.templates.values()),
             *self._store.list_templates(),
-            *(t for s in active if not s.custom_templates for t in s.templates.values()),
+            *(t for s in systems if not s.custom_templates for t in s.templates.values()),
         ]
 
     def get(self, template_id: str) -> AnyTemplate:

@@ -22,7 +22,9 @@ from app.domain.lungrads.models import (
     NoduleAssessment,
     Notice,
     RuleId,
+    ZeroReason,
 )
+from app.domain.lungrads.negation import negated_quote_issues
 from app.domain.lungrads.view import LungResult, physician_category
 from app.forms.ontology import PackOntology
 from app.messages.lungrads import GROWN_PART, MSG
@@ -34,11 +36,18 @@ _NODULE_PATH_PREFIX = "nodules."
 _COUNT_PATH = "lungs.nodule_count"
 _DATE_PATH = "exam.comparison_date"
 _UNITS = {GrowthUnit.MM: "mm", GrowthUnit.MM3: "mm³"}
+# notices about the exam that are said as they are, with the field they are about
+_EXAM_NOTICES = (
+    (Notice.ZERO_NOT_REPEATED, "exam.prior_category_0"),
+    (Notice.CHRONIC_NODULAR_DISEASE, "lungs.chronic_nodular_disease"),
+    (Notice.CYST_COMPONENT_SEPARATE, "cyst.component"),
+)
 _STEP_NOTICES = (Notice.STEP_INTERVAL_UNKNOWN, Notice.STEP_OTHER_INTERVAL)
 
 
-def _issue(code: str, severity: Severity, field: str | None, **kw: str) -> Issue:
-    text = MSG[code].format_map(defaultdict(str, kw))
+def _issue(code: str, severity: Severity, field: str | None, variant: str = "", **kw: str) -> Issue:
+    """A reminder; ``variant`` picks another wording of the same code."""
+    text = MSG[code + variant].format_map(defaultdict(str, kw))
     return Issue(code=code, severity=severity, field=field, message=text)
 
 
@@ -154,6 +163,10 @@ def _nodule_issues(
                 )
             )
         issues += _growth_issues(a, name, fields, onto)
+        if Notice.JUXTAPLEURAL_UNCONFIRMED in a.notices:
+            path = f"nodules.{nid}.pleural_contact"
+            code = "LUNGRADS_JUXTAPLEURAL_UNCONFIRMED"
+            issues.append(_issue(code, Severity.INFO, path, nodule=name))
         prior_path = f"nodules.{nid}.prior_category"
         for notice in _STEP_NOTICES:
             if notice in a.notices:
@@ -163,6 +176,7 @@ def _nodule_issues(
                         f"LUNGRADS_{notice.value}",
                         Severity.WARNING,
                         prior_path,
+                        variant="_4B" if prior and prior.value == "4B" else "",
                         nodule=name,
                         prior=str(prior.value) if prior else "",
                     )
@@ -260,7 +274,10 @@ def _exam_issues(
     view = result.exam
     issues: list[Issue] = []
     if not view.applicable:
-        return [_issue("LUNGRADS_NOT_APPLICABLE", Severity.WARNING, "exam.known_lung_cancer")]
+        rows = onto.assessment.get("not_applicable_when") or [{}]
+        note = str(rows[0].get("acr_note", 16))
+        path = "exam.known_lung_cancer"
+        return [_issue("LUNGRADS_NOT_APPLICABLE", Severity.WARNING, path, note=note)]
     issues += _date_issues(fields, exam_date)
     exam_missing = [p for p in view.missing if not p.startswith(_NODULE_PATH_PREFIX)]
     if exam_missing:
@@ -282,7 +299,13 @@ def _exam_issues(
                 _issue(code, Severity.WARNING, _COUNT_PATH, count=count, described=described)
             )
     if view.suggest_0:
-        issues.append(_issue("LUNGRADS_SUGGEST_0", Severity.INFO, "lungs.other_findings"))
+        dense = ZeroReason.CONSOLIDATION in view.zero_reasons
+        path = "lungs.consolidation" if dense else "lungs.other_findings"
+        variant = "_CONSOLIDATION" if dense else ""
+        issues.append(_issue("LUNGRADS_SUGGEST_0", Severity.INFO, path, variant=variant))
+    for notice, path in _EXAM_NOTICES:
+        if notice in view.notices:
+            issues.append(_issue(f"LUNGRADS_{notice.value}", Severity.INFO, path))
     if view.suggest_s:
         features = ", ".join(_label(onto, p) for p in view.s_reasons if p in onto.fields)
         issues.append(_issue("LUNGRADS_SUGGEST_S", Severity.INFO, S_PATH, features=features))
@@ -383,5 +406,6 @@ def lung_issues(
         *_category_issues(result, fields, labels, onto),
         *_exam_issues(result, fields, onto, exam_date),
         *_nodule_issues(assessment, result, fields, labels, onto),
+        *negated_quote_issues(fields, labels, onto),
         *constraint_issues(onto, fields, labels),
     ]

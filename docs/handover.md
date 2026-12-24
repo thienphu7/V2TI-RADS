@@ -9,6 +9,7 @@ this page when an item is settled; move the reason to an ADR if it binds others.
 | --- | --- |
 | TI-RADS (`tirads-acr-2017`) | Complete; the form the online demo offers by default |
 | Lung-RADS (`lungrads-2022`) | Works end to end; its pack is `0.1-draft`, with questions open for the physicians |
+| Lung-RADS v2026 (`lungrads-2026`) | Provisional draft, offered nowhere. Table, report and UI are built; the LLM has not been measured with it and no physician has seen it ([ADR 0015](adr/0015-two-lung-rads-versions-side-by-side.md)) |
 | PI-RADS | Next. Waits for the department's complete report template ([ADR 0012](adr/0012-rads-form-packs-llm-only.md)); only its name is listed in the UI |
 | BI-RADS, LI-RADS, O-RADS | Listed on the landing page, not started |
 | Hospital use | Not started. See the lists in [operations](operations.md#deploying) and [security and privacy](security-and-privacy.md#before-real-patients) |
@@ -36,6 +37,7 @@ To hand over in person, never by git, chat or ticket. The repository does not sa
 | Approve the consent notice, and write one for hospital use with APIs | Legal | [ADR 0009](adr/0009-accounts-and-voice-consent.md) |
 | Whether hospital audio and text may go to an API | Hospital | [ADR 0011](adr/0011-cloud-asr-and-slm-sole-source.md) |
 | Answer the 14 Lung-RADS questions | Physicians | `open_questions` in `data/forms/lungrads-2022/ontology.yaml` |
+| Whether and when to move to Lung-RADS v2026, how to round half a millimetre, and the 11 proposed rules of that pack | Physicians | P-1, P-2 in the [design](superpowers/specs/2026-12-24-lungrads-completion-design.md); `open_questions` (17) and `assessment.awaiting_review` in `data/forms/lungrads-2026/ontology.yaml` |
 | Accept the additions proposed to the Lung-RADS ontology | Pack author, physicians | [forms/lungrads/](forms/lungrads/doi-chieu-ontology-pr90.md) |
 | Confirm the department rules and dictation conventions, both "provisional" | Physicians | [ADR 0005](adr/0005-department-fna-rules.md), [ADR 0007](adr/0007-department-dictation-conventions.md) |
 | Confirm the reading workflow | Physicians | [workflow.md](workflow.md) |
@@ -48,8 +50,9 @@ Found and left as they are, because fixing them changes results and needs a deci
 | Problem | Effect | Where |
 | --- | --- | --- |
 | **The LLM can turn a negation around.** "Không có vi vôi hóa" came back as micro-calcification in 2 of 9 runs of one dictation (2026-12-24) | A TR4 nodule showed as TR5. With the LLM as sole source, the rules' different reading is not shown; the only warning is a mismatch with a level the physician dictated | `slm_merge.py`, `V2R_SLM_SOLE_SOURCE` |
-| "T4", "t2" are read as "tirads 4", "tirads 2" in every form | A Lung-RADS dictation that names a vertebra or a tumour stage reaches the LLM changed | `domain/common/text.py` |
-| The words sent to speech recognition are the thyroid ones in every form | Lung terms get no help, and may be pulled towards thyroid words | `adapters/asr/biasing.py` |
+| "8 năm" is read as "8 5", "25/9/2026" as "25 phần 9 2026" | The LLM has to guess: years since quitting smoking came out as 8.5 in all 6 test readings of the first run. The Lung-RADS prompt v2 explains the dates, not the years | `domain/common/text.py` |
+| "không giãn phế nang, không xơ hóa" can be read as both findings | A reminder shows on the case; the prompt is not fixed ([result](../eval/results/2026-12-24-lungrads-merged-forms.md)) | `data/forms/lungrads-<version>/prompts/` |
+| Nhanh mode expects the thyroid words in every form; the lung words of the cloud mode are not measured | Lung terms get no help in Nhanh, and may be pulled towards thyroid words | `adapters/asr/biasing.py`, `forms/keyterms.py` |
 | The result of a new system is not in `GET /reports/{id}` | Its UI cannot show an exam category yet | [adding a RADS system](adding-a-rads-system.md#5-ui) |
 | A case opened through the API without `order` gets the thyroid order name | The UI always sends one | `schemas/reports.py` |
 | The active S button is dark on dark while the pointer is on it | Cosmetic | `workspace.css` |

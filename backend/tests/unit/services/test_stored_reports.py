@@ -101,3 +101,29 @@ def test_a_stored_report_keeps_its_keys(name: str) -> None:
     for key, empty in ADDED_LUNG_KEYS.items():  # an older version ignores them
         assert kept.pop(key, empty) == empty
     assert json.loads(json.dumps(saved)) == body
+
+
+@pytest.mark.parametrize("name", [n for n in ROWS if n.startswith("lungrads")])
+def test_a_2022_report_is_unchanged_when_only_2026_is_offered(
+    name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It keeps its form, its table and its wording; only new cases take the offered version."""
+    then = lung_view_of(name)
+    monkeypatch.setattr(lung, "FORMS", ["tirads-acr-2017", "lungrads-2026"])
+
+    now = lung_view_of(name)
+
+    assert now["form_id"] == "lungrads-2022"
+    assert now["lungrads"]["rules_version"] == "ACR-LungRADS-v2022"
+    assert "phiên bản 2022" in json.dumps(now["report"], ensure_ascii=False)
+    assert now == then
+
+
+def lung_view_of(name: str) -> dict[str, Any]:
+    service, store = lung.new_service()
+    try:
+        insert_row(store, ROWS[name]["body"])
+        view: dict[str, Any] = service.get(ROWS[name]["body"]["id"]).model_dump(mode="json")
+        return view
+    finally:
+        store.close()

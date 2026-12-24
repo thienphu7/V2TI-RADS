@@ -1,18 +1,29 @@
-"""The Lung-RADS findings column names only Lung-RADS fields and shows every one of them."""
+"""The Lung-RADS findings column names only fields of its pack and shows every one of them."""
 
 from typing import Any
+
+import pytest
 
 from app.domain.lungrads.layout import (
     CATEGORY_PATH,
     HIDDEN_FIELDS,
-    LUNGRADS_LAYOUT,
     S_PATH,
+    layout_of,
     unit_of,
 )
-from app.forms import LUNGRADS_FORM_ID, pack_ontology
+from app.forms import pack_ontology
+from tests.unit.domain.lungrads.ontology_data import V2022, V2026
 
-SECTIONS: list[dict[str, Any]] = LUNGRADS_LAYOUT["sections"]
-FIELDS = set(pack_ontology("data/forms", LUNGRADS_FORM_ID)[0].fields)
+PACKS = pytest.mark.parametrize("form_id", [V2022, V2026])
+
+
+def fields_of(form_id: str) -> set[str]:
+    return set(pack_ontology("data/forms", form_id)[0].fields)
+
+
+def sections_of(form_id: str) -> list[dict[str, Any]]:
+    sections: list[dict[str, Any]] = layout_of(fields_of(form_id))["sections"]
+    return sections
 
 
 def _key(section: dict[str, Any], path: str) -> str:
@@ -28,21 +39,25 @@ def _paths(row: dict[str, Any]) -> list[str]:
     return out
 
 
-def test_every_row_and_condition_names_a_pack_field() -> None:
-    for s in SECTIONS:
+@PACKS
+def test_every_row_and_condition_names_a_pack_field(form_id: str) -> None:
+    for s in sections_of(form_id):
         for row in s["rows"]:
             for path in _paths(row):
-                assert _key(s, path) in FIELDS, (s["id"], path)
+                assert _key(s, path) in fields_of(form_id), (s["id"], path)
 
 
-def test_every_pack_field_is_shown_or_listed_as_hidden() -> None:
-    shown = {_key(s, r["path"]) for s in SECTIONS for r in s["rows"]}
-    assert FIELDS - shown == HIDDEN_FIELDS
+@PACKS
+def test_every_pack_field_is_shown_or_listed_as_hidden(form_id: str) -> None:
+    shown = {_key(s, r["path"]) for s in sections_of(form_id) for r in s["rows"]}
+    assert fields_of(form_id) - shown == HIDDEN_FIELDS
     assert not shown & HIDDEN_FIELDS
 
 
-def test_the_sections_follow_the_department_report() -> None:
-    assert [s["id"] for s in SECTIONS] == [
+@PACKS
+def test_the_sections_follow_the_department_report(form_id: str) -> None:
+    sections = sections_of(form_id)
+    assert [s["id"] for s in sections] == [
         "exam",
         "lungs",
         "lesion",
@@ -50,14 +65,15 @@ def test_the_sections_follow_the_department_report() -> None:
         "extrapulmonary",
         "conclusion",
     ]
-    assert [s["id"] for s in SECTIONS if s.get("repeat") == "nodules"] == ["lesion"]
-    assert LUNGRADS_LAYOUT["score_categories"] == []
-    prefixes = [p for s in SECTIONS for p in s.get("prefixes", [])]
+    assert [s["id"] for s in sections if s.get("repeat") == "nodules"] == ["lesion"]
+    assert layout_of(fields_of(form_id))["score_categories"] == []
+    prefixes = [p for s in sections for p in s.get("prefixes", [])]
     assert len(prefixes) == len(set(prefixes))
 
 
-def test_the_category_and_s_are_pack_fields() -> None:
-    assert CATEGORY_PATH in FIELDS and S_PATH in FIELDS
+@PACKS
+def test_the_category_and_s_are_pack_fields(form_id: str) -> None:
+    assert {CATEGORY_PATH, S_PATH} <= fields_of(form_id)
 
 
 def test_units_follow_the_field_key() -> None:

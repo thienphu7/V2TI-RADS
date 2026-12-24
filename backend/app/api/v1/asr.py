@@ -224,6 +224,7 @@ async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None
             on_error=on_error,
             on_state=on_state,
             fallback=fallback,
+            keyterms=service.keyterms(report_id),
         )
     else:
         session = local_session(active_engine, PARTIAL_INTERVAL_S[mode])

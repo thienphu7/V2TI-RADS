@@ -52,12 +52,15 @@ _TIMES_HEARD = {"nhưng", "ích", "ngày", "nghìn"}
 _FILLERS = {"ờ", "ơ", "ừm", "ờm", "hờ"}
 JOIN_MARK = "_x_"
 
+# "T4" is a TI-RADS level in a thyroid report, a vertebra or a tumour stage in a lung one
+_LEVEL_SHORTHAND = (re.compile(r"\bt\s?([1-5])\b"), r" tirads \1 ")
+
 # Orthographic variants that mean the same thing; ASR confusions are handled in the lexicon
 # instead, so the explanation can say a match was approximate.
 _REWRITES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\bacr\s*-?\s*(?=ti)"), " "),
     (re.compile(r"\bti[\s\-]*r(?:ads?|át|at)(?![^\W\d_])"), " tirads "),
-    (re.compile(r"\bt\s?([1-5])\b"), r" tirads \1 "),
+    _LEVEL_SHORTHAND,
     (re.compile(r"\bk\s*t\b|\b(?:ka|ca) tê\b"), " kích thước "),  # "KT" read out
     (re.compile(r"(\d)\s*/\s*(\d)"), r"\1 phần \2"),
     (re.compile(r"(?<=\d)\s*[x\u00d7*]\s*(?=\d)"), " nhân "),
@@ -97,10 +100,16 @@ def clean_text(text: str) -> str:
     return _OLD_TONE.sub(lambda m: _TONE_FIX[m.group(0)], s)
 
 
-def tokenize(text: str) -> list[Token]:
-    """Split dictation into canonical tokens with spoken numbers converted to values."""
+def tokenize(text: str, level_shorthand: bool = True) -> list[Token]:
+    """Split dictation into canonical tokens with spoken numbers converted to values.
+
+    ``level_shorthand``: read "T4" as "tirads 4". Only a TI-RADS form may ask for it.
+    """
     s = clean_text(text)
-    for pattern, repl in _REWRITES:
+    for rewrite in _REWRITES:
+        if rewrite is _LEVEL_SHORTHAND and not level_shorthand:
+            continue
+        pattern, repl = rewrite
         s = pattern.sub(repl, s)
     # "hai_bên" / "hai_thùy" stay one word so "hai" is not read as a number
     words, repaired = _repair_slips(_PUNCT.sub(" ", s).split())
@@ -362,14 +371,15 @@ def format_number(value: float) -> str:
     return text or "0"
 
 
-def with_digits(text: str) -> str:
+def with_digits(text: str, level_shorthand: bool = True) -> str:
     """A dictated line as the rules read it: canonical words, spoken numbers as digits.
 
     "thùy phải kích thước mười một nhân năm tám" -> "thùy phải kích thước 11 nhân 58".
+    ``level_shorthand`` as for ``tokenize``.
     """
     return " ".join(
         format_number(t.value) if t.value is not None else t.text.replace("_", " ")
-        for t in tokenize(text)
+        for t in tokenize(text, level_shorthand)
     )
 
 

@@ -16,6 +16,7 @@ from app.services.rads.lungrads import load_lung_templates
 from app.services.reports import load_builtin_templates
 
 TEMPLATES_DIR = Path("data/forms/lungrads-2022/templates")
+FORM_IDS = (LUNGRADS_FORM_ID, "lungrads-2026")
 
 # print order of the department's sample reports (docs/lungrads-report.md)
 SAMPLE_ORDER = [
@@ -37,17 +38,22 @@ SAMPLE_ORDER = [
 ]
 
 
+@pytest.fixture(scope="module", params=FORM_IDS)
+def form_id(request) -> str:
+    return request.param
+
+
 @pytest.fixture(scope="module")
-def templates() -> dict[str, LungReportTemplate]:
-    return load_lung_templates(TEMPLATES_DIR)
+def templates(form_id) -> dict[str, LungReportTemplate]:
+    return load_lung_templates(Path("data/forms") / form_id / "templates")
 
 
-def test_pack_ships_a_normal_and_a_nodule_template(templates) -> None:
+def test_pack_ships_a_normal_and_a_nodule_template(templates, form_id) -> None:
     assert {t.kind for t in templates.values()} == {
         LungTemplateKind.NORMAL,
         LungTemplateKind.NODULE,
     }
-    assert all(t.builtin and t.form_id == LUNGRADS_FORM_ID for t in templates.values())
+    assert all(t.builtin and t.form_id == form_id for t in templates.values())
 
 
 def test_blocks_follow_the_sample_report_order(templates) -> None:
@@ -68,6 +74,12 @@ def test_breast_line_only_in_the_normal_template(templates) -> None:
 def test_tirads_loader_does_not_pick_up_lung_templates() -> None:
     thyroid = load_builtin_templates()
     assert not set(thyroid) & set(load_lung_templates(TEMPLATES_DIR))
+
+
+def test_template_ids_of_the_two_versions_differ() -> None:
+    first, second = (load_lung_templates(Path("data/forms") / f / "templates") for f in FORM_IDS)
+    assert not set(first) & set(second)
+    assert not {t.name for t in first.values()} & {t.name for t in second.values()}
 
 
 def test_custom_block_needs_text() -> None:

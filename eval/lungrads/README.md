@@ -34,7 +34,9 @@ python eval/lungrads/lung_run.py --split test --repeats 3 --cached       # score
 ```
 
 The request and the text sent are the app's own. `--version` picks the prompt of the form pack,
-`--totals` hides the scores while a prompt is still being written.
+`--totals` hides the scores while a prompt is still being written. `--form lungrads-2026` scores the
+category only, because the gold does not hold the fields only that form has; `--gold` puts the gold values
+through the engine, with no model.
 
 **Money.** `lung_budget.py` applies the 50,000 ₫ limit to all workers, processes and worktrees
 of one clone. Every HTTP attempt, including a retry, reserves an upper estimate before sending.

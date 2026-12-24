@@ -18,9 +18,16 @@ export const RADS_SYSTEMS = [tirads, PIRADS, lungrads];
 export const DEFAULT_RADS = tirads.id;
 const DEFAULT_FORM = tirads.forms[0];
 
-/** The form a new case of this system is opened with (its first pack), if it has one. */
-export function formOf(system) {
-  return system?.forms?.[0];
+/** The form a new case of this system is opened with, if it has one: its template's, else the first the server
+ *  offers (`offered`, from liveSystems), else its first pack. */
+export function formOf(system, template = null) {
+  return template?.form_id ?? system?.offered?.[0] ?? system?.forms?.[0];
+}
+
+/** The version of the standard a report was made with ("v2022"). */
+export function versionOf(report) {
+  const system = radsOf(report);
+  return system.versions?.[report?.form_id] ?? system.version;
 }
 
 /** The templates of a system: a template names its form; one without a form is TI-RADS. */
@@ -42,14 +49,19 @@ export function radsOf(reportOrId) {
   return found || RADS_SYSTEMS.find((s) => s.id === DEFAULT_RADS);
 }
 
-/** Every system with `live` from GET /forms: live when one of its forms is listed with `ready: true`.
+/** Every system with `live` from GET /forms: live when one of its forms is listed with `ready: true`; `offered`:
+ *  those forms in the server's order; `version`: that of the first.
  *  When the answer is unusable (request failed, or a server from before `ready`), TI-RADS only. */
 export function liveSystems(forms) {
   const known = Array.isArray(forms) && forms.some((f) => f && typeof f === "object" && "ready" in f);
-  const ready = new Set(known ? forms.filter((f) => f?.ready === true).map((f) => f.id) : []);
-  return RADS_SYSTEMS.map((s) => ({
-    ...s, live: known ? s.forms.some((id) => ready.has(id)) : s.id === DEFAULT_RADS,
-  }));
+  const ready = known ? forms.filter((f) => f?.ready === true).map((f) => f.id) : [];
+  return RADS_SYSTEMS.map((s) => {
+    const offered = ready.filter((id) => s.forms.includes(id));
+    return {
+      ...s, offered, version: s.versions?.[offered[0]] ?? s.version,
+      live: known ? offered.length > 0 : s.id === DEFAULT_RADS,
+    };
+  });
 }
 
 const TONES = Object.assign({}, ...RADS_SYSTEMS.map((s) => s.tones));

@@ -574,7 +574,8 @@ def _comparison(prior: date | str | None, i: int) -> tuple[str, Values]:
     if prior is None:
         text = ("Không có phim cũ để so sánh.", "Chụp lần đầu, không có phim trước.",
                 "Không có phim so sánh.")[i % 3]  # fmt: skip
-        return text, {"exam.comparison": "none"}
+        first = {"exam.follow_up_type": "baseline"} if "lần đầu" in text else {}
+        return text, {"exam.comparison": "none", **first}
     if not isinstance(prior, date):
         return "Đang chờ phim cũ để so sánh.", {"exam.comparison": "pending"}
     said = day(prior, i % 3)
@@ -587,6 +588,15 @@ def _background(taken: set[str], i: int) -> list[Line]:
     """Three to five normal findings about organs the case says nothing else about."""
     order = [NORMAL[(i * 5 + k) % len(NORMAL)] for k in range(len(NORMAL))]
     return [x for x in order if x.organ not in taken][: 3 + i % 3]
+
+
+def _descriptions(fields: Values) -> set[str]:
+    """The free text beside each abnormal organ: a reader may add the words dictated."""
+    organs = ("heart", "esophagus", "soft_tissue", "breast", "neck_base", "adrenal")
+    out = {f"{o}.description" for o in organs if fields.get(f"{o}.status", "normal") != "normal"}
+    if fields.get("airway.nodule", "none") != "none":
+        out.add("airway.description")
+    return out | ({"cyst.description"} if "cyst.type" in fields else set())
 
 
 def _record(c: Case, i: int, split: str) -> dict[str, Any]:
@@ -624,6 +634,7 @@ def _record(c: Case, i: int, split: str) -> dict[str, Any]:
     if c.category_said:
         body.append(f"Kết luận: phân loại Lung-RADS {c.category_said}.")
         fields["impression.category"] = c.category_said
+    free |= _descriptions(fields)
     baseline = c.prior is None
     if baseline and "airway.nodule" in fields and fields["airway.nodule"] != "none":
         free.add("airway.evolution")

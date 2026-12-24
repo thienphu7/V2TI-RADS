@@ -77,9 +77,9 @@ one at startup, built with the rules of that day (event `view_frozen`).
 | `POST` | `/patients` | Register `{pid, full_name, gender, date_of_birth}` (201); 409 `PATIENT_EXISTS`, 403 `PATIENT_REGISTRATION_DISABLED` when `V2R_PATIENT_REGISTRATION=false` |
 | `GET` | `/patients`, `/patients/{patient_id}` | All patients, for PID suggestions (404 when the directory cannot be listed) / one patient |
 | `GET` | `/patients/{patient_id}/reports` | The patient's ultrasound history (newest first, with conclusion lines; `category` and `s` as in the case list) |
-| `GET` / `POST` | `/templates` | Built-in + custom templates / save custom; `?form=<form_id>` keeps one form's templates; without it, templates of forms not in `V2R_FORMS` are left out. Every template names its `form_id` (templates made before forms are `tirads-acr-2017`). A block of type `section` (`{type: "section", id, title, default_phrase?, fields: [path…]}`) prints the dictated text of its fields, else its default phrase (span `default`, key `section.<id>`, confirmable like the others; `phrases["section.<id>"]` rewords it); with neither, a missing span. Lung-RADS templates are the pack's (`LungReportTemplate`, see "Lung-RADS reports"): listed, never made or changed here (`POST` with `form_id: "lungrads-2022"` is 409 `TEMPLATE_READ_ONLY`) |
+| `GET` / `POST` | `/templates` | Built-in + custom templates / save custom; `?form=<form_id>` keeps one form's templates, also of a form no longer offered; without it, templates of forms not in `V2R_FORMS` are left out. Every template names its `form_id` (templates made before forms are `tirads-acr-2017`). A block of type `section` (`{type: "section", id, title, default_phrase?, fields: [path…]}`) prints the dictated text of its fields, else its default phrase (span `default`, key `section.<id>`, confirmable like the others; `phrases["section.<id>"]` rewords it); with neither, a missing span. Lung-RADS templates are the pack's (`LungReportTemplate`, see "Lung-RADS reports"): listed, never made or changed here (`POST` with `form_id: "lungrads-2022"` is 409 `TEMPLATE_READ_ONLY`) |
 | `PUT` / `DELETE` | `/templates/{template_id}` | Update / delete custom (built-ins and Lung-RADS templates: 409 `TEMPLATE_READ_ONLY`). A finalized report keeps the template version it was finalized with; drafts follow the current version and keep their last copy if the template is deleted. Reports finalized before copies were kept get the current template once, at startup (event `template_frozen`); one whose template is already gone stays in `GET /reports` and the patient history, but `GET /reports/{id}` returns 409 `REPORT_TEMPLATE_MISSING` |
-| `GET` | `/field-definitions` | One form's fields and findings layout: `?form=<form_id>`, the default form when absent; `form_id` and `form_version` say which. A form not offered is 422 `FORM_NOT_ENABLED`; a form offered whose fields and layout are not built yet is 422 `FORM_NOT_READY`. Lung-RADS (`?form=lungrads-2022`): see "Lung-RADS reports" below. Labels, options, ACR terms and points, thresholds, constraints, `ontology_version` and the department FNA rules in force, `department_rules` (empty when `V2R_DEPARTMENT_RULES=off`; all generated from `data/forms/tirads-acr-2017/ontology.yaml`); each field's `unit` (`mm`, `ml` or `null`); `layout`, the findings column the UI draws: `sections` in order (`id`, `tab`, `short`, `title`, `prefixes`, `rows` of `{path, show_if?}`; the lesion section has `repeat: "nodules"`, `def_prefix` and a `non_mass` variant; `show_if` holds `has_value`, `template_kind` or `equals` conditions, any of which shows the row) and `score_categories` (see `backend/app/domain/tirads/layout.py`) |
+| `GET` | `/field-definitions` | One form's fields and findings layout: `?form=<form_id>`, the default form when absent; `form_id` and `form_version` say which. A form with an implementation answers even when it is no longer offered, so its reports can still be opened; any other form not offered is 422 `FORM_NOT_ENABLED`; a form offered whose fields and layout are not built yet is 422 `FORM_NOT_READY`. Lung-RADS (`?form=lungrads-2022`): see "Lung-RADS reports" below. Labels, options, ACR terms and points, thresholds, constraints, `ontology_version` and the department FNA rules in force, `department_rules` (empty when `V2R_DEPARTMENT_RULES=off`; all generated from `data/forms/tirads-acr-2017/ontology.yaml`); each field's `unit` (`mm`, `ml` or `null`); `layout`, the findings column the UI draws: `sections` in order (`id`, `tab`, `short`, `title`, `prefixes`, `rows` of `{path, show_if?}`; the lesion section has `repeat: "nodules"`, `def_prefix` and a `non_mass` variant; `show_if` holds `has_value`, `template_kind` or `equals` conditions, any of which shows the row) and `score_categories` (see `backend/app/domain/tirads/layout.py`) |
 | `GET` | `/report-header` | Hospital header for the printout |
 | `GET` | `/asr/engines` | Engine states (`unavailable`, `idle`, `loading`, `ready`, `error`) |
 | `PUT` | `/asr/active-engine` | `{mode: "fast" \| "accurate"}`; instant when the engine is loaded, otherwise loads in the background (202) |
@@ -129,7 +129,9 @@ cleared by an edit on the nodule that now has its number.
 
 ### Lung-RADS reports
 
-Offered only when `V2R_FORMS` lists `lungrads-2022`. A Lung-RADS report is read by ASR + LLM
+Offered only when `V2R_FORMS` lists `lungrads-2022` (ACR v2022) or `lungrads-2026` (ACR v2026, provisional;
+[ADR 0015](adr/0015-two-lung-rads-versions-side-by-side.md)). Both have the shape below; what
+`lungrads-2026` adds is listed last. A Lung-RADS report is read by ASR + LLM
 only: no rule reads its transcript. Every addition below is absent or null on TI-RADS reports,
 so their responses are unchanged.
 
@@ -186,6 +188,19 @@ so their responses are unchanged.
   `slm.request_version` starts with `lungrads-2022-`. Values read by the LLM are `suggested`
   with `evidence.source = "slm"` and the LLM's quote; without an answer for the current
   transcript (off, error, queued, stale) the fields stay empty for the physician to fill.
+- **`lungrads-2026`:** `rules_version` is `ACR-LungRADS-v2026`, templates are `lungrads-2026-normal` and
+  `lungrads-2026-nodule`, `slm.request_version` starts with `lungrads-2026-`. More fields:
+  `exam.prior_category_0`, `lungs.consolidation`, `lungs.chronic_nodular_disease`,
+  `cyst.component`, `cyst.component_change`, and on a nodule `pleural_contact`, `pleural_tenting`,
+  `pet_ct_negative`, `resolved`. A flag whose "no" is a finding (`pleural_contact`,
+  `pleural_tenting`) has `yes_no: true` in its definition. More codes: `zero_reasons` may hold
+  `consolidation`; `notices` may hold `JUXTAPLEURAL_UNCONFIRMED`, `CYST_COMPONENT_SEPARATE`,
+  `ZERO_NOT_REPEATED`, `CHRONIC_NODULAR_DISEASE`, each with a reminder `LUNGRADS_<code>`;
+  `awaiting_review` holds `P1`, `P4`, `P6`–`P14`. The additional `follow_up_type` value
+  `fu_3m_instead_of_workup` records an explicit three-month repeat in place of diagnostic workup
+  after 4B. The dates alone never select it. `recommendation_text` follows `recommendation`, which
+  also accepts `annual_ldct_referral`, `multidisciplinary`, `referral_multidisciplinary` and
+  `diagnostic_workup_multidisciplinary`. `mean_diameter_mm` is in whole millimetres.
 - **Draft pack:** while the pack version ends in `draft` (`0.1-draft`), Hoàn tất is blocked by
   `FORM_DRAFT` unless `V2R_ENV=dev` or `V2R_DEMO_MODE=true`.
 

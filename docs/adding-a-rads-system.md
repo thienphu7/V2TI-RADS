@@ -56,9 +56,11 @@ method by method). For a new system:
 
 - `answer = AnswerSlot(YourModel)`: the default key `answer` stores any JSON;
 - `template_copy_key = "template_snapshot"`, with `ReportTemplate` templates;
-- `assess` returns its result under the key `result`.
+- `assess` returns its result under the key `result`;
+- `keyterms` returns `pack_keyterms(self.ontology)`, the words the cloud speech engine is told to expect;
+- `LlmReader(...)` keeps `level_shorthand=False`, so "T4" reaches the LLM as said.
 
-These three need no schema change and no migration. Do not add new keys like `lungrads` to
+These need no schema change and no migration. Do not add new keys like `lungrads` to
 `schemas/reports.py`; those exist for reports saved before this structure.
 
 ## 4. Register it
@@ -71,6 +73,14 @@ One line in `FACTORIES` of `backend/app/services/rads/registry.py`:
 
 This is the only shared file of the backend that changes. The form is offered once `V2R_FORMS`
 lists it.
+
+### A new version of a system
+
+A new version of the standard is a new form, not a new system
+([ADR 0015](adr/0015-two-lung-rads-versions-side-by-side.md)): its own pack, the same domain package and
+class, one more line in `FACTORIES` and one more id in `forms` and `versions` of `system.js`. In the
+domain only what the standard changed gets a module per version. Never edit the pack of the old version
+to match the new one: saved reports are read with it.
 
 ## 5. UI
 
@@ -100,9 +110,7 @@ needs it, and describe it in [api.md](api.md).
 
 - [ ] Every `open_questions` entry that blocks a field or rule is answered
 - [ ] An evaluation on synthetic dictation, with its result in `eval/results/`.
-  `eval/slm` scores TI-RADS only today, so a scorer for the new form is part of the work
-- [ ] Speech recognition of the new words. The words sent to the speech engines are the TI-RADS ones
-  for every form (`adapters/asr/biasing.py`)
-- [ ] The digits after "T": `domain/common/text.py` reads "T4" as "tirads 4" for every form
-  ([known problem](handover.md#known-problems))
+  `eval/slm` scores TI-RADS and `eval/lungrads` Lung-RADS, so a scorer for the new form is part of the work
+- [ ] Speech recognition of the new words. The cloud engine gets the form's own (`keyterms`); the local
+  engines (Nhanh) still get the TI-RADS ones for every form (`adapters/asr/biasing.py`)
 - [ ] The pack version is no longer a draft

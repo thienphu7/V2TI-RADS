@@ -45,6 +45,7 @@ from lung_score import (
     AppReading,
     Reading,
     Score,
+    answer_of,
     boot_ratio,
     field_key,
     percentile,
@@ -84,14 +85,16 @@ class Runner:
         cache: Path,
         transport: httpx.BaseTransport | None = None,
         wait_s: float = 5.0,
+        form_id: str = FORM_ID,
     ) -> None:
-        onto, _ = pack_ontology(FORMS, FORM_ID)
-        self.request = form_extraction_request(onto, pack_folder(FORMS, FORM_ID), FORM_ID, version)
+        onto, _ = pack_ontology(FORMS, form_id)
+        self.request = form_extraction_request(onto, pack_folder(FORMS, form_id), form_id, version)
         self.model, self.effort, self.prices, self.ledger = model, effort, prices, ledger
         self.options = provider_options(OPENAI, self.request.options)
         self._cache_path, self._wait_s = cache, wait_s
         self._lock = threading.Lock()
         self._refused: list[str] = []
+        self.level_shorthand = False
         self.cache: dict[str, Values] = {}
         if cache.exists():
             for line in cache.read_text("utf-8").splitlines():
@@ -104,8 +107,12 @@ class Runner:
             transport=transport,
         )
 
+    def text_of(self, case: Values) -> str:
+        """The dictation as the app sends it for this form."""
+        return slm_input(case["input"].splitlines(), self.level_shorthand)
+
     def key_of(self, case: Values, repeat: int) -> str:
-        text = slm_input(case["input"].splitlines())
+        text = self.text_of(case)
         parts = [self.model, self.effort, self.request.version, text, repeat]
         return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
@@ -172,7 +179,7 @@ class Runner:
         key = self.key_of(case, repeat)
         if key in self.cache:
             return self.cache[key]
-        text = slm_input(case["input"].splitlines())
+        text = self.text_of(case)
         messages = self.request.messages(text)
         body = chat_body(self.model, messages, self.request.schema, self.options, self.effort)
         row: Values = {"key": key, "id": case["id"], "repeat": repeat, "answer": None}
@@ -205,6 +212,43 @@ class Runner:
 
 # -- summary ---------------------------------------------------------------------------------------
 
+Result = tuple[Values, Values, Reading, Score]  # case, answer row, draft, score
+
+
+def wanted(case: Values, form_id: str) -> set[str | None] | None:
+    """The categories a form should give; None = the case cannot settle it.
+
+    v2026 has two where an open question of the physicians decides between them.
+    """
+    if form_id == FORM_ID:
+        return {case["expect"]["v2022"]["category"]}
+    categories = case["expect"]["v2026"]["categories"]
+    return set(categories) if categories else None
+
+
+def category_table(results: list[Result], form_id: str) -> Values:
+    """Categories alone, for a form whose own fields the gold does not hold."""
+    out: Values = {"cannot settle": 0}
+    for name in ("settled", "waiting"):
+        out[name] = {"right": 0, "of": 0, "not right": []}
+    for rs in _by_case(results).values():
+        case = rs[0][0]
+        want = wanted(case, form_id)
+        if want is None:
+            out["cannot settle"] += 1
+            continue
+        version = "v2022" if form_id == FORM_ID else "v2026"
+        group = out["waiting" if case["expect"][version]["depends_on"] else "settled"]
+        group["of"] += 1
+        got = [d.category for _, _, d, _ in rs]
+        if set(got) <= want:
+            group["right"] += 1
+        else:
+            group["not right"].append(f"{case['id']} {got} not {sorted(map(str, want))}")
+    for name in ("settled", "waiting"):
+        out[name]["ci"] = _interval(wilson(out[name]["right"], out[name]["of"]))
+    return out
+
 
 def silently_low(case: Values, reading: Reading) -> bool:
     """A category below the expected one (or a missed 0) that no reminder questions."""
@@ -212,9 +256,6 @@ def silently_low(case: Values, reading: Reading) -> bool:
     if want is None or got is None or got == want or reading.reminders:
         return False
     return want == "0" or RANK[got] < RANK[want]
-
-
-Result = tuple[Values, Values, Reading, Score]  # case, answer row, draft, score
 
 
 def _interval(pair: tuple[float, float]) -> str:
@@ -326,6 +367,8 @@ def main() -> int:
     ap.add_argument("--repeats", type=int, default=1)
     ap.add_argument("--limit", type=int, help="first N cases")
     ap.add_argument("--version", default="v1", help="prompt version of the form pack")
+    ap.add_argument("--form", default=FORM_ID, help="lungrads-2026: categories only")
+    ap.add_argument("--gold", action="store_true", help="score the gold values, no model")
     ap.add_argument("--model", default="gpt-6-luna")
     ap.add_argument("--effort", default="low")
     ap.add_argument("--cap-vnd", type=float, default=OWNER_LIMIT_VND * 0.9)
@@ -333,6 +376,11 @@ def main() -> int:
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--estimate", action="store_true", help="tokens and cost, no call")
     ap.add_argument("--cached", action="store_true", help="score earlier answers, no call")
+    ap.add_argument(
+        "--level-shorthand",
+        action="store_true",
+        help='read "T4" as "tirads 4", as the app did before 2026-12-24',
+    )
     ap.add_argument("--totals", action="store_true", help="cost and count only, no score")
     ap.add_argument("--errors", action="store_true", help="print every error (prompt cases only)")
     a = ap.parse_args()
@@ -347,17 +395,20 @@ def main() -> int:
         paths = ", ".join(map(str, old))
         ap.error(f"reconcile existing ledgers into {shared.parent} before running: {paths}")
     ledger = Ledger(shared, a.cap_vnd)
-    offline = a.estimate or a.cached
+    offline = a.estimate or a.cached or a.gold
     key = "" if offline else (dotenv_values(a.env_file).get("V2R_OPENAI_API_KEY") or "")
     if not (key or offline):
         ap.error("V2R_OPENAI_API_KEY is not in the env file")
-    runner = Runner(a.model, a.effort, a.version, key, prices, ledger, WORK / "calls.jsonl")
+    runner = Runner(
+        a.model, a.effort, a.version, key, prices, ledger, WORK / "calls.jsonl", form_id=a.form
+    )
+    runner.level_shorthand = a.level_shorthand
     todo = [(c, r) for r in range(a.repeats) for c in cases]
     new = [(c, r) for c, r in todo if runner.key_of(c, r) not in runner.cache]
     print(f"{runner.request.version}: {len(todo)} readings, {len(new)} to pay for; "
           f"{ledger.spent_vnd:.0f} VND spent of {a.cap_vnd:.0f}")  # fmt: skip
     if a.estimate:
-        text = slm_input(cases[0]["input"].splitlines())
+        text = runner.text_of(cases[0])
         messages = runner.request.messages(text)
         body = chat_body(a.model, messages, runner.request.schema, runner.options, a.effort)
         worst = runner.worst_case_vnd(body)
@@ -365,7 +416,9 @@ def main() -> int:
         print(f"request {chars} characters; reserve {worst:.0f} VND per attempt, "
               f"{worst * len(new):.0f} VND for one attempt per new reading")  # fmt: skip
         return 0
-    if a.cached:
+    if a.gold:
+        todo = [(c, 0) for c in cases]
+    elif a.cached:
         todo = [t for t in todo if t not in new]
     else:
         try:
@@ -382,16 +435,26 @@ def main() -> int:
           f"{sum(r.get('output', 0) for r in receipts)} output tokens")  # fmt: skip
     if a.totals or not todo:
         return 0
-    app = AppReading()
+    app = AppReading(a.form)
     try:
         results = []
         for case, repeat in todo:
-            row = runner.ask(case, repeat)
+            row = (
+                {"answer": answer_of(case), "seconds": 0.0, "vnd": 0.0}
+                if a.gold
+                else runner.ask(case, repeat)
+            )
             draft = app.read(case, row["answer"])
             results.append((case, row, draft, score(case, draft.fields, draft.nodules)))
         exam, nodule = asked_fields(app.system.ontology)
     finally:
         app.close()
+    if a.form != FORM_ID:
+        seconds, vnd = ([r[k] for _, r, _, _ in results] for k in ("seconds", "vnd"))
+        cost = {"p95 s": percentile(seconds, 0.95), "mean VND": round(statistics.fmean(vnd), 1)}
+        table = category_table(results, a.form)
+        print(json.dumps({**table, **cost}, ensure_ascii=False, indent=1))
+        return 0
     print(json.dumps(summarize(results, (len(exam), len(nodule))), ensure_ascii=False, indent=1))
     print(errors_text(results) if a.errors else field_table(results))
     return 0

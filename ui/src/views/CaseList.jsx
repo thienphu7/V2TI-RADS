@@ -14,7 +14,7 @@ import {
   ALL_SYSTEMS, listedRows, searchesAllSystems, shownSystem, statusCounts, systemChoices, systemPrefKey,
 } from "../caselist.js";
 import { readPref, writePref } from "../prefs.js";
-import { liveSystems, radsOf } from "../rads/index.js";
+import { liveSystems, radsOf, versionOf } from "../rads/index.js";
 import { fmtDate, toast, workflowStatus } from "../util.js";
 
 const FILTERS = [["all", "Tất cả"], ["draft", "Đang soạn"], ["ready", "Chờ in"], ["printed", "Đã in"]];
@@ -207,7 +207,7 @@ function CaseRow({ r, visits, onOpen, onHistory }) {
       <div className="cl-main">
         <span className="cl-who"><PidChip pid={p.pid} label={false} /></span>
         <span className="cl-date"><b>{fmtDate(r.order.ordered_at)}</b> <span>{hm}</span></span>
-        <span className="cl-order" title={`${rads.standard} ${rads.version} · ${r.order.order_name}`}>
+        <span className="cl-order" title={`${rads.standard} ${versionOf(r)} · ${r.order.order_name}`}>
           <span className="rads-chip">{rads.name}</span>
           {r.order.order_name}</span>
         <span className="cl-when"><span className={`cl-status ${st.cls}`}>{st.label}</span></span>

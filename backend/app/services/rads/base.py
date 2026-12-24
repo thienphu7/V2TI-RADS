@@ -59,10 +59,14 @@ class AnswerSlot:
 
 @dataclass(frozen=True)
 class LlmReader:
-    """How the LLM reads one form: what it is asked and what it answers."""
+    """How the LLM reads one form: what it is asked and what it answers.
+
+    ``level_shorthand``: "T4" in the dictation means a level of this form, not a vertebra.
+    """
 
     request: ExtractionRequest
     answer: AnswerSlot
+    level_shorthand: bool = False
 
 
 @dataclass(frozen=True)
@@ -204,6 +208,10 @@ class RadsSystem(Protocol):
         ...
 
     # -- reading
+    def keyterms(self) -> Sequence[str]:
+        """Words a cloud speech engine is told to expect: no number, no negated phrase."""
+        ...
+
     def reader(self) -> LlmReader:
         """The LLM request and answer model of the form."""
         ...

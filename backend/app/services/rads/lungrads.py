@@ -1,12 +1,12 @@
-"""Lung-RADS v2022 as shared code uses it: pack ontology, field registry, rule set, report.
+"""Lung-RADS as shared code uses it: pack ontology, field registry, rule set, report.
 
-Read once at start from the pack folder (``data/forms/lungrads-2022/``) when ``V2R_FORMS`` lists
-it. Lung-RADS is read by ASR + LLM only (ADR 0011 §6, ADR 0012 §2): nothing here reads the
-transcript.
+One instance per version (``data/forms/lungrads-2022/``, ``lungrads-2026/``; ADR 0015), read once at
+start when ``V2R_FORMS`` lists it. Lung-RADS is read by ASR + LLM only (ADR 0011 §6, ADR 0012 §2):
+nothing here reads the transcript.
 """
 
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -20,7 +20,7 @@ from app.domain.lungrads.assess import assess_exam
 from app.domain.lungrads.checks import field_key, lung_issues, not_printed_issue
 from app.domain.lungrads.extraction import AnswerSegment, lung_extraction_result
 from app.domain.lungrads.inputs import exam_input
-from app.domain.lungrads.layout import CATEGORY_PATH, LUNGRADS_LAYOUT, S_PATH, unit_of
+from app.domain.lungrads.layout import CATEGORY_PATH, S_PATH, YES_NO_FIELDS, layout_of, unit_of
 from app.domain.lungrads.models import ExamAssessment
 from app.domain.lungrads.render import (
     DEFAULT_LABELS,
@@ -37,11 +37,13 @@ from app.domain.lungrads.view import LungResult, lung_view
 from app.forms import LUNGRADS_FORM_ID, pack_folder, pack_ontology
 from app.forms.extraction import form_extraction_request
 from app.forms.fields import FieldKind
+from app.forms.keyterms import pack_keyterms
 from app.forms.ontology import PackOntology
 from app.messages.lungrads import (
     LUNG_AXIS_LABELS,
     LUNG_LAYOUT_TEXT,
     NOTICE_TEXTS,
+    NOTICE_TEXTS_OF,
     ZERO_REASON_TEXTS,
 )
 from app.messages.vi import AUDIT, SECTION_TITLES
@@ -64,6 +66,9 @@ from app.services.rads.base import (
     SystemView,
 )
 
+# of every version of the form; on lungrads-2022 it measured better than v1
+# (eval/results/2026-12-24-lungrads-merged-forms.md)
+PROMPT_VERSION = "v2"
 _ANSWER = AnswerSlot(LungExtraction, "lungrads_extraction")
 
 
@@ -114,17 +119,21 @@ class LungRadsSystem:
     template_copy_key: Literal["lung_template_snapshot"] = "lung_template_snapshot"
 
     @classmethod
-    def load(cls, forms_dir: str | Path) -> "LungRadsSystem":
+    def load(cls, forms_dir: str | Path, form_id: str = LUNGRADS_FORM_ID) -> "LungRadsSystem":
         """Read the pack: ontology, registry, the engine's rule set, report wording, templates."""
-        onto, raw = pack_ontology(forms_dir, LUNGRADS_FORM_ID)
-        folder = pack_folder(forms_dir, LUNGRADS_FORM_ID)
+        onto, raw = pack_ontology(forms_dir, form_id)
+        folder = pack_folder(forms_dir, form_id)
+        templates = load_lung_templates(folder / "templates")
+        if strangers := [t.id for t in templates.values() if t.form_id != form_id]:
+            raise ValueError(f"templates of {form_id} name another form: {strangers}")
         return cls(
             ontology=onto,
-            registry=registry_from_pack(onto, LUNGRADS_FORM_ID),
+            registry=registry_from_pack(onto, form_id),
             rules=rules_from_ontology(raw),
             wording=wording_from_pack(raw),
-            templates=load_lung_templates(folder / "templates"),
+            templates=templates,
             folder=folder,
+            form_id=form_id,
         )
 
     def nodule_template(self) -> LungReportTemplate | None:
@@ -159,9 +168,13 @@ class LungRadsSystem:
             return options[value].label if value in options else value
         return str(value)
 
+    def keyterms(self) -> Sequence[str]:
+        """The phrases of the pack; not measured yet, there are no lung recordings."""
+        return pack_keyterms(self.ontology)
+
     def reader(self) -> LlmReader:
         """The LLM request of the pack (prompt in the pack, owner decision 1)."""
-        request = form_extraction_request(self.ontology, self.folder, LUNGRADS_FORM_ID)
+        request = form_extraction_request(self.ontology, self.folder, self.form_id, PROMPT_VERSION)
         return LlmReader(request, self.answer)
 
     def read(self, dictation: Dictation, answer: LlmAnswer | None, waiting: bool) -> Reading:
@@ -210,7 +223,7 @@ class LungRadsSystem:
         exam = exam_input(fields, ids, exam_date, known.date_of_birth if known else None)
         assessed = assess_exam(exam, self.rules)
         categories = {c.code: c for c in self.ontology.categories()}
-        result = lung_view(assessed, fields, ids, categories, self.rules, exam_date)
+        result = lung_view(assessed, fields, ids, categories, self.rules, exam_date, exam)
         return Assessed(
             nodules={nid: not_scored(nid, _axes(fields, nid)) for nid in ids},
             result={"lungrads": result.exam},
@@ -245,7 +258,16 @@ class LungRadsSystem:
             fields=fields,
             nodule_ids=ids,
             wording=self.wording,
-            suggestion=LungRadsSuggestion(category=computed, s_reasons=tuple(exam.s_reasons)),
+            suggestion=LungRadsSuggestion(
+                category=computed,
+                s_reasons=tuple(exam.s_reasons),
+                recommendation=exam.recommendation,
+            ),
+            means={
+                nid: view.mean_diameter_mm
+                for nid, view in scored.result.nodules.items()
+                if view.mean_diameter_mm is not None
+            },
             section_edits=state.section_edits,
             confirmed_defaults=state.confirmed_defaults,
         )
@@ -309,6 +331,8 @@ class LungRadsSystem:
                 definition["axes"] = [
                     {"key": axis, "label": LUNG_AXIS_LABELS[axis]} for axis in LONG_SHORT_AXES
                 ]
+            if key in YES_NO_FIELDS:
+                definition["yes_no"] = True
             out[key] = definition
         categories = [
             {"code": c.code, "label": c.label, "management": " ".join(c.management.split())}
@@ -316,7 +340,7 @@ class LungRadsSystem:
         ]
         return {
             "fields": out,
-            "layout": LUNGRADS_LAYOUT,
+            "layout": layout_of(onto.fields),
             "acr_reference": onto.standard.reference,
             "rules_version": self.rules.rules_version,
             "ontology_version": self.ontology_version,
@@ -332,7 +356,10 @@ class LungRadsSystem:
                 "categories": categories,
                 # what the codes of the result say; `s_reasons` and `missing` are field paths
                 "texts": {
-                    "notices": NOTICE_TEXTS,
+                    "notices": {
+                        **NOTICE_TEXTS,
+                        **NOTICE_TEXTS_OF.get(self.rules.rules_version, {}),
+                    },
                     "zero_reasons": ZERO_REASON_TEXTS,
                     "awaiting_review": {
                         row["id"]: row["label"]

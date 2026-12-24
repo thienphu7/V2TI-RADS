@@ -15,9 +15,15 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from app.core.config import Settings
 from app.core.errors import FormNotEnabledError
 from app.forms.ontology import PackOntology, read_pack_ontology
-from app.schemas.forms import LUNGRADS_FORM_ID, TIRADS_FORM_ID, TIRADS_FORM_VERSION
+from app.schemas.forms import (
+    LUNGRADS_2026_FORM_ID,
+    LUNGRADS_FORM_ID,
+    TIRADS_FORM_ID,
+    TIRADS_FORM_VERSION,
+)
 
 __all__ = [
+    "LUNGRADS_2026_FORM_ID",
     "LUNGRADS_FORM_ID",
     "TIRADS_FORM_ID",
     "TIRADS_FORM_VERSION",

@@ -4,30 +4,34 @@ The API keeps its stable codes; the texts come next to them in the field definit
 """
 
 import re
+from collections.abc import Iterable
 
 import pytest
 
 from app.domain.lungrads.models import Notice, ZeroReason
 from app.schemas.findings import FieldStatus
-from app.services.rads.lungrads import LungRadsSystem
-from tests.unit.domain.lungrads.test_report_completeness import run
+from tests.unit.domain.lungrads.test_report_completeness import SYSTEMS, run
 
-SYSTEM = LungRadsSystem.load("data/forms")
-TEXTS = SYSTEM.field_definitions()["lungrads"]["texts"]
 CODE = re.compile(r"[A-Z]{2,}_[A-Z]|[a-z]+[._][a-z]+")
 
 
 @pytest.mark.parametrize(
-    ("group", "codes"),
+    ("form_id", "proposed"),
     [
-        ("notices", [n.value for n in Notice]),
-        ("zero_reasons", [z.value for z in ZeroReason]),
-        ("awaiting_review", [f"P{i}" for i in range(1, 8)]),
+        ("lungrads-2022", range(1, 8)),
+        ("lungrads-2026", (1, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14)),
     ],
 )
-def test_every_code_has_a_text(group: str, codes: list[str]) -> None:
-    assert set(TEXTS[group]) == set(codes)
-    for text in TEXTS[group].values():
+@pytest.mark.parametrize("group", ["notices", "zero_reasons", "awaiting_review"])
+def test_every_code_has_a_text(form_id: str, proposed: Iterable[int], group: str) -> None:
+    codes = {
+        "notices": [n.value for n in Notice],
+        "zero_reasons": [z.value for z in ZeroReason],
+        "awaiting_review": [f"P{i}" for i in proposed],
+    }[group]
+    texts = SYSTEMS[form_id].field_definitions()["lungrads"]["texts"][group]
+    assert set(texts) == set(codes)
+    for text in texts.values():
         assert text and not CODE.search(text), text
 
 

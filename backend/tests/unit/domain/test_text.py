@@ -1,6 +1,6 @@
 import pytest
 
-from app.domain.common.text import format_number, rejoin_split_numbers, tokenize
+from app.domain.common.text import format_number, rejoin_split_numbers, tokenize, with_digits
 
 
 def values(text: str) -> list[float]:
@@ -204,3 +204,13 @@ def test_lobe_length_and_volume_both_reach_the_report() -> None:
     assert sorted(v for v in lobe.value.values() if v is not None) == [11, 13, 50]
     assert volume.value == pytest.approx(3.7)
     assert lobe.evidence.fuzzy and volume.evidence.fuzzy  # both come from the guessed split
+
+
+def test_the_level_shorthand_is_read_only_where_a_form_uses_it() -> None:
+    assert with_digits("nốt T4, 9 x 7mm") == "nốt tirads 4 9 nhân 7 mm"
+    # a lung report says "T4" for a vertebra and "T2" for a tumour stage
+    for said, read in [
+        ("Thân đốt sống T4, 9 x 7mm", "thân đốt sống t4 9 nhân 7 mm"),
+        ("ung thư phổi T2N0M0, T 2", "ung thư phổi t2n0m0 t 2"),
+    ]:
+        assert with_digits(said, level_shorthand=False) == read

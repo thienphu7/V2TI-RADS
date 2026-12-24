@@ -7,7 +7,7 @@ import jsonschema
 import pytest
 
 from app.domain.lungrads.extraction import AnswerSegment, lung_extraction_result
-from app.forms.extraction import NOT_ASKED, asked_fields
+from app.forms.extraction import NOT_ASKED, asked_fields, form_extraction_request
 from app.schemas.lungrads import LungExtraction
 from app.services.rads.lungrads import LungRadsSystem
 
@@ -29,7 +29,7 @@ def read(lung: LungRadsSystem, answer: dict, *texts: str):
 def test_the_prompt_and_schema_name_every_field_and_the_inference_hints(lung) -> None:
     request = lung.reader().request
     assert request.schema["$id"] == "voice2rads/lungrads_extraction/0.1"
-    assert request.version.startswith("lungrads-2022-onto0.1-draft-v1-")
+    assert request.version.startswith("lungrads-2022-onto0.1-draft-v2-")
     exam, nodule = asked_fields(lung.ontology)
     assert set(request.schema["properties"]["fields"]["properties"]) == set(exam)
     item = request.schema["properties"]["nodules"]["items"]
@@ -119,3 +119,45 @@ def test_an_answer_of_another_shape_is_refused() -> None:
         LungExtraction.model_validate({"schema_version": "0.1", "lesions": []})
     with pytest.raises(ValueError):
         LungExtraction.model_validate({"schema_version": "1.2", "fields": {}})
+
+
+@pytest.mark.parametrize("quote", ["khối cạnh đốt sống t4", "khối cạnh đốt sống tirads 4"])
+def test_a_quote_with_t4_is_found_also_when_an_older_answer_wrote_it_as_a_level(
+    lung, quote: str
+) -> None:
+    answer = {"schema_version": "0.1", "fields": {}, "nodules": [{"quote": quote, "fields": {}}]}
+    result = read(lung, answer, "tim không to", "có khối cạnh đốt sống T4 kích thước 9 nhân 7")
+    assert result.nodule_anchors == {1: "seg:s2"}
+
+
+@pytest.mark.parametrize("version", ["v1", "v2"])
+@pytest.mark.parametrize("form_id", ["lungrads-2022", "lungrads-2026"])
+def test_every_prompt_version_builds_and_its_examples_fit_the_contract(
+    form_id: str, version: str
+) -> None:
+    lung = LungRadsSystem.load(FORMS, form_id)
+    request = form_extraction_request(lung.ontology, lung.folder, form_id, version)
+    assert f"-{version}-" in request.version and "{{" not in request.system
+    shots = (lung.folder / "prompts/extraction" / version / "few_shots.jsonl").read_text("utf-8")
+    for line in shots.splitlines():
+        shot = json.loads(line)
+        jsonschema.validate(shot["gold"], request.schema)
+        LungExtraction.model_validate(shot["gold"])
+        said = shot["input"]
+        entries = [*shot["gold"]["fields"].values()]
+        for nodule in shot["gold"]["nodules"]:
+            entries += [nodule, *nodule["fields"].values()]
+        assert [e["quote"] for e in entries if e["quote"] not in said] == []
+        result = read(lung, shot["gold"], *said.splitlines())
+        count = sum(len(n["fields"]) for n in shot["gold"]["nodules"]) + len(shot["gold"]["fields"])
+        assert len(result.suggestions) == count  # the form accepts every value
+
+
+def test_each_form_has_its_own_prompt_and_words_to_listen_for() -> None:
+    old, new = (LungRadsSystem.load(FORMS, f) for f in ("lungrads-2022", "lungrads-2026"))
+    asked = [s.reader().request for s in (old, new)]
+    assert [r.version.split("-onto")[0] for r in asked] == ["lungrads-2022", "lungrads-2026"]
+    assert all("-v2-" in r.version for r in asked)
+    assert "pleural_tenting" in asked[1].system and "pleural_tenting" not in asked[0].system
+    assert "đông đặc phân thùy" in new.keyterms() and "đông đặc phân thùy" not in old.keyterms()
+    assert max(len(old.keyterms()), len(new.keyterms())) <= 100
