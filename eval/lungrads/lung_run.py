@@ -85,6 +85,7 @@ class Runner:
         self._cache_path, self._wait_s = cache, wait_s
         self._lock = threading.Lock()
         self._refused: list[str] = []
+        self.level_shorthand = False
         self.cache: dict[str, Values] = {}
         if cache.exists():
             for line in cache.read_text("utf-8").splitlines():
@@ -97,8 +98,12 @@ class Runner:
             transport=transport,
         )
 
+    def text_of(self, case: Values) -> str:
+        """The dictation as the app sends it for this form."""
+        return slm_input(case["input"].splitlines(), self.level_shorthand)
+
     def key_of(self, case: Values, repeat: int) -> str:
-        text = slm_input(case["input"].splitlines())
+        text = self.text_of(case)
         parts = [self.model, self.effort, self.request.version, text, repeat]
         return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
@@ -131,7 +136,7 @@ class Runner:
         key = self.key_of(case, repeat)
         if key in self.cache:
             return self.cache[key]
-        text = slm_input(case["input"].splitlines())
+        text = self.text_of(case)
         messages = self.request.messages(text)
         body = chat_body(self.model, messages, self.request.schema, self.options, self.effort)
         once = self.worst_case_vnd(body)
@@ -310,6 +315,11 @@ def main() -> int:
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--estimate", action="store_true", help="tokens and cost, no call")
     ap.add_argument("--cached", action="store_true", help="score earlier answers, no call")
+    ap.add_argument(
+        "--level-shorthand",
+        action="store_true",
+        help='read "T4" as "tirads 4", as the app did before 2026-12-24',
+    )
     ap.add_argument("--totals", action="store_true", help="cost and count only, no score")
     ap.add_argument("--errors", action="store_true", help="print every error (prompt cases only)")
     a = ap.parse_args()
@@ -324,12 +334,13 @@ def main() -> int:
     if not (key or offline):
         ap.error("V2R_OPENAI_API_KEY is not in the env file")
     runner = Runner(a.model, a.effort, a.version, key, prices, ledger, WORK / "calls.jsonl")
+    runner.level_shorthand = a.level_shorthand
     todo = [(c, r) for r in range(a.repeats) for c in cases]
     new = [(c, r) for c, r in todo if runner.key_of(c, r) not in runner.cache]
     print(f"{runner.request.version}: {len(todo)} readings, {len(new)} to pay for; "
           f"{ledger.spent_vnd:.0f} VND spent of {a.cap_vnd:.0f}")  # fmt: skip
     if a.estimate:
-        text = slm_input(cases[0]["input"].splitlines())
+        text = runner.text_of(cases[0])
         messages = runner.request.messages(text)
         body = chat_body(a.model, messages, runner.request.schema, runner.options, a.effort)
         worst = runner.worst_case_vnd(body)

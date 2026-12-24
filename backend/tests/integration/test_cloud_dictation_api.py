@@ -1,6 +1,6 @@
 """Dictation WebSocket in ``accurate`` mode, the ElevenLabs API (ADR 0011): one call per pass."""
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 
 import pytest
@@ -27,9 +27,13 @@ class FakeCloud(FakeAsrEngine):
         super().__init__()
         self.fail = fail
         self.calls = 0
+        self.terms: Sequence[str] | None = None
 
-    async def transcribe_lines(self, audio: bytes, sample_rate_hz: int) -> list[Line]:
+    async def transcribe_lines(
+        self, audio: bytes, sample_rate_hz: int, terms: Sequence[str] | None = None
+    ) -> list[Line]:
         self.calls += 1
+        self.terms = terms
         if self.fail:
             raise AsrCloudError("down")
         first = Line("Thùy phải 1/3 dưới có nhân đặc giảm âm.", 0.2, 2.0)
@@ -50,6 +54,7 @@ def cloud_client(store, cloud: FakeCloud, local: FakeAsrEngine | None) -> Iterat
         slm_backend="off",
         env="dev",
         signup_code="",
+        forms="tirads-acr-2017,lungrads-2022",
         auth_scrypt_n=2**4,
     )
     with TestClient(create_app(settings=settings, store=store, engines=engines)) as c:
@@ -71,8 +76,9 @@ def dictate(client: TestClient, rid: str) -> list[dict]:
                 return messages
 
 
-def new_case(client: TestClient) -> str:
-    r = client.post(f"{API}/reports", json={"patient_id": "p-demo-01", "template_id": "nodule"})
+def new_case(client: TestClient, **form: str) -> str:
+    body = {"patient_id": "p-demo-01", "template_id": "nodule", **form}
+    r = client.post(f"{API}/reports", json=body)
     assert r.status_code == 201, r.text
     return r.json()["id"]
 
@@ -114,3 +120,14 @@ def test_a_failed_cloud_call_without_local_engine_reports_it(store) -> None:
         errors = [m for m in messages if m["type"] == "error"]
         assert [e["code"] for e in errors] == ["ASR_CLOUD_FAILED"]
         assert client.get(f"{API}/reports/{rid}").json()["transcript"] == []
+
+
+@pytest.mark.filterwarnings("ignore::DeprecationWarning")
+def test_the_engine_is_told_the_words_of_the_form_dictated(store) -> None:
+    cloud = FakeCloud()
+    with cloud_client(store, cloud, FakeAsrEngine()) as client:
+        dictate(client, new_case(client))
+        assert cloud.terms is not None and "tirads" in cloud.terms
+        lung = {"template_id": "lungrads-nodule", "form_id": "lungrads-2022"}
+        dictate(client, new_case(client, **lung))
+        assert "nốt kính mờ" in cloud.terms and "tirads" not in cloud.terms

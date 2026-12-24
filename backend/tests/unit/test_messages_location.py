@@ -20,6 +20,8 @@ ALLOWED = {
     "adapters/asr/biasing.py",
     "domain/common/commands.py",
     "domain/tirads/dictation/lexicon.py",
+    "domain/lungrads/negation.py",
+    "forms/keyterms.py",
     "domain/common/text.py",
     "domain/tirads/dictation/extraction.py",
     # the enrollment reading: dictation wording a physician reads aloud once

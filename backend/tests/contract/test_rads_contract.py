@@ -194,6 +194,7 @@ def test_the_system_describes_every_field_of_its_form(forms_dir: Path, form_id: 
     assert {"fields", "layout", "rules_version"} <= set(defined)
     assert defined["fields"]
     assert system.reader().answer == system.answer
+    assert system.keyterms()  # words the cloud speech engine is told to expect
 
 
 @every_system

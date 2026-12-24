@@ -16,7 +16,7 @@ import logging
 import math
 import time
 from collections import deque
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Protocol
@@ -308,8 +308,13 @@ class CloudAsrEngine(Protocol):
 
     name: str
 
-    async def transcribe_lines(self, audio: bytes, sample_rate_hz: int) -> list[Line]:
-        """The audio as transcript lines; raises AsrCloudError when the API fails."""
+    async def transcribe_lines(
+        self, audio: bytes, sample_rate_hz: int, terms: Sequence[str] | None = None
+    ) -> list[Line]:
+        """The audio as transcript lines; raises AsrCloudError when the API fails.
+
+        ``terms`` are the words the engine is told to expect; None: its own list.
+        """
         ...
 
 
@@ -330,13 +335,18 @@ class PassSession:
         on_state: StateCallback,
         fallback: FallbackDecode | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        keyterms: Sequence[str] | None = None,
     ) -> None:
-        """Create a session; nothing is sent until ``flush``."""
+        """Create a session; nothing is sent until ``flush``.
+
+        ``keyterms``: words of the form being dictated.
+        """
         self._engine = engine
         self._on_final = on_final
         self._on_error = on_error
         self._on_state = on_state
         self._fallback = fallback
+        self._keyterms = keyterms
         self._t0 = clock()
         self._buffer = bytearray()
         self._pass_start = 0  # bytes before the current pass
@@ -368,7 +378,7 @@ class PassSession:
         audio_s = len(audio) / BYTES_PER_S
         began = time.monotonic()
         try:
-            lines = await engine.transcribe_lines(audio, SAMPLE_RATE)
+            lines = await engine.transcribe_lines(audio, SAMPLE_RATE, self._keyterms)
         except AppError as err:
             logger.warning(
                 "ASR %s failed after %.1fs on %.1fs of audio (%s); %s",

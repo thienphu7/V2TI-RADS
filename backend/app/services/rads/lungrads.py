@@ -6,7 +6,7 @@ transcript.
 """
 
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -36,6 +36,7 @@ from app.domain.lungrads.view import LungResult, lung_view
 from app.forms import LUNGRADS_FORM_ID, pack_folder, pack_ontology
 from app.forms.extraction import form_extraction_request
 from app.forms.fields import FieldKind
+from app.forms.keyterms import pack_keyterms
 from app.forms.ontology import PackOntology
 from app.messages.lungrads import LUNG_AXIS_LABELS, LUNG_LAYOUT_TEXT
 from app.messages.vi import AUDIT, SECTION_TITLES
@@ -152,6 +153,10 @@ class LungRadsSystem:
         if isinstance(value, str):
             return options[value].label if value in options else value
         return str(value)
+
+    def keyterms(self) -> Sequence[str]:
+        """The phrases of the pack; not measured yet, there are no lung recordings."""
+        return pack_keyterms(self.ontology)
 
     def reader(self) -> LlmReader:
         """The LLM request of the pack (prompt in the pack, owner decision 1)."""

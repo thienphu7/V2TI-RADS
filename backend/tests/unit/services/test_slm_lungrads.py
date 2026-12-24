@@ -227,3 +227,21 @@ def test_a_normal_case_moves_to_the_nodule_template_when_the_llm_reads_a_nodule(
         sp["text"] for s in view["report"]["sections"] for ln in s["lines"] for sp in ln["spans"]
     )
     assert "kích thước ~ 9 x 7 mm (đường kính trung bình ~ 8 mm)" in text
+
+
+def test_a_vertebra_or_a_tumour_stage_reaches_the_model_as_said(api, fake) -> None:
+    rid = new_case(api)
+    dictate(api, rid, "gai xương thân đốt sống T4", "u giai đoạn T2 N0 M0")
+    wait_slm(api, rid)
+    text = fake.calls[-1][-1]["content"]
+    assert "đốt sống t4" in text and "giai đoạn t2 n0 m0" in text and "tirads" not in text
+
+
+def test_a_thyroid_case_still_reads_the_shorthand_as_a_level(store) -> None:
+    fake = FakeSlmClient(SLM_ANSWER)
+    for c in make_client(store, fake):
+        body = {"patient_id": PATIENTS[0].id, "template_id": "nodule"}
+        rid = c.post(API, json=body).json()["id"]
+        dictate(c, rid, "thùy phải có nhân đặc xếp loại T4")
+        wait_slm(c, rid)
+    assert fake.calls[-1][-1]["content"].endswith("xếp loại tirads 4")

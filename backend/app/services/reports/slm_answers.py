@@ -4,7 +4,7 @@ from collections import Counter
 
 from app.schemas.reports import ReportStatus, SlmState, SlmStatus, StoredReport
 from app.services.rads.base import AnswerSlot, LlmAnswer
-from app.services.slm import SlmRunner, slm_input, transcript_hash
+from app.services.slm import SlmRunner, transcript_hash
 
 
 def transcript_digest(report: StoredReport) -> str | None:
@@ -49,7 +49,8 @@ class SlmAnswers:
         if digest is None or (record is not None and record.transcript_hash == digest):
             return
         if self.runner.state_of(report.id, digest) is None:
-            text = slm_input([s.text for s in report.state.transcript])
+            lines = [s.text for s in report.state.transcript]
+            text = self.runner.input_for(report.form_id, lines)
             self.runner.submit(report.id, digest, text, delay_s, report.form_id)
 
     def answer_for(

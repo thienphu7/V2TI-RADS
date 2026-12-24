@@ -7,7 +7,7 @@ of its RADS system (``services/rads``); nothing here knows which one it is.
 
 import logging
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 
 from app.core.errors import (
@@ -690,6 +690,10 @@ class ReportService:
         return self._derivation.view(report)
 
     # -- SLM ---------------------------------------------------------------------
+    def keyterms(self, report_id: str) -> Sequence[str]:
+        """Words of the report's form, for a cloud speech engine."""
+        return self._system(self._load(report_id)).keyterms()
+
     def begin_dictation(self, report_id: str) -> None:
         """A dictation session opened on the case: hold the LLM until it ends."""
         self._slm.begin_dictation(report_id)

@@ -317,3 +317,10 @@ def test_the_summary_counts_a_low_category_only_when_nothing_warns() -> None:
     warned = lung_score.Reading({}, [], "2", True, ("LUNGRADS_INCOMPLETE",))
     high = lung_score.Reading({}, [], "4B", True, ())
     assert [lung_run.silently_low(case, r) for r in (low, warned, high)] == [True, False, False]
+
+
+def test_no_prompt_example_comes_from_a_test_case() -> None:
+    folder = ROOT / "data/forms/lungrads-2022/prompts/extraction"
+    shots = [json.loads(x) for p in folder.glob("*/few_shots.jsonl") for x in p.open("rb")]
+    texts = {slm_input(c["input"].splitlines(), False) for c in CASES if c["split"] == "test"}
+    assert len(shots) >= 5 and not {s["input"] for s in shots} & texts

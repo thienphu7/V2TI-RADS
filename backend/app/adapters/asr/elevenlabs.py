@@ -11,6 +11,7 @@ import asyncio
 import io
 import re
 import wave
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -35,10 +36,10 @@ class Line:
     end_s: float
 
 
-def keyterms() -> list[str]:
-    """The app's TI-RADS hotwords in lower case, longest first, at most MAX_KEYTERMS."""
-    terms = sorted({h.lower() for h in HOTWORDS}, key=lambda t: (-len(t.split()), t))
-    return terms[:MAX_KEYTERMS]
+def keyterms(terms: Sequence[str] | None = None) -> list[str]:
+    """The terms (None: the app's hotwords) in lower case, longest first, at most MAX_KEYTERMS."""
+    lower = {t.lower() for t in (HOTWORDS if terms is None else terms)}
+    return sorted(lower, key=lambda t: (-len(t.split()), t))[:MAX_KEYTERMS]
 
 
 def sentences(words: list[dict[str, Any]], text: str) -> list[Line]:
@@ -103,8 +104,13 @@ class ElevenLabsAsrEngine:
         """The whole text of the audio (``context`` is not used)."""
         return " ".join(x.text for x in await self.transcribe_lines(audio, sample_rate_hz))
 
-    async def transcribe_lines(self, audio: bytes, sample_rate_hz: int) -> list[Line]:
-        """The audio as sentences with their times; raises AsrCloudError after the retries."""
+    async def transcribe_lines(
+        self, audio: bytes, sample_rate_hz: int, terms: Sequence[str] | None = None
+    ) -> list[Line]:
+        """The audio as sentences with their times; raises AsrCloudError after the retries.
+
+        ``terms``: words to expect, those of the form dictated; None: the app's hotwords.
+        """
         if not audio:
             return []
         data: dict[str, str | list[str]] = {
@@ -112,7 +118,7 @@ class ElevenLabsAsrEngine:
             "language_code": "vi",
             "tag_audio_events": "false",
             "diarize": "false",
-            "keyterms": keyterms(),
+            "keyterms": keyterms(terms),
         }
         files = {"file": ("dictation.wav", _wav(audio, sample_rate_hz), "audio/wav")}
         problem = ""

@@ -242,7 +242,7 @@ class FakeCloudEngine:
         self.fail = fail
         self.calls: list[int] = []
 
-    async def transcribe_lines(self, audio: bytes, sample_rate_hz: int):
+    async def transcribe_lines(self, audio: bytes, sample_rate_hz: int, terms=None):
         from app.core.errors import AsrCloudError
 
         self.calls.append(len(audio))

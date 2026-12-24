@@ -9,6 +9,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any, Literal
 
+from app.adapters.asr.biasing import HOTWORDS
 from app.domain.common.extraction_result import ExtractionResult, SegmentInput
 from app.domain.common.fields import (
     manual_anchor,
@@ -126,9 +127,14 @@ class TiradsSystem:
         return NODULE_TEMPLATE_ID if self._by_rules(case.dictation).nodule_ids else None
 
     # -- reading
+    def keyterms(self) -> Sequence[str]:
+        """The thyroid hotwords, as measured on the benchmark (ADR 0011)."""
+        return HOTWORDS
+
     def reader(self) -> LlmReader:
         """The LLM request built from the ontology."""
-        return LlmReader(extraction_request(get_ontology(), self.prompt_version), self.answer)
+        request = extraction_request(get_ontology(), self.prompt_version)
+        return LlmReader(request, self.answer, level_shorthand=True)
 
     def _by_rules(self, dictation: Dictation) -> ExtractionResult:
         if dictation.signed is not None:

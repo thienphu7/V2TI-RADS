@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from app.adapters.asr.elevenlabs import ElevenLabsAsrEngine, Line, sentences
+from app.adapters.asr.elevenlabs import ElevenLabsAsrEngine, Line, keyterms, sentences
 from app.core.errors import AsrCloudError
 
 PCM = b"\x01\x00" * 1600  # 0.1 s of 16 kHz PCM16
@@ -113,3 +113,22 @@ async def test_empty_audio_makes_no_call() -> None:
         raise AssertionError("no call expected")
 
     assert await engine(handler).transcribe_lines(b"", 16000) == []
+
+
+@pytest.mark.anyio
+async def test_the_terms_of_the_form_replace_the_thyroid_ones() -> None:
+    bodies: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(request.content.decode("utf-8", "ignore"))
+        return answer("")
+
+    await engine(handler).transcribe_lines(PCM, 16000)
+    await engine(handler).transcribe_lines(PCM, 16000, ["thùy lưỡi", "nốt kính mờ"])
+    assert bodies[0].count('name="keyterms"') == len(keyterms()) and "tirads" in bodies[0]
+    assert bodies[1].count('name="keyterms"') == 2 and "thùy lưỡi" in bodies[1]
+
+
+def test_keyterms_are_lower_case_longest_first_and_at_most_100() -> None:
+    assert keyterms(["Nang", "bờ tua gai", "nang"]) == ["bờ tua gai", "nang"]
+    assert len(keyterms([f"từ {i}" for i in range(150)])) == 100
