@@ -1,18 +1,16 @@
 """What the paid runs cost, and a cap that stops them before the owner's limit.
 
 The owner allowed at most 50,000 VND over every run of the evaluation, retries and trials
-included (decision D4, 2026-12-24). Every paid call reserves its worst case first, in a file
-that all runs of all worktrees on this machine share. A copy of the repository elsewhere has its own.
+included (decision D4, 2026-12-24). Reservations and receipts share a SQLite ledger across workers
+and processes. A stopped process leaves its reservation in the ledger because it may be billed.
 """
 
 import json
-import os
+import math
+import sqlite3
 import subprocess
-import sys
-import time
-import uuid
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -40,97 +38,81 @@ def shared_ledger(folder: Path) -> Path:
     return Path(out.stdout.strip()) / "lungrads-eval" / "ledger.jsonl"
 
 
-@contextmanager
-def _locked(path: Path) -> Iterator[None]:
-    """One thread of one process at a time; the system frees the lock when a process dies."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "a+b") as f:
-        if sys.platform == "win32":
-            import msvcrt
-
-            while True:  # LK_LOCK gives up after 10 s
-                try:
-                    f.seek(0)
-                    msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
-                    break
-                except OSError:
-                    time.sleep(0.005)
-            try:
-                yield
-            finally:
-                f.seek(0)
-                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
-        else:
-            import fcntl
-
-            fcntl.flock(f, fcntl.LOCK_EX)
-            yield  # closing the file frees it
-
-
 class Ledger:
-    """What was spent and what may still be, in one file that every run shares.
-
-    A call writes its reservation before it is made and its cost after. The file is read again
-    under a lock each time, so runs side by side see each other. A reservation nobody settled (the
-    run crashed or was stopped) stays counted in full: that call may have been billed.
-    """
+    """Share one cap among runners using the same local ledger."""
 
     def __init__(self, path: Path, limit_vnd: float = OWNER_LIMIT_VND) -> None:
-        if limit_vnd > OWNER_LIMIT_VND:
-            raise ValueError("the owner's limit is 50,000 VND in total")
-        self.path, self.limit_vnd = path, limit_vnd
-        self._lock = path.with_suffix(".lock")
-        self.rows: list[dict[str, Any]] = []  # calls that ended
-        self.held: dict[str, float] = {}  # reservations not settled, by id
-        self._read()
+        if not 0 <= limit_vnd <= OWNER_LIMIT_VND:
+            raise ValueError("the budget must be between 0 and 50,000 VND")
+        legacy = path.resolve()
+        self.path = legacy.with_suffix(".sqlite3")
+        self.limit_vnd = limit_vnd
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("PRAGMA user_version").fetchone()[0] == 0:
+                db.execute(
+                    "CREATE TABLE entries (id INTEGER PRIMARY KEY, "
+                    "amount REAL NOT NULL, receipt TEXT)"
+                )
+                if legacy.exists():
+                    for line in legacy.read_text("utf-8").splitlines():
+                        if line.strip():
+                            amount = json.loads(line)["vnd"]
+                            if not math.isfinite(amount) or amount < 0:
+                                raise ValueError("invalid amount in existing budget ledger")
+                            db.execute(
+                                "INSERT INTO entries (amount, receipt) VALUES (?, ?)",
+                                (amount, line),
+                            )
+                db.execute("PRAGMA user_version = 1")
 
-    def _read(self) -> None:
-        text = self.path.read_text("utf-8") if self.path.exists() else ""
-        rows, held = [], {}
-        try:
-            for line in text.splitlines():
-                row = json.loads(line)
-                if "reserves" in row:
-                    held[row["reserves"]] = float(row["vnd"])
-                    continue
-                held.pop(row.get("settles"), None)
-                float(row["vnd"])
-                rows.append(row)
-        except (ValueError, KeyError, TypeError) as err:
-            raise BudgetError(f"{self.path} cannot be read, so no call is allowed: {err}") from err
-        self.rows, self.held = rows, held
-
-    def _append(self, row: dict[str, Any]) -> None:
-        with open(self.path, "a", encoding="utf-8", newline="\n") as f:
-            f.write(json.dumps(row) + "\n")
-            f.flush()
-            os.fsync(f.fileno())
+    @contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
+        with closing(sqlite3.connect(self.path, timeout=15)) as db, db:
+            yield db
 
     @property
-    def held_vnd(self) -> float:
-        return sum(self.held.values())
+    def rows(self) -> list[dict[str, Any]]:
+        """Settled receipts from all runs, including imported JSONL history."""
+        with self._connect() as db:
+            return [
+                json.loads(receipt)
+                for (receipt,) in db.execute(
+                    "SELECT receipt FROM entries WHERE receipt IS NOT NULL ORDER BY id"
+                )
+            ]
 
     @property
     def spent_vnd(self) -> float:
-        """The cost of the calls that ended, and the most the others can cost."""
-        return sum(r["vnd"] for r in self.rows) + self.held_vnd
+        """Settled cost, excluding outstanding reservations."""
+        return math.fsum(r["vnd"] for r in self.rows)
 
-    def reserve(self, vnd: float) -> str:
-        """Set aside the most a call can cost, or refuse it. Returns the id to settle."""
-        with _locked(self._lock):
-            self._read()
-            if self.spent_vnd + vnd > self.limit_vnd:
+    def reserve(self, vnd: float) -> int:
+        """Atomically reserve the estimated maximum cost and return its entry ID."""
+        if not math.isfinite(vnd) or vnd < 0:
+            raise ValueError("invalid budget reservation")
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            committed = math.fsum(amount for (amount,) in db.execute("SELECT amount FROM entries"))
+            if math.fsum((committed, vnd)) > self.limit_vnd:
                 raise BudgetError(
-                    f"{self.spent_vnd:.0f} VND spent, {self.held_vnd:.0f} of it held for calls not "
-                    f"settled: a call of up to {vnd:.0f} could pass {self.limit_vnd:.0f}"
+                    f"{committed:.2f} VND spent or reserved: a call of up to "
+                    f"{vnd:.2f} could pass {self.limit_vnd:.2f}"
                 )
-            key = uuid.uuid4().hex
-            self._append({"reserves": key, "vnd": round(vnd, 4)})
-            self.held[key] = vnd
-        return key
+            entry = db.execute("INSERT INTO entries (amount) VALUES (?)", (vnd,)).lastrowid
+            assert entry is not None
+            return entry
 
-    def settle(self, key: str, vnd: float, **row: Any) -> None:
-        """Replace a reservation by what the call cost."""
-        with _locked(self._lock):
-            self._append({**row, "vnd": round(vnd, 4), "settles": key})
-            self._read()
+    def settle(self, entry: int, vnd: float, **row: Any) -> None:
+        """Replace this reservation with a receipt, keeping the actual amount."""
+        if not math.isfinite(vnd) or vnd < 0:
+            raise ValueError("invalid settled cost")
+        receipt = json.dumps({**row, "vnd": vnd})
+        with self._connect() as db:
+            updated = db.execute(
+                "UPDATE entries SET amount = ?, receipt = ? WHERE id = ? AND receipt IS NULL",
+                (vnd, receipt, entry),
+            )
+            if updated.rowcount != 1:
+                raise ValueError("reservation does not exist or has already been settled")
