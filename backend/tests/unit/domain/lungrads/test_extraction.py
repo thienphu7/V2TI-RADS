@@ -7,7 +7,7 @@ import jsonschema
 import pytest
 
 from app.domain.lungrads.extraction import AnswerSegment, lung_extraction_result
-from app.forms.extraction import NOT_ASKED, asked_fields
+from app.forms.extraction import NOT_ASKED, asked_fields, form_extraction_request
 from app.schemas.lungrads import LungExtraction
 from app.services.rads.lungrads import LungRadsSystem
 
@@ -119,3 +119,35 @@ def test_an_answer_of_another_shape_is_refused() -> None:
         LungExtraction.model_validate({"schema_version": "0.1", "lesions": []})
     with pytest.raises(ValueError):
         LungExtraction.model_validate({"schema_version": "1.2", "fields": {}})
+
+
+@pytest.mark.parametrize("quote", ["khối cạnh đốt sống t4", "khối cạnh đốt sống tirads 4"])
+def test_a_quote_with_t4_is_found_also_when_an_older_answer_wrote_it_as_a_level(
+    lung, quote: str
+) -> None:
+    answer = {"schema_version": "0.1", "fields": {}, "nodules": [{"quote": quote, "fields": {}}]}
+    result = read(lung, answer, "tim không to", "có khối cạnh đốt sống T4 kích thước 9 nhân 7")
+    assert result.nodule_anchors == {1: "seg:s2"}
+
+
+@pytest.mark.parametrize("version", ["v1", "v2"])
+def test_every_prompt_version_builds_and_its_examples_fit_the_contract(lung, version: str) -> None:
+    request = form_extraction_request(lung.ontology, lung.folder, "lungrads-2022", version)
+    assert f"-{version}-" in request.version and "{{" not in request.system
+    shots = (lung.folder / "prompts/extraction" / version / "few_shots.jsonl").read_text("utf-8")
+    for line in shots.splitlines():
+        shot = json.loads(line)
+        jsonschema.validate(shot["gold"], request.schema)
+        LungExtraction.model_validate(shot["gold"])
+        said = shot["input"]
+        entries = [*shot["gold"]["fields"].values()]
+        for nodule in shot["gold"]["nodules"]:
+            entries += [nodule, *nodule["fields"].values()]
+        assert [e["quote"] for e in entries if e["quote"] not in said] == []
+        result = read(lung, shot["gold"], *said.splitlines())
+        count = sum(len(n["fields"]) for n in shot["gold"]["nodules"]) + len(shot["gold"]["fields"])
+        assert len(result.suggestions) == count  # the form accepts every value
+
+
+def test_v1_stays_the_prompt_in_use_until_v2_is_measured_better(lung) -> None:
+    assert "-v1-" in lung.reader().request.version
