@@ -42,6 +42,7 @@ Not covered by any automatic test: a real microphone, the look of a page, printi
 | Question | Tool | Data |
 | --- | --- | --- |
 | Which LLM reads best? | [`eval/slm`](../eval/slm/README.md): `make bench-check`, `make bench`, `make bench-score` | 180 synthetic TI-RADS dictations |
+| How well does the LLM read Lung-RADS? | [`eval/lungrads`](../eval/lungrads/README.md); costs money, capped | 120 synthetic dictations, text only |
 | Which speech model? | [`eval/asr`](../eval/asr/README.md) | Recordings of synthetic scripts, not in the repository |
 | Edit rate, latency, cost of the whole pipeline | `eval/e2e/run_e2e.py`; needs API keys and costs money | 38 recorded test cases |
 | Does a rule change help on physicians' dictation? | `eval/real/check.py` | Simulated cases read by a physician, encrypted; the key is outside git |
@@ -49,7 +50,8 @@ Not covered by any automatic test: a real microphone, the look of a page, printi
 
 Targets set by the board: under 25 s, under 500 ₫ and under 10 % edits per field
 ([ADR 0011](adr/0011-cloud-asr-and-slm-sole-source.md)). The chosen pipeline reached them on synthetic
-dictation by one reader. It has not been measured on real dictation, and Lung-RADS has no benchmark.
+dictation by one reader. It has not been measured on real dictation. Lung-RADS is measured on written
+text only: no speech, and no physician's dictation.
 
 Rules for a result:
 

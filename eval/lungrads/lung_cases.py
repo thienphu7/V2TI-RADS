@@ -521,7 +521,8 @@ TEST = [
     _c(_e("3", "GGN mean 7 -> 2; GGN mean 31.5 >= 30 at baseline -> 3; highest 3"),
        _f("3", "31 or 32 -> 3"), n(G, "RU", (8, 6)), n(G, "LL", (33, 30), margin="ill_defined")),
     _c(_e("3", "solid mean 5.5 -> 2; solid mean 3 -> 2; GGN mean 9.5 -> 2; part solid mean 6.5 "
-          "with component 2 -> 3; highest 3"), _f("3", "part solid 6 or 7, component 2 -> 3; the solid "
+          "with component 2 -> 3; highest 3"),
+       _f("3", "part solid 6 or 7, component 2 -> 3; the solid "
                                              "one is at most 3"),
        n(S, "RU", (6, 5)), n(S, "RL", (3, 3)), n(G, "LL", (10, 9)),
        n(P, "LI", (7, 6), solid_component_mm=2)),
