@@ -51,7 +51,7 @@ Có `make` thì dùng `make bench-check`, `make bench MODELS="qwen3:4b" LAYER=cl
 `make bench-score`. Chỉ dựng lại gold khi bộ synthetic thay đổi:
 `uv run --all-extras --with openpyxl python eval/slm/build_dataset.py --src ../dataset/synthetic_tuyen_giap_benchmark`.
 
-(`--all-extras` để `uv run` không gỡ thư viện ASR khỏi venv, xem README gốc.)
+(`--all-extras` để `uv run` không gỡ thư viện ASR khỏi venv, xem docs/operations.md.)
 
 Cần Ollama đang chạy; model lưu ở `OLLAMA_MODELS=D:\ollama\models`.
 
