@@ -93,6 +93,10 @@ ALLOWED: dict[str, tuple[str, set[str]]] = {
         "names the evaluation scripts import from here",
         {"app.domain.tirads.contract", "app.services.rads.tirads"},
     ),
+    "services/reports/templates.py": (
+        "V2R_TEMPLATES_DIR and the templates physicians add to are TI-RADS ones",
+        {"app.forms.tirads"},
+    ),
     "services/reports/derivation.py": (VOICE, {"app.domain.tirads.dictation.lexicon"}),
     "services/interfaces.py": (VOICE, {"app.domain.tirads.dictation.lexicon"}),
     "services/voice_profiles.py": (

@@ -5,7 +5,7 @@ followed by the other organs seen on a low-dose chest CT, in the order of the de
 sample reports (docs/lungrads-report.md). A template picks which of these blocks print, the
 label in front of each, the technique line and phrase overrides. The TI-RADS block types
 (lobe, isthmus, ...) mean nothing here, so the two template models are kept apart; the
-TI-RADS loader reads only data/templates/*.json and never sees these files.
+TI-RADS loader reads only its own pack's folder and never sees these files.
 """
 
 from enum import StrEnum

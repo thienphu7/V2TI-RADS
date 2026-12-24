@@ -1,7 +1,7 @@
 """SLM extraction prompt built from the ontology.
 
-The template (prompts/extraction/<version>/system.template.md) holds the instructions that are
-not vocabulary; every "phrase -> value" line and every allowed inference comes from the
+The template (prompts/extraction/<version>/system.template.md in the pack) holds the instructions
+that are not vocabulary; every "phrase -> value" line and every allowed inference comes from the
 ontology, so the prompt names exactly the values the schema accepts and the normalizer reads.
 The app and the SLM benchmark both call ``system_prompt``; ``extraction_request`` bundles the
 prompt with the few-shot turns, schema and decoding options exactly as the benchmark sends them.
@@ -9,14 +9,14 @@ prompt with the few-shot turns, schema and decoding options exactly as the bench
 
 import hashlib
 import json
-from pathlib import Path
 from typing import Any
 
 from app.forms.fields import FieldKind
 from app.forms.request import SLM_OPTIONS, ExtractionRequest, few_shot_turns
+from app.forms.tirads import PACK_DIR
 from app.forms.tirads.model import Ontology
 
-PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts" / "extraction"
+PROMPTS_DIR = PACK_DIR / "prompts" / "extraction"
 
 EVIDENCE_NULL = 'Mọi trường "evidence" để null.'
 EVIDENCE_QUOTE = (

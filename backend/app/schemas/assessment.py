@@ -1,7 +1,7 @@
 """Rule-engine output and report view.
 
-``TiradsAssessment`` is the rule-engine contract; data/schemas/tirads_assessment.schema.json is
-generated from it (``make ontology``), so the file cannot drift from the code.
+``TiradsAssessment`` is the rule-engine contract; ``make ontology`` generates
+the pack's schemas/tirads_assessment.schema.json from it, so the file cannot drift from the code.
 """
 
 from enum import StrEnum

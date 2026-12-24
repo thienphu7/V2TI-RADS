@@ -80,7 +80,7 @@ from app.services.slm import slm_input, transcript_hash  # noqa: E402
 
 CASES_PATH = REPO_ROOT / "eval" / "slm" / "data" / "cases.jsonl"
 FIXTURE_PATH = REPO_ROOT / "backend" / "tests" / "fixtures" / "golden" / "tirads_golden.jsonl"
-TEMPLATES_DIR = REPO_ROOT / "data" / "templates"
+TEMPLATES_DIR = REPO_ROOT / "data" / "forms" / "tirads-acr-2017" / "templates"
 FORMAT = "tirads-golden/1"
 # the app's defaults (core/config.py Settings), pinned so a local .env cannot change the snapshot
 PROMPT_VERSION = "v2"

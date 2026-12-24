@@ -1,7 +1,7 @@
-"""Pydantic mirror of data/schemas/tirads_extraction.schema.json (version 1.3).
+"""Pydantic mirror of the TI-RADS pack's tirads_extraction.schema.json (version 1.3).
 
 The rule-based extractor and a future SLM extractor both produce this contract. The schema file
-and every enum come from the ontology (data/ontology/tirads.yaml); the Literal types are kept
+and every enum come from the pack's ontology.yaml; the Literal types are kept
 for static typing and ``tests/unit/test_ontology.py`` fails when one of them no longer equals
 the ontology, so the SLM benchmark and the app cannot drift apart.
 """

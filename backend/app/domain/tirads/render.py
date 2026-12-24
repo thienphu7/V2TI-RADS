@@ -64,7 +64,7 @@ def default_labels(template: ReportTemplate) -> dict[str, str]:
     return {**DEFAULT_LABELS, **sections}
 
 
-# Report phrases per value come from the ontology (data/ontology/tirads.yaml, `report`).
+# Report phrases per value come from the ontology (`report` in the pack's ontology.yaml).
 _ONTOLOGY = get_ontology()
 _LOBE_TEXT = _ONTOLOGY.report_phrases("nodule.lobe")
 _COMPOSITION_TEXT = _ONTOLOGY.report_phrases("nodule.composition")

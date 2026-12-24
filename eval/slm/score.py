@@ -13,7 +13,7 @@ Size accuracy stays its own score (nodule_size) on the pairs this makes.
 End-to-end TR: predicted features run through the project's own ACR scoring
 (app.domain.tirads.scoring.assess) and the level is compared with the gold ACR level.
 
-Everything clinical comes from the ontology (data/ontology/tirads.yaml): the schema, the scored
+Everything clinical comes from the TI-RADS pack's ontology.yaml: the schema, the scored
 fields (eval: field), the lymph impressions that call for FNA (fna: true), the rule set, and
 the constraints. `constraint_ok` is the share of predicted nodules that break no ACR constraint
 the gold nodule does not also break (a model that invents a contradiction loses here).

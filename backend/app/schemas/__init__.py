@@ -1,1 +1,1 @@
-"""Pydantic models mirroring data/schemas/*.schema.json."""
+"""Pydantic models mirroring data/forms/tirads-acr-2017/schemas/*.schema.json."""

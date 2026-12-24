@@ -41,7 +41,7 @@ def stricter(rules: TiradsRules) -> TiradsRules:
 
 def later_service(store, rules) -> ReportService:
     """The app restarted on the same database with the later rules."""
-    return ReportService(store, stricter(rules), load_builtin_templates("data/templates"))
+    return ReportService(store, stricter(rules), load_builtin_templates())
 
 
 def new_case(service: ReportService) -> str:

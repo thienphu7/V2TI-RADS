@@ -1,4 +1,4 @@
-"""ACR TI-RADS rule set used by scoring; built from the ontology (data/ontology/tirads.yaml)."""
+"""ACR TI-RADS rule set used by scoring; built from the pack's ontology."""
 
 from pydantic import BaseModel, ConfigDict, Field
 

@@ -22,6 +22,7 @@ from app.forms.tirads.artifacts import (
 from app.forms.tirads.prompt import system_prompt
 
 PROMPT_VERSION = "v2"
+PACK = "data/forms/tirads-acr-2017"
 
 
 def _json(data: object) -> str:
@@ -30,7 +31,7 @@ def _json(data: object) -> str:
 
 def _prompt_file(onto: Ontology, evidence: bool) -> str:
     header = (
-        f"<!--\n{GENERATED_NOTE}\nTemplate: backend/app/prompts/extraction/{PROMPT_VERSION}/"
+        f"<!--\n{GENERATED_NOTE}\nTemplate: {PACK}/prompts/extraction/{PROMPT_VERSION}/"
         f"system.template.md\nontology {onto.ontology_version} ({onto.content_hash()}),"
         f" schema tirads_extraction {onto.extraction_schema_version}\n-->\n\n"
     )
@@ -38,11 +39,11 @@ def _prompt_file(onto: Ontology, evidence: bool) -> str:
 
 
 GENERATED: dict[str, Callable[[Ontology], str]] = {
-    "data/schemas/tirads_extraction.schema.json": lambda o: _json(extraction_schema(o)),
-    "data/schemas/tirads_rules.json": lambda o: _json(rules_document(o)),
-    "data/schemas/tirads_assessment.schema.json": lambda o: _json(assessment_schema(o)),
-    "data/ontology/generated/tirads.cypher": cypher_graph,
-    f"backend/app/prompts/extraction/{PROMPT_VERSION}/system.md": lambda o: _prompt_file(o, True),
+    f"{PACK}/schemas/tirads_extraction.schema.json": lambda o: _json(extraction_schema(o)),
+    f"{PACK}/schemas/tirads_rules.json": lambda o: _json(rules_document(o)),
+    f"{PACK}/schemas/tirads_assessment.schema.json": lambda o: _json(assessment_schema(o)),
+    f"{PACK}/generated/tirads.cypher": cypher_graph,
+    f"{PACK}/prompts/extraction/{PROMPT_VERSION}/system.md": lambda o: _prompt_file(o, True),
     "eval/slm/system_prompt.md": lambda o: _prompt_file(o, False),
 }
 

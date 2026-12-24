@@ -40,7 +40,7 @@ from app.services.asr_engines import (
 from app.services.auth import AuthService
 from app.services.dictation import VadConfig
 from app.services.interfaces import SlmClient
-from app.services.reports import ReportService, load_builtin_templates, load_rules
+from app.services.reports import ReportService, configured_templates, load_rules
 from app.services.seed import seed_demo
 from app.services.slm import SlmRunner
 from app.services.voice_profiles import VoiceProfileService
@@ -113,7 +113,7 @@ def create_app(
         service = ReportService(
             db,
             rules,
-            load_builtin_templates(settings.templates_dir),
+            configured_templates(settings.templates_dir),
             voices=voices,
             slm_sole_source=settings.slm_sole_source,
             forms=forms,

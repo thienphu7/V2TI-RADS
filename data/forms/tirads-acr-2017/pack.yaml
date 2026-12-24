@@ -1,9 +1,11 @@
 # Form pack: what one RADS system brings to the app (plan phase D). Loaded at start for every
-# form named in V2R_FORMS; the folder name is the form id.
+# form named in V2R_FORMS; the folder name is the form id. The version is recorded on every
+# report made with this form.
 #
-# For TI-RADS the knowledge still lives where it always has (data/ontology/tirads.yaml, the
-# extraction prompt and data/templates/); a later step moves it into this folder. The version
-# is recorded on every report made with this form.
+#   ontology.yaml  points, vocabulary, constraints and texts: the one source, edited by hand
+#   prompts/       extraction prompt template and few-shot cases (system.md is generated)
+#   templates/     built-in report templates
+#   schemas/, generated/  written by `make ontology`, never edited
 
 id: tirads-acr-2017
 version: "1.0"

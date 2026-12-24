@@ -40,10 +40,12 @@ class Settings(BaseSettings):
     slm_sole_source: bool = True
     prompt_extraction_version: str = "v2"
     # ACR TI-RADS knowledge (points, vocabulary, constraints); see docs/ontology.md
-    ontology_path: str = "data/ontology/tirads.yaml"
+    ontology_path: str = "data/forms/tirads-acr-2017/ontology.yaml"
     # Department FNA rules stricter than ACR (ontology scoring.fna_always, ADR 0005).
     # off = pure ACR TI-RADS 2017, e.g. for another department or while they are reviewed.
     department_rules: bool = True
+    # the printed report header (report_header.json); TI-RADS templates put here replace those of
+    # the form pack
     templates_dir: str = "data/templates"
     # Form packs (data/forms/<form_id>/pack.yaml): the RADS systems offered, comma-separated,
     # the first being the default for a new report

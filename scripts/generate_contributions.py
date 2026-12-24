@@ -80,6 +80,7 @@ EXCLUDED_PATTERNS = (
     r"^data/ontology/generated/",
     r"^data/schemas/.*\.json$",
     r"^backend/app/prompts/extraction/v\d+/system\.md$",
+    r"^data/forms/tirads-acr-2017/(generated/|schemas/.*\.json$|prompts/extraction/v\d+/system\.md$)",
     r"\.(woff2?|ttf|png|jpe?g|webp|gif|mp4|webm|mp3|wav|ico|pdf)$",
     r"^ui/public/media/",
     r"^video/voice/",
@@ -124,7 +125,7 @@ FEATURES: tuple[tuple[str, str, str], ...] = (
     (
         "slm",
         "SLM (local LLM) extraction",
-        r"adapters/slm/|services/slm\.py|slm_merge|backend/app/prompts/|^eval/(slm|llm)/"
+        r"adapters/slm/|services/slm\.py|slm_merge|backend/app/prompts/|^data/forms/tirads-acr-2017/prompts/|^eval/(slm|llm)/"
         r"|slm-benchmark|tests/.*slm",
     ),
     (
@@ -145,6 +146,7 @@ FEATURES: tuple[tuple[str, str, str], ...] = (
         "tirads",
         "ACR TI-RADS ontology, scoring & department rules",
         r"domain/tirads/(?!render\.py)|backend/app/(ontology|forms/tirads)/|^data/ontology/|^data/schemas/|docs/ontology"
+        r"|^data/forms/tirads-acr-2017/(ontology|schemas/|generated/)"
         r"|adr/000[45]|tests/.*(tirads|scoring|ontology|rules|validation)",
     ),
     (
@@ -163,7 +165,7 @@ FEATURES: tuple[tuple[str, str, str], ...] = (
         "report",
         "Report templates, completion & A4 print",
         r"domain/report/|domain/(tirads/render|lungrads/(render|template))\.py|services/reports(\.py|/)|api/v1/(reports|catalog)\.py|schemas/(reports|templates"
-        r"|findings|assessment|extraction)|^data/templates/|views/Preview|workspace/(ReportPanel"
+        r"|findings|assessment|extraction)|^data/(forms/tirads-acr-2017/)?templates/|views/Preview|workspace/(ReportPanel"
         r"|Dialogs)|tests/.*report",
     ),
     (

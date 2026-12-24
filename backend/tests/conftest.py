@@ -44,7 +44,7 @@ def store() -> Iterator[SqlStore]:
 
 @pytest.fixture
 def service(store, rules) -> ReportService:
-    return ReportService(store, rules, load_builtin_templates("data/templates"))
+    return ReportService(store, rules, load_builtin_templates())
 
 
 @pytest.fixture

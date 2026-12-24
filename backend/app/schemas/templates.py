@@ -1,4 +1,4 @@
-"""Structured report templates (built-in ones live in data/templates/)."""
+"""Structured report templates (built-in ones live in the form packs)."""
 
 from enum import StrEnum
 

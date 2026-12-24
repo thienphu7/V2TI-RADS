@@ -1,6 +1,6 @@
 <!--
 GENERATED from data/ontology/tirads.yaml by `make ontology`; do not edit.
-Template: backend/app/prompts/extraction/v2/system.template.md
+Template: data/forms/tirads-acr-2017/prompts/extraction/v2/system.template.md
 ontology 1.0 (8be86d2f), schema tirads_extraction 1.3
 -->
 

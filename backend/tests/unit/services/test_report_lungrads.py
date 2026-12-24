@@ -12,7 +12,7 @@ FORMS = ["tirads-acr-2017", "lungrads-2022"]
 
 def lung_service(store, rules, **kw) -> ReportService:
     forms = load_form_packs("data/forms", FORMS)
-    return ReportService(store, rules, load_builtin_templates("data/templates"), forms=forms, **kw)
+    return ReportService(store, rules, load_builtin_templates(), forms=forms, **kw)
 
 
 def new_case(service: ReportService) -> str:
@@ -57,9 +57,7 @@ def test_the_rules_never_read_a_lung_transcript(store, rules) -> None:
         raise AssertionError("the TI-RADS rules read a Lung-RADS transcript")
 
     forms = load_form_packs("data/forms", FORMS)
-    service = ReportService(
-        store, rules, load_builtin_templates("data/templates"), extractor=spy, forms=forms
-    )
+    service = ReportService(store, rules, load_builtin_templates(), extractor=spy, forms=forms)
     rid = new_case(service)
     service.add_segment(rid, "nốt đặc thùy trên phổi phải 9 x 7 mm", SegmentSource.TYPED)
     service.get(rid)

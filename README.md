@@ -174,7 +174,7 @@ right-hand image is Chrome's print rendering of the same page (print stylesheet,
 | **Vietnamese dictation, on the machine** | Two ASR modes (Nhanh: gipformer1.5 Zipformer on CPU, live text; Tối ưu: ElevenLabs `scribe_v2_medical` API, text at stop), switchable mid-dictation; Silero VAD; TI-RADS vocabulary biasing | Phú · Cường · Hoàng |
 | **LLM fills the draft** | Once the dictation ends, the language model (`gpt-6-luna` over the API, ADR 0011; a local `qwen3.5:4b` on Ollama as an option) reads the whole transcript and fills every field; its values wait for the physician's confirmation | Phú · Cường |
 | **Rules for evidence and as fallback** | The rule-based extraction pairs nodules across readings, quotes the words behind a value, and fills the draft on its own when the model is off or fails | Phú · Cường |
-| **ACR TI-RADS scoring from one ontology** | Points, TR level, FNA / follow-up thresholds and department FNA rules from `data/ontology/tirads.yaml`; a level the physician states is compared, never used | Phú · Hoàng |
+| **ACR TI-RADS scoring from one ontology** | Points, TR level, FNA / follow-up thresholds and department FNA rules from `data/forms/tirads-acr-2017/ontology.yaml`; a level the physician states is compared, never used | Phú · Hoàng |
 | **Reminders in three severities** | Red blocks completion, yellow should be added, grey is a note; normal phrases not dictated stay unconfirmed defaults | Phú |
 | **Workspace with TR scale and in-place editing** | Nodule tabs with TR levels, points per category, click-to-confirm choices, the report editable where it is shown | Phú · Hoàng · Cường |
 | **Cases by PID and study history** | New case from the PID through a patient directory; earlier printed studies one click away | Phú · Hoàng |
@@ -193,7 +193,7 @@ right-hand image is Chrome's print rendering of the same page (print stylesheet,
 | Domain | Pure Python: dictation extraction, ACR TI-RADS scoring and validation, report rendering | `backend/app/domain` |
 | Speech | sherpa-onnx (gipformer1.5-68M Zipformer, CPU), ElevenLabs speech-to-text API, Silero VAD (via faster-whisper) | `backend/app/adapters/asr` |
 | Language model | Ollama 0.40.15 serving `qwen3.5:4b`, prompt generated from the ontology | `backend/app/adapters/slm`, `prompts/` |
-| Knowledge | ACR TI-RADS ontology (YAML) → JSON schemas, rules, prompts | `data/ontology`, `backend/app/forms/tirads` |
+| Knowledge | ACR TI-RADS ontology (YAML) → JSON schemas, rules, prompts | `data/forms/tirads-acr-2017/`, `backend/app/forms/tirads` |
 | Storage | PostgreSQL 18, SQLAlchemy Core, Alembic (SQLite in unit tests) | `backend/app/adapters/storage`, `backend/migrations` |
 | Tooling | uv, ruff, mypy, pytest, pre-commit, GitHub Actions, Docker Compose, Make | repository root |
 | Evaluation | ASR, VAD, biasing and SLM benchmarks, full-stack oracle study | `eval/` |
@@ -225,7 +225,7 @@ flowchart TB
 
     PG[("PostgreSQL<br/>patients · reports · events · templates · accounts · consents · voice profiles")]
     OL["Ollama server<br/>qwen3.5:4b"]
-    YAML[["data/ontology/tirads.yaml"]]
+    YAML[["data/forms/tirads-acr-2017/ontology.yaml"]]
 
     UI -- "REST JSON" --> R
     MIC -- "binary frames" --> WS
@@ -290,7 +290,7 @@ sequenceDiagram
 - The SLM (`backend/app/services/slm.py`) runs after dictation pauses, one job at a time; its
   answer is stored with the case for that exact transcript and merged only into empty findings
   (`domain/tirads/dictation/slm_merge.py`), labelled "AI" for the physician to confirm.
-- ACR TI-RADS knowledge lives in one ontology, `data/ontology/tirads.yaml`: points, levels,
+- ACR TI-RADS knowledge lives in one ontology, `data/forms/tirads-acr-2017/ontology.yaml`: points, levels,
   FNA / follow-up thresholds, field values and labels, dictation phrases, constraints and
   inference rules. Scoring, the dictation normalizer, the checks, the SLM prompt, the extraction
   schema and the SLM benchmark are all derived from it (`make ontology`, see
@@ -303,7 +303,7 @@ sequenceDiagram
   "nốt tăng âm kèm đuôi sao chổi lớn" is the comet-tail artifact alone.
 - Normal phrases the physician did not dictate ("Hiện không thấy hạch bệnh lý") are shown as
   unconfirmed defaults until confirmed: not mentioned is not normal.
-- Templates (`data/templates/`) define the description blocks and default phrases; physicians
+- Templates (`data/forms/tirads-acr-2017/templates/`) define the description blocks and default phrases; physicians
   can save their own variants from the UI.
 
 <details>
@@ -311,7 +311,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-    Y[["data/ontology/tirads.yaml"]] -->|make ontology| SC["data/schemas/*.json<br/>extraction · assessment · rules"]
+    Y[["data/forms/tirads-acr-2017/ontology.yaml"]] -->|make ontology| SC["schemas/*.json<br/>extraction · assessment · rules"]
     Y --> PR["prompts/extraction/v2/system.md"]
     Y --> NZ["dictation lexicon<br/>(phrases → values)"]
     Y --> SCO["scoring · thresholds · constraints"]
@@ -353,9 +353,10 @@ V2TI-RADS/
 | `backend/app/` | FastAPI app: API, services, domain (extraction, TI-RADS, report), adapters |
 | `ui/` | React + Vite UI, built to `ui/dist` and served by the API — see `docs/adr/0002` |
 | `video/` | Source and render script of the landing-page intro film — see `video/README.md` |
-| `data/schemas/` | Extraction/assessment JSON schemas and TI-RADS rules |
+| `data/forms/tirads-acr-2017/schemas/` | Extraction/assessment JSON schemas and TI-RADS rules |
 | `backend/migrations/` | Alembic migrations of the PostgreSQL schema — see `docs/adr/0006` |
-| `data/templates/` | Built-in report templates and the printed header |
+| `data/forms/tirads-acr-2017/templates/` | Built-in TI-RADS report templates |
+| `data/templates/` | The printed report header |
 | `eval/` | Evaluation scripts and results |
 | `docs/` | Conventions, API contract, ADRs; `docs/assets/` and `docs/contribution-data/` hold this README's images and data |
 | `scripts/` | Repository scripts; `generate_contributions.py` rebuilds the contribution analytics |
@@ -658,10 +659,10 @@ PR links point to [github.com/thienphu7/V2TI-RADS](https://github.com/thienphu7/
 | Dictation and ASR ([workspace](docs/assets/screenshots/04-workspace-dictation.png), [audio settings](docs/assets/screenshots/09-audio-settings-voice-profile.png)) | Phú · Cường, Hoàng | `adapters/asr`, `services/dictation.py`, `ui/src/audio` | [#15](https://github.com/thienphu7/V2TI-RADS/pull/15), [#52](https://github.com/thienphu7/V2TI-RADS/pull/52) (Phú); [#38](https://github.com/thienphu7/V2TI-RADS/pull/38), [#59](https://github.com/thienphu7/V2TI-RADS/pull/59) (Cường); [#61](https://github.com/thienphu7/V2TI-RADS/pull/61) (Hoàng) | Silero VAD, vocabulary biasing, gipformer1.5 fast engine; microphone settings and a resampler that no longer drops samples; app-styled microphone picker |
 | Rule-based extraction ([workspace](docs/assets/screenshots/04-workspace-dictation.png)) | Phú · Cường | `domain/tirads/dictation`, `domain/common` | [#5](https://github.com/thienphu7/V2TI-RADS/pull/5), [#32](https://github.com/thienphu7/V2TI-RADS/pull/32), [#39](https://github.com/thienphu7/V2TI-RADS/pull/39) (Phú); [#40](https://github.com/thienphu7/V2TI-RADS/pull/40), [#64](https://github.com/thienphu7/V2TI-RADS/pull/64), [#65](https://github.com/thienphu7/V2TI-RADS/pull/65), [#73](https://github.com/thienphu7/V2TI-RADS/pull/73) (Cường) | Extraction with evidence, department conventions; repeated and partial re-reads folded into the right nodule, ASR spellings of TI-RADS and sizes, two nodules in one utterance |
 | SLM fill-in | Phú · Cường | `adapters/slm`, `services/slm.py`, `slm_merge.py`, `eval/slm` | [#6](https://github.com/thienphu7/V2TI-RADS/pull/6), [#8](https://github.com/thienphu7/V2TI-RADS/pull/8), [#69](https://github.com/thienphu7/V2TI-RADS/pull/69), [#70](https://github.com/thienphu7/V2TI-RADS/pull/70) (Phú); [#13](https://github.com/thienphu7/V2TI-RADS/pull/13), [#60](https://github.com/thienphu7/V2TI-RADS/pull/60), [#74](https://github.com/thienphu7/V2TI-RADS/pull/74) (Cường) | Ontology-driven benchmark and Ollama client, SLM-first merge; benchmark results, SLM answers kept out of logs, only real SLM nodules added |
-| TI-RADS scoring and rules ([TR scale](docs/assets/screenshots/04-workspace-dictation.png)) | Phú · Hoàng | `domain/tirads`, `ontology`, `data/ontology` | [#5](https://github.com/thienphu7/V2TI-RADS/pull/5), [#11](https://github.com/thienphu7/V2TI-RADS/pull/11) (Phú); [#16](https://github.com/thienphu7/V2TI-RADS/pull/16) (Hoàng) | Ontology, points and thresholds, department FNA rules; the TR level the physician confirms is reported with a warning |
+| TI-RADS scoring and rules ([TR scale](docs/assets/screenshots/04-workspace-dictation.png)) | Phú · Hoàng | `domain/tirads`, `forms/tirads`, `data/forms/tirads-acr-2017/ontology.yaml` | [#5](https://github.com/thienphu7/V2TI-RADS/pull/5), [#11](https://github.com/thienphu7/V2TI-RADS/pull/11) (Phú); [#16](https://github.com/thienphu7/V2TI-RADS/pull/16) (Hoàng) | Ontology, points and thresholds, department FNA rules; the TR level the physician confirms is reported with a warning |
 | Reporting workspace ([workspace](docs/assets/screenshots/04-workspace-dictation.png), [dark](docs/assets/screenshots/08-workspace-dark-finalized.png)) | Phú · Hoàng, Cường | `ui/src/views/Workspace.jsx`, `ui/src/workspace` | [#5](https://github.com/thienphu7/V2TI-RADS/pull/5), [#23](https://github.com/thienphu7/V2TI-RADS/pull/23), [#75](https://github.com/thienphu7/V2TI-RADS/pull/75) (Phú); [#20](https://github.com/thienphu7/V2TI-RADS/pull/20), [#62](https://github.com/thienphu7/V2TI-RADS/pull/62) (Hoàng); [#63](https://github.com/thienphu7/V2TI-RADS/pull/63) (Cường) | React workspace, severity colours, dictated volumes; **TR scale and in-place report editing**, delete-nodule warning with undo; nodule voice navigation |
 | Cases by PID and history ([new case](docs/assets/screenshots/03-new-case-by-pid.png), [list](docs/assets/screenshots/02-case-list.png), [history](docs/assets/screenshots/05-patient-history.png)) | Phú · Hoàng | `adapters/patients`, `views/CaseList.jsx`, `components/NewCaseDialog.jsx` | [#36](https://github.com/thienphu7/V2TI-RADS/pull/36) (Phú); [#17](https://github.com/thienphu7/V2TI-RADS/pull/17), [#18](https://github.com/thienphu7/V2TI-RADS/pull/18) (Hoàng) | Patient directory by PID; PID-first case list, history items per case, history detail window |
-| Completion and print ([preview](docs/assets/screenshots/06-a4-preview.jpg), [print](docs/assets/screenshots/07-print-output.jpg)) | Phú · Cường, Hoàng | `domain/tirads/render.py`, `services/reports.py`, `views/Preview.jsx`, `data/templates` | [#5](https://github.com/thienphu7/V2TI-RADS/pull/5), [#24](https://github.com/thienphu7/V2TI-RADS/pull/24) (Phú); [#28](https://github.com/thienphu7/V2TI-RADS/pull/28), [#29](https://github.com/thienphu7/V2TI-RADS/pull/29), [#72](https://github.com/thienphu7/V2TI-RADS/pull/72) (Cường); [#20](https://github.com/thienphu7/V2TI-RADS/pull/20) (Hoàng) | Report rendering, finalization and print record, auto-switch to the nodule template; edits stay on their nodule, finalized reports keep their template and extraction |
+| Completion and print ([preview](docs/assets/screenshots/06-a4-preview.jpg), [print](docs/assets/screenshots/07-print-output.jpg)) | Phú · Cường, Hoàng | `domain/tirads/render.py`, `services/reports/`, `views/Preview.jsx`, `data/forms/tirads-acr-2017/templates` | [#5](https://github.com/thienphu7/V2TI-RADS/pull/5), [#24](https://github.com/thienphu7/V2TI-RADS/pull/24) (Phú); [#28](https://github.com/thienphu7/V2TI-RADS/pull/28), [#29](https://github.com/thienphu7/V2TI-RADS/pull/29), [#72](https://github.com/thienphu7/V2TI-RADS/pull/72) (Cường); [#20](https://github.com/thienphu7/V2TI-RADS/pull/20) (Hoàng) | Report rendering, finalization and print record, auto-switch to the nodule template; edits stay on their nodule, finalized reports keep their template and extraction |
 | Voice commands | Phú · Cường | `domain/common/commands.py`, dictation WebSocket | [#44](https://github.com/thienphu7/V2TI-RADS/pull/44), [#53](https://github.com/thienphu7/V2TI-RADS/pull/53), [#58](https://github.com/thienphu7/V2TI-RADS/pull/58) (Phú); [#55](https://github.com/thienphu7/V2TI-RADS/pull/55), [#63](https://github.com/thienphu7/V2TI-RADS/pull/63) (Cường) | Router, WebSocket routing, UI actions, wake word; dictated text kept out of the command log |
 | Voice profiles ([audio settings](docs/assets/screenshots/09-audio-settings-voice-profile.png)) | Cường · Phú | `domain/tirads/dictation/voice.py`, `enrollment.py`, `api/v1/voice_*` | [#41](https://github.com/thienphu7/V2TI-RADS/pull/41), [#42](https://github.com/thienphu7/V2TI-RADS/pull/42), [#54](https://github.com/thienphu7/V2TI-RADS/pull/54) (Cường); [#49](https://github.com/thienphu7/V2TI-RADS/pull/49), [#51](https://github.com/thienphu7/V2TI-RADS/pull/51) (Phú) | Per-physician variants, enrollment reading API and UI; profiles tied to the account and its consent |
 | Accounts and consent ([consent](docs/assets/screenshots/10-voice-consent.jpg), [sign-in](docs/assets/screenshots/11-sign-in.jpg)) | Phú | `services/auth.py`, `api/v1/auth.py`, `consents.py`, `views/Auth.jsx` | [#49](https://github.com/thienphu7/V2TI-RADS/pull/49), [#67](https://github.com/thienphu7/V2TI-RADS/pull/67) | Staff accounts, sessions, recorded consent per purpose (ADR 0009) |

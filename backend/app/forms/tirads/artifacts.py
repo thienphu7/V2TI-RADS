@@ -12,6 +12,9 @@ from app.forms.tirads.model import NODULE_PREFIX, NotIn, Ontology
 from app.schemas.assessment import TiradsAssessment
 
 JsonDict = dict[str, Any]
+# The path is the one before the ontology joined its pack (data/forms/tirads-acr-2017/). It is part
+# of the answer schema the LLM receives, so changing it would change the request version, and every
+# benchmark result is filed under that version.
 GENERATED_NOTE = "GENERATED from data/ontology/tirads.yaml by `make ontology`; do not edit."
 
 _NULLABLE_NUMBER: JsonDict = {"type": ["number", "null"], "minimum": 0}

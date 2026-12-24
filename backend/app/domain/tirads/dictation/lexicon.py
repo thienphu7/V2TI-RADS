@@ -1,10 +1,10 @@
 """Vietnamese dictation phrases mapped to ACR TI-RADS values and report fields.
 
-Phrase -> value vocabulary is read from the ontology (data/ontology/tirads.yaml); this module
-adds the grammar around it. Patterns run
-on the canonical token stream from ``text.tokenize``: lower-case words, numbers written as
-``#<index>`` and transcript segment boundaries as ``|``. Rules marked ``fuzzy`` match
-frequent ASR confusions observed in the benchmark; the UI says the match was approximate.
+Phrase -> value vocabulary is read from the pack's ontology.yaml; this module adds the
+grammar around it. Patterns run on the canonical token stream from ``text.tokenize``: lower-case
+words, numbers written as ``#<index>`` and transcript segment boundaries as ``|``. Rules marked
+``fuzzy`` match frequent ASR confusions observed in the benchmark; the UI says the match
+was approximate.
 """
 
 import re

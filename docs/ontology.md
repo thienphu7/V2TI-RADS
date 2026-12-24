@@ -1,6 +1,6 @@
 # TI-RADS ontology
 
-`data/ontology/tirads.yaml` is the one place where the project's ACR TI-RADS knowledge lives.
+`data/forms/tirads-acr-2017/ontology.yaml` is the one place where the project's ACR TI-RADS knowledge lives.
 Everything that used to repeat that knowledge is now derived from it, so a change is made once
 and every consumer follows.
 
@@ -23,7 +23,7 @@ does not match the ACR fields stops the app at start-up and fails CI.
 
 ```mermaid
 flowchart LR
-  O[data/ontology/tirads.yaml] --> R[Scoring rules<br/>domain/tirads/rules.py]
+  O[data/forms/tirads-acr-2017/ontology.yaml] --> R[Scoring rules<br/>domain/tirads/rules.py]
   O --> L[Dictation normalizer<br/>domain/tirads/dictation/lexicon.py]
   O --> V[Consistency checks<br/>domain/tirads/validation.py]
   O --> M[Labels, ACR terms<br/>messages/tirads.py, /field-definitions]
@@ -39,11 +39,11 @@ and committed; `make ontology` rewrites them and `make check` fails when one is 
 
 | Generated file | Used by |
 | --- | --- |
-| `data/schemas/tirads_extraction.schema.json` | Ollama `format`, contract tests, reviewers |
-| `data/schemas/tirads_rules.json` | People and tools that want the rules without Python |
-| `backend/app/prompts/extraction/v2/system.md` | The app's extraction prompt (with evidence quotes) |
+| `data/forms/tirads-acr-2017/schemas/tirads_extraction.schema.json` | Ollama `format`, contract tests, reviewers |
+| `data/forms/tirads-acr-2017/schemas/tirads_rules.json` | People and tools that want the rules without Python |
+| `data/forms/tirads-acr-2017/prompts/extraction/v2/system.md` | The app's extraction prompt (with evidence quotes) |
 | `eval/slm/system_prompt.md` | The benchmark prompt (evidence null), for review |
-| `data/ontology/generated/tirads.cypher` | Neo4j knowledge-graph demo |
+| `data/forms/tirads-acr-2017/generated/tirads.cypher` | Neo4j knowledge-graph demo |
 
 ## How the pieces stay in agreement
 
@@ -68,7 +68,7 @@ Grammar, not vocabulary: where a nodule starts, how numbers and sizes are read, 
 
 ## Editing
 
-1. Change `data/ontology/tirads.yaml` (values in English, physician text in Vietnamese; cite the
+1. Change `data/forms/tirads-acr-2017/ontology.yaml` (values in English, physician text in Vietnamese; cite the
    ACR source of any new constraint in `source`).
 2. `make ontology` to refresh the generated files.
 3. `make check`. A new `say` phrase that the normalizer does not read fails the test: add a
@@ -79,7 +79,7 @@ Grammar, not vocabulary: where a nodule starts, how numbers and sizes are read, 
 ## Loading the graph into Neo4j
 
 ```bash
-cypher-shell -u neo4j -p <password> -f data/ontology/generated/tirads.cypher
+cypher-shell -u neo4j -p <password> -f data/forms/tirads-acr-2017/generated/tirads.cypher
 ```
 
 Then, for example, all values a constraint forbids for spongiform nodules:
