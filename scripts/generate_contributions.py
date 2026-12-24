@@ -171,7 +171,7 @@ FEATURES: tuple[tuple[str, str, str], ...] = (
     (
         "workspace",
         "Reporting workspace UI",
-        r"views/Workspace|ui/src/workspace/|ui/src/components/|ui/src/(styles|fonts)\.css"
+        r"views/Workspace|ui/src/workspace/|ui/src/rads/|ui/src/components/|ui/src/(styles|fonts)\.css"
         r"|ui/public/fonts|ui/src/(App|main|api|util|prefs)\.jsx?|adr/0002",
     ),
     ("landing", "Landing page", r"views/Landing|views/landing\.css|^ui/public/assets/"),

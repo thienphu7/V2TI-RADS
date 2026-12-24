@@ -12,7 +12,7 @@ import { Icon, Spinner, ThemeToggle } from "../components/common.jsx";
 import PatientHistory from "../components/PatientHistory.jsx";
 import PidChip from "../components/PidChip.jsx";
 import { readPref, writePref } from "../prefs.js";
-import { radsOf, templatesEditable } from "../rads.js";
+import { radsOf, templatesEditable } from "../rads/index.js";
 import { capitalize, fmtNum, sameValue, toast } from "../util.js";
 import DictationControl from "../workspace/DictationControl.jsx";
 import { BlockedDialog, DeleteNoduleDialog, FinalizeDialog, TemplateEditor, WaitSlmDialog } from "../workspace/Dialogs.jsx";

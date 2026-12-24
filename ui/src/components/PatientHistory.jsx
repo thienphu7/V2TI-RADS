@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
-import { rowLevel } from "../rads.js";
+import { rowLevel } from "../rads/index.js";
 import { fmtOrderTime, printStatus, toast } from "../util.js";
 import { Drawer, Icon } from "./common.jsx";
 

@@ -2,7 +2,7 @@
 // physician last chose is kept in this browser per account (a thyroid sonographer and a chest CT
 // reader are usually different people), and is only where the list starts: every case stays one
 // click away, and a PID search looks in every system.
-import { radsOf } from "./rads.js";
+import { radsOf } from "./rads/index.js";
 
 export const ALL_SYSTEMS = "all";
 const STATUSES = ["draft", "ready", "printed"];

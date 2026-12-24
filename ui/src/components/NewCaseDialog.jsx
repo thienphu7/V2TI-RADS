@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
 import { Modal } from "./common.jsx";
-import { DEFAULT_RADS, formOf, liveSystems, radsOf, switchSystem, systemToMoveTo, templatesOf } from "../rads.js";
+import { DEFAULT_RADS, formOf, liveSystems, radsOf, switchSystem, systemToMoveTo, templatesOf } from "../rads/index.js";
 import { age, fmtDate, genderLabel, toast } from "../util.js";
 
 const PID_RE = /^\d{1,12}$/;

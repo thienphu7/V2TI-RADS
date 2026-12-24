@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   DEFAULT_RADS, PLANNED_SYSTEMS, RADS_SYSTEMS, formOf, levelTone, liveSystems, radsOf, rowLevel, switchSystem, systemToMoveTo, templatesEditable, templatesOf,
-} from "./rads.js";
+} from "./index.js";
 
 test("without an answer from the server only TI-RADS can be used, and it is the default", () => {
   assert.deepEqual(RADS_SYSTEMS.filter((s) => s.live).map((s) => s.id), [DEFAULT_RADS]);

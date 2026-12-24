@@ -4,11 +4,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../components/common.jsx";
 import { readPref, writePref } from "../prefs.js";
-import { levelTone } from "../rads.js";
+import { levelTone } from "../rads/index.js";
 import { capitalize, fmtClock, fmtNum, isCommitEnter } from "../util.js";
 import { dimsAxes, nextDims } from "./dims.js";
 import { findingTabs, lesionLabels, lesionSection, sectionRows, stripLesionName, tabFor } from "./layout.js";
-import { categoryClick, lungBar, sClick } from "./lungrads.js";
+import { categoryClick, lungBar, sClick } from "../rads/lungrads/bar.js";
 
 export { findingTabs, tabFor };
 

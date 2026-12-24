@@ -1,8 +1,8 @@
 // The Lung-RADS exam bar (ReportRead.lungrads + field definitions' `lungrads`): one cell per category, the
 // printed one filled, the physician's marked, the computed one shown apart when it differs; the S modifier;
 // and reminders. Suggestions (0, S) are never applied here: the physician picks.
-import { fmtDate } from "../util.js";
-import { lesionSection } from "./layout.js";
+import { fmtDate } from "../../util.js";
+import { lesionSection } from "../../workspace/layout.js";
 
 /** Everything the bar draws, or null when the report or its form has no Lung-RADS (TI-RADS). */
 export function lungBar(report, defs) {

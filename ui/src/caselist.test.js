@@ -3,7 +3,7 @@ import test from "node:test";
 import {
   ALL_SYSTEMS, listedRows, searchesAllSystems, shownSystem, startingSystem, statusCounts, systemChoices, systemPrefKey,
 } from "./caselist.js";
-import { liveSystems } from "./rads.js";
+import { liveSystems } from "./rads/index.js";
 
 const tirads = (id, pid, status = "draft") => ({ id, form_id: "tirads-acr-2017", status, patient: { pid } });
 const lung = (id, pid, status = "draft") => ({ id, form_id: "lungrads-2022", status, patient: { pid } });

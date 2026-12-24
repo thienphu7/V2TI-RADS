@@ -7,7 +7,7 @@ import { useSession } from "../auth.js";
 import { Icon, Logo, ThemeToggle } from "../components/common.jsx";
 import NewCaseDialog from "../components/NewCaseDialog.jsx";
 import { useDeployment } from "../deployment.js";
-import { PLANNED_SYSTEMS, liveSystems } from "../rads.js";
+import { PLANNED_SYSTEMS, liveSystems } from "../rads/index.js";
 import { filmLabel, systemNames } from "../landing/film.js";
 // written by video/render.mjs with the film: its length and where each chapter starts
 import film from "../../public/media/voice2rads-intro.chapters.json";
