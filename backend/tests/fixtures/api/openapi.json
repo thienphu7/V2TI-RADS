@@ -1267,6 +1267,14 @@
       "title": "Applicable",
       "type": "boolean"
      },
+     "awaiting_review": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Awaiting Review",
+      "type": "array"
+     },
      "category": {
       "anyOf": [
        {
@@ -1322,6 +1330,22 @@
         "type": "null"
        }
       ]
+     },
+     "follow_up_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Follow Up Type"
+     },
+     "follow_up_type_derived": {
+      "default": false,
+      "title": "Follow Up Type Derived",
+      "type": "boolean"
      },
      "missing": {
       "items": {

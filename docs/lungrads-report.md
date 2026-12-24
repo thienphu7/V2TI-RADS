@@ -138,6 +138,24 @@ Paths follow the pack ontology:
   `suspicious_features`, `other_description`, `proven_benign`, `evolution`, `prior_size` and
   `prior_category`.
 
+### What the engine reads besides the values
+
+- **Dates.** `domain/lungrads/dates.py` reads `exam.comparison_date` as YYYY-MM-DD, day/month/year
+  or spoken Vietnamese ("hai mươi lăm tháng tám năm hai nghìn không trăm hai mươi sáu"). An
+  incomplete or impossible date is not guessed: a reminder asks for it. An ISO date is printed as
+  DD/MM/YYYY.
+- **Kind of exam.** `exam.follow_up_type`, printed only when the physician said it. Otherwise it is
+  derived from the two dates (up to 59 days: 1–3 months, 136: 3 months, 273: 6 months, then
+  yearly) and shown as derived. "3 → 2" needs the 6-month exam and "4A → 3" the 3-month one; at
+  another interval the category is never lower than that step, and a reminder says so. The limits
+  are ours and wait for a physician's review.
+- **Growth.** An increase above the limit is always reminded when the dictation says otherwise, for
+  the nodule and for the solid component, also after 12 months. Only with nothing said, and within
+  12 months, does it count as growth.
+- **S** is suggested for a mass in the breast, adrenal gland, soft tissue or pleura as well.
+- **Rules P1–P7**, where the ACR table says nothing, are rows of `assessment.awaiting_review` in the
+  pack. A category that rests on one is marked "chờ bác sĩ duyệt".
+
 ### Nothing is lost, nothing is contradicted
 
 Two rules hold for every field (design of 2026-12-24):

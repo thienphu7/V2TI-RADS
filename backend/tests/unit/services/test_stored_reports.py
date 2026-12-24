@@ -43,6 +43,8 @@ def insert_row(store: SqlStore, body: dict[str, Any]) -> None:
 # line still said that nothing significant was seen. An open draft is always rebuilt. The legacy row
 # is made up: signed views are kept since before the first Lung-RADS report could be signed.
 REBUILT = {"lungrads_draft", "lungrads_legacy_finalized"}
+# Keys added to the Lung-RADS result since the fixture, with the value an old row reads as.
+ADDED_LUNG_KEYS = {"follow_up_type": None, "follow_up_type_derived": False, "awaiting_review": []}
 
 
 def corrected(view: dict[str, Any]) -> dict[str, Any]:
@@ -82,6 +84,9 @@ def test_a_stored_report_reads_as_it_did(name: str) -> None:
     # a field added to the form since then shows as empty: an addition, not a change
     added = {k for k in view["fields"].keys() - then["fields"].keys()}
     assert all(view["fields"].pop(k)["value"] is None for k in added)
+    new = {k: (view["lungrads"] or {}).pop(k, v) for k, v in ADDED_LUNG_KEYS.items()}
+    if name == "lungrads_finalized":
+        assert new == ADDED_LUNG_KEYS  # the signed view is shown as kept, not computed again
     assert not tirads.diff_golden([{"id": name, **then}], [{"id": name, **view}])
 
 
@@ -92,4 +97,7 @@ def test_a_stored_report_keeps_its_keys(name: str) -> None:
 
     saved = StoredReport.model_validate(body).model_dump(mode="json")
 
+    kept = (saved["state"].get("finalized_view") or {}).get("lungrads") or {}
+    for key, empty in ADDED_LUNG_KEYS.items():  # an older version ignores them
+        assert kept.pop(key, empty) == empty
     assert json.loads(json.dumps(saved)) == body

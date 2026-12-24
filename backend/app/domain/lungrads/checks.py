@@ -8,20 +8,33 @@ the pack ontology's constraints, whose severity is capped at warning here.
 
 from collections import defaultdict
 from collections.abc import Collection, Mapping, Sequence
+from datetime import date
 from typing import Any
 
 from app.domain.common.registry import LESION_PREFIX
+from app.domain.common.text import format_number
+from app.domain.lungrads.dates import parse_date
 from app.domain.lungrads.layout import CATEGORY_PATH, S_PATH
-from app.domain.lungrads.models import ExamAssessment, Notice
+from app.domain.lungrads.models import (
+    ExamAssessment,
+    GrowthCheck,
+    GrowthUnit,
+    NoduleAssessment,
+    Notice,
+    RuleId,
+)
 from app.domain.lungrads.view import LungResult, physician_category
 from app.forms.ontology import PackOntology
-from app.messages.lungrads import MSG
+from app.messages.lungrads import GROWN_PART, MSG
 from app.schemas.assessment import Issue, Severity
 from app.schemas.findings import FieldState, FieldValue
 
 _SEVERITY = {"error": Severity.WARNING, "warning": Severity.WARNING, "info": Severity.INFO}
 _NODULE_PATH_PREFIX = "nodules."
 _COUNT_PATH = "lungs.nodule_count"
+_DATE_PATH = "exam.comparison_date"
+_UNITS = {GrowthUnit.MM: "mm", GrowthUnit.MM3: "mm³"}
+_STEP_NOTICES = (Notice.STEP_INTERVAL_UNKNOWN, Notice.STEP_OTHER_INTERVAL)
 
 
 def _issue(code: str, severity: Severity, field: str | None, **kw: str) -> Issue:
@@ -67,6 +80,40 @@ def _category_issues(result: LungResult, fields: Mapping[str, FieldState]) -> li
     ]
 
 
+def _growth_issues(
+    a: NoduleAssessment, name: str, fields: Mapping[str, FieldState], onto: PackOntology
+) -> list[Issue]:
+    """Measured growth, of the nodule and of its solid component, against what was said."""
+    checks: tuple[tuple[str, str, GrowthCheck | None, Notice | None], ...] = (
+        ("nodule", "evolution", a.growth, a.growth_notice),
+        ("solid_component", "solid_component_evolution", a.solid_growth, a.solid_growth_notice),
+    )
+    issues = []
+    for part, key, growth, notice in checks:
+        if growth is None or notice is None:
+            continue
+        path = f"nodules.{a.nodule_id}.{key}"
+        said = _value_text(onto, path, fields.get(path)) or _value_text(
+            onto, path, fields.get(f"nodules.{a.nodule_id}.evolution")
+        )
+        issues.append(
+            _issue(
+                f"LUNGRADS_{notice.value}",
+                Severity.WARNING,
+                path,
+                nodule=name,
+                part=GROWN_PART[part],
+                delta=format_number(growth.delta),
+                unit=_UNITS[growth.unit],
+                prior=format_number(growth.prior),
+                current=format_number(growth.current),
+                days=str(growth.interval_days),
+                said=said,
+            )
+        )
+    return issues
+
+
 def _nodule_issues(
     assessment: ExamAssessment,
     result: LungResult,
@@ -94,6 +141,20 @@ def _nodule_issues(
                     features=features,
                 )
             )
+        issues += _growth_issues(a, name, fields, onto)
+        prior_path = f"nodules.{nid}.prior_category"
+        for notice in _STEP_NOTICES:
+            if notice in a.notices:
+                prior = fields.get(prior_path)
+                issues.append(
+                    _issue(
+                        f"LUNGRADS_{notice.value}",
+                        Severity.WARNING,
+                        prior_path,
+                        nodule=name,
+                        prior=str(prior.value) if prior else "",
+                    )
+                )
         stated = fields.get(f"nodules.{nid}.physician_category")
         if a.category_mismatch and a.category is not None and stated is not None:
             issues.append(
@@ -150,13 +211,47 @@ def not_printed_issue(
     return [_issue("LUNGRADS_NOT_PRINTED", Severity.WARNING, lost[0], features="; ".join(features))]
 
 
+def _date_issues(fields: Mapping[str, FieldState], exam_date: date | None) -> list[Issue]:
+    """A prior exam date that cannot be used: unclear, or later than this exam."""
+    st = fields.get(_DATE_PATH)
+    if st is None or not isinstance(st.value, str) or not st.value.strip():
+        return []
+    prior = parse_date(st.value)
+    if prior is not None and (exam_date is None or prior <= exam_date):
+        return []
+    return [_issue("LUNGRADS_COMPARISON_DATE", Severity.WARNING, _DATE_PATH, date=st.value.strip())]
+
+
+def _review_issues(result: LungResult, onto: PackOntology) -> list[Issue]:
+    """The category rests on a rule no physician has approved yet."""
+    view = result.exam
+    rows = {row["id"]: row["label"] for row in onto.assessment.get("awaiting_review") or []}
+    # P6 is about S: the S reminder says it
+    names = [str(rows.get(r, r)) for r in view.awaiting_review if r != RuleId.P6]
+    if not names:
+        return []
+    return [
+        _issue(
+            "LUNGRADS_AWAITING_REVIEW",
+            Severity.INFO,
+            CATEGORY_PATH,
+            category=view.category or "",
+            features="; ".join(names),
+        )
+    ]
+
+
 def _exam_issues(
-    result: LungResult, fields: Mapping[str, FieldState], onto: PackOntology
+    result: LungResult,
+    fields: Mapping[str, FieldState],
+    onto: PackOntology,
+    exam_date: date | None,
 ) -> list[Issue]:
     view = result.exam
     issues: list[Issue] = []
     if not view.applicable:
         return [_issue("LUNGRADS_NOT_APPLICABLE", Severity.WARNING, "exam.known_lung_cancer")]
+    issues += _date_issues(fields, exam_date)
     exam_missing = [p for p in view.missing if not p.startswith(_NODULE_PATH_PREFIX)]
     if exam_missing:
         issues.append(
@@ -181,7 +276,7 @@ def _exam_issues(
     if view.suggest_s:
         features = ", ".join(_label(onto, p) for p in view.s_reasons if p in onto.fields)
         issues.append(_issue("LUNGRADS_SUGGEST_S", Severity.INFO, S_PATH, features=features))
-    return issues
+    return [*issues, *_review_issues(result, onto)]
 
 
 # -- ontology constraints ------------------------------------------------------------------------
@@ -270,12 +365,13 @@ def lung_issues(
     fields: Mapping[str, FieldState],
     nodules: Sequence[tuple[int, str]],
     onto: PackOntology,
+    exam_date: date | None = None,
 ) -> list[Issue]:
     """Every Lung-RADS issue of a report, in display order."""
     labels = dict(nodules)
     return [
         *_category_issues(result, fields),
-        *_exam_issues(result, fields, onto),
+        *_exam_issues(result, fields, onto, exam_date),
         *_nodule_issues(assessment, result, fields, labels, onto),
         *constraint_issues(onto, fields, labels),
     ]

@@ -20,6 +20,7 @@ from app.domain.lungrads.models import (
     ExamAssessment,
     NoduleAssessment,
     RecommendationKey,
+    RuleId,
     ZeroReason,
 )
 from app.domain.lungrads.rules import LungRadsRules
@@ -175,6 +176,13 @@ def _exam_view(
         rules_version=assessment.rules_version,
         consider_pet_ct=assessment.consider_pet_ct,
         suggest_4x=assessment.suggest_4x,
+        follow_up_type=assessment.follow_up_type.value if assessment.follow_up_type else None,
+        follow_up_type_derived=assessment.follow_up_type_derived,
+        awaiting_review=[
+            r.value
+            for r in assessment.awaiting_review
+            if r is RuleId.P6 or (source == "computed" and category is not None)
+        ],
     )
 
 

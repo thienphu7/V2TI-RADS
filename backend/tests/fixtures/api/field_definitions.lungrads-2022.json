@@ -558,6 +558,45 @@
    "options": [],
    "unit": "mGy.cm"
   },
+  "exam.follow_up_type": {
+   "acr_category": null,
+   "key": "exam.follow_up_type",
+   "kind": "choice",
+   "label": "Loại lần chụp",
+   "options": [
+    {
+     "acr_term": null,
+     "label": "Lần đầu",
+     "points": null,
+     "value": "baseline"
+    },
+    {
+     "acr_term": null,
+     "label": "Định kỳ hằng năm",
+     "points": null,
+     "value": "annual"
+    },
+    {
+     "acr_term": null,
+     "label": "Tái khám sau 6 tháng",
+     "points": null,
+     "value": "fu_6m"
+    },
+    {
+     "acr_term": null,
+     "label": "Tái khám sau 3 tháng",
+     "points": null,
+     "value": "fu_3m"
+    },
+    {
+     "acr_term": null,
+     "label": "Chụp lại sau 1-3 tháng (lần trước mức 0)",
+     "points": null,
+     "value": "fu_1_3m"
+    }
+   ],
+   "unit": null
+  },
   "exam.image_quality": {
    "acr_category": null,
    "key": "exam.image_quality",
@@ -1401,6 +1440,30 @@
    "options": [],
    "unit": "mm"
   },
+  "nodule.prior_solid_component_mm": {
+   "acr_category": null,
+   "key": "nodule.prior_solid_component_mm",
+   "kind": "number",
+   "label": "Phần đặc trên phim trước (mm)",
+   "options": [],
+   "unit": "mm"
+  },
+  "nodule.prior_solid_component_volume_mm3": {
+   "acr_category": null,
+   "key": "nodule.prior_solid_component_volume_mm3",
+   "kind": "number",
+   "label": "Thể tích phần đặc trên phim trước (mm³)",
+   "options": [],
+   "unit": "mm³"
+  },
+  "nodule.prior_volume_mm3": {
+   "acr_category": null,
+   "key": "nodule.prior_volume_mm3",
+   "kind": "number",
+   "label": "Thể tích trên phim trước (mm³)",
+   "options": [],
+   "unit": "mm³"
+  },
   "nodule.proven_benign": {
    "acr_category": null,
    "key": "nodule.proven_benign",
@@ -1873,6 +1936,20 @@
       ]
      },
      {
+      "path": "exam.follow_up_type",
+      "show_if": [
+       {
+        "equals": {
+         "path": "exam.comparison",
+         "value": "available"
+        }
+       },
+       {
+        "has_value": "exam.follow_up_type"
+       }
+      ]
+     },
+     {
       "path": "exam.dlp_mgy_cm"
      },
      {
@@ -2022,6 +2099,42 @@
      },
      {
       "path": "prior_size"
+     },
+     {
+      "path": "prior_solid_component_mm",
+      "show_if": [
+       {
+        "equals": {
+         "path": "attenuation",
+         "value": "part_solid"
+        }
+       },
+       {
+        "has_value": "prior_solid_component_mm"
+       }
+      ]
+     },
+     {
+      "path": "prior_volume_mm3",
+      "show_if": [
+       {
+        "has_value": "volume_mm3"
+       },
+       {
+        "has_value": "prior_volume_mm3"
+       }
+      ]
+     },
+     {
+      "path": "prior_solid_component_volume_mm3",
+      "show_if": [
+       {
+        "has_value": "solid_component_volume_mm3"
+       },
+       {
+        "has_value": "prior_solid_component_volume_mm3"
+       }
+      ]
      },
      {
       "path": "prior_category"
@@ -2344,6 +2457,6 @@
   "category_path": "impression.category",
   "s_path": "incidental.significant"
  },
- "ontology_version": "0.1-draft+b5354878",
+ "ontology_version": "0.1-draft+ae78915d",
  "rules_version": "ACR-LungRADS-v2022"
 }

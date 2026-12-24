@@ -164,7 +164,11 @@ so their responses are unchanged.
   `suggest_0` / `zero_reasons`, `suggest_s` / `s_reasons`, `suggest_4x`, `consider_pet_ct`,
   `missing` (field paths the table still needs), `notices`, `rules`, `rules_version`.
   `category` and `recommendation` are null while nodules were said but none is described
-  (`notices`: `NODULES_NOT_DESCRIBED`). Each
+  (`notices`: `NODULES_NOT_DESCRIBED`). `follow_up_type` is the kind of exam (`baseline`,
+  `annual`, `fu_6m`, `fu_3m`, `fu_1_3m`), with `follow_up_type_derived` when it comes from the two
+  dates and not from the physician. `awaiting_review` lists the proposed rules (`P1`–`P7`,
+  `assessment.awaiting_review` of the pack) the result rests on; a category the physician set
+  rests on none. Each
   `nodules[i].lungrads` gives `{category, mean_diameter_mm, complete, rules, missing,
   suggest_4x}`; `nodules[i].assessment` is a "not scored" TI-RADS assessment.
 - **Physician category and S** are plain overrides: `PUT /reports/{id}/overrides/impression.category`
@@ -172,7 +176,11 @@ so their responses are unchanged.
   with `true` / `false`. A category heard in dictation that differs from a complete computed
   one is the only Lung-RADS error (`LUNGRADS_MISMATCH`, blocks Hoàn tất until the physician
   sets the category); 0 for infection, 4X, S and the pack's constraints are reminders.
-  `LUNGRADS_NOT_PRINTED` names the values the report text does not say.
+  `LUNGRADS_NOT_PRINTED` names the values the report text does not say. Measured growth that the
+  dictation does not agree with (`LUNGRADS_GROWTH_*`), a step down at an unknown or another
+  interval (`LUNGRADS_STEP_*`), a prior date that cannot be used (`LUNGRADS_COMPARISON_DATE`) and
+  a category that waits for a physician's review (`LUNGRADS_AWAITING_REVIEW`) are reminders too:
+  none of them changes the category.
 - **LLM:** the same model and runner as TI-RADS, with the pack's own request (ADR 0013).
   `slm.request_version` starts with `lungrads-2022-`. Values read by the LLM are `suggested`
   with `evidence.source = "slm"` and the LLM's quote; without an answer for the current
