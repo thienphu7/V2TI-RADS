@@ -9,8 +9,8 @@ per report under its own key.
 from dataclasses import dataclass, field
 
 from app.forms.ontology import PackOntology
+from app.forms.tirads import FieldKind
 from app.messages.vi import OPTION_LABELS
-from app.ontology import FieldKind
 
 LESION_PREFIX = "nodule."
 # axes of a Lung-RADS `dims` field (ACR note 4: long and short axis)

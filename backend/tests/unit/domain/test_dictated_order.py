@@ -1,4 +1,4 @@
-from app.domain.dictation.dictated_order import in_dictated_order
+from app.domain.tirads.dictation.dictated_order import in_dictated_order
 from app.schemas.extraction import Gland, LobeSize, Location, Nodule, NoduleSize, TiradsExtraction
 
 

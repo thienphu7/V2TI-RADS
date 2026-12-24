@@ -56,11 +56,11 @@ from app.adapters.slm.openai_compat import (  # noqa: E402
     chat_body,
     provider_options,
 )
-from app.domain.dictation.extraction import SegmentInput, extract  # noqa: E402
-from app.domain.dictation.slm_merge import SlmSource, merge_slm  # noqa: E402
-from app.domain.findings.fields import merge  # noqa: E402
-from app.ontology import get_ontology  # noqa: E402
-from app.ontology.prompt import extraction_request  # noqa: E402
+from app.domain.common.fields import merge  # noqa: E402
+from app.domain.tirads.dictation.extraction import SegmentInput, extract  # noqa: E402
+from app.domain.tirads.dictation.slm_merge import SlmSource, merge_slm  # noqa: E402
+from app.forms.tirads import get_ontology  # noqa: E402
+from app.forms.tirads.prompt import extraction_request  # noqa: E402
 from app.schemas.extraction import TiradsExtraction  # noqa: E402
 from app.services.reports import to_contract  # noqa: E402
 from app.services.slm import slm_input  # noqa: E402

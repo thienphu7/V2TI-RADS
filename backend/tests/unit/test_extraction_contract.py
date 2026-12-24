@@ -4,8 +4,8 @@ from pathlib import Path
 import jsonschema
 import pytest
 
-from app.domain.dictation.extraction import SegmentInput, extract
-from app.domain.findings.fields import merge
+from app.domain.common.fields import merge
+from app.domain.tirads.dictation.extraction import SegmentInput, extract
 from app.messages.vi import OPTION_LABELS
 from app.services.reports import to_contract
 

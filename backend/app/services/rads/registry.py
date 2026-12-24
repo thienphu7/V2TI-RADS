@@ -7,7 +7,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from app.domain.dictation.extraction import extract
+from app.domain.tirads.dictation.extraction import extract
 from app.domain.tirads.rules import TiradsRules
 from app.forms import LUNGRADS_FORM_ID, TIRADS_FORM_ID
 from app.schemas.templates import ReportTemplate

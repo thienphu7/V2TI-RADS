@@ -1,6 +1,6 @@
 # Voice2RADS ontology: the single home of ACR TI-RADS knowledge in this project.
 #
-# Everything below is read by app/ontology (backend) and drives:
+# Everything below is read by app/forms/tirads (backend) and drives:
 #   - scoring and recommendations (points, TR levels, size thresholds, defaults)
 #   - the dictation normalizer (patterns -> values, ASR confusions)
 #   - the SLM extraction prompt (say phrases, prompt notes, inference rules)

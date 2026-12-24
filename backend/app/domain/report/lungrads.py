@@ -19,7 +19,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 
-from app.domain.dictation.text import format_number
+from app.domain.common.text import format_number
 from app.domain.report.lungrads_template import (
     LungBlockType,
     LungReportTemplate,

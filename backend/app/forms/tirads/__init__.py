@@ -11,7 +11,7 @@ from pathlib import Path
 import yaml
 
 from app.core.config import get_settings
-from app.ontology.model import (
+from app.forms.tirads.model import (
     Constraint,
     FieldKind,
     Inference,
@@ -34,7 +34,7 @@ __all__ = [
     "ontology_path",
 ]
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = Path(__file__).resolve().parents[4]
 
 
 def ontology_path() -> Path:

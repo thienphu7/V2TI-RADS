@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from app.adapters.asr.biasing import GLOSSARY_PROMPT, HOTWORDS
-from app.domain.dictation.commands import DEFAULT_WAKE_WORD, Command, CommandGate, route
+from app.domain.common.commands import DEFAULT_WAKE_WORD, Command, CommandGate, route
 
 WAKE = DEFAULT_WAKE_WORD
 T0 = datetime(2026, 11, 15, 8, 0, tzinfo=UTC)

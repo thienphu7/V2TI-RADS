@@ -54,14 +54,14 @@ if str(REPO_ROOT / "backend") not in sys.path:  # run as a script, outside pytes
 from app.adapters.storage import migrations  # noqa: E402
 from app.adapters.storage.sql import SqlStore  # noqa: E402
 from app.core.errors import FinalizationBlockedError  # noqa: E402
-from app.ontology import get_ontology  # noqa: E402
-from app.ontology.artifacts import (  # noqa: E402
+from app.forms.tirads import get_ontology  # noqa: E402
+from app.forms.tirads.artifacts import (  # noqa: E402
     assessment_schema,
     cypher_graph,
     extraction_schema,
     rules_document,
 )
-from app.ontology.prompt import ExtractionRequest, extraction_request, system_prompt  # noqa: E402
+from app.forms.tirads.prompt import ExtractionRequest, extraction_request, system_prompt  # noqa: E402
 from app.schemas.extraction import TiradsExtraction  # noqa: E402
 from app.schemas.reports import (  # noqa: E402
     ReportCreate,
@@ -135,7 +135,7 @@ def app_request() -> ExtractionRequest:
 
 
 def _pretty(value: Any) -> str:
-    # the formatting of the generated JSON files (app/ontology/export.py)
+    # the formatting of the generated JSON files (app/forms/tirads/export.py)
     return json.dumps(value, ensure_ascii=False, indent=2) + "\n"
 
 

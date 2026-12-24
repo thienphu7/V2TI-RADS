@@ -21,8 +21,8 @@ from datetime import UTC, datetime
 from pydantic import BaseModel, ValidationError
 
 from app.core.errors import AppError
-from app.domain.dictation.text import with_digits
-from app.ontology.prompt import ExtractionRequest
+from app.domain.common.text import with_digits
+from app.forms.tirads.prompt import ExtractionRequest
 from app.schemas.reports import SlmRecord, SlmState
 from app.services.interfaces import SlmClient
 from app.services.rads.base import LlmReader

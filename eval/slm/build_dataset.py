@@ -28,8 +28,8 @@ from openpyxl import load_workbook
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
-from app.ontology import get_ontology  # noqa: E402
-from app.ontology.artifacts import extraction_schema  # noqa: E402
+from app.forms.tirads import get_ontology  # noqa: E402
+from app.forms.tirads.artifacts import extraction_schema  # noqa: E402
 
 ONTOLOGY = get_ontology()
 SCHEMA = extraction_schema(ONTOLOGY)

@@ -39,8 +39,8 @@ sys.path.insert(0, str(ROOT / "eval" / "slm"))
 
 from score import SLOT_SCORES, score_case  # noqa: E402  (eval/slm/score.py)
 
-from app.domain.dictation.extraction import SegmentInput, extract  # noqa: E402
-from app.domain.findings.fields import merge  # noqa: E402
+from app.domain.common.fields import merge  # noqa: E402
+from app.domain.tirads.dictation.extraction import SegmentInput, extract  # noqa: E402
 from app.services.reports import to_contract  # noqa: E402
 
 CASES = ROOT / "eval/slm/data/cases.jsonl"

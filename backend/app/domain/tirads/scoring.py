@@ -7,10 +7,10 @@ dictation). A TI-RADS level the physician has confirmed reading becomes the repo
 
 from dataclasses import dataclass, replace
 
-from app.domain.dictation.text import format_number
+from app.domain.common.text import format_number
 from app.domain.tirads.rules import TiradsRules
+from app.forms.tirads import get_ontology
 from app.messages.vi import FIELD_LABELS, RECOMMENDATION_TEXT
-from app.ontology import get_ontology
 from app.schemas.assessment import (
     NoduleAssessment,
     Points,

@@ -1,6 +1,6 @@
 """From effective field values to the TI-RADS assessment of each nodule."""
 
-from app.domain.report.render import dims_list
+from app.domain.tirads.render import dims_list
 from app.domain.tirads.rules import TiradsRules
 from app.domain.tirads.scoring import (
     NoduleFeatures,

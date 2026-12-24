@@ -40,9 +40,9 @@ def _load(name: str, path: Path):
 
 slm_score = _load("slm_score", ROOT / "eval/slm/score.py")
 
-from app.domain.dictation.extraction import SegmentInput, extract  # noqa: E402
-from app.domain.dictation.slm_merge import SlmSource, merge_slm  # noqa: E402
-from app.domain.findings.fields import merge  # noqa: E402
+from app.domain.common.fields import merge  # noqa: E402
+from app.domain.tirads.dictation.extraction import SegmentInput, extract  # noqa: E402
+from app.domain.tirads.dictation.slm_merge import SlmSource, merge_slm  # noqa: E402
 from app.schemas.extraction import TiradsExtraction  # noqa: E402
 from app.services.reports import to_contract  # noqa: E402
 

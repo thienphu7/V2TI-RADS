@@ -1,7 +1,7 @@
-from app.domain.dictation.extraction import SegmentInput, extract
-from app.domain.findings.fields import merge
-from app.domain.report.render import ReportContext, render_report
+from app.domain.common.fields import merge
+from app.domain.tirads.dictation.extraction import SegmentInput, extract
 from app.domain.tirads.findings import assess_nodule, features_of
+from app.domain.tirads.render import ReportContext, render_report
 from app.domain.tirads.scoring import NoduleFeatures
 from app.domain.tirads.validation import check_nodule
 from app.schemas.assessment import Severity, SpanStatus

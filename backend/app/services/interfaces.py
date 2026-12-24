@@ -4,8 +4,8 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any, Protocol
 
-from app.domain.dictation.extraction import ExtractionResult, SegmentInput
-from app.domain.dictation.lexicon import CompiledRule
+from app.domain.tirads.dictation.extraction import ExtractionResult, SegmentInput
+from app.domain.tirads.dictation.lexicon import CompiledRule
 from app.schemas.auth import ConsentNotice, ConsentRecordRead, ConsentStatus, StoredUser
 from app.schemas.reports import Patient, PatientCreate, ReportEvent, StoredReport
 from app.schemas.templates import ReportTemplate

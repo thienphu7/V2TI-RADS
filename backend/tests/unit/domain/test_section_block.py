@@ -7,7 +7,7 @@ abnormal (plan K1). The default phrase stays marked until confirmed, like the TI
 import pytest
 from pydantic import ValidationError
 
-from app.domain.report.render import ReportContext, default_labels, render_report
+from app.domain.tirads.render import ReportContext, default_labels, render_report
 from app.schemas.assessment import ReportDocument, SpanStatus
 from app.schemas.findings import FieldState, FieldStatus, FieldValue
 from app.schemas.reports import Order

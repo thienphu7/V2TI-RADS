@@ -15,7 +15,7 @@ and every consumer follows.
 | `inferences` | What may be read from dictation that does not say it outright | N01: "nhân giảm âm" → solid |
 | `constraints` | Value combinations that contradict ACR | spongiform + taller-than-wide |
 
-The loader (`backend/app/ontology/`) validates the knowledge itself: a constraint or default
+The loader (`backend/app/forms/tirads/`) validates the knowledge itself: a constraint or default
 that names a value that does not exist, a scored value without points, or a category list that
 does not match the ACR fields stops the app at start-up and fails CI.
 
@@ -24,10 +24,10 @@ does not match the ACR fields stops the app at start-up and fails CI.
 ```mermaid
 flowchart LR
   O[data/ontology/tirads.yaml] --> R[Scoring rules<br/>domain/tirads/rules.py]
-  O --> L[Dictation normalizer<br/>domain/dictation/lexicon.py]
+  O --> L[Dictation normalizer<br/>domain/tirads/dictation/lexicon.py]
   O --> V[Consistency checks<br/>domain/tirads/validation.py]
   O --> M[Labels, ACR terms<br/>messages/vi.py, /field-definitions]
-  O --> T[Report phrases<br/>domain/report/render.py]
+  O --> T[Report phrases<br/>domain/tirads/render.py]
   O --> P[SLM prompt<br/>prompts/extraction/v2]
   O --> S[Extraction JSON Schema]
   O --> B[SLM benchmark<br/>eval/slm: prompt, gold, scorer]

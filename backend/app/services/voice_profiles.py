@@ -14,8 +14,8 @@ from app.core.errors import (
     VoiceProfileNotFoundError,
     VoiceVariantRejectedError,
 )
-from app.domain.dictation.lexicon import CompiledRule
-from app.domain.dictation.voice import VoiceVariantSpec, check_variant, compile_variants
+from app.domain.tirads.dictation.lexicon import CompiledRule
+from app.domain.tirads.dictation.voice import VoiceVariantSpec, check_variant, compile_variants
 from app.schemas.voice_profiles import (
     VoiceProfileRead,
     VoiceProfileRef,

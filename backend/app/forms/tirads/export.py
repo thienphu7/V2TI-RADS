@@ -1,8 +1,8 @@
 """Write (or check) every file generated from the ontology.
 
 Usage (from the repository root):
-  uv run --all-extras python -m app.ontology.export          # rewrite generated files
-  uv run --all-extras python -m app.ontology.export --check  # exit 1 if any is stale
+  uv run --all-extras python -m app.forms.tirads.export          # rewrite generated files
+  uv run --all-extras python -m app.forms.tirads.export --check  # exit 1 if any is stale
 """
 
 import argparse
@@ -11,15 +11,15 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from app.ontology import REPO_ROOT, Ontology, get_ontology
-from app.ontology.artifacts import (
+from app.forms.tirads import REPO_ROOT, Ontology, get_ontology
+from app.forms.tirads.artifacts import (
     GENERATED_NOTE,
     assessment_schema,
     cypher_graph,
     extraction_schema,
     rules_document,
 )
-from app.ontology.prompt import system_prompt
+from app.forms.tirads.prompt import system_prompt
 
 PROMPT_VERSION = "v2"
 

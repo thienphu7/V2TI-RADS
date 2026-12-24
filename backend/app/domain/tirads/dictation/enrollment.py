@@ -22,17 +22,17 @@ from dataclasses import dataclass
 from enum import StrEnum
 from functools import cache
 
-from app.domain.dictation.extraction import SegmentInput, extract
-from app.domain.dictation.lexicon import OPEN_NODULE
-from app.domain.dictation.text import clean_text
-from app.domain.dictation.voice import (
+from app.domain.common.text import clean_text
+from app.domain.tirads.dictation.extraction import SegmentInput, extract
+from app.domain.tirads.dictation.lexicon import OPEN_NODULE
+from app.domain.tirads.dictation.voice import (
     VariantProblem,
     VoiceVariantSpec,
     check_variant,
     compile_variants,
     sounds_like,
 )
-from app.ontology import get_ontology
+from app.forms.tirads import get_ontology
 
 # rarely dictated, long, or not a property of one nodule
 LEFT_OUT = frozenset(

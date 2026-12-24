@@ -13,11 +13,11 @@ import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from app.domain.dictation.extraction import ExtractionResult, nodule_anchors
-from app.domain.dictation.text import with_digits
-from app.domain.findings.fields import is_valid_value, spec_for
-from app.domain.findings.registry import FieldRegistry
-from app.ontology import FieldKind
+from app.domain.common.fields import is_valid_value, spec_for
+from app.domain.common.registry import FieldRegistry
+from app.domain.common.text import with_digits
+from app.domain.tirads.dictation.extraction import ExtractionResult, nodule_anchors
+from app.forms.tirads import FieldKind
 from app.schemas.findings import Evidence, FieldValue, Suggestion
 from app.schemas.lungrads import LungAnswerField, LungAnswerValue, LungExtraction
 

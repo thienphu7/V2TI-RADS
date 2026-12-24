@@ -4,11 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from app.domain.findings.fields import is_valid_value, spec_for
-from app.domain.findings.registry import registry_from_pack
+from app.domain.common.fields import is_valid_value, spec_for
+from app.domain.common.registry import registry_from_pack
 from app.forms import LUNGRADS_FORM_ID, pack_ontology
 from app.forms.ontology import PackOntologyError, read_pack_ontology
-from app.ontology import FieldKind
+from app.forms.tirads import FieldKind
 
 
 def lung():

@@ -10,7 +10,7 @@ from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from app.domain.findings.registry import LESION_PREFIX
+from app.domain.common.registry import LESION_PREFIX
 from app.domain.lungrads.layout import CATEGORY_PATH, S_PATH
 from app.domain.lungrads.models import ExamAssessment
 from app.domain.lungrads.view import LungResult, physician_category

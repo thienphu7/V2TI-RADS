@@ -7,8 +7,8 @@ rule engine của project làm, nên benchmark chấm đúng việc của SLM: t
 **Mọi tri thức TI-RADS của benchmark sinh từ ontology** `data/ontology/tirads.yaml` (xem
 `docs/ontology.md`):
 
-- system prompt và JSON schema do chính hàm của app dựng (`app.ontology.prompt.system_prompt`,
-  `app.ontology.artifacts.extraction_schema`), nên benchmark đo đúng thứ app sẽ gửi cho model;
+- system prompt và JSON schema do chính hàm của app dựng (`app.forms.tirads.prompt.system_prompt`,
+  `app.forms.tirads.artifacts.extraction_schema`), nên benchmark đo đúng thứ app sẽ gửi cho model;
 - gold enum được tra trong ontology theo đúng cụm từ bác sĩ đọc (`Ontology.term`); cụm từ nào
   ontology không có thì `build_dataset.py` dừng;
 - `score.py` lấy danh sách trường chấm (`eval: field`), đánh giá hạch cần FNA (`fna: true`), bộ

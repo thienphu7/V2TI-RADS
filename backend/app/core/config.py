@@ -86,7 +86,7 @@ class Settings(BaseSettings):
     # energy VAD only: Silero speech check before decoding; utterances with less speech than
     # this are dropped (the engines invent text for breaths and noise). 0 turns it off.
     asr_min_speech_ms: int = 250
-    # Voice commands (domain/dictation/commands.py): what follows the wake word in a dictated
+    # Voice commands (domain/common/commands.py): what follows the wake word in a dictated
     # line is a command, not report content. Off = every line is content, as before.
     voice_commands: bool = True
     # empty = the built-in "trợ lý ơi" (commands.DEFAULT_WAKE_WORD); the match ignores tone

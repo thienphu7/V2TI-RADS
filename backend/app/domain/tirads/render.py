@@ -10,9 +10,9 @@ import re
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 
-from app.domain.dictation.text import format_number
+from app.domain.common.text import format_number
+from app.forms.tirads import get_ontology
 from app.messages.vi import OPTION_LABELS
-from app.ontology import get_ontology
 from app.schemas.assessment import (
     NoduleAssessment,
     RecommendationAction,

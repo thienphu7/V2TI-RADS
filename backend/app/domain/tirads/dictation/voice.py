@@ -15,7 +15,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
-from app.domain.dictation.lexicon import (
+from app.domain.common.text import syllable_distance, tokenize
+from app.domain.tirads.dictation.lexicon import (
     COMPILED,
     SIDE_WORDS,
     CompiledRule,
@@ -24,8 +25,7 @@ from app.domain.dictation.lexicon import (
     Rule,
     compile_rule,
 )
-from app.domain.dictation.text import syllable_distance, tokenize
-from app.ontology import get_ontology
+from app.forms.tirads import get_ontology
 
 # closed-value nodule features a profile may teach, and the extractor event each one feeds
 VOICE_FIELDS: dict[str, EventKind] = {

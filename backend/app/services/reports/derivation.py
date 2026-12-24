@@ -10,10 +10,10 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.core.errors import PatientNotFoundError
+from app.domain.common.fields import ResolvedOverrides, merge, resolve_overrides
 from app.domain.common.issues import draft_form_issue
-from app.domain.dictation.extraction import ExtractionResult
-from app.domain.dictation.lexicon import CompiledRule
-from app.domain.findings.fields import ResolvedOverrides, merge, resolve_overrides
+from app.domain.tirads.dictation.extraction import ExtractionResult
+from app.domain.tirads.dictation.lexicon import CompiledRule
 from app.schemas.assessment import NoduleAssessment
 from app.schemas.reports import (
     FinalizedView,

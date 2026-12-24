@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { findingTabs, rowShows, sectionRows, stripLesionName, tabFor } from "./layout.js";
 
-// a trimmed copy of the TI-RADS layout the server sends (backend/app/domain/findings/layout.py)
+// a trimmed copy of the TI-RADS layout the server sends (backend/app/domain/tirads/layout.py)
 const defs = {
   layout: {
     sections: [

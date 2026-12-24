@@ -13,9 +13,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from app.ontology.model import FieldKind, Ontology
+from app.forms.tirads.model import FieldKind, Ontology
 
-PROMPTS_DIR = Path(__file__).resolve().parents[1] / "prompts" / "extraction"
+PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts" / "extraction"
 
 EVIDENCE_NULL = 'Mọi trường "evidence" để null.'
 EVIDENCE_QUOTE = (
@@ -123,7 +123,7 @@ def request_version(
 
 def extraction_request(onto: Ontology, version: str = "v2") -> ExtractionRequest:
     """The app's SLM request: the benchmark prompt (null evidence), few-shot cases and schema."""
-    from app.ontology.artifacts import extraction_schema  # avoid an import cycle at load time
+    from app.forms.tirads.artifacts import extraction_schema  # avoid an import cycle at load time
 
     path = PROMPTS_DIR / version / "few_shots.jsonl"
     examples = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]

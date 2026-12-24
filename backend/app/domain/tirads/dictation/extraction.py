@@ -12,10 +12,10 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from app.domain.dictation.lexicon import COMPILED, CompiledRule, EventKind, Rule
-from app.domain.dictation.text import format_number, rejoin_split_numbers, tokenize
+from app.domain.common.text import format_number, rejoin_split_numbers, tokenize
+from app.domain.tirads.dictation.lexicon import COMPILED, CompiledRule, EventKind, Rule
+from app.forms.tirads import get_ontology
 from app.messages.vi import EVIDENCE, FIELD_LABELS, NODULE_LABEL, OPTION_LABELS
-from app.ontology import get_ontology
 from app.schemas.findings import Evidence, FieldValue, Suggestion
 
 _ROMAN = {1: "I", 2: "II", 3: "III", 4: "IV", 5: "V", 6: "VI", 7: "VII"}

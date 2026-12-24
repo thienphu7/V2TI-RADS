@@ -56,9 +56,9 @@ textnorm = _load("asr_textnorm", ROOT / "eval/asr/textnorm.py")
 slm_score = _load("slm_score", ROOT / "eval/slm/score.py")
 runner = _load("slm_runner", ROOT / "eval/slm/run_benchmark.py")
 
-from app.domain.dictation.extraction import SegmentInput, extract  # noqa: E402
-from app.domain.dictation.text import format_number, tokenize  # noqa: E402
-from app.domain.findings.fields import merge  # noqa: E402
+from app.domain.common.fields import merge  # noqa: E402
+from app.domain.common.text import format_number, tokenize  # noqa: E402
+from app.domain.tirads.dictation.extraction import SegmentInput, extract  # noqa: E402
 from app.services.reports import to_contract  # noqa: E402
 
 CASES = ROOT / "eval/slm/data/cases.jsonl"

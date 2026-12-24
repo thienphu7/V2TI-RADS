@@ -12,9 +12,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TypeGuard
 
-from app.domain.dictation.extraction import ExtractionResult
-from app.domain.findings.registry import FieldRegistry, FieldSpec
-from app.ontology import FieldKind, get_ontology
+from app.domain.common.registry import FieldRegistry, FieldSpec
+from app.domain.tirads.dictation.extraction import ExtractionResult
+from app.forms.tirads import FieldKind, get_ontology
 from app.schemas.findings import FieldState, FieldStatus, FieldValue, Override
 from app.schemas.forms import TIRADS_FORM_ID
 

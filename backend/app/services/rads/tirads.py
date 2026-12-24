@@ -9,12 +9,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any, Literal
 
-from app.domain.common.issues import nodule_label
-from app.domain.dictation.dictated_order import in_dictated_order
-from app.domain.dictation.extraction import ExtractionResult, SegmentInput
-from app.domain.dictation.slm_merge import SlmSource, merge_slm
-from app.domain.dictation.text import with_digits
-from app.domain.findings.fields import (
+from app.domain.common.fields import (
     GLAND_FIELDS,
     NODULE_FIELDS,
     OTHER_FIELDS,
@@ -23,9 +18,16 @@ from app.domain.findings.fields import (
     nodule_path_parts,
     spec_for,
 )
-from app.domain.findings.layout import TIRADS_LAYOUT, unit_of
-from app.domain.findings.registry import FieldRegistry
-from app.domain.report.render import (
+from app.domain.common.issues import nodule_label
+from app.domain.common.registry import FieldRegistry
+from app.domain.common.text import with_digits
+from app.domain.tirads.contract import to_contract
+from app.domain.tirads.dictation.dictated_order import in_dictated_order
+from app.domain.tirads.dictation.extraction import ExtractionResult, SegmentInput
+from app.domain.tirads.dictation.slm_merge import SlmSource, merge_slm
+from app.domain.tirads.findings import assess_nodule, is_non_mass
+from app.domain.tirads.layout import TIRADS_LAYOUT, unit_of
+from app.domain.tirads.render import (
     DEFAULT_LABELS,
     DEFAULT_PHRASES,
     SECTION_TITLES,
@@ -33,8 +35,6 @@ from app.domain.report.render import (
     default_labels,
     render_report,
 )
-from app.domain.tirads.contract import to_contract
-from app.domain.tirads.findings import assess_nodule, is_non_mass
 from app.domain.tirads.rules import TiradsRules, rules_from_ontology
 from app.domain.tirads.validation import (
     ReportFacts,
@@ -43,6 +43,8 @@ from app.domain.tirads.validation import (
     completed_checks,
 )
 from app.forms import TIRADS_FORM_ID
+from app.forms.tirads import get_ontology
+from app.forms.tirads.prompt import extraction_request
 from app.messages.vi import (
     ACR_REFERENCE,
     ACR_TERMS,
@@ -51,8 +53,6 @@ from app.messages.vi import (
     OPTION_LABELS,
     PATH_LABELS,
 )
-from app.ontology import get_ontology
-from app.ontology.prompt import extraction_request
 from app.schemas.assessment import Issue
 from app.schemas.extraction import TiradsExtraction
 from app.schemas.findings import FieldState, FieldValue
@@ -310,7 +310,7 @@ class TiradsSystem:
             }
         return {
             "fields": out,
-            # sections and rows of the findings column (domain/findings/layout.py)
+            # sections and rows of the findings column (domain/tirads/layout.py)
             "layout": TIRADS_LAYOUT,
             "acr_reference": ACR_REFERENCE,
             "rules_version": rules.rules_version,

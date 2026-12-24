@@ -22,10 +22,10 @@ from app.core.errors import (
     TemplateNotFoundError,
     VoiceProfileNotFoundError,
 )
+from app.domain.common.fields import is_valid_value, manual_anchor, nodule_path_parts
 from app.domain.common.issues import nodule_label
-from app.domain.dictation.extraction import extract
-from app.domain.findings.fields import is_valid_value, manual_anchor, nodule_path_parts
-from app.domain.report.render import SECTION_TITLES
+from app.domain.tirads.dictation.extraction import extract
+from app.domain.tirads.render import SECTION_TITLES
 from app.domain.tirads.rules import TiradsRules
 from app.forms import FormPack, FormRegistry, builtin_forms
 from app.messages.vi import AUDIT
