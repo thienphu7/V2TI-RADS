@@ -225,6 +225,10 @@ def test_the_level_shorthand_is_read_only_where_a_form_uses_it() -> None:
         # a number of years, typed or spoken
         ("đã bỏ thuốc 8 năm", "đã bỏ thuốc 8 năm"),
         ("đã bỏ thuốc tám năm", "đã bỏ thuốc 8 năm"),
+        ("đã bỏ thuốc 14,5 năm", "đã bỏ thuốc 14.5 năm"),
+        ("đã bỏ thuốc 14.5 năm", "đã bỏ thuốc 14.5 năm"),
+        ("đã bỏ thuốc mười bốn phẩy năm năm", "đã bỏ thuốc 14.5 năm"),
+        ("đã bỏ thuốc không phẩy năm năm", "đã bỏ thuốc 0.5 năm"),
         ("bỏ thuốc lá năm năm", "bỏ thuốc lá 5 năm"),
         ("bỏ thuốc được khoảng mười năm", "bỏ thuốc được khoảng 10 năm"),
         ("hút thuốc ba mươi năm", "hút thuốc 30 năm"),
@@ -239,6 +243,12 @@ def test_the_level_shorthand_is_read_only_where_a_form_uses_it() -> None:
         ("hút 20 bao năm", "hút 20 bao năm"),
         # a calendar year
         ("ngày 15 tháng 1 năm 2026", "ngày 15 tháng 1 năm 2026"),
+        ("ngày 12 tháng 5 năm hai nghìn", "ngày 12 tháng 5 năm 2000"),
+        (
+            "ngày 12 tháng 5 năm hai nghìn không trăm, nốt 8 mm",
+            "ngày 12 tháng 5 năm 2000 nốt 8 mm",
+        ),
+        ("nốt số năm năm 2025 đo 8 mm", "nốt số 5 năm 2025 đo 8 mm"),
         ("tháng năm năm 2025", "tháng 5 năm 2025"),
         ("so với phim năm 2024", "so với phim năm 2024"),
         (
@@ -261,6 +271,9 @@ def test_a_year_is_not_the_digit_five(said: str, read: str) -> None:
     "said",
     [
         "kích thước năm tám mm",
+        "kích thước năm hai không tám mm",
+        "nốt số năm 2025 mm khối",
+        "phân thùy năm 2025mm khối",
         "kích thước mười năm nhân tám mm",
         "kích thước hai năm nhân mười mm",
         "kích thước mười năm",

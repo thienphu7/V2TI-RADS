@@ -32,6 +32,7 @@ _AFTER_TENS = {
 }
 _COLLOQUIAL_UNITS = {"lăm": 5, "nhăm": 5, "mốt": 1, "tư": 4}
 _DECIMAL = {"chấm", "phẩy"}
+_DECIMAL_COMMA = re.compile(r"(\d),(\d)")
 _DIGITS_RE = re.compile(r"\d+(?:\.\d+)?$")
 
 # Old-style tone placement ("hoá") -> new style ("hóa").
@@ -64,7 +65,7 @@ _REWRITES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\bk\s*t\b|\b(?:ka|ca) tê\b"), " kích thước "),  # "KT" read out
     (re.compile(r"(\d)\s*/\s*(\d)"), r"\1 phần \2"),
     (re.compile(r"(?<=\d)\s*[x\u00d7*]\s*(?=\d)"), " nhân "),
-    (re.compile(r"(\d),(\d)"), r"\1.\2"),
+    (_DECIMAL_COMMA, r"\1.\2"),
     (re.compile(r"(\d)(mm|cm|ml)\b"), r"\1 \2"),
     # ASR hears "chấm" as "trăm" ("sáu trăm năm" for 6.5): thyroid sizes and volumes never
     # reach hundreds, and a real 605 would be read "sáu trăm linh năm"
@@ -386,11 +387,12 @@ _BEFORE_A_FIVE = {
     "thước", "kt", "kính", "dày", "đặc", "nhân", "x", "chấm", "phẩy",
     "thùy", "số", "thứ", "sườn", "sống", "ngực",
 }  # fmt: skip
-# after it: a unit, another dimension, a decimal, an age ("sáu mươi năm tuổi")
-_AFTER_A_FIVE = {
-    "nhân", "x", "chấm", "phẩy", "phần", "phân", "mm", "cm", "ml", "li", "ly", "mi", "xen",
-    "xăng", "milimet", "milimét", "centimet", "tuổi", "%",
+# a number followed by one of these is a measurement, even when it resembles a calendar year
+_MEASUREMENT_UNITS = {
+    "mm", "cm", "ml", "li", "ly", "mi", "xen", "xăng", "milimet", "milimét", "centimet", "%",
 }  # fmt: skip
+# after it: a unit, another dimension, a decimal, an age ("sáu mươi năm tuổi")
+_AFTER_A_FIVE = _MEASUREMENT_UNITS | {"nhân", "x", "chấm", "phẩy", "phần", "phân", "tuổi"}
 # a duration: needed when "năm" could also be the last digit ("mười năm": 10 years or 15)
 _BEFORE_A_DURATION = {
     "thuốc", "hút", "bỏ", "cai", "cách", "sau", "trong", "suốt", "dõi", "định", "tháng",
@@ -403,14 +405,21 @@ def _mark_years(text: str) -> str:
     """Clean text with each "năm" that means a year marked, and spoken calendar years as digits."""
     s = clean_text(text)
     found = list(_YEAR_WORDS.finditer(s))
-    words = [m.group() for m in found]
+    words = [_DECIMAL_COMMA.sub(r"\1.\2", m.group()) for m in found]
     edits: list[tuple[int, int, str]] = []
     for i, word in enumerate(words):
         if word != "năm" or (edits and found[i].start() < edits[-1][1]):
             continue
-        calendar = _spoken_calendar_year(words, i + 1)
+        next_word = words[i + 1] if i + 1 < len(words) else ""
+        calendar = (
+            (int(next_word), i + 2)
+            if _CALENDAR_YEAR.fullmatch(next_word)
+            else _spoken_calendar_year(words, i + 1)
+        )
         if calendar is not None:
             year, end = calendar
+            if end < len(words) and words[end] in _MEASUREMENT_UNITS:
+                continue  # "nốt số năm 2025 mm khối": 2025 is the volume
             edits.append((found[i].start(), found[end - 1].end(), f"{_YEAR} {year}"))
         elif _is_year(words, i):
             edits.append((found[i].start(), found[i].end(), _YEAR))
@@ -427,6 +436,8 @@ def _spoken_calendar_year(words: list[str], i: int) -> tuple[int, int] | None:
         j = i + 2
         if words[j : j + 2] == ["không", "trăm"]:
             j += 2
+        if j == len(words) or words[j] not in _NUMBER_WORDS:
+            return 2000, j  # "hai nghìn [không trăm]" is complete without a remainder
         if words[j : j + 1] in (["linh"], ["lẻ"]):
             j += 1
     elif words[i + 1 : i + 2] == ["không"]:
@@ -443,7 +454,7 @@ def _is_year(words: list[str], i: int) -> bool:
     """Whether the "năm" at ``i`` means a year."""
     before = words[i - 1] if i else ""
     after = words[i + 1] if i + 1 < len(words) else ""
-    if _CALENDAR_YEAR.match(after) or before in _PACK | _COUNTS_YEARS:
+    if before in _PACK | _COUNTS_YEARS:
         return True
     if before == "-" and i >= 2 and words[i - 2] in _PACK:  # "gói-năm"
         return True
@@ -463,9 +474,10 @@ def _is_year(words: list[str], i: int) -> bool:
 
 
 def _count_before(words: list[str], i: int) -> int | None:
-    """Where the whole number that ends right before ``words[i]`` starts."""
+    """Where the number (including its decimal part) ending before ``words[i]`` starts."""
+    prefix = words[:i]
     for k in range(max(0, i - 6), i):
-        number = _read_integer(words[:i], k, allow_pair=True)
+        number = _read_number(prefix, k)
         if number is not None and number[1] == i:
             return k
     return None
