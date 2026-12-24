@@ -22,6 +22,11 @@ As the baseline: same cases, 3 readings each, same model and settings. v2 was wr
 cases, where it makes no error in one reading, and committed (`e4ab1cb`) before any test score was opened. It
 was not changed after. None of the lines of its examples is in a test case.
 
+These scores were measured before the engine-input fields from #119 were added to the ontology.
+In the integrated build the generated request is `lungrads-2022-onto0.1-draft-v2-aef5804c`.
+The combined request has passed the golden and offline runner checks. It still needs a paid benchmark
+run before these scores can be attributed to it.
+
 ## Results
 
 | Measure | v1 | v1 + C1 | v2 + C1 |

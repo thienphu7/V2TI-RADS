@@ -36,10 +36,12 @@ python eval/lungrads/lung_run.py --split test --repeats 3 --cached       # score
 The request and the text sent are the app's own. `--version` picks the prompt of the form pack,
 `--totals` hides the scores while a prompt is still being written.
 
-**Money.** `lung_budget.py` holds the owner's limit: 50,000 ₫ over all runs together. A call first
-reserves its worst case, and is not made when that could pass the cap. Answers are cached by request, text
-and repeat. The ledger and the raw answers are in `eval/results/lungrads/predictions/`, not in git; keep
-that folder, because the limit is counted from it.
+**Money.** `lung_budget.py` applies the 50,000 ₫ limit to all workers and processes using the same
+local ledger. Every HTTP attempt, including a retry, reserves an upper estimate before sending.
+If a process stops before recording the cost, its reservation still counts toward the limit.
+The first use of `ledger.sqlite3` imports the old `ledger.jsonl`. Stop old runners before switching
+and keep the ledger and answer cache together in `eval/results/lungrads/predictions/`.
+Answers are cached by request, text and repeat.
 
 ## Measures
 
