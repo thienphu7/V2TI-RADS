@@ -114,7 +114,7 @@ def test_finalized_report_is_unchanged_after_restart_with_the_same_database(tmp_
         migrations.upgrade(store.engine)
         for p in PATIENTS:
             store.save_patient(p)
-        return store, ReportService(store, rules, load_builtin_templates("data/templates"))
+        return store, ReportService(store, rules, load_builtin_templates())
 
     store, service = start()
     tid, a, before = finalized_on_custom_template(service)

@@ -9,6 +9,7 @@ from app.core.errors import (
     TemplateNotFoundError,
     TemplateReadOnlyError,
 )
+from app.forms.tirads import PACK_DIR
 from app.schemas.reports import ReportStatus, StoredReport
 from app.schemas.templates import AnyTemplate, ReportTemplate, TemplateWrite
 from app.services.interfaces import ReportStore
@@ -16,8 +17,10 @@ from app.services.rads.base import RadsSystem
 from app.services.rads.registry import RadsRegistry
 
 
-def load_builtin_templates(directory: str) -> dict[str, ReportTemplate]:
-    """Read built-in templates from data/templates/*.json."""
+def load_builtin_templates(
+    directory: str | Path = PACK_DIR / "templates",
+) -> dict[str, ReportTemplate]:
+    """Read built-in TI-RADS templates, from the form pack unless another folder is named."""
     out: dict[str, ReportTemplate] = {}
     for path in sorted(Path(directory).glob("*.json")):
         raw = json.loads(path.read_text(encoding="utf-8"))
@@ -25,6 +28,11 @@ def load_builtin_templates(directory: str) -> dict[str, ReportTemplate]:
             tpl = ReportTemplate.model_validate({**raw, "builtin": True})
             out[tpl.id] = tpl
     return out
+
+
+def configured_templates(directory: str) -> dict[str, ReportTemplate]:
+    """The TI-RADS templates of a deployment: those in V2R_TEMPLATES_DIR, else the form pack's."""
+    return load_builtin_templates(directory) or load_builtin_templates()
 
 
 class ReportTemplates:

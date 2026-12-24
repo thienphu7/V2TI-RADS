@@ -26,7 +26,7 @@ from app.adapters.storage.tables import (
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.services.edit_rate import edit_rates
-from app.services.reports import ReportService, load_builtin_templates, load_rules
+from app.services.reports import ReportService, configured_templates, load_rules
 from app.services.seed import seed_demo
 
 logger = logging.getLogger(__name__)
@@ -45,7 +45,7 @@ def reset_demo(store: SqlStore, settings: Settings) -> None:
         for table in (patient_access_log, report_events, reports, templates, patients):
             conn.execute(delete(table))
     rules = load_rules(settings.department_rules)
-    service = ReportService(store, rules, load_builtin_templates(settings.templates_dir))
+    service = ReportService(store, rules, configured_templates(settings.templates_dir))
     seed_demo(store, service)
     logger.info("Demo data restored: %d cases", store.count_reports())
 
@@ -53,7 +53,7 @@ def reset_demo(store: SqlStore, settings: Settings) -> None:
 def edit_rate(store: SqlStore, settings: Settings) -> None:
     """Print the edit rate of finalized cases per ASR and SLM pipeline, as CSV on stdout."""
     rules = load_rules(settings.department_rules)
-    service = ReportService(store, rules, load_builtin_templates(settings.templates_dir))
+    service = ReportService(store, rules, configured_templates(settings.templates_dir))
     rows = edit_rates(service, store.list_reports())
     if not rows:
         logger.info("No finalized case with a transcript yet")

@@ -90,7 +90,7 @@ ung thư phổi."
 
 `load_lung_templates()` (`backend/app/services/rads/lungrads.py`) reads every
 `*.json` file in the pack's `templates/` folder. An invalid file or a repeated id stops the
-caller, as for TI-RADS. The TI-RADS loader reads only `data/templates/*.json`, so the two sets
+caller, as for TI-RADS. The TI-RADS loader reads only its own pack's folder, so the two sets
 never mix. A test checks this.
 
 ## Renderer

@@ -1,4 +1,4 @@
-"""Typed model of the TI-RADS ontology (data/ontology/tirads.yaml).
+"""Typed model of the TI-RADS ontology (data/forms/tirads-acr-2017/ontology.yaml).
 
 The model validates the knowledge itself when it is loaded: every value a constraint, an
 inference or a scoring default names must exist, every scored ACR value has points, and the

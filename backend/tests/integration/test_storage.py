@@ -104,7 +104,7 @@ def test_patients_round_trip_and_upsert(db: SqlStore) -> None:
 
 
 def test_reports_are_listed_newest_first(db: SqlStore, rules) -> None:
-    service = ReportService(db, rules, load_builtin_templates("data/templates"))
+    service = ReportService(db, rules, load_builtin_templates())
     first, second = _report(service), _report(service)
     first.updated_at = datetime.now(UTC) + timedelta(hours=1)
     db.save_report(first)
@@ -114,7 +114,7 @@ def test_reports_are_listed_newest_first(db: SqlStore, rules) -> None:
 
 
 def test_events_newest_first_with_utc_times(db: SqlStore, rules) -> None:
-    report = _report(ReportService(db, rules, load_builtin_templates("data/templates")))
+    report = _report(ReportService(db, rules, load_builtin_templates()))
     db.add_event(report.id, "a", "first", {"at": datetime(2026, 1, 1, tzinfo=UTC)})
     db.add_event(report.id, "b", "second")
     events = db.list_events(report.id)
@@ -123,7 +123,7 @@ def test_events_newest_first_with_utc_times(db: SqlStore, rules) -> None:
 
 
 def test_templates_keep_key_order_and_can_be_deleted(db: SqlStore) -> None:
-    builtin = next(iter(load_builtin_templates("data/templates").values()))
+    builtin = next(iter(load_builtin_templates().values()))
     phrases = {"z": "cuối", "a": "đầu", "m": "giữa"}
     tpl = builtin.model_copy(update={"id": "custom-1", "builtin": False, "phrases": phrases})
     db.save_template(tpl)

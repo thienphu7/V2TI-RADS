@@ -33,9 +33,7 @@ def newer_rules(segments: Sequence[SegmentInput], extra=None) -> ExtractionResul
 
 def later_service(store, rules) -> ReportService:
     """The app restarted on the same database with newer extraction rules."""
-    return ReportService(
-        store, rules, load_builtin_templates("data/templates"), extractor=newer_rules
-    )
+    return ReportService(store, rules, load_builtin_templates(), extractor=newer_rules)
 
 
 def new_case(service: ReportService) -> str:

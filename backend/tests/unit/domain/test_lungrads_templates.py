@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.core.config import get_settings
 from app.domain.lungrads.template import (
     LUNGRADS_FORM_ID,
     LungBlockType,
@@ -67,7 +66,7 @@ def test_breast_line_only_in_the_normal_template(templates) -> None:
 
 
 def test_tirads_loader_does_not_pick_up_lung_templates() -> None:
-    thyroid = load_builtin_templates(get_settings().templates_dir)
+    thyroid = load_builtin_templates()
     assert not set(thyroid) & set(load_lung_templates(TEMPLATES_DIR))
 
 

@@ -3,8 +3,9 @@
 The synthetic generator (gen.py, seed 2026) builds every case from a structured dict and
 renders both the dictation and the report from it. This script replays gen.py with the same
 random sequence, captures those dicts and maps them to the project's extraction contract
-(data/schemas/tirads_extraction.schema.json), so the gold label is exact rather than parsed
-back from report text. Every regenerated report is checked against synthetic_all.jsonl.
+(data/forms/tirads-acr-2017/schemas/tirads_extraction.schema.json), so the gold label is exact
+rather than parsed back from report text. Every regenerated report is checked
+against synthetic_all.jsonl.
 
 Gold follows the contract rule "null = not dictated": only what the physician says is set.
 Dimensions follow the order the physician reads them (transverse x AP x longitudinal).

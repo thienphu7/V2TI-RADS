@@ -24,7 +24,7 @@ LUNG = "lungrads-2022"
 def lung(store, rules) -> ReportService:
     forms = load_form_packs("data/forms", FORMS)
     return ReportService(
-        store, rules, load_builtin_templates("data/templates"), forms=forms, allow_draft_forms=True
+        store, rules, load_builtin_templates(), forms=forms, allow_draft_forms=True
     )
 
 

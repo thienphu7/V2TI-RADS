@@ -46,7 +46,7 @@ voice2rads/
 │  │  │  ├─ slm/                # ollama.py, fake.py
 │  │  │  ├─ patients/           # local.py: patient directory by PID (ADR 0008)
 │  │  │  └─ storage/            # tables.py, sql.py (SQLAlchemy Core), migrations.py
-│  │  ├─ ontology/              # loads data/ontology/tirads.yaml, generates schemas and prompts
+│  │  ├─ ontology/              # loads data/forms/tirads-acr-2017/ontology.yaml, generates schemas and prompts
 │  │  ├─ prompts/               # extraction/v2/system.template.md (+ generated system.md)
 │  │  ├─ messages/vi.py         # all physician-facing text
 │  │  └─ manage.py              # python -m app.manage migrate | reset-demo
@@ -221,7 +221,7 @@ The API is REST/JSON on FastAPI under `/api/v1`. The contract is agreed in `docs
 
 TI-RADS inconsistencies are **not** HTTP errors: the report returns 201 and lists them in `issues`.
 
-**Versioning:** additive optional fields are allowed in `v1`; renaming, removing or retyping a field requires `v2`. Any change to `app/schemas/` or `data/schemas/` MUST update `docs/api.md`.
+**Versioning:** additive optional fields are allowed in `v1`; renaming, removing or retyping a field requires `v2`. Any change to `app/schemas/` or `data/forms/tirads-acr-2017/schemas/` MUST update `docs/api.md`.
 
 ## 7. AI Components, Schemas and Rule Engine
 
@@ -231,18 +231,18 @@ Prompts, schemas and rules are treated as code: versioned, tested and measured. 
 
 1. ASR converts audio to text without altering content.
 2. The SLM extracts features into `tirads_extraction.schema.json`; unmentioned features stay `null`, and each value carries its verbatim `evidence`.
-3. The rule engine (`domain/tirads`, driven by the ontology `data/ontology/tirads.yaml`) produces `tirads_assessment.schema.json`: points, TR level, recommendation, missing features and issues.
+3. The rule engine (`domain/tirads`, driven by the ontology `data/forms/tirads-acr-2017/ontology.yaml`) produces `tirads_assessment.schema.json`: points, TR level, recommendation, missing features and issues.
 4. The final report is rendered from a template; the SLM never writes the conclusion.
 
 **Schemas**
 
 - The extraction schema is generated from the ontology (`make ontology`); Pydantic models in `app/schemas/` MUST match it, verified by a test.
-- Enum values follow the ACR TI-RADS lexicon in English `snake_case` (e.g. `composition`: `cystic`, `spongiform`, `mixed_cystic_solid`, `solid`). Values, their Vietnamese phrases and the mapping from dictation to enums live in the ontology (`data/ontology/tirads.yaml`, owned by SV1); prompts, schemas, the normalizer and the benchmark are generated from it (see `docs/ontology.md`, ADR 0004).
+- Enum values follow the ACR TI-RADS lexicon in English `snake_case` (e.g. `composition`: `cystic`, `spongiform`, `mixed_cystic_solid`, `solid`). Values, their Vietnamese phrases and the mapping from dictation to enums live in the ontology (`data/forms/tirads-acr-2017/ontology.yaml`, owned by SV1); prompts, schemas, the normalizer and the benchmark are generated from it (see `docs/ontology.md`, ADR 0004).
 - Additive changes bump the minor version; renaming or removing fields bumps the major version.
 
 **Prompts and SLM calls**
 
-- Prompts are templates under `app/prompts/<task>/v<N>/` (`system.template.md`), rendered with the ontology vocabulary into `system.md`; never inline strings. A changed prompt becomes a new version, selected via `V2R_PROMPT_EXTRACTION_VERSION`.
+- Prompts are templates in the form pack, `data/forms/<form_id>/prompts/<task>/v<N>/` (`system.template.md`), filled with the ontology vocabulary (for TI-RADS a rendered copy is kept in `system.md`); never inline strings. A changed prompt becomes a new version, selected via `V2R_PROMPT_EXTRACTION_VERSION`.
 - Few-shot examples come from the train split only.
 - `temperature = 0` with structured JSON output. Output is validated against the schema; on failure, retry once with the error, then return `SLM_INVALID_OUTPUT`.
 - Scores or TR levels stated by the SLM are never used.

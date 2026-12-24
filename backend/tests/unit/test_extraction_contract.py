@@ -11,7 +11,11 @@ from app.domain.tirads.fields import TIRADS_REGISTRY
 from app.messages.tirads import OPTION_LABELS
 from app.services.reports import to_contract
 
-SCHEMA = json.loads(Path("data/schemas/tirads_extraction.schema.json").read_text(encoding="utf-8"))
+SCHEMA = json.loads(
+    Path("data/forms/tirads-acr-2017/schemas/tirads_extraction.schema.json").read_text(
+        encoding="utf-8"
+    )
+)
 NODULE = ("properties", "nodules", "items", "properties")
 NON_MASS = ("properties", "non_mass_lesions", "items", "properties")
 GLAND = ("properties", "gland", "properties")

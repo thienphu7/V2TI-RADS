@@ -1,10 +1,10 @@
 # SLM extraction benchmark
 
 Chọn một SLM chạy local (Ollama) cho bước **transcript → JSON trích xuất** (`TiradsExtraction`,
-`data/schemas/tirads_extraction.schema.json`, bản 1.1). Tính điểm TI-RADS, khuyến nghị và báo cáo do
+`data/forms/tirads-acr-2017/schemas/tirads_extraction.schema.json`, bản 1.1). Tính điểm TI-RADS, khuyến nghị và báo cáo do
 rule engine của project làm, nên benchmark chấm đúng việc của SLM: trích xuất.
 
-**Mọi tri thức TI-RADS của benchmark sinh từ ontology** `data/ontology/tirads.yaml` (xem
+**Mọi tri thức TI-RADS của benchmark sinh từ ontology** `data/forms/tirads-acr-2017/ontology.yaml` (xem
 `docs/ontology.md`):
 
 - system prompt và JSON schema do chính hàm của app dựng (`app.forms.tirads.prompt.system_prompt`,

@@ -68,7 +68,7 @@ def test_the_service_uses_the_enabled_forms(store, rules, tmp_path: Path) -> Non
         encoding="utf-8",
     )
     forms = load_form_packs(tmp_path, ["x-rads"])
-    service = ReportService(store, rules, load_builtin_templates("data/templates"), forms=forms)
+    service = ReportService(store, rules, load_builtin_templates(), forms=forms)
     nodule = service.get_template("nodule")
     x_tpl = service.save_template(
         TemplateWrite(name="X", form_id="x-rads", technique=nodule.technique, blocks=nodule.blocks)

@@ -12,7 +12,7 @@ from app.schemas.reports import Order
 from app.services.reports import load_builtin_templates
 from app.services.seed import PATIENTS
 
-TEMPLATES = load_builtin_templates("data/templates")
+TEMPLATES = load_builtin_templates()
 
 
 def build(lines: list[str], rules, overrides=None, confirmed=(), computed_volumes=False):

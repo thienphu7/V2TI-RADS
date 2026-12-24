@@ -7,6 +7,12 @@
 from app.domain.tirads.contract import to_contract
 from app.services.rads.tirads import load_rules
 from app.services.reports.service import ReportService
-from app.services.reports.templates import load_builtin_templates
+from app.services.reports.templates import configured_templates, load_builtin_templates
 
-__all__ = ["ReportService", "load_builtin_templates", "load_rules", "to_contract"]
+__all__ = [
+    "ReportService",
+    "configured_templates",
+    "load_builtin_templates",
+    "load_rules",
+    "to_contract",
+]

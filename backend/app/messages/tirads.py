@@ -73,7 +73,7 @@ FINDINGS_LAYOUT_TEXT: dict[str, str] = {
 
 _ONTOLOGY = get_ontology()
 
-# Vocabulary comes from the ontology (data/ontology/tirads.yaml); edit it there.
+# Vocabulary comes from the ontology (data/forms/tirads-acr-2017/ontology.yaml); edit it there.
 FIELD_LABELS: dict[str, str] = _ONTOLOGY.field_labels()
 # one ontology field read on each side: the side is part of what the physician sees
 PATH_LABELS: dict[str, str] = {
