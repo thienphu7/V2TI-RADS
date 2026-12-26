@@ -21,7 +21,9 @@ flowchart LR
    and falls back to the local engine if that fails.
 2. The text is stored as transcript segments.
 3. When dictation ends, one LLM job reads the whole transcript (`services/slm.py`). Its answer must
-   fit the form's schema; it is stored with the case, tied to that exact transcript.
+   fit the form's schema; it is stored with the case, tied to that exact transcript. Several cases are
+   read at once (`V2R_SLM_MAX_PARALLEL`), one case never twice at once: a newer transcript waits for the
+   run under way, whose answer is then dropped.
 4. The system of the case turns the answer into suggestions. TI-RADS also has rules: they pair
    nodules, quote evidence, and fill the draft when the LLM is off or failed. Every other system has
    no values until the LLM answers or the physician types them.
@@ -131,5 +133,6 @@ Reasons: [ADR 0011](adr/0011-cloud-asr-and-slm-sole-source.md) (LLM as the sourc
 ## Kept in memory
 
 Dictation sessions, the LLM queue and sign-in throttling live in the process. Run **one** instance;
-a second would split them. After a restart, sign-in stays (sessions are in the database), and a
+a second would split them. Case changes and LLM answers are both written on the one event loop, each
+without a pause between read and write, so parallel readings cannot overwrite each other. After a restart, sign-in stays (sessions are in the database), and a
 dictation in progress is lost.
