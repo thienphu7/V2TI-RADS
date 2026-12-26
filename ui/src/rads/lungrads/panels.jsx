@@ -68,7 +68,7 @@ function LungNotes({ notes, onFocus }) {
     <div className="lung-notes">
       {notes.map((n, i) => (
         <div key={i} className={`rem ${n.kind === "notice" || n.kind === "review" ? "info" : "warning"}`}><i />
-          {n.field ? <span className="go" onClick={() => onFocus(n.field)}>{n.text}</span> : <span>{n.text}</span>}
+          {n.field ? <button type="button" className="go" onClick={() => onFocus(n.field)}>{n.text}</button> : <span>{n.text}</span>}
         </div>
       ))}
     </div>

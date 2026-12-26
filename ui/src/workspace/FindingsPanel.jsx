@@ -138,7 +138,7 @@ function AttrRow({ path, def, fs, points, need, readonly, h }) {
   if (def.kind === "choice" || def.kind === "multi" || yesNoOptions(def)) {
     const selected = def.kind === "multi" ? fs.value || [] : [fs.value];
     control = (
-      <div className="chips">
+      <div className="chips" role="group" aria-label={def.label}>
         {options.map((o) => {
           const on = selected.includes(o.value);
           const cls = on ? (fs.status === "suggested" ? "on-suggested" : "on-confirmed") : "";
@@ -159,20 +159,20 @@ function AttrRow({ path, def, fs, points, need, readonly, h }) {
       <div className="dims">
         {axes.map(({ key: k, label: ph }, i) => (
           <span key={k}>{i > 0 && " × "}<DraftInput type="number" step="0.1" min="0" className={cls} placeholder={ph}
-            aria-label={ph} disabled={readonly} value={fmtNum(v[k])} onCommit={commit(k)} /></span>
+            aria-label={`${def.label}: ${ph}`} disabled={readonly} value={fmtNum(v[k])} onCommit={commit(k)} /></span>
         ))}
         <span className="muted small"> {def.unit}</span>
       </div>
     );
   } else if (def.kind === "number") {
-    control = <div className="dims"><DraftInput type="number" step="0.1" min="0" disabled={readonly}
+    control = <div className="dims"><DraftInput type="number" step="0.1" min="0" disabled={readonly} aria-label={def.label}
       value={fmtNum(fs.value)} onCommit={(t) => h.setValue(path, t === "" ? null : Number(t))} /> <span className="muted small">{def.unit}</span></div>;
   } else if (def.kind === "flag") {
     const on = fs.value === true || fs.value === "normal";
     control = <div className="chips"><button className={`chip ${on ? (fs.status === "suggested" ? "on-suggested" : "on-confirmed") : ""}`}
       disabled={readonly} onClick={() => h.flag(path, fs)}>{on ? "Có" : "Không ghi"}</button></div>;
   } else {
-    control = <DraftInput className="txt" disabled={readonly} placeholder="Chưa có" value={fs.value || ""}
+    control = <DraftInput className="txt" disabled={readonly} aria-label={def.label} placeholder="Chưa có" value={fs.value || ""}
       onCommit={(t) => h.setValue(path, t.trim() || null)} />;
   }
   return (

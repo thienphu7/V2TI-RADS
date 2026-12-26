@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
 import { useSession } from "../auth.js";
-import { Icon, Logo, ThemeToggle } from "../components/common.jsx";
+import { Icon, Logo, ThemeToggle, Wordmark } from "../components/common.jsx";
 import NewCaseDialog from "../components/NewCaseDialog.jsx";
 import { useDeployment } from "../deployment.js";
 import { PLANNED_SYSTEMS, liveSystems } from "../rads/index.js";
@@ -26,6 +26,7 @@ const DEMO_DATA_FEATURE = ["lock", "Bản thử nghiệm trực tuyến",
   "Ở đây, máy chủ đám mây nhận dạng giọng nói và văn bản được gửi tới mô hình ngôn ngữ qua API. "
   + "Bản triển khai tại bệnh viện chạy hoàn toàn nội bộ."];
 
+const MARQUEE_MAX = 8; // cards the looping strip can show in under a minute
 const STATUS = (s) => (s.live ? ["live", "Đang dùng"] : s.planned ? ["planned", "Dự kiến"] : ["dev", "Đang phát triển"]);
 
 // what dictating changes against click-through score calculators
@@ -58,7 +59,25 @@ function useRotation(count, ms) {
  *  focused; on phones and with reduced motion it becomes a row to swipe (landing.css). */
 function SystemMarquee({ systems }) {
   // every system as a card: in use, in development, then planned
-  const cards = [...systems, ...PLANNED_SYSTEMS];
+  const cards = [...systems, ...PLANNED_SYSTEMS.filter((p) => !systems.some((s) => s.name === p.name))];
+  // a loop is only readable while it comes round quickly; past that every system is laid out at once
+  if (cards.length > MARQUEE_MAX) {
+    const order = [...cards.filter((s) => s.live), ...cards.filter((s) => !s.live)];
+    return (
+      <ul className="c-grid" aria-label="Các hệ RADS">
+        {order.map((s) => {
+          const [cls, label] = STATUS(s);
+          return (
+            <li key={s.id} className={`c-card c-system ${cls}`}>
+              <h3>{s.name}</h3>
+              <p className="c-system-exam">{s.modality} · {s.exam}</p>
+              <span className={`c-status ${cls}`}>{label}</span>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
   return (
     <div className="c-marquee" style={{ "--n": cards.length }}>
       <ul className="c-marquee-track" aria-label="Các hệ RADS">
@@ -139,7 +158,9 @@ export default function Landing() {
   const { demo } = useDeployment();
   // which systems are in use: the server's ready forms once signed in, else TI-RADS only
   const [systems, setSystems] = useState(() => liveSystems(null));
-  const example = systems[useRotation(systems.length, 4500)];
+  // the example dictated on the picture: only systems that can be dictated today
+  const live = systems.filter((s) => s.live);
+  const example = live[useRotation(live.length, 4500) % live.length] ?? systems[0];
   // the page is public; cases are read only for a signed-in user who has answered the consent screen
   const ready = Boolean(user) && !consentPending;
 
@@ -164,7 +185,7 @@ export default function Landing() {
         <a className="c-brand" href="#/">
           <Logo className="c-logo" />
           <span className="c-divider" aria-hidden="true" />
-          Voice2RADS
+          <Wordmark />
         </a>
         <div className="c-links">
           <a href="#c-rads">Hệ RADS</a>
@@ -174,35 +195,35 @@ export default function Landing() {
         </div>
         <ThemeToggle />
         <UserMenu />
-        <button className="c-btn pink sm" onClick={() => navigate("#/cases")}>{user ? "Vào danh sách ca" : "Đăng nhập"}</button>
+        <button className={`c-btn pink sm${user ? " c-enter" : ""}`} onClick={() => navigate("#/cases")}>{user ? "Vào danh sách ca" : "Đăng nhập"}</button>
       </nav>
 
       <header className="c-hero">
         <div className="c-copy">
+          <a className="c-live" href="#c-rads"><i aria-hidden="true" />Đang dùng <b>{systemNames(systems)}</b></a>
           <h1>Báo cáo chẩn đoán hình ảnh có cấu trúc, theo <span className="c-grad">các hệ thống RADS của ACR</span></h1>
           <p>Bác sĩ đọc kết quả, hệ thống điền mẫu báo cáo và tính điểm theo khuyến cáo ACR.
-            Bác sĩ xem lại, xác nhận rồi in.</p>
+            Bác sĩ xem lại, xác nhận rồi{"\u00a0"}in.</p>
           <div className="c-ctas">
             <button className="c-btn pink" onClick={() => (ready ? setCreating(true) : navigate("#/cases"))} disabled={ready && !data}>
               Tạo ca mới <Icon name="arrow" size={16} />
             </button>
-            <button className="c-btn outline" onClick={() => navigate("#/cases")}>Xem danh sách hồ sơ</button>
+            <button className="c-btn outline" onClick={() => navigate("#/cases")}>Xem danh sách ca</button>
           </div>
-          <p className="c-live">Đang dùng: <b>{systemNames(systems)}</b></p>
         </div>
 
         <div className="c-visual">
           <div className="c-halo" aria-hidden="true" />
           <div className="c-arch">
             <img className="c-img-day" src="/assets/thyroid-blue.webp"
-              alt="Minh họa giải phẫu vùng cổ với tuyến giáp, hệ TI-RADS đang dùng" />
+              alt="Minh họa giải phẫu vùng cổ với tuyến giáp" />
             {/* recolored night version (navy, blue anatomy, magenta gland) shown in dark theme */}
             <img className="c-img-night" src="/assets/thyroid-night.webp" alt="" />
           </div>
           <div className="c-float c-listen" aria-hidden="true">
             <span className="c-mic"><Icon name="mic" size={18} /></span>
             <span key={example.id} className="c-listen-text">
-              <small>{example.name} · {example.live ? "Đang lắng nghe" : "Đang phát triển"}</small>
+              <small>{example.name} · Đang lắng nghe</small>
               <b>“{example.example}”</b>
             </span>
             <span className="c-wave">{Array.from({ length: 7 }, (_, i) => <i key={i} style={{ "--i": i }} />)}</span>
@@ -259,7 +280,7 @@ export default function Landing() {
 
       <footer className="c-foot">
         <span>Voice2RADS là công cụ hỗ trợ. Quyết định chẩn đoán thuộc về bác sĩ.</span>
-        <a href="#/cases">Danh sách hồ sơ →</a>
+        <a href="#/cases">Danh sách ca →</a>
       </footer>
 
       {creating && data && <NewCaseDialog templates={data.templates} onDone={() => setCreating(false)} />}

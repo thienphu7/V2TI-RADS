@@ -27,6 +27,12 @@ export default function App() {
   const hash = useHash();
   const session = useSession();
   useEffect(() => { loadSession(); }, []);
+  // the browser tab says which screen it is; never the PID, since titles stay in the history
+  useEffect(() => {
+    const at = /\/preview/.test(hash) ? "Bản in" : /^#\/cases\/./.test(hash) ? "Đọc kết quả" : hash === "#/cases" ? "Danh sách ca"
+      : hash === "#/privacy" ? "Quyền riêng tư" : "";
+    document.title = at ? `${at} · Voice2RADS` : "Voice2RADS";
+  }, [hash]);
   const authPage = hash === "#/login" || hash === "#/signup";
   // signed in on a sign-in page: go on to the case list (the consent screen comes first if owed)
   useEffect(() => {
@@ -35,7 +41,8 @@ export default function App() {
 
   if (session.status === "loading") return <SessionSplash />;
   if (session.status === "error") return <SessionSplash failed onRetry={loadSession} />;
-  if (hash === "#/" || hash === "") return <Landing />;
+  // "#c-rads" and the like are sections of the public landing page, not routes
+  if (hash === "#/" || !hash.startsWith("#/")) return <Landing />;
   // a protected page keeps its address while signed out, so signing in lands on it
   if (!session.user) return <Auth key={hash} mode={hash === "#/signup" ? "signup" : "login"} />;
   if (session.consentPending) return <Consent gate />;

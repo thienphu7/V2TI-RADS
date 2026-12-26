@@ -2,7 +2,7 @@
 
 export default {
   id: "tirads", forms: ["tirads-acr-2017"], name: "TI-RADS", standard: "ACR TI-RADS", version: "2017",
-  modality: "Siêu âm", exam: "Tuyến giáp", live: true, customTemplates: true,
+  modality: "Siêu âm", exam: "Tuyến giáp", region: "Đầu cổ", live: true, customTemplates: true,
   scores: "Từng nốt: điểm 5 nhóm đặc điểm, mức TR1–TR5, chỉ định chọc hút hoặc theo dõi",
   example: "Nhân thùy phải, giảm âm…",
   order: "Siêu âm tuyến giáp và hạch vùng cổ", diagnosis: "VD: Theo dõi bướu nhân tuyến giáp",
