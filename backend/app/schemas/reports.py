@@ -245,6 +245,9 @@ class ReportState(BaseModel):
     # signed with dictated volumes; a report finalized before (False) keeps printing the volume
     # the app computed from the sizes, as it was signed
     volumes_dictated: bool = False
+    # signed with the impression printed after a lymph node's description; a report finalized
+    # before (False, the key is absent) keeps the description alone, as it was signed
+    lymph_impression_printed: bool = Field(default=False, exclude_if=lambda v: not v)
     # what the physician read when signing: findings, assessments (points, levels,
     # recommendations), checks, the rendered report and the rules version. A finalized report is
     # shown from it, so a later change of TI-RADS points, thresholds, recommendations or report

@@ -66,6 +66,24 @@ def corrected(view: dict[str, Any]) -> dict[str, Any]:
     return view
 
 
+def with_lymph_impression(view: dict[str, Any]) -> dict[str, Any]:
+    """The draft as it was, with the impression after the lymph node's description (2026-12-26)."""
+    view = copy.deepcopy(view)
+    lines = [
+        line["spans"]
+        for section in view["report"]["sections"]
+        for line in section["lines"]
+        if line["spans"][-1]["field"] == "lymph.left.description"
+    ]
+    assert len(lines) == 2  # the findings and the conclusion
+    for spans in lines:
+        described = spans[-1]
+        space = {**described, "text": " ", "status": "text", "field": None}
+        label = "Cần phân biệt hạch viêm / hạch bệnh lý."
+        spans += [space, {**described, "text": label, "field": "lymph.left.status"}]
+    return view
+
+
 @pytest.mark.parametrize("name", ROWS)
 def test_a_stored_report_reads_as_it_did(name: str) -> None:
     service, store = lung.new_service()
@@ -81,6 +99,8 @@ def test_a_stored_report_reads_as_it_did(name: str) -> None:
         store.close()
 
     then = corrected(ROWS[name]["view"]) if name in REBUILT else ROWS[name]["view"]
+    if name == "tirads_draft":  # signed reports, the legacy one too, keep their text
+        then = with_lymph_impression(then)
     # a field added to the form since then shows as empty: an addition, not a change
     added = {k for k in view["fields"].keys() - then["fields"].keys()}
     assert all(view["fields"].pop(k)["value"] is None for k in added)

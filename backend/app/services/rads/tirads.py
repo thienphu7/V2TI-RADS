@@ -207,6 +207,8 @@ class TiradsSystem:
                 confirmed_defaults=state.confirmed_defaults,
                 computed_volumes=report.status is ReportStatus.FINALIZED
                 and not state.volumes_dictated,
+                omit_lymph_impression=report.status is ReportStatus.FINALIZED
+                and not state.lymph_impression_printed,
             )
         )
         nodules: list[NoduleView] = []
