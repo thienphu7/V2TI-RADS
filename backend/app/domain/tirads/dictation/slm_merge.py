@@ -16,10 +16,11 @@ the same lesion listed twice.
 """
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from app.domain.common.extraction_result import ExtractionResult
 from app.domain.common.text import tokenize
+from app.domain.tirads.dictation.denial import Denials, refuted
 from app.messages.tirads import FIELD_LABELS, OPTION_LABELS
 from app.schemas.extraction import NoduleSize, TiradsExtraction
 from app.schemas.findings import Evidence, FieldValue, Suggestion
@@ -322,6 +323,21 @@ def match_nodules(
     return pairs, sorted(new)
 
 
+def _foci_of(rules: ExtractionResult, rid: int | None, item: _Item) -> Suggestion | None:
+    """The foci the rules read on nodule ``rid``, if it is surely the SLM's nodule.
+
+    Two nodules may be paired by place alone; their sizes, when both have one, must be equal
+    before the words about one may refute the other.
+    """
+    if rid is None:
+        return None
+    size = rules.suggestions.get(f"nodules.{rid}.size")
+    dims = _sorted_dims(size.value) if size else ()
+    if dims and item.dims and dims != item.dims:
+        return None
+    return rules.suggestions.get(f"nodules.{rid}.echogenic_foci")
+
+
 def merge_slm(
     rules: ExtractionResult,
     ex: TiradsExtraction,
@@ -329,6 +345,7 @@ def merge_slm(
     *,
     slm_first: bool = True,
     sole: bool = False,
+    denials: Denials | None = None,
 ) -> tuple[ExtractionResult, int]:
     """Rule suggestions merged with the SLM's answer, and how many values the SLM set.
 
@@ -342,8 +359,13 @@ def merge_slm(
 
     ``sole`` (the cloud pipeline, ADR 0011): every value is the SLM's, RULES_FIRST included, and
     the rules fill nothing; they only lend their anchors and the words they quote.
+
+    A value the dictation denies (``denial.refuted``) is left out and kept in ``denied`` with the
+    words that deny it. ``denials``: what ``denied_words`` found in the dictation. Where a rule
+    value is kept anyway (``RULES_FIRST`` without ``sole``) the LLM's stays its alternative.
     """
     out: dict[str, Suggestion] = {} if slm_first else dict(rules.suggestions)
+    denied: dict[str, Suggestion] = {}
     filled = 0
 
     def evidence(label: str) -> Evidence:
@@ -357,11 +379,32 @@ def merge_slm(
             source="slm",
         )
 
-    def put(path: str, key: str, value: FieldValue, rule: Suggestion | None) -> None:
-        """Set the SLM's value; ``rule`` is what the rules read for the same field, if anything."""
+    def put(
+        path: str,
+        key: str,
+        value: FieldValue,
+        rule: Suggestion | None,
+        foci: Suggestion | None = None,
+    ) -> None:
+        """Set the SLM's value unless the dictation denies it.
+
+        ``rule`` is what the rules read for the same field, if anything; ``foci`` what they read
+        as the echogenic foci of the same nodule.
+        """
         nonlocal filled
         if value is None or value == [] or path in out:
             return
+        rules_win = rule is not None and key in RULES_FIRST and not sole
+        if not rules_win and (hit := refuted(key, value, foci, denials or {})):
+            heard = {"quote": hit.words, "phrase": hit.words}
+            denied[path] = Suggestion(
+                value=hit.value,
+                evidence=evidence(_label(key, hit.value)).model_copy(update=heard),
+            )
+            gone = hit.value if isinstance(hit.value, list) else []
+            value = [v for v in value if v not in gone] if isinstance(value, list) else None
+            if not value:
+                return
         # a value both read keeps the rules' evidence, which quotes the words heard (and the
         # order the dimensions were dictated in)
         if rule is not None and same_value(rule.value, value):
@@ -395,7 +438,8 @@ def merge_slm(
     pairs, new = match_nodules(_rule_items(rules), slm, lobe_dims)
     if slm_first:
         keep = set(pairs) | set(_addable(slm, pairs, lobe_dims))
-        return _slm_first(rules, slm, pairs, keep, out, put, new_nodule, sole), filled
+        merged = _slm_first(rules, slm, pairs, keep, out, put, new_nodule, sole)
+        return replace(merged, denied=denied), filled
 
     ids = list(rules.nodule_ids)
     nodule_evidence = dict(rules.nodule_evidence)
@@ -408,9 +452,14 @@ def merge_slm(
     for i, nid in sorted(pairs.items(), key=lambda p: p[1]):
         for key, value in slm[i].values.items():
             path = f"nodules.{nid}.{key}"  # a paired nodule keeps its rule id here
-            put(path, f"nodule.{key}", value, rules.suggestions.get(path))
+            foci = _foci_of(rules, nid, slm[i])
+            put(path, f"nodule.{key}", value, rules.suggestions.get(path), foci)
     return ExtractionResult(
-        suggestions=out, nodule_ids=ids, nodule_evidence=nodule_evidence, nodule_anchors=anchors
+        suggestions=out,
+        nodule_ids=ids,
+        nodule_evidence=nodule_evidence,
+        nodule_anchors=anchors,
+        denied=denied,
     ), filled
 
 
@@ -420,7 +469,7 @@ def _slm_first(
     pairs: dict[int, int],
     keep: set[int],
     out: dict[str, Suggestion],
-    put: Callable[[str, str, FieldValue, Suggestion | None], None],
+    put: Callable[[str, str, FieldValue, Suggestion | None, Suggestion | None], None],
     new_nodule: Callable[[int], tuple[str, Evidence]],
     sole: bool = False,
 ) -> ExtractionResult:
@@ -434,10 +483,11 @@ def _slm_first(
         nid = len(ids) + 1
         ids.append(nid)
         rid = pairs.get(i)
+        foci = _foci_of(rules, rid, item)
         for key, value in item.values.items():
             # a nodule only the SLM read has no rule reading, whatever its number
             rule = rules.suggestions.get(f"nodules.{rid}.{key}") if rid is not None else None
-            put(f"nodules.{nid}.{key}", f"nodule.{key}", value, rule)
+            put(f"nodules.{nid}.{key}", f"nodule.{key}", value, rule, foci)
         if rid is None or rid not in rules.nodule_anchors:
             anchors[nid], nodule_evidence[nid] = new_nodule(i)
         else:

@@ -10,6 +10,10 @@ MSG: dict[str, str] = {
     "SOURCES_DISAGREE": (
         "{where}{feature}: bộ quy tắc đọc “{rules}”, AI đọc “{slm}”; hãy chọn giá trị đúng."
     ),
+    "DENIED_FINDING": (
+        "{where}AI đọc {feature} “{value}” nhưng lời đọc phủ định (“{quote}”); đã để trống, hãy "
+        "điền giá trị đúng."
+    ),
     "LOCATION_MISSING": "{nodule}: chưa rõ vị trí (thùy).",
     "TR_MISMATCH": (
         "{nodule}: TI-RADS bác sĩ đọc ({stated}) khác mức tính theo đặc điểm "
@@ -37,6 +41,9 @@ MSG: dict[str, str] = {
     "NODULE_LARGER_THAN_LOBE": "{nodule}: kích thước lớn hơn {lobe}; kiểm tra lại số đo.",
     "TEMPLATE_HAS_NODULES": "Mẫu '{template}' không dành cho ca có nốt; nên đổi mẫu báo cáo.",
 }
+
+# the value of a flag the LLM read as present, in DENIED_FINDING
+FLAG_SAID = "có"
 
 # shown in TR_PHYSICIAN_LEVEL when the points do not give a level yet
 COMPUTED_LEVEL_UNKNOWN = "chưa đủ đặc điểm để tính"

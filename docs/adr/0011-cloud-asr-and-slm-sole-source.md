@@ -85,3 +85,12 @@ benchmark). `fast` ("Nhanh", Zipformer) is unchanged and still decodes a pass th
 An older `.env` that still names `cloud` in `V2R_ASR_MODES` or `V2R_ASR_DEFAULT_ENGINE` is read as
 `accurate`. The hospital configuration that must keep audio on the machine sets
 `V2R_ASR_MODES=fast`.
+
+## Amendment 2026-12-26: a denied finding is left empty
+
+Project owner, 2026-12-26. The LLM can turn a negation around ("không có vi vôi hóa" read as punctate foci).
+A value the dictation denies is left out of the draft and a reminder (`DENIED_FINDING`) quotes the denial. The
+TI-RADS prompt asks for no quote, so the words come from the rules: what they quote for the foci of the same
+nodule, or a denied capsule break or vertical shape that is said nowhere else
+(`domain/tirads/dictation/denial.py`). The rules can therefore take a value away; they still never supply one.
+The nodule then lacks a feature, so its level is usually provisional until the physician fills it.

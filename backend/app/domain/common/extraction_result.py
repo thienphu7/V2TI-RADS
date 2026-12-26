@@ -25,6 +25,9 @@ class ExtractionResult:
     nodule_evidence: dict[int, Evidence]
     # nodule id -> identity that survives renumbering (see nodule_anchors)
     nodule_anchors: dict[int, str] = field(default_factory=dict)
+    # LLM values left out of ``suggestions`` because the dictation denies them, each with the
+    # words that deny it: only for a reminder, never a value of the draft
+    denied: dict[str, Suggestion] = field(default_factory=dict)
 
 
 def nodule_anchors(

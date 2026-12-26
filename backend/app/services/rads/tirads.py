@@ -20,6 +20,7 @@ from app.domain.common.issues import nodule_label
 from app.domain.common.registry import FieldRegistry
 from app.domain.common.text import with_digits
 from app.domain.tirads.contract import to_contract
+from app.domain.tirads.dictation.denial import denied_words
 from app.domain.tirads.dictation.dictated_order import in_dictated_order
 from app.domain.tirads.dictation.slm_merge import SlmSource, merge_slm
 from app.domain.tirads.fields import GLAND_FIELDS, NODULE_FIELDS, OTHER_FIELDS, TIRADS_REGISTRY
@@ -38,6 +39,7 @@ from app.domain.tirads.validation import (
     check_nodule,
     check_report,
     completed_checks,
+    denied_issues,
 )
 from app.forms import TIRADS_FORM_ID
 from app.forms.tirads import get_ontology
@@ -165,6 +167,7 @@ class TiradsSystem:
             in_dictated_order(answer.content, lines),
             SlmSource(model=answer.model, segment_id=last.id, at=last.started_at.isoformat()),
             sole=self.slm_sole_source,
+            denials=denied_words([s.text for s in dictation.transcript]),
         )
         return Reading(merged, filled)
 
@@ -227,6 +230,13 @@ class TiradsSystem:
         issues: list[Issue] = []
         for n in nodules:
             issues.extend(check_nodule(n.id, names[n.id], fields, n.assessment))
+        held = denied_issues(found.extraction.denied, fields, names)
+        # "chưa mô tả" would be wrong of a feature the dictation denies
+        covered = {i.field for i in held}
+        issues = [
+            *held,
+            *(i for i in issues if i.code != "MISSING_FEATURE" or i.field not in covered),
+        ]
         procedure = fields["postop.procedure"].value
         facts = ReportFacts(
             fields=fields,

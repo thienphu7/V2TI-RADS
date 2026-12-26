@@ -8,11 +8,13 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from app.domain.common.fields import decided
 from app.domain.tirads.scoring import CATEGORIES, missing_labels
 from app.forms.tirads import get_ontology
 from app.messages.tirads import (
     COMPUTED_LEVEL_UNKNOWN,
     FIELD_LABELS,
+    FLAG_SAID,
     LEVEL_WITH_POINTS,
     LOBE_LABEL,
     MSG,
@@ -20,7 +22,7 @@ from app.messages.tirads import (
     SIDE_LABELS,
 )
 from app.schemas.assessment import Issue, NoduleAssessment, Severity, TrStatus
-from app.schemas.findings import FieldState, FieldStatus
+from app.schemas.findings import FieldState, FieldStatus, Suggestion
 
 _DEFAULT_ORDER = (
     "parenchyma",
@@ -77,6 +79,31 @@ def disagreement_issues(
                 feature=FIELD_LABELS.get(key, key),
                 rules=rules,
                 slm=slm,
+            )
+        )
+    return issues
+
+
+def denied_issues(
+    denied: Mapping[str, Suggestion], fields: Mapping[str, FieldState], names: Mapping[int, str]
+) -> list[Issue]:
+    """A reminder per LLM value left out because the dictation denies it, until it is decided."""
+    issues: list[Issue] = []
+    for path, held in denied.items():
+        if (state := fields.get(path)) is None or decided(state):
+            continue
+        _, nid, name = path.split(".", 2)
+        key = f"nodule.{name}"
+        value = FLAG_SAID if held.value is True else _value_label(key, held.value)
+        issues.append(
+            _issue(
+                "DENIED_FINDING",
+                Severity.WARNING,
+                path,
+                where=f"{names[int(nid)]}: " if int(nid) in names else "",
+                feature=FIELD_LABELS.get(key, key),
+                value=value,
+                quote=held.evidence.quote,
             )
         )
     return issues

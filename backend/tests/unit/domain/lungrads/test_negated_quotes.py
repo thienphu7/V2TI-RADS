@@ -1,10 +1,16 @@
-"""An abnormal value whose quote denies it gets a reminder (spec 2026-12-24, C6)."""
+"""An abnormal value whose quote denies it is left out, with a reminder (spec 2026-12-24, C6)."""
 
 import pytest
 
-from app.domain.lungrads.negation import denied, negated_quote_issues
+from app.domain.common.extraction_result import ExtractionResult
+from app.domain.lungrads.negation import (
+    denied,
+    denied_part,
+    negated_quote_issues,
+    withhold_denied,
+)
 from app.forms import pack_ontology
-from app.schemas.findings import Evidence, FieldState, FieldStatus, FieldValue
+from app.schemas.findings import Evidence, FieldState, FieldStatus, FieldValue, Suggestion
 
 FORMS = "data/forms"
 
@@ -72,27 +78,79 @@ def test_other_quotes_are_not(key: str, value: FieldValue, quote: str) -> None:
     assert not denied(ONTO, key, value, quote)
 
 
-def test_the_reminder_names_the_field_and_never_blocks_or_changes_anything() -> None:
-    fields = {
-        "pleura.findings": state("pleura.findings", ["effusion"], "không tràn dịch màng phổi"),
-        "nodules.2.fat": state("nodules.2.fat", "present", "không chứa mỡ"),
-    }
-    before = {k: v.model_dump() for k, v in fields.items()}
-    issues = negated_quote_issues(fields, {2: "Nốt 1"}, ONTO)
+@pytest.mark.parametrize(
+    ("value", "quote", "kept"),
+    [
+        (["emphysema", "fibrosis"], "không thấy giãn phế nang không xơ hóa", []),
+        # only the denied finding of a list goes
+        (["infection", "emphysema"], "đông đặc thùy dưới, không giãn phế nang", ["infection"]),
+        (["fibrosis", "emphysema"], "không giãn phế nang, có xơ hóa", ["fibrosis"]),
+        (["fibrosis"], "không giãn phế nang nhưng có xơ hóa", ["fibrosis"]),
+        # words the pack does not know, before the denial: they may be the other finding
+        (["other", "emphysema"], "vài dải mờ, không giãn phế nang", ["other"]),
+        (["infection", "interstitial_lung_disease"], "không có đông đặc hay dày kẽ", []),
+    ],
+)
+def test_only_the_denied_part_of_a_list_is_withheld(
+    value: list[str], quote: str, kept: list[str]
+) -> None:
+    held = denied_part(ONTO, "lungs.other_findings", value, quote)
+    assert [v for v in value if v not in (held or [])] == kept
+
+
+def result_of(**values: tuple[FieldValue, str]) -> ExtractionResult:
+    suggestions = {}
+    for path, (value, quote) in values.items():
+        evidence = state(path, value, quote).evidence
+        assert evidence is not None
+        suggestions[path] = Suggestion(value=value, evidence=evidence)
+    return ExtractionResult(suggestions=suggestions, nodule_ids=[2], nodule_evidence={})
+
+
+def missing(*paths: str) -> dict[str, FieldState]:
+    return {p: FieldState(path=p, value=None, status=FieldStatus.MISSING) for p in paths}
+
+
+def test_a_denied_value_is_left_out_and_the_reminder_says_so() -> None:
+    read = result_of(
+        **{
+            "pleura.findings": (["effusion"], "không tràn dịch màng phổi"),
+            "nodules.2.fat": ("present", "không chứa mỡ"),
+            "nodules.2.margin": ("irregular", "bờ không đều"),
+        }
+    )
+    kept = withhold_denied(read, ONTO)
+    assert set(kept.suggestions) == {"nodules.2.margin"}
+    assert set(kept.denied) == {"pleura.findings", "nodules.2.fat"}
+    fields = missing("pleura.findings", "nodules.2.fat")
+    issues = negated_quote_issues(kept.denied, fields, {2: "Nốt 1"}, ONTO)
     assert [(i.code, i.severity.value, i.field) for i in issues] == [
         ("LUNGRADS_NEGATED_QUOTE", "warning", "pleura.findings"),
         ("LUNGRADS_NEGATED_QUOTE", "warning", "nodules.2.fat"),
     ]
     assert "không tràn dịch màng phổi" in issues[0].message
+    assert "để trống" in issues[0].message
     assert issues[1].message.startswith("Nốt 1: ") and "có mỡ" in issues[1].message.lower()
-    assert {k: v.model_dump() for k, v in fields.items()} == before
 
 
-def test_a_value_the_physician_set_is_theirs() -> None:
-    mine = state("nodules.1.fat", "present", "không chứa mỡ", overridden=True)
-    typed = state("nodules.1.fat", "present", "không chứa mỡ").model_copy(update={"evidence": None})
-    assert not negated_quote_issues({"nodules.1.fat": mine}, {1: "Nốt 1"}, ONTO)
-    assert not negated_quote_issues({"nodules.1.fat": typed}, {1: "Nốt 1"}, ONTO)
+def test_the_rest_of_a_list_stays_and_is_still_reminded() -> None:
+    path = "lungs.other_findings"
+    read = result_of(
+        **{path: (["infection", "emphysema"], "đông đặc thùy dưới, không giãn phế nang")}
+    )
+    kept = withhold_denied(read, ONTO)
+    assert kept.suggestions[path].value == ["infection"]
+    assert kept.denied[path].value == ["emphysema"]
+    left = {path: state(path, ["infection"], "đông đặc")}
+    assert negated_quote_issues(kept.denied, left, {}, ONTO)
+
+
+def test_the_reminder_ends_once_the_physician_decided_or_removed_the_nodule() -> None:
+    kept = withhold_denied(result_of(**{"nodules.2.fat": ("present", "không chứa mỡ")}), ONTO)
+    for status, value in ((FieldStatus.CONFIRMED, "absent"), (FieldStatus.UNKNOWN, None)):
+        mine = FieldState(path="nodules.2.fat", value=value, status=status)
+        assert not negated_quote_issues(kept.denied, {"nodules.2.fat": mine}, {2: "Nốt 1"}, ONTO)
+    assert not negated_quote_issues(kept.denied, {}, {}, ONTO)
 
 
 def test_the_fields_only_v2026_has_are_watched_too() -> None:

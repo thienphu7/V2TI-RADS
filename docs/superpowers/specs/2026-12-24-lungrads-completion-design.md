@@ -229,7 +229,7 @@ is category 3, read as 5 it is category 2. This is question P-2; see "Provisiona
 | --- | --- | --- |
 | D1 | Version | **Decided:** approach 3; new cases use v2026 only after the physicians confirm it |
 | D2 | Gate values in section 5 | Open. The values in the table are used provisionally, to report against |
-| D3 | Negation check on the LLM's quotes | **Decided:** yes, as a warning only; it never changes a value |
+| D3 | Negation check on the LLM's quotes | **Decided:** yes, as a warning only; it never changes a value. **Changed 2026-12-26 (owner):** the denied value is left empty, with the reminder (ADR 0012, amendment) |
 | D4 | Paid API runs on synthetic text and voices | **Decided:** stay inside a free quota. Where a service has none, at most **50,000 ₫ in total** over all runs. A run that would pass this is not made for now |
 | D5 | Who reads the 40 recordings, and which physician reviews | Open. No recordings until then |
 

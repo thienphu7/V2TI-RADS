@@ -29,7 +29,7 @@ from app.domain.lungrads.view import LungResult, physician_category
 from app.forms.ontology import PackOntology
 from app.messages.lungrads import GROWN_PART, MSG
 from app.schemas.assessment import Issue, Severity
-from app.schemas.findings import FieldState, FieldValue
+from app.schemas.findings import FieldState, FieldValue, Suggestion
 
 _SEVERITY = {"error": Severity.WARNING, "warning": Severity.WARNING, "info": Severity.INFO}
 _NODULE_PATH_PREFIX = "nodules."
@@ -399,13 +399,17 @@ def lung_issues(
     nodules: Sequence[tuple[int, str]],
     onto: PackOntology,
     exam_date: date | None = None,
+    denied: Mapping[str, Suggestion] | None = None,
 ) -> list[Issue]:
-    """Every Lung-RADS issue of a report, in display order."""
+    """Every Lung-RADS issue of a report, in display order.
+
+    ``denied``: the LLM values left out because their quote denies them.
+    """
     labels = dict(nodules)
     return [
         *_category_issues(result, fields, labels, onto),
         *_exam_issues(result, fields, onto, exam_date),
         *_nodule_issues(assessment, result, fields, labels, onto),
-        *negated_quote_issues(fields, labels, onto),
+        *negated_quote_issues(denied or {}, fields, labels, onto),
         *constraint_issues(onto, fields, labels),
     ]
