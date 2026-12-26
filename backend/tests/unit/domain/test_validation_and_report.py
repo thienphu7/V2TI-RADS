@@ -230,6 +230,16 @@ def test_lymph_impression_is_not_repeated_when_the_description_states_it(rules) 
         assert "Nghi hạch bệnh lý" not in text
 
 
+@pytest.mark.parametrize("separator", [" / ", "/"])
+def test_the_printed_indeterminate_impression_is_not_repeated(rules, separator: str) -> None:
+    phrase = f"Cần phân biệt hạch viêm{separator}hạch bệnh lý."
+    _, _, _, doc = build([], rules, _lymph("left", "indeterminate", f"Nhóm IV. {phrase}"))
+    for section in ("description", "conclusion"):
+        text = section_text(doc, section)
+        assert phrase in text
+        assert text.count("Cần phân biệt hạch viêm") == 1
+
+
 @pytest.mark.parametrize(
     "description",
     [

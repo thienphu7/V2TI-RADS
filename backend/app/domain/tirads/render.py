@@ -10,7 +10,7 @@ import re
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 
-from app.domain.common.text import format_number
+from app.domain.common.text import clean_text, format_number
 from app.forms.tirads import get_ontology
 from app.messages.tirads import OPTION_LABELS
 from app.messages.vi import SECTION_TITLES
@@ -845,10 +845,15 @@ def _states_impression(description: str, status: str) -> bool:
     A clause that denies the phrase or weighs it against another does not count: printing the
     impression twice is harmless, losing it is not.
     """
-    phrases = get_ontology().field("lymph.status").values[status].say
+
+    def normalized(text: str) -> str:
+        return re.sub(r"\s*/\s*", " / ", " ".join(clean_text(text).split()))
+
+    said = get_ontology().field("lymph.status").values[status].say
+    phrases = [normalized(p) for p in (*said, OPTION_LABELS["lymph.status"][status])]
     return any(
         phrase in clause and not _HEDGED.search(clause.replace(phrase, " "))
-        for clause in re.split(r"[,.;:]", description.lower())
+        for clause in re.split(r"[,.;:]", normalized(description))
         for phrase in phrases
     )
 
