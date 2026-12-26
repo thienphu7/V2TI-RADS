@@ -39,7 +39,7 @@
 .au-head p { margin: 8px 0 0; color: var(--muted); }
 .au-form { display: grid; gap: 16px; margin-top: 26px; }
 .au-step { margin: 0 0 -4px; font-size: 13px; color: var(--muted); }
-.au-step b { color: var(--brand); font-weight: 600; }
+.au-step b { color: var(--brand-text); font-weight: 600; }
 
 /* fields: label, then an input box with a leading icon (and a show/hide switch for passwords) */
 .au-field { display: grid; gap: 7px; }
@@ -47,7 +47,7 @@
 .au-input { display: flex; align-items: center; gap: 10px; padding: 0 6px 0 14px; min-height: 48px; border-radius: 12px;
   border: 1px solid var(--line); background: var(--panel); color: var(--faint); transition: border-color .15s, box-shadow .15s; }
 .au-input:hover { border-color: color-mix(in srgb, var(--brand) 40%, var(--line)); }
-.au-input:focus-within { border-color: var(--brand); color: var(--brand);
+.au-input:focus-within { border-color: var(--brand); color: var(--brand-text);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 18%, transparent); }
 .au-input.has-hint { border-color: var(--warn); }
 .au-input input { flex: 1; min-width: 0; border: 0; background: none; outline: none; padding: 12px 0; color: var(--ink); font-size: 15px; }
@@ -63,16 +63,16 @@
 .au-rules li.ok .icon { background: var(--ok-soft); color: var(--ok); }
 
 .au-submit { margin-top: 4px; min-height: 50px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  border: 0; border-radius: 12px; background: var(--brand); color: #fff; font: 600 16px/1 var(--font-display);
+  border: 0; border-radius: 12px; background: var(--brand-strong); color: #fff; font: 600 16px/1 var(--font-display);
   box-shadow: 0 14px 26px -16px var(--brand); transition: background .15s, transform .15s, box-shadow .15s; }
 .au-submit:hover:not(:disabled) { background: var(--brand-strong); transform: translateY(-1px); }
-:root[data-theme="dark"] .au-submit { color: #04121d; }
+:root[data-theme="dark"] .au-submit { background: var(--brand); color: #04121d; }
 .au-error { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--err-soft); color: var(--err); font-size: 14px; }
 .au-note { margin: 0; display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px;
   background: var(--brand-soft); color: var(--text); font-size: 14px; line-height: 1.5; }
-.au-note .icon { color: var(--brand); margin-top: 1px; }
+.au-note .icon { color: var(--brand-text); margin-top: 1px; }
 .au-alt { margin: 22px 0 0; text-align: center; color: var(--muted); font-size: 14.5px; }
-.au-alt a { color: var(--brand); font-weight: 600; text-decoration: none; }
+.au-alt a { color: var(--brand-text); font-weight: 600; text-decoration: none; }
 .au-alt a:hover { text-decoration: underline; }
 
 @media (max-width: 860px) {
@@ -81,7 +81,7 @@
 }
 
 /* ---------- privacy and voice data (#/privacy, and step 2 of sign-up) ---------- */
-.co { width: 100%; max-width: 1120px; display: grid; gap: 22px; }
+.co { width: 100%; max-width: 1120px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
 .co-back { justify-self: start; display: inline-flex; align-items: center; gap: 6px; margin-bottom: -8px; padding: 6px 12px 6px 8px;
   border: 0; border-radius: 999px; background: none; color: var(--muted); font-weight: 500; }
 .co-back:hover { background: var(--panel); color: var(--ink); }
@@ -102,7 +102,7 @@
 .co-terms { margin: 0; padding: 0; list-style: none; counter-reset: co; display: grid; gap: 18px; }
 .co-terms li { counter-increment: co; display: grid; grid-template-columns: 28px 1fr; column-gap: 12px; }
 .co-terms li::before { content: counter(co); grid-row: span 2; width: 28px; height: 28px; border-radius: 9px; display: grid;
-  place-items: center; font: 600 13px/1 var(--font-display); background: var(--brand-soft); color: var(--brand); }
+  place-items: center; font: 600 13px/1 var(--font-display); background: var(--brand-soft); color: var(--brand-text); }
 .co-terms h3 { margin: 3px 0 4px; font: 600 15.5px/1.35 var(--font-display); color: var(--ink); }
 .co-terms p { margin: 0; color: var(--text); line-height: 1.6; }
 .co-foot { margin: 24px 0 0; padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
@@ -113,7 +113,7 @@
 .co-purpose { margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: 14px; min-width: 0; display: grid; gap: 10px; }
 .co-purpose legend { display: flex; align-items: center; gap: 8px; padding: 0 6px; font: 600 15px/1.35 var(--font-display); color: var(--ink); }
 .co-num { width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; font-size: 12px;
-  background: var(--brand); color: #fff; }
+  background: var(--brand-strong); color: #fff; }
 .co-purpose p { margin: 0; font-size: 14.5px; color: var(--text); }
 /* the two answers look the same until one is chosen: neither is the suggested one */
 .co-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -133,7 +133,7 @@
 .co-history th { color: var(--label); font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .05em; }
 .co-pill { padding: 2px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: var(--hover); color: var(--muted); }
 .co-pill.granted { background: var(--ok-soft); color: var(--ok); }
-.co-pill.withdrawn, .co-pill.declined { background: var(--pink-soft); color: var(--brand-pink); }
+.co-pill.withdrawn, .co-pill.declined { background: var(--pink-soft); color: var(--pink-text); }
 
 /* ---------- account menu (case list, workspace, privacy) ---------- */
 .um { position: relative; }
@@ -161,19 +161,21 @@
   background: none; text-align: left; color: var(--ink); font-weight: 500; }
 .um-item .icon { color: var(--muted); }
 .um-item:hover, .um-item:focus-visible { background: var(--hover); }
-.um-item:hover .icon { color: var(--brand); }
+.um-item:hover .icon { color: var(--brand-text); }
 .um-item.out { color: var(--err); }
 .um-item.out .icon, .um-item.out:hover .icon { color: var(--err); }
 .um-item.out:hover { background: var(--err-soft); }
 @media (prefers-reduced-motion: reduce) { .um-menu { animation: none; } }
 
 @media (max-width: 900px) {
-  .co-grid { grid-template-columns: 1fr; }
+  .co-grid { grid-template-columns: minmax(0, 1fr); }
   .co-decide { position: static; }
 }
 @media (max-width: 520px) {
   .co-options { grid-template-columns: 1fr; }
   .co-head { flex-direction: column; gap: 12px; }
+}
+@media (max-width: 720px) {
   .um-name { display: none; }
   .um-trigger { padding-right: 8px; }
 }

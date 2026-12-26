@@ -1,23 +1,24 @@
 // Earlier ultrasound reports of the same patient (not the audit trail of the current case).
 // A click on a study opens its full report in a window; Esc or a click outside closes it.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
 import { radsOf, rowLevel } from "../rads/index.js";
 import { fmtOrderTime, printStatus, toast } from "../util.js";
 import { Drawer, Icon } from "./common.jsx";
+import { useFocusTrap } from "./focusTrap.js";
+import LoadFailed from "./LoadFailed.jsx";
 
 /** One earlier report, read-only, laid out like the printed sheet. */
 function StudyPopup({ id, onClose }) {
   const [report, setReport] = useState(null);
-  const box = useRef(null);
+  const box = useFocusTrap();
   useEffect(() => {
     api.report(id).then(setReport).catch((err) => { toast(err.message); onClose(); });
   }, [id, onClose]);
   useEffect(() => {
     const key = (e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
     document.addEventListener("keydown", key, true);
-    box.current?.focus();
     return () => document.removeEventListener("keydown", key, true);
   }, [onClose]);
   const st = report && printStatus(report);
@@ -56,17 +57,21 @@ function StudyPopup({ id, onClose }) {
 
 export default function PatientHistory({ patient, currentId, onClose }) {
   const [studies, setStudies] = useState(null);
+  const [failed, setFailed] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   const [open, setOpen] = useState(null);
   const closeStudy = useCallback(() => setOpen(null), []);
   useEffect(() => {
+    setFailed(null);
     api.patientReports(patient.id)
       .then((all) => setStudies(all.filter((s) => s.id !== currentId)))
-      .catch((err) => toast(err.message));
-  }, [patient.id, currentId]);
+      .catch(setFailed);
+  }, [patient.id, currentId, attempt]);
 
   return (
     <Drawer title={`Lịch sử khám – ${patient.full_name}`} onClose={onClose}>
-      {!studies && <div className="muted">Đang tải…</div>}
+      {failed && <LoadFailed error={failed} onRetry={() => setAttempt((n) => n + 1)} />}
+      {!studies && !failed && <div className="muted">Đang tải…</div>}
       {studies && !studies.length && <div className="muted">Bệnh nhân chưa có lần khám nào khác.</div>}
       {studies?.map((s) => {
         const st = printStatus(s);

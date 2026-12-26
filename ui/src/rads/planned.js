@@ -3,7 +3,7 @@
 /** The next system: listed as "in development", no case can be opened for it. */
 export const PIRADS = {
   id: "pirads", forms: [], name: "PI-RADS", standard: "ACR–ESUR PI-RADS", version: "v2.1",
-  modality: "MRI", exam: "Tuyến tiền liệt", live: false,
+  modality: "MRI", exam: "Tuyến tiền liệt", region: "Bụng – chậu", live: false,
   scores: "Từng tổn thương: PI-RADS 1–5 theo vùng ngoại vi hoặc vùng chuyển tiếp",
   example: "Vùng ngoại vi trái, hạn chế khuếch tán…",
 };

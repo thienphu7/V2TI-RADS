@@ -2,26 +2,32 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
-import { Icon, Logo, ThemeToggle } from "../components/common.jsx";
+import { Icon, Logo, ThemeToggle, Wordmark } from "../components/common.jsx";
 import { enrollmentSkipped, onProfileChange, ownProfileId, skipEnrollment, syncProfile, voiceConsented } from "../audio/voiceProfile.js";
 import { AudioSettingsButton, useAudioSettings } from "../components/AudioSettings.jsx";
+import Dropdown from "../components/Dropdown.jsx";
 import NewCaseDialog from "../components/NewCaseDialog.jsx";
 import PatientHistory from "../components/PatientHistory.jsx";
+import LoadFailed from "../components/LoadFailed.jsx";
 import PidChip from "../components/PidChip.jsx";
+import RadsChip from "../components/RadsChip.jsx";
 import UserMenu from "../components/UserMenu.jsx";
 import { useSession } from "../auth.js";
 import {
-  ALL_SYSTEMS, listedRows, searchesAllSystems, shownSystem, statusCounts, systemChoices, systemPrefKey,
+  ALL_SYSTEMS, listedRows, searchesAllSystems, shownSystem, statusCounts, systemChoices, systemOptions, systemPrefKey,
 } from "../caselist.js";
 import { readPref, writePref } from "../prefs.js";
-import { liveSystems, radsOf, versionOf } from "../rads/index.js";
-import { fmtDate, toast, workflowStatus } from "../util.js";
+import { liveSystems } from "../rads/index.js";
+import { recentKey, recentSystems } from "../rads/pick.js";
+import { fmtDate, workflowStatus } from "../util.js";
 
 const FILTERS = [["all", "Tất cả"], ["draft", "Đang soạn"], ["ready", "Chờ in"], ["printed", "Đã in"]];
 const statusOf = (r) => workflowStatus(r).cls;
 
 export default function CaseList() {
   const [data, setData] = useState(null);
+  const [failed, setFailed] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   // the RADS system shown: remembered per account, offered only when the server runs several
@@ -30,6 +36,8 @@ export default function CaseList() {
   // live systems from GET /forms (null until it answers), shared with the new-case dialog
   const [systems, setSystems] = useState(null);
   const choices = useMemo(() => systemChoices(systems), [systems]);
+  const systemList = useMemo(() => systemOptions(choices, data?.reports ?? [], recentSystems(readPref(recentKey(user?.username)))),
+    [choices, data, user]);
   // the system clicked on this visit; until then the remembered one
   const [picked, setPicked] = useState(null);
   const system = picked ?? shownSystem(readPref(prefKey), systems);
@@ -39,10 +47,11 @@ export default function CaseList() {
   const searchRef = useRef(null);
 
   useEffect(() => {
+    setFailed(null);
     Promise.all([api.reports(), api.templates()])
       .then(([reports, templates]) => setData({ reports, templates }))
-      .catch((err) => toast(err.message));
-  }, []);
+      .catch(setFailed);
+  }, [attempt]);
 
   useEffect(() => {
     api.forms().catch(() => null).then((forms) => setSystems(liveSystems(forms)));
@@ -106,7 +115,7 @@ export default function CaseList() {
       <nav className="topnav">
         <a className="brand" href="#/">
           <Logo />
-          <span>Voice2RADS</span>
+          <Wordmark />
         </a>
         <span className="spacer" />
         <AudioSettingsButton onOpen={audioSettings.open} />
@@ -116,8 +125,7 @@ export default function CaseList() {
       </nav>
 
       <div className="cl-head">
-        <h1>Hồ sơ chẩn đoán hình ảnh</h1>
-        {!data && <p className="muted">Đang tải danh sách…</p>}
+        <h1>Danh sách ca</h1>
       </div>
 
       {remindEnroll && (
@@ -135,11 +143,10 @@ export default function CaseList() {
           <input ref={searchRef} type="search" placeholder="Tìm theo PID" aria-label="Tìm theo PID" inputMode="numeric"
             value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onSearchKey} />        </label>
         {choices.length > 0 && (
-          <div className={`cl-tabs cl-systems${allSystems ? " searching" : ""}`} role="group" aria-label="Lọc theo hệ RADS"
-            title={allSystems ? "Đang tìm PID trên tất cả hệ" : undefined}>
-            {[{ id: ALL_SYSTEMS, name: "Tất cả hệ" }, ...choices].map((s) => (
-              <button key={s.id} aria-pressed={!allSystems && system === s.id} onClick={() => chooseSystem(s.id)}>{s.name}</button>
-            ))}
+          // a PID search looks in every system, so the box says so and waits
+          <div className="cl-systems" title={allSystems ? "Đang tìm PID trên tất cả hệ" : undefined}>
+            <Dropdown label="Lọc theo hệ RADS" value={allSystems ? ALL_SYSTEMS : system} options={systemList}
+              disabled={allSystems} onChange={chooseSystem} />
           </div>
         )}
         <div className="cl-tabs" role="group" aria-label="Lọc theo trạng thái">
@@ -151,10 +158,11 @@ export default function CaseList() {
         </div>
       </div>
 
-      {!data && <div className="cl-empty">Đang tải…</div>}
+      {failed && <LoadFailed error={failed} onRetry={() => setAttempt((n) => n + 1)} />}
+      {!data && !failed && <div className="cl-empty" role="status">Đang tải danh sách…</div>}
       {data && !shown && (
         <div className="cl-empty">
-          Không có hồ sơ phù hợp.
+          {data.reports.length ? "Không có ca phù hợp." : "Chưa có ca nào. Bấm “Tạo ca mới” để bắt đầu."}
           {(query || filter !== "all") && (
             <button className="link" onClick={() => { setQuery(""); setFilter("all"); }}>Xóa bộ lọc</button>
           )}
@@ -195,7 +203,6 @@ export default function CaseList() {
 function CaseRow({ r, visits, onOpen, onHistory }) {
   const p = r.patient;
   const st = workflowStatus(r);
-  const rads = radsOf(r);
   const others = visits - 1;
   const ordered = new Date(r.order.ordered_at);
   const hm = `${String(ordered.getHours()).padStart(2, "0")}:${String(ordered.getMinutes()).padStart(2, "0")}`;
@@ -203,13 +210,12 @@ function CaseRow({ r, visits, onOpen, onHistory }) {
     <li className={`cl-row s-${st.cls}`}>
       {/* the open button's ::after covers the whole card, so a click anywhere opens the case;
           the PID chip and history link sit above it and keep their own action */}
-      <button className="cl-open" onClick={onOpen}><span className="sr-only">Mở hồ sơ PID {p.pid}</span></button>
+      <button className="cl-open" onClick={onOpen}><span className="sr-only">Mở ca PID {p.pid}</span></button>
       <div className="cl-main">
         <span className="cl-who"><PidChip pid={p.pid} label={false} /></span>
         <span className="cl-date"><b>{fmtDate(r.order.ordered_at)}</b> <span>{hm}</span></span>
-        <span className="cl-order" title={`${rads.standard} ${versionOf(r)} · ${r.order.order_name}`}>
-          <span className="rads-chip">{rads.name}</span>
-          {r.order.order_name}</span>
+        <span className="cl-order" title={r.order.order_name}>
+          <RadsChip report={r} /><span className="cl-order-name">{r.order.order_name}</span></span>
         <span className="cl-when"><span className={`cl-status ${st.cls}`}>{st.label}</span></span>
       </div>
       <span className="cl-side">

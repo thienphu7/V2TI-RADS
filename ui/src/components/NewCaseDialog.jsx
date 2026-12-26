@@ -1,29 +1,41 @@
 // New case: the physician types the patient's PID and the record comes from the patient
 // directory (ADR 0008); nothing personal is typed here. Where the directory allows it (local
-// source, V2R_PATIENT_REGISTRATION), an unknown PID can be registered on the spot. The RADS box lists every
-// system; only the live ones (a form ready on the server, GET /forms; TI-RADS when that fails) can be picked.
+// source, V2R_PATIENT_REGISTRATION), an unknown PID can be registered on the spot. The RADS box lists the
+// systems a case can be opened with (a form ready on the server, GET /forms; TI-RADS when that fails), the ones
+// this account used last first.
 // The case is opened with the system's form and one of that form's templates.
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
-import { Modal } from "./common.jsx";
+import { useSession } from "../auth.js";
+import { loadError } from "../loadError.js";
+import { readPref, writePref } from "../prefs.js";
+import { Modal, Spinner } from "./common.jsx";
+import Dropdown from "./Dropdown.jsx";
 import { DEFAULT_RADS, formOf, liveSystems, radsOf, switchSystem, systemToMoveTo, templatesOf } from "../rads/index.js";
+import { recentKey, recentSystems, remember, startSystem, systemPicks } from "../rads/pick.js";
 import { age, fmtDate, genderLabel, toast } from "../util.js";
 
 const PID_RE = /^\d{1,12}$/;
 const today = () => new Date().toISOString().slice(0, 10);
 
-/** `initialRads`: the system to start on (the one the case list shows), else TI-RADS.
+/** `initialRads`: the system to start on (the one the case list shows), else the last one used, else TI-RADS.
  *  `systems`: live systems the caller already has from GET /forms (liveSystems); asked here when absent. */
 export default function NewCaseDialog({ templates, onDone, initialRads = null, systems: known = null }) {
   const now = new Date();
   const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  const recentPref = recentKey(useSession().user?.username);
+  const [recent] = useState(() => recentSystems(readPref(recentPref)));
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const [failed, setFailed] = useState("");
   const [form, setForm] = useState(() => {
     const base = {
       rads: DEFAULT_RADS, template: radsOf(DEFAULT_RADS).defaultTemplate, diagnosis: "",
       order_name: radsOf(DEFAULT_RADS).order, ordered_at: local, exam_type: "Ngoại trú",
     };
-    return initialRads ? switchSystem(base, initialRads, templates) : base;
+    const start = startSystem(initialRads, recent, known);
+    return start ? switchSystem(base, start, templates) : base;
   });
   // null until GET /forms answers; meanwhile only TI-RADS can be used, but the chosen system is kept
   const [answered, setAnswered] = useState(known);
@@ -104,8 +116,12 @@ export default function NewCaseDialog({ templates, onDone, initialRads = null, s
     }
   }
 
-  async function close(value) {
-    if (value !== "ok" || !patient) return onDone();
+  // the dialog stays open until the case exists, so a failed request loses nothing that was filled in
+  async function create() {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    setFailed("");
     try {
       const r = await api.createReport({
         patient_id: patient.id,
@@ -117,10 +133,12 @@ export default function NewCaseDialog({ templates, onDone, initialRads = null, s
           clinical_diagnosis: form.diagnosis,
         },
       });
+      writePref(recentPref, remember(readPref(recentPref), system.id));
       navigate(`#/cases/${r.id}`);
     } catch (err) {
-      toast(`Không tạo được ca: ${err.message}`);
-      onDone();
+      setFailed(`Chưa tạo được ca. ${loadError(err)}`);
+      savingRef.current = false;
+      setSaving(false);
     }
   }
 
@@ -129,16 +147,17 @@ export default function NewCaseDialog({ templates, onDone, initialRads = null, s
     && newPatient.date_of_birth && newPatient.date_of_birth <= today();
 
   return (
-    <Modal title="Tạo ca mới" onClose={close}
+    <Modal title="Tạo ca mới" onClose={() => onDone()} preventCancel={saving}
       footer={<>
-        <button className="btn" value="cancel">Hủy</button>
-        <button className="btn primary" value="ok" disabled={!patient || !live || !templateId}>Tạo và mở</button>
+        {failed && <p className="dlg-error" role="alert">{failed}</p>}
+        <button className="btn" value="cancel" disabled={saving}>Hủy</button>
+        <button type="button" className="btn primary" onClick={create} disabled={!patient || !live || !templateId || saving}>
+          {saving && <Spinner size={13} />}Tạo và mở</button>
       </>}>
       <label className="field"><span>PID bệnh nhân</span>
         <input value={pid} inputMode="numeric" autoFocus autoComplete="off" list="nc-pids"
           placeholder="Nhập PID, VD: 24010501" aria-describedby="nc-patient"
           onChange={(e) => setPid(e.target.value)} onBlur={() => find(pid)}
-          // Enter would submit the dialog with its first button (Hủy): look the PID up instead
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); find(pid); } }} />
         {suggestions.length > 0 && (
           <datalist id="nc-pids">
@@ -194,18 +213,12 @@ export default function NewCaseDialog({ templates, onDone, initialRads = null, s
         </fieldset>
       )}
 
-      <label className="field"><span>Hệ RADS</span>
-        <select value={form.rads} onChange={(e) => setForm(switchSystem(form, e.target.value, templates))}>
-          {systems.map((s) => (
-            <option key={s.id} value={s.id} disabled={!s.live}>
-              {s.name} – {s.modality} {s.exam.toLowerCase()}{s.live ? "" : " (đang phát triển)"}
-            </option>
-          ))}
-        </select></label>
-      <label className="field"><span>Mẫu báo cáo</span>
-        <select value={templateId ?? ""} onChange={set("template")}>
-          {ownTemplates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </select></label>
+      <div className="field"><span>Hệ RADS</span>
+        <Dropdown label="Hệ RADS" value={form.rads} options={systemPicks(systems, recent)}
+          onChange={(id) => setForm(switchSystem(form, id, templates))} /></div>
+      <div className="field"><span>Mẫu báo cáo</span>
+        <Dropdown label="Mẫu báo cáo" value={templateId ?? ""} onChange={(id) => setForm({ ...form, template: id })}
+          options={ownTemplates.map((t) => ({ value: t.id, label: t.name }))} /></div>
       <label className="field"><span>Chẩn đoán lâm sàng (mục CHẨN ĐOÁN)</span>
         <input value={form.diagnosis} onChange={set("diagnosis")} placeholder={system.diagnosis} /></label>
       <label className="field"><span>Tên chỉ định</span><input value={form.order_name} onChange={set("order_name")} /></label>

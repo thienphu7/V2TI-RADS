@@ -24,7 +24,7 @@ export function RemindersPanel({ checklist, readonly, onConfirm, onFocus }) {
         {pending.map((i, k) => (
           <div key={`p${k}`} className={`rem ${i.severity}`}><i />
             <span>
-              <span className="go" onClick={() => onFocus(i.field)}>{i.message}</span>
+              <button type="button" className="go" onClick={() => onFocus(i.field)}>{i.message}</button>
               {!readonly && i.code === "DEFAULTS_UNCONFIRMED" && <> <button className="link small" onClick={() => onConfirm("defaults")}>Xác nhận mặc định</button></>}
               {!readonly && i.code === "SUGGESTIONS_UNCONFIRMED" && <> <button className="link small" onClick={() => onConfirm("suggestions")}>Xác nhận tất cả</button></>}
             </span>
@@ -32,9 +32,9 @@ export function RemindersPanel({ checklist, readonly, onConfirm, onFocus }) {
         ))}
         {!pending.length && <div className="muted small">Không còn mục nào cần bổ sung. Bác sĩ có thể hoàn tất báo cáo.</div>}
         {done.map((i, k) => (
-          <div key={`d${k}`} className="rem done" onClick={() => onFocus(i.field)}>
+          <button type="button" key={`d${k}`} className="rem done" onClick={() => onFocus(i.field)}>
             <Icon name="tick" size={14} strokeWidth={2.6} /><s>{i.message}</s>
-          </div>
+          </button>
         ))}
       </div>
     </div>

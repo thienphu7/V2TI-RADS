@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  ALL_SYSTEMS, listedRows, searchesAllSystems, shownSystem, startingSystem, statusCounts, systemChoices, systemPrefKey,
+  ALL_SYSTEMS, listedRows, searchesAllSystems, shownSystem, startingSystem, statusCounts, systemChoices, systemOptions, systemPrefKey,
 } from "./caselist.js";
 import { liveSystems } from "./rads/index.js";
 
@@ -15,6 +15,18 @@ const status = (r) => r.status;
 test("the system filter is offered only when the server runs more than one system", () => {
   assert.deepEqual(systemChoices(BOTH).map((s) => s.id), ["tirads", "lungrads"]);
   assert.deepEqual(systemChoices(TIRADS_ONLY), []);
+});
+
+test("the system box offers all systems, then each one with its exam and case count", () => {
+  const options = systemOptions(systemChoices(BOTH), [tirads("a", 1), legacy("b", 2), lung("c", 3)]);
+  assert.deepEqual(options.map((o) => [o.value, o.count]), [[ALL_SYSTEMS, 3], ["tirads", 2], ["lungrads", 1]]);
+  assert.match(options[2].detail, /phổi/);
+  assert.equal(systemOptions(systemChoices(BOTH), [])[1].count, 0);
+});
+
+test("the systems an account used last come right after 'all systems'", () => {
+  const options = systemOptions(systemChoices(BOTH), [], ["lungrads"]);
+  assert.deepEqual(options.map((o) => o.value), [ALL_SYSTEMS, "lungrads", "tirads"]);
 });
 
 test("each physician account remembers its own system", () => {

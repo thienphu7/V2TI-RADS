@@ -263,7 +263,7 @@ function SignField({ label, value, readonly, onSave }) {
   return (
     <div><span className="k">{label}</span>
       {readonly ? <span className="v">{value || "—"}</span> : (
-        <input className="sign" value={v} placeholder={`Tên ${label.toLowerCase()}`} onChange={(e) => setV(e.target.value)}
+        <input className="sign" aria-label={label} value={v} placeholder={`Tên ${label.toLowerCase()}`} onChange={(e) => setV(e.target.value)}
           onBlur={() => v !== value && onSave(v)} onKeyDown={(e) => isCommitEnter(e) && e.target.blur()} />
       )}
     </div>

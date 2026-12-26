@@ -4,7 +4,7 @@
 export default {
   id: "lungrads", forms: ["lungrads-2022", "lungrads-2026"], name: "Lung-RADS", standard: "ACR Lung-RADS", version: "v2022",
   versions: { "lungrads-2022": "v2022", "lungrads-2026": "v2026" },
-  modality: "CT liều thấp", exam: "Sàng lọc ung thư phổi", live: false,
+  modality: "CT liều thấp", exam: "Sàng lọc ung thư phổi", region: "Ngực", live: false,
   scores: "Cả lần chụp: mức 0–4X, so sánh với phim trước",
   example: "Nốt đặc thùy trên phổi phải, 7 mm…",
   order: "CT liều thấp sàng lọc ung thư phổi", diagnosis: "VD: Sàng lọc ung thư phổi ở người nguy cơ cao",
