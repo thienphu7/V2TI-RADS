@@ -79,7 +79,9 @@ def build_slm(
     readers = {system.form_id: system.reader() for system in service.systems.active()}
     for form_id, reader in readers.items():
         logger.info("SLM %s, request %s for %s", client.model, reader.request.version, form_id)
-    return SlmRunner(client, readers, service.store_slm_result, settings.slm_debounce_s)
+    limit = settings.slm_parallel_limit
+    logger.info("SLM reads up to %d reports at once", limit)
+    return SlmRunner(client, readers, service.store_slm_result, settings.slm_debounce_s, limit)
 
 
 def build_patient_directory(settings: Settings, store: SqlStore) -> LocalPatientDirectory:
