@@ -84,8 +84,9 @@ export default function Dropdown({ value, options, onChange, disabled = false, l
   return (
     <div className={`dd ${open ? "open" : ""} ${className}`} ref={root} onKeyDown={onKey}>
       <button type="button" className="dd-btn" ref={button} disabled={disabled} aria-haspopup="listbox" aria-expanded={open}
-        aria-controls={id} aria-label={current ? `${label}: ${current.label}` : label}
+        aria-controls={id}
         aria-activedescendant={searchable ? undefined : activeId} onClick={() => (open ? close() : show())}>
+        <span className="sr-only">{label}: </span>
         <span className="dd-value">{current?.label ?? "—"}{current?.detail && <small>{current.detail}</small>}</span>
         {current?.tag && <span className="dd-tag">{current.tag}</span>}
         {current?.count !== undefined && <span className="dd-count">{current.count}</span>}

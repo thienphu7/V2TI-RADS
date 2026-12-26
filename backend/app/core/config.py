@@ -92,6 +92,9 @@ class Settings(BaseSettings):
     # energy VAD only: Silero speech check before decoding; utterances with less speech than
     # this are dropped (the engines invent text for breaths and noise). 0 turns it off.
     asr_min_speech_ms: int = 250
+    # A dictation whose connection dropped waits this long for its browser; then what was sent
+    # is decoded and stored as if the physician had ended it (services/dictation_live.py)
+    dictation_resume_s: float = Field(default=30.0, ge=0)
     # Voice commands (domain/common/commands.py): what follows the wake word in a dictated
     # line is a command, not report content. Off = every line is content, as before.
     voice_commands: bool = True

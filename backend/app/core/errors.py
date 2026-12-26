@@ -142,6 +142,24 @@ class NoduleMovedError(AppError):
     http_status = 409
 
 
+class ReportChangedError(AppError):
+    """The case is no longer at the version this change was made on; show it again first.
+
+    Raised when the client's ``If-Match`` is older than the stored case, and when another
+    process saved the case between this request's read and its write.
+    """
+
+    code = "REPORT_CHANGED"
+    http_status = 409
+
+
+class ReportVersionRequiredError(AppError):
+    """Signing must say which version of the case the physician has read."""
+
+    code = "REPORT_VERSION_REQUIRED"
+    http_status = 428
+
+
 class ModelNotReadyError(AppError):
     """The requested ASR engine is not installed or not loaded."""
 

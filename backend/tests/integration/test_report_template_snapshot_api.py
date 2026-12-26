@@ -1,7 +1,7 @@
 """QA-02 over HTTP: a finalized report survives edits and deletion of its custom template."""
 
 from app.adapters.asr.fake import FakeAsrEngine
-from tests.helpers import API
+from tests.helpers import API, sign
 
 FULL = [
     "thùy phải kích thước 11 17 59",
@@ -46,7 +46,7 @@ def finalized_case(client) -> tuple[str, str, tuple]:
     assert res.status_code == 201, res.text
     tid = res.json()["id"]
     rid = new_case(client, tid)
-    res = client.post(f"{API}/reports/{rid}/finalization")
+    res = sign(client, rid)
     assert res.status_code == 200, res.text
     view = client.get(f"{API}/reports/{rid}").json()
     assert "QA-V1" in str(view["report"]["sections"])

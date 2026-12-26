@@ -13,6 +13,7 @@ from app.core.config import Settings
 from app.core.errors import SlmUnavailableError
 from app.main import create_app
 from app.services.seed import PATIENTS
+from tests.helpers import sign
 from tests.unit.services.test_slm import ASR_LINE, SLM_ANSWER, GatedSlmClient
 
 API = "/api/v1/reports"
@@ -169,7 +170,7 @@ def test_an_answer_after_finalization_is_recorded_not_used(store) -> None:
     for c in make_client(store, gated):
         rid = new_case(c)
         dictate(c, rid, *LINES)
-        assert c.post(f"{API}/{rid}/finalization").json()["status"] == "finalized"
+        assert sign(c, rid).json()["status"] == "finalized"
         signed = c.get(f"{API}/{rid}").json()
         gated.gate.set()
         for _ in range(200):

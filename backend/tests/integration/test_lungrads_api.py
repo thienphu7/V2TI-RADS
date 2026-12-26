@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 import pytest
 
-from tests.helpers import API
+from tests.helpers import API, sign
 
 FORMS = "tirads-acr-2017,lungrads-2022"
 TEMPLATE = "lungrads-nodule"
@@ -97,7 +97,7 @@ def test_a_physician_category_that_differs_blocks_signing_until_confirmed(lung_c
     assert lung["recommendation"] == "ldct_6m"
     assert "LUNGRADS_PHYSICIAN_CATEGORY" in [i["code"] for i in body["issues"]]
     assert not [i for i in body["issues"] if i["severity"] == "error"]
-    res = c.post(f"{API}/reports/{rid}/finalization")
+    res = sign(c, rid)
     assert res.status_code == 200, res.text
 
 
@@ -131,7 +131,7 @@ def test_a_signed_lung_report_keeps_its_result_and_reopens(lung_client) -> None:
     c = lung_client
     rid = new_case(c)
     solid_8mm(c, rid)
-    signed = c.post(f"{API}/reports/{rid}/finalization")
+    signed = sign(c, rid)
     assert signed.status_code == 200, signed.text
     view = c.get(f"{API}/reports/{rid}").json()
     assert view["status"] == "finalized"

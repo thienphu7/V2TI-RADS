@@ -38,7 +38,8 @@ export default function UserMenu() {
   return (
     <div className={`um${open ? " open" : ""}`} ref={ref}>
       <button type="button" className="um-trigger" onClick={() => setOpen(!open)}
-        aria-expanded={open} aria-label={`Tài khoản ${user.full_name}`}>
+        aria-expanded={open}>
+        <span className="sr-only">Tài khoản</span>
         <span className="um-avatar" aria-hidden="true">{avatar}</span>
         <span className="um-name">{user.full_name}</span>
         <Icon name="chevron" size={16} />

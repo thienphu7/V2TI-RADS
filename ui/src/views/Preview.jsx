@@ -43,19 +43,28 @@ export default function Preview({ id, fromHistory }) {
   const draft = r.status !== "finalized";
   const done = r.finalized_at ? new Date(r.finalized_at) : null;
 
+  /** The report changed since this sheet was drawn: draw it again and say so. */
+  async function showChanged(err) {
+    if (err.code !== "REPORT_CHANGED") return false;
+    toast("Báo cáo vừa được thay đổi ở nơi khác. Hãy xem lại bản mới.", { ms: 6000 });
+    await api.report(id).then((report) => setData({ report, header })).catch(setFailed);
+    return true;
+  }
+
   async function backToEdit() {
     try {
-      if (!draft) await api.reopen(id);
+      if (!draft) await api.reopen(id, r.version);
       navigate(`#/cases/${id}`);
     } catch (err) {
-      toast(err.message);
+      if (!(await showChanged(err))) toast(err.message);
     }
   }
 
   async function print() {
     try {
-      setData({ report: await api.markPrinted(id), header });
+      setData({ report: await api.markPrinted(id, r.version), header });
     } catch (err) {
+      if (await showChanged(err)) return; // the sheet on screen is not the report any more
       toast(err.message);
     }
     window.print();

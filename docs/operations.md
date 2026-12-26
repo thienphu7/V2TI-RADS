@@ -29,6 +29,7 @@ before the rename of 2026-12-09 still work when no `V2R_` twin is set, and log a
 | `V2R_AUTH_COOKIE_SECURE` | `false` | `true` behind HTTPS |
 | `V2R_CONSENT_NOTICE` | `hospital` | `cloud_demo` says that audio and text go to an API |
 | `V2R_VOICE_COMMANDS`, `V2R_VOICE_WAKE_WORD` | `true`, empty ("trợ lý ơi") | Voice commands, in the Nhanh mode only |
+| `V2R_DICTATION_RESUME_S` | `30` | How long a dictation waits for a browser that lost its connection |
 | `V2R_DEMO_MODE` | `false` | Banner, neutral header and watermark of the online demo |
 
 ## Start and stop

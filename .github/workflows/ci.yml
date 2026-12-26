@@ -47,3 +47,50 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+
+  # the built UI in a real browser, on the real API with stand-ins for speech and LLM (ui/e2e)
+  browser:
+    runs-on: ubuntu-latest
+    env:
+      E2E_CHANNEL: chromium
+      E2E_PYTHON: ${{ github.workspace }}/.venv/bin/python
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v3
+      - run: uv python install 3.11
+      - run: uv sync --extra dev
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: npm --prefix ui ci
+      - run: npx playwright install --with-deps chromium
+        working-directory: ui
+      # pictures of the target branch's UI, taken by this branch's tests on this machine
+      - name: Pictures of the target branch
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: |
+          git worktree add ../target "origin/${{ github.base_ref }}"
+          npm --prefix ../target/ui ci
+          npm --prefix ../target/ui run build
+          E2E_UI_DIR="$(realpath ../target/ui/dist)" npm --prefix ui run test:e2e -- pictures --update-snapshots
+      - run: npm --prefix ui run build
+      - run: npm --prefix ui run test:e2e -- --grep-invert "looks as it did"
+      # an intended change also differs, so this step informs and does not block
+      - name: Compare the pictures
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: PLAYWRIGHT_HTML_OUTPUT_DIR=e2e/.report-pictures npm --prefix ui run test:e2e -- pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-reports
+          include-hidden-files: true
+          path: |
+            ui/e2e/.report
+            ui/e2e/.report-pictures
+          if-no-files-found: ignore

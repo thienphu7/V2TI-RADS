@@ -5,7 +5,7 @@ Run at every start, in this order: templates, extractions, views (each builds on
 
 from app.core.errors import ReportTemplateMissingError
 from app.messages.vi import AUDIT
-from app.schemas.reports import ReportStatus
+from app.schemas.reports import NewEvent, ReportStatus
 from app.services.interfaces import ReportStore
 from app.services.rads.registry import RadsRegistry
 from app.services.reports.derivation import Derivation, freeze
@@ -49,12 +49,15 @@ class LegacyReports:
             if current is None:
                 continue
             self._templates.keep_copy(report, current)
-            self._store.save_report(report)
-            self._store.add_event(
-                report.id,
-                "template_frozen",
-                AUDIT["template_frozen"].format(template=current.name),
-                {"template_id": current.id},
+            self._store.save_report(
+                report,
+                [
+                    NewEvent(
+                        kind="template_frozen",
+                        summary=AUDIT["template_frozen"].format(template=current.name),
+                        payload={"template_id": current.id},
+                    )
+                ],
             )
             frozen += 1
         return frozen
@@ -75,8 +78,8 @@ class LegacyReports:
                 continue
             extraction, _, _ = self._derivation.derive(report)
             report.state.finalized_extraction = freeze(extraction)
-            self._store.save_report(report)
-            self._store.add_event(report.id, "extraction_frozen", AUDIT["extraction_frozen"])
+            event = NewEvent(kind="extraction_frozen", summary=AUDIT["extraction_frozen"])
+            self._store.save_report(report, [event])
             frozen += 1
         return frozen
 
@@ -100,7 +103,7 @@ class LegacyReports:
                 report.state.finalized_view = self._derivation.build(report)
             except ReportTemplateMissingError:
                 continue
-            self._store.save_report(report)
-            self._store.add_event(report.id, "view_frozen", AUDIT["view_frozen"])
+            event = NewEvent(kind="view_frozen", summary=AUDIT["view_frozen"])
+            self._store.save_report(report, [event])
             frozen += 1
         return frozen

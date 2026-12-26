@@ -98,6 +98,7 @@ def test_a_stored_report_reads_as_it_did(name: str) -> None:
     finally:
         store.close()
 
+    view.pop("version")  # the API gives the version since 2026-12-26; the content is what must stay
     then = corrected(ROWS[name]["view"]) if name in REBUILT else ROWS[name]["view"]
     if name == "tirads_draft":  # signed reports, the legacy one too, keep their text
         then = with_lymph_impression(then)

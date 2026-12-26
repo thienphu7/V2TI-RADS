@@ -7,7 +7,7 @@ from typing import Any, Protocol
 from app.domain.common.extraction_result import ExtractionResult, SegmentInput
 from app.domain.tirads.dictation.lexicon import CompiledRule
 from app.schemas.auth import ConsentNotice, ConsentRecordRead, ConsentStatus, StoredUser
-from app.schemas.reports import Patient, PatientCreate, ReportEvent, StoredReport
+from app.schemas.reports import NewEvent, Patient, PatientCreate, ReportEvent, StoredReport
 from app.schemas.templates import ReportTemplate
 from app.schemas.voice_profiles import VoiceProfileRead, VoiceProfileVersion
 
@@ -148,8 +148,14 @@ class ReportStore(Protocol):
         """Record a lookup or registration of a patient record."""
         ...
 
-    def save_report(self, report: StoredReport) -> None:
-        """Insert or replace a case."""
+    def save_report(self, report: StoredReport, events: Sequence[NewEvent] = ()) -> None:
+        """Insert a case or replace it, with the audit entries of the change, or neither.
+
+        Moves ``report.version`` on by one.
+
+        Raises:
+            ReportChangedError: The case was saved since ``report`` was read.
+        """
         ...
 
     def get_report(self, report_id: str) -> StoredReport | None:

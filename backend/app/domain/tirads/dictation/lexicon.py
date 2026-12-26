@@ -111,13 +111,27 @@ _FOCUS = r"(?:vi )?vôi hóa|(?:các )?(?:nốt|chấm) tăng âm(?: (?:lấm t�
 _FOCUS_HEARD = rf"{_FOCUS}|(?:vi )?phôi hóa|vi (?:vô|mô|voi|vui) hóa"
 
 
+# How a finding is denied, up to its name: "không", "chưa ghi nhận", "không thấy hình ảnh". Every
+# rule about a denied finding starts with it, so that no wording of the denial leaves the finding
+# standing ("chưa thấy vi vôi hóa" was read as punctate foci until 2026-12-26).
+_VERB = r"(?:hề|còn|thấy|có|kèm|ghi nhận|phát hiện)"
+_SIGN = r"(?: (?:dấu hiệu|hình ảnh))?"
+_DENIED = rf"(?:không|chưa)(?: {_VERB})*{_SIGN}"
+# before words nobody denies with a bare "không": there it corrects ("bờ đều à không bờ không đều")
+_DENIED_BY_VERB = rf"(?:không|chưa)(?: {_VERB})+{_SIGN}"
+
 # A denied capsule break or vertical shape: names no feature, and refutes an LLM that read one
 DENIED_EXTENSION = (
-    r"(?:không|chưa)(?: (?:thấy|có|ghi nhận|phát hiện))?(?: dấu hiệu)?"
-    r" (?:xâm lấn(?: phá vỡ)?|phá vỡ)(?: ra)?(?: ngoài)?"
+    rf"{_DENIED} (?:xâm lấn(?: phá vỡ)?|phá vỡ)(?: ra)?(?: ngoài)?"
     r" (?:vỏ bao|bao giáp|bao tuyến|tuyến giáp)"
 )
-DENIED_VERTICAL = r"(?:không|chưa)(?: (?:thấy|có))? (?:trục(?: lớn)? vuông góc|cao hơn rộng)"
+DENIED_VERTICAL = (
+    rf"{_DENIED} (?:trục(?: lớn)? vuông góc|cao hơn rộng)"
+    rf"|{_DENIED_BY_VERB} (?:chiều cao lớn hơn chiều rộng|chiều rộng nhỏ hơn chiều cao)"
+)
+_DENIED_MARGIN = (
+    rf"{_DENIED_BY_VERB} bờ (?:đa cung|thùy múi|múi|chia thùy|không đều|tua gai|gai|nham nhở)"
+)
 
 # words that may say either of them, in any wording: then a denial elsewhere refutes nothing
 MAY_SAY_EXTENSION = r"xâm lấn|phá vỡ"
@@ -128,8 +142,8 @@ ANY_CALCIFICATION = r"(?<!\bvi )\b\w+ hóa\b"
 
 
 def _negated_foci(items: str) -> str:
-    """A negation followed by a list of foci joined by "hay" / "hoặc" / "và"."""
-    return rf"không (?:có |thấy )?(?:{items})(?: (?:hay|hoặc|và) (?:{items}))+"
+    """A negation followed by a focus, or a list of them joined by "hay" / "hoặc" / "và"."""
+    return rf"{_DENIED} (?:{items})(?: (?:hay|hoặc|và) (?:{items}))*"
 
 
 def _vocab(kind: EventKind, field_key: str) -> list[Rule]:
@@ -160,13 +174,14 @@ RULES: list[Rule] = [
     _r(
         K.IGNORE,
         None,
-        r"(?:không|chưa) (?:thấy|có|phát hiện|ghi nhận)(?: các| bất kỳ)? (?:nhân|nốt|khối|nang)"
+        rf"{_DENIED_BY_VERB}(?: các| bất kỳ)? (?:nhân|nốt|khối|nang)"
         r"(?: (?:khu trú|bất thường|nào|giáp))?",
     ),
     # a negated feature names nothing: "chưa thấy phá vỡ vỏ bao", "không cao hơn rộng". Matched
     # from "không" / "chưa", so it wins over the feature phrase inside it
     _r(K.IGNORE, None, DENIED_EXTENSION),
     _r(K.IGNORE, None, DENIED_VERTICAL),
+    _r(K.IGNORE, None, _DENIED_MARGIN),
     # nodule start; "nốt tăng âm" / "nốt vôi hóa" inside a nodule is an echogenic focus, not a
     # new nodule ("có một nốt vôi hóa thô 1.2 mm" describes the nodule being read)
     _r(
@@ -203,13 +218,13 @@ RULES: list[Rule] = [
     # echogenic foci (additive)
     # "nốt tăng âm (lấm tấm) không kèm đuôi sao chổi lớn": the phrase only qualifies the focus
     # before it, which stays punctate (department convention, ADR 0007)
-    _r(K.IGNORE, None, r"không (?:kèm |có )?(?:xảo ảnh )?đuôi sao chổi(?: lớn)?"),
+    _r(K.IGNORE, None, rf"{_DENIED} (?:xảo ảnh )?đuôi sao chổi(?: lớn)?"),
     # the negation covers the whole list: "không thấy vôi hóa hay nốt tăng âm bên trong" names no
     # focus, not "none" plus punctate foci (manual test 2026-12-02, K04). Matched from "không", so
     # it wins over the foci inside it
+    *_vocab(K.FOCI, "nodule.echogenic_foci"),
     _r(K.FOCI, "none", _negated_foci(_FOCUS)),
     _r(K.FOCI, "none", _negated_foci(_FOCUS_HEARD), fuzzy=True),
-    *_vocab(K.FOCI, "nodule.echogenic_foci"),
     # after the vocabulary, so the phrase said in one piece keeps its exact rule; the ASR wrote
     # "chấm" as "chấn động" and "xảo ảnh" as "xào ảnh" / "sảo ảnh" (manual test, 2026-12-02)
     _r(K.FOCI, "large_comet_tail", _comet_tail_focus("nốt|chấm", "xảo ảnh")),

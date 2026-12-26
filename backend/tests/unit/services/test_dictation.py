@@ -333,7 +333,7 @@ def test_a_failed_api_falls_back_to_the_local_engine() -> None:
         finals, errors, states = [], [], []
         replayed: list[int] = []
 
-        async def fallback(pcm: bytes) -> None:
+        async def fallback(pcm: bytes, start: int) -> None:
             replayed.append(len(pcm))
 
         session, _ = pass_session(FakeCloudEngine(fail=True), finals, errors, states, fallback)
@@ -355,3 +355,45 @@ def test_a_failed_api_without_fallback_reports_the_error() -> None:
         assert errors == ["ASR_CLOUD_FAILED"] and finals == []
 
     asyncio.run(scenario())
+
+
+def test_a_pass_decoded_locally_keeps_its_place_in_the_dictation() -> None:
+    """Its lines are timed from the pass's own start, not from the moment of the fallback."""
+
+    async def scenario() -> list[int]:
+        starts: list[int] = []
+
+        async def fallback(pcm: bytes, start: int) -> None:
+            starts.append(start)
+
+        session, _ = pass_session(FakeCloudEngine(fail=True), [], [], [], fallback)
+        await session.feed(tone(1.0))
+        await session.flush()
+        await session.feed(tone(0.5))
+        await session.close()
+        return starts
+
+    assert asyncio.run(scenario()) == [0, BYTES_PER_S]
+
+
+def test_a_line_being_stored_is_finished_when_the_session_is_abandoned() -> None:
+    async def scenario() -> list[str]:
+        stored: list[str] = []
+        storing = asyncio.Event()
+
+        async def on_final(utt, text, started, ended):
+            storing.set()
+            await asyncio.sleep(0.02)
+            stored.append(text)
+
+        async def noop(*_):
+            return None
+
+        session = DictationSession(lambda: FakeAsrEngine("bờ đều"), noop, on_final, noop)
+        await session.feed(tone(1.0) + silence(1.0) + tone(1.0) + silence(1.0))
+        await storing.wait()
+        await session.abandon()
+        await session.close()  # nothing left to do, and it returns
+        return stored
+
+    assert asyncio.run(scenario()) == ["bờ đều"]  # the second one is for the next session

@@ -1,6 +1,8 @@
 """Shared FastAPI dependencies (services live on app.state, built in main.create_app)."""
 
-from fastapi import Request
+from typing import Annotated
+
+from fastapi import Header, Request
 from starlette.requests import HTTPConnection
 
 from app.core.config import Settings
@@ -17,6 +19,16 @@ def get_reports(request: Request) -> ReportService:
     """Report case service."""
     service: ReportService = request.app.state.reports
     return service
+
+
+def get_seen_version(
+    if_match: Annotated[
+        str | None,
+        Header(pattern=r'^"\d+"$', description="Version of the case that was read, in quotes"),
+    ] = None,
+) -> int | None:
+    """The case version a change was made on; None when the client did not say."""
+    return None if if_match is None else int(if_match.strip('"'))
 
 
 def get_patients(request: Request) -> PatientDirectory:

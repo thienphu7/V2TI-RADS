@@ -1,5 +1,6 @@
-// Microphone capture and the dictation WebSocket (audio goes to the local backend only).
+// Microphone capture for a dictation; link.js carries the audio (to the local backend only).
 import { dictationUrl } from "../api.js";
+import { DictationLink } from "./link.js";
 import { MIC_HINT, getMic, micConstraints } from "./micPrefs.js";
 
 const MIC_ERRORS = {
@@ -14,13 +15,14 @@ const MIC_ERRORS = {
 export class Dictation {
   constructor(reportId, handlers) {
     this.reportId = reportId;
-    this.h = handlers; // onState, onPartial, onFinal, onReport, onCommand, onCommands, onError, onLevel
+    this.h = handlers; // onState, onPartial, onFinal, onReport, onCommand, onCommands, onError, onLevel, onPhase,
+    // onLink(true | false): whether the server is reached; reading goes on without it
     // muted: stopped by the voice command "dừng ghi"; audio still flows so "tiếp tục ghi" is heard
     this.state = "off"; // off | starting | listening | muted | paused
   }
 
   async start() {
-    if (this.state !== "off") return;
+    if (this.state !== "off" || this.ending) return;
     this.setState("starting");
     // the choice is read when the stream opens; a chosen device that is gone is an error, the
     // browser is not allowed to fall back to another microphone
@@ -58,31 +60,34 @@ export class Dictation {
     const src = this.ctx.createMediaStreamSource(this.stream);
     this.node = new AudioWorkletNode(this.ctx, "pcm-downsampler");
     src.connect(this.node);
-    const ws = new WebSocket(dictationUrl(this.reportId));
-    this.ws = ws;
-    ws.binaryType = "arraybuffer";
-    // a closed session keeps delivering its last segments, but never drives a newer session
-    ws.onmessage = (e) => this.onMessage(JSON.parse(e.data), this.ws === ws);
-    ws.onclose = () => {
-      this.stopped?.();
-      if (this.ws === ws && this.state !== "off") this.stop();
-    };
-    ws.onerror = () => { if (this.ws === ws) this.h.onError?.("Mất kết nối tới máy chủ nhận diện."); };
+    const link = new DictationLink({
+      url: (query) => dictationUrl(this.reportId, query),
+      onMessage: (msg) => this.onMessage(msg),
+      onLink: (is) => this.h.onLink?.(is === "open"),
+      onFail: (why) => {
+        this.h.onLink?.(true);
+        const missing = why.seconds ? ` Khoảng ${why.seconds} giây lời đọc chưa gửi được, vui lòng đọc lại phần đó.` : "";
+        this.h.onError?.(`${why.message ?? "Mất kết nối tới máy chủ nhận diện."}${missing}`);
+        this.stop();
+      },
+    });
+    this.link = link;
     this.node.port.onmessage = (e) => {
       this.h.onLevel?.(e.data.level);
-      if ((this.state === "listening" || this.state === "muted") && this.ws?.readyState === WebSocket.OPEN) this.ws.send(e.data.pcm);
+      if (this.state === "listening" || this.state === "muted") link.push(e.data.pcm);
     };
+    link.open();
   }
 
-  onMessage(msg, current = true) {
+  onMessage(msg) {
     if (msg.type === "state") {
-      if (msg.state === "stopped") this.stopped?.();
       // cloud mode: the pass is being sent whole after "stop" (then "fallback" if the local engine decodes it)
-      else if (msg.state === "transcribing" || msg.state === "fallback") { this.extendStop?.(); this.h.onPhase?.(msg.state); }
-      else if (!current) return;
-      else if (msg.state === "listening") { this.h.onCommands?.(msg.commands || "off", msg.wake_word || ""); this.setState("listening"); }
-      else if (msg.state === "muted") this.setState("muted");
-      else if (msg.state === "paused") this.setState("paused");
+      if (msg.state === "transcribing" || msg.state === "fallback") this.h.onPhase?.(msg.state);
+      else if (msg.state === "stopped") this.h.onPhase?.(null);
+      else if (this.state === "starting") {
+        this.h.onCommands?.(msg.commands || "off", msg.wake_word || "");
+        this.setState("listening");
+      } else if (this.state === "listening" || this.state === "muted") this.setState(msg.state); // a voice command
     } else if (msg.type === "partial") this.h.onPartial?.(msg.text);
     else if (msg.type === "final") this.h.onFinal?.(msg.segment);
     else if (msg.type === "report") this.h.onReport?.(msg.report);
@@ -92,13 +97,13 @@ export class Dictation {
 
   pause() {
     if (this.state !== "listening") return;
-    this.ws?.send(JSON.stringify({ type: "pause" }));
+    this.link.control("pause");
     this.setState("paused");
   }
 
   resume() {
     if (this.state !== "paused" && this.state !== "muted") return;
-    this.ws?.send(JSON.stringify({ type: "resume" }));
+    this.link.control("resume");
     this.setState("listening");
   }
 
@@ -107,9 +112,29 @@ export class Dictation {
     return this.state !== "off" && this.deviceId === id;
   }
 
-  /** Stop capturing; resolves once the server has decoded the last utterance (max 5 s, 90 s for a cloud pass). */
-  async stop() {
-    if (this.state === "off") return;
+  /** Nothing is being read and nothing read is still on its way to the server. */
+  get idle() {
+    return this.state === "off" && !this.ending;
+  }
+
+  /** Seconds of the reading that only this page holds. */
+  get pending() {
+    return this.link?.pending ?? 0;
+  }
+
+  /** The browser is back online: do not wait for the next try. */
+  retry() {
+    this.link?.retry();
+  }
+
+  /** Stop capturing; resolves once the server has stored the whole reading, however long the connection is
+   *  away (link.js gives up after ten minutes and says so). */
+  stop() {
+    if (this.state !== "off") this.ending = this.end().finally(() => { this.ending = null; });
+    return this.ending ?? Promise.resolve();
+  }
+
+  async end() {
     this.setState("off");
     this.stream?.getTracks().forEach((t) => t.stop());
     this.stream = null;
@@ -119,19 +144,9 @@ export class Dictation {
     this.ctx = null;
     await ctx?.close().catch(() => {});
     this.h.onLevel?.(0);
-    const ws = this.ws;
-    this.ws = null;
-    if (ws?.readyState !== WebSocket.OPEN) { ws?.close(); return; }
-    await new Promise((resolve) => {
-      let timer = setTimeout(resolve, 5000);
-      this.extendStop = () => { clearTimeout(timer); timer = setTimeout(resolve, 90000); };
-      this.stopped = () => { clearTimeout(timer); resolve(); };
-      ws.send(JSON.stringify({ type: "stop" }));
-    });
-    this.stopped = null;
-    this.extendStop = null;
+    await this.link?.finish();
+    this.link = null;
     this.h.onPhase?.(null);
-    ws.close();
   }
 
   setState(s) {

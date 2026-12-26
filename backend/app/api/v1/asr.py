@@ -7,6 +7,12 @@ view), ``command`` (a voice command for the UI to carry out), ``state`` and ``er
 messages. With the local engines audio never leaves this machine. In ``cloud`` mode (ADR 0011)
 the pass is recorded and sent to the ASR API once at stop: no partials, no voice commands, and
 ``state`` messages ``transcribing`` (then ``fallback`` if the local engine takes over).
+
+A client that wants its dictation to survive a lost connection names it (``session``) and counts the
+bytes it sends. Messages then carry ``stored``: the position before which it can let go of its
+audio. After a drop it connects again with the same name, the last ``stored`` as ``offset`` and the
+bytes recorded so far as ``captured``; the first ``state`` message answers with ``received``, the
+position to send from (services/dictation_live.py).
 """
 
 import asyncio
@@ -14,19 +20,26 @@ import contextlib
 import json
 import logging
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, cast
 
-from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect, status
+from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect, status
 
-from app.api.deps import get_app_settings, get_engines, get_profile_user_id, require_user
+from app.api.deps import (
+    get_app_settings,
+    get_engines,
+    get_profile_user_id,
+    get_session_user,
+    require_user,
+)
 from app.core.errors import AppError
 from app.domain.common.commands import DEFAULT_WAKE_WORD, Command, CommandGate, Routed
 from app.messages.vi import ASR_ENGINE
 from app.schemas.asr import ActiveEngineWrite, AsrStatus, CommandMode, EngineMode
 from app.schemas.reports import SegmentSource
 from app.services.asr_engines import AsrEngineManager, DictationVad
-from app.services.dictation import CloudAsrEngine, DictationSession, PassSession
+from app.services.dictation import BYTES_PER_S, CloudAsrEngine, DictationSession, PassSession
+from app.services.dictation_live import LiveDictation, LiveDictations
 from app.services.interfaces import LocalAsrEngine
 from app.services.reports import ReportService
 
@@ -35,6 +48,7 @@ router = APIRouter(tags=["asr"])
 Engines = Annotated[AsrEngineManager, Depends(get_engines)]
 PARTIAL_INTERVAL_S = {EngineMode.FAST: 0.6, EngineMode.ACCURATE: 1.5}
 FALLBACK_CHUNK = 3200  # 100 ms, the size the browser sends
+ACK_BYTES = 2 * BYTES_PER_S  # a named dictation hears from the server every 2 s of audio
 
 
 @router.get("/asr/engines", dependencies=[Depends(require_user)])
@@ -55,8 +69,19 @@ async def put_active_engine(body: ActiveEngineWrite, engines: Engines) -> AsrSta
 
 
 @router.websocket("/reports/{report_id}/dictation")
-async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None = None) -> None:
-    """Stream microphone audio into a report, read with the physician's voice profile if given."""
+async def dictation(
+    websocket: WebSocket,
+    report_id: str,
+    profile_id: str | None = None,
+    session_name: Annotated[str | None, Query(alias="session", pattern=r"^[\w-]{1,64}$")] = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    captured: Annotated[int, Query(ge=0)] = 0,
+    muted: bool = False,
+) -> None:
+    """Stream microphone audio into a report, read with the physician's voice profile if given.
+
+    ``session``, ``offset``, ``captured`` and ``muted`` continue a dictation (module docstring).
+    """
     service: ReportService = websocket.app.state.reports
     engines: AsrEngineManager = websocket.app.state.engines
     await websocket.accept()
@@ -67,7 +92,7 @@ async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None
 
     try:
         # the browser sends the session cookie with the WebSocket handshake
-        require_user(websocket)
+        user = get_session_user(websocket)
         # a profile must be the user's own, and needs their consent (ADR 0009)
         user_id = get_profile_user_id(websocket, profile_id)
         service.get(report_id)
@@ -105,7 +130,13 @@ async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None
     )
     # muted by the "dừng ghi" command: audio is still decoded so "tiếp tục ghi" is heard,
     # but nothing is written to the report
-    flags = {"paused": False, "muted": False}
+    flags = {"paused": False, "muted": muted}
+
+    def stored_at(ended: datetime) -> dict[str, object]:
+        """The position of a time in the audio, for a client that keeps its audio until then."""
+        if session_name is None:
+            return {}
+        return {"stored": 2 * round((ended - began).total_seconds() * BYTES_PER_S / 2)}
 
     def listening_state() -> dict[str, object]:
         return {
@@ -139,7 +170,13 @@ async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None
             flags["muted"] = routed.command is Command.PAUSE_RECORDING
             listening = "muted" if flags["muted"] else "listening"
             await send(
-                {"type": "state", "state": listening, "engine": engine_name, "commands": commands}
+                {
+                    "type": "state",
+                    "state": listening,
+                    "engine": engine_name,
+                    "commands": commands,
+                    **stored_at(ended),
+                }
             )
         await send(
             {
@@ -153,6 +190,7 @@ async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None
                 "waiting_s": max(0.0, window_s - (session.now() - ended).total_seconds())
                 if routed.waiting
                 else 0.0,
+                **stored_at(ended),
             }
         )
         if routed.after and not flags["muted"]:
@@ -169,6 +207,8 @@ async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None
                 ended_at=ended,
                 profile_id=profile_id,
                 user_id=user_id,
+                dictation=session_name,
+                audio_end=cast(int | None, stored_at(ended).get("stored")),
             )
         except AppError as err:
             await send({"type": "error", "code": err.code, "message": err.message})
@@ -178,6 +218,7 @@ async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None
                 "type": "final",
                 "utterance": utterance,
                 "segment": view.transcript[-1].model_dump(mode="json"),
+                **stored_at(ended),
             }
         )
         await send({"type": "report", "report": view.model_dump(mode="json")})
@@ -187,7 +228,9 @@ async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None
 
     vad: DictationVad = websocket.app.state.vad
 
-    def local_session(engine: Callable[[], LocalAsrEngine], interval: float) -> DictationSession:
+    def local_session(
+        engine: Callable[[], LocalAsrEngine], interval: float, start: int
+    ) -> DictationSession:
         return DictationSession(
             engine=engine,
             on_partial=on_partial,
@@ -197,25 +240,44 @@ async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None
             vad=vad.config,
             has_speech=vad.has_speech,
             speech_prob=vad.speech_prob() if vad.speech_prob else None,
+            clock=lambda: began,
+            start=start,
         )
 
     async def on_state(state: str) -> None:
         await send({"type": "state", "state": state, "engine": engine_name})
 
-    async def fallback(pcm: bytes) -> None:
+    async def fallback(pcm: bytes, start: int) -> None:
         """Decode a pass the ASR API could not, with a loaded local engine."""
         local = engines.local_fallback()
         if local is None:
             await on_error("ASR_CLOUD_FAILED", ASR_ENGINE["cloud_failed"])
             return
         current["name"] = local.name
-        replay = local_session(lambda: local, PARTIAL_INTERVAL_S[EngineMode.FAST])
+        replay = local_session(lambda: local, PARTIAL_INTERVAL_S[EngineMode.FAST], start)
         for i in range(0, len(pcm), FALLBACK_CHUNK):
             await replay.feed(pcm[i : i + FALLBACK_CHUNK])
             await asyncio.sleep(0)
         await replay.close()
         current["name"] = engine_name
 
+    # the SLM reads the dictation once, after the session ends (see ReportService); begun before an
+    # earlier session of the same dictation ends, so it never starts in between
+    service.begin_dictation(report_id)
+    live_dictations: LiveDictations = websocket.app.state.dictations
+    key = (user.id if user else "", report_id, session_name or "")
+    start = 0
+    if session_name is not None:
+        try:
+            if live_dictations.transcribing(key):
+                await on_state("transcribing")
+            done = await live_dictations.take_over(key)
+            start = max(offset, done, service.dictated_until(report_id, session_name))
+        except BaseException:
+            service.end_dictation(report_id)
+            raise
+    # time of the dictation's first byte: what was recorded while offline was said before now
+    began = datetime.now(UTC) - timedelta(seconds=max(captured, start) / BYTES_PER_S)
     session: DictationSession | PassSession
     if cloud:
         session = PassSession(
@@ -225,20 +287,36 @@ async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None
             on_state=on_state,
             fallback=fallback,
             keyterms=service.keyterms(report_id),
+            clock=lambda: began,
+            start=start,
         )
     else:
-        session = local_session(active_engine, PARTIAL_INTERVAL_S[mode])
-    # the SLM reads the dictation once, after the session ends (see ReportService)
-    service.begin_dictation(report_id)
-    await send(listening_state())
+        session = local_session(active_engine, PARTIAL_INTERVAL_S[mode], start)
+    live = LiveDictation(session, lambda: service.end_dictation(report_id))
+    if session_name is not None:
+        live_dictations.add(key, live)
+    ended = False  # by "stop", not by a lost connection
+    unanswered = 0
     try:
+        hello = listening_state()
+        if session_name is not None:
+            hello["received"] = start
+        await send(hello)
+        if start:  # lines stored while the client was away
+            view = service.get(report_id)
+            await send({"type": "report", "report": view.model_dump(mode="json")})
         while True:
             message = await websocket.receive()
-            if message["type"] == "websocket.disconnect":
+            if message["type"] == "websocket.disconnect" or live.taken:
                 break
             if message.get("bytes") is not None:
                 if not flags["paused"]:
                     await session.feed(message["bytes"])
+                    unanswered += len(message["bytes"])
+                if session_name is not None and unanswered >= ACK_BYTES:
+                    unanswered = 0
+                    await send({"type": "ack", "stored": session.stored})
+                    await asyncio.sleep(0)  # audio kept while offline arrives all at once
                 continue
             control = json.loads(message.get("text") or "{}")
             kind = control.get("type")
@@ -251,15 +329,19 @@ async def dictation(websocket: WebSocket, report_id: str, profile_id: str | None
                 flags["paused"] = flags["muted"] = False
                 await send(listening_state())
             elif kind == "stop":
+                ended = True
                 await session.flush()
-                await send({"type": "state", "state": "stopped"})
+                await send({"type": "state", "state": "stopped", **stored_at(session.now())})
                 break
     except WebSocketDisconnect:
         pass
     finally:
-        try:
-            await session.close()
-        finally:
-            service.end_dictation(report_id)
+        if session_name is not None and not ended and not live.taken:
+            live_dictations.hold(key, live)
+        elif not live.taken:
+            try:
+                await live.close()
+            finally:
+                live_dictations.remove(key, live)
         with contextlib.suppress(RuntimeError):
             await websocket.close()

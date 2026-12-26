@@ -2927,6 +2927,10 @@
       "title": "Updated At",
       "type": "string"
      },
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     },
      "voice_profile": {
       "anyOf": [
        {
@@ -2940,6 +2944,7 @@
     },
     "required": [
      "id",
+     "version",
      "status",
      "patient",
      "template_id",
@@ -3790,6 +3795,28 @@
    "TranscriptSegment": {
     "description": "One final utterance. ``original_text`` keeps what ASR produced before edits.",
     "properties": {
+     "audio_end": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Audio End"
+     },
+     "dictation": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dictation"
+     },
      "edited": {
       "default": false,
       "title": "Edited",
@@ -4966,6 +4993,25 @@
        "title": "Report Id",
        "type": "string"
       }
+     },
+     {
+      "description": "Version of the case that was read, in quotes",
+      "in": "header",
+      "name": "if-match",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^\"\\d+\"$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Version of the case that was read, in quotes",
+       "title": "If-Match"
+      }
      }
     ],
     "requestBody": {
@@ -5018,6 +5064,25 @@
       "schema": {
        "title": "Report Id",
        "type": "string"
+      }
+     },
+     {
+      "description": "Version of the case that was read, in quotes",
+      "in": "header",
+      "name": "if-match",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^\"\\d+\"$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Version of the case that was read, in quotes",
+       "title": "If-Match"
       }
      }
     ],
@@ -5119,6 +5184,25 @@
        "title": "Report Id",
        "type": "string"
       }
+     },
+     {
+      "description": "Version of the case that was read, in quotes",
+      "in": "header",
+      "name": "if-match",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^\"\\d+\"$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Version of the case that was read, in quotes",
+       "title": "If-Match"
+      }
      }
     ],
     "responses": {
@@ -5149,7 +5233,7 @@
     ]
    },
    "post": {
-    "description": "Sign the report (409 FINALIZATION_BLOCKED while errors remain).",
+    "description": "Sign the version named in If-Match (409 FINALIZATION_BLOCKED while errors remain).\n\n409 REPORT_CHANGED when the case moved on since that version, 428 REPORT_VERSION_REQUIRED\nwithout the header.",
     "operationId": "finalize_report_api_v1_reports__report_id__finalization_post",
     "parameters": [
      {
@@ -5159,6 +5243,25 @@
       "schema": {
        "title": "Report Id",
        "type": "string"
+      }
+     },
+     {
+      "description": "Version of the case that was read, in quotes",
+      "in": "header",
+      "name": "if-match",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^\"\\d+\"$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Version of the case that was read, in quotes",
+       "title": "If-Match"
       }
      }
     ],
@@ -5271,6 +5374,25 @@
        ],
        "title": "Nodule Anchor"
       }
+     },
+     {
+      "description": "Version of the case that was read, in quotes",
+      "in": "header",
+      "name": "if-match",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^\"\\d+\"$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Version of the case that was read, in quotes",
+       "title": "If-Match"
+      }
      }
     ],
     "responses": {
@@ -5320,6 +5442,25 @@
       "schema": {
        "title": "Field Path",
        "type": "string"
+      }
+     },
+     {
+      "description": "Version of the case that was read, in quotes",
+      "in": "header",
+      "name": "if-match",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^\"\\d+\"$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Version of the case that was read, in quotes",
+       "title": "If-Match"
       }
      }
     ],
@@ -5374,6 +5515,25 @@
        "title": "Report Id",
        "type": "string"
       }
+     },
+     {
+      "description": "Version of the case that was read, in quotes",
+      "in": "header",
+      "name": "if-match",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^\"\\d+\"$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Version of the case that was read, in quotes",
+       "title": "If-Match"
+      }
      }
     ],
     "responses": {
@@ -5426,6 +5586,25 @@
        "title": "Section Key",
        "type": "string"
       }
+     },
+     {
+      "description": "Version of the case that was read, in quotes",
+      "in": "header",
+      "name": "if-match",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^\"\\d+\"$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Version of the case that was read, in quotes",
+       "title": "If-Match"
+      }
      }
     ],
     "responses": {
@@ -5475,6 +5654,25 @@
       "schema": {
        "title": "Section Key",
        "type": "string"
+      }
+     },
+     {
+      "description": "Version of the case that was read, in quotes",
+      "in": "header",
+      "name": "if-match",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^\"\\d+\"$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Version of the case that was read, in quotes",
+       "title": "If-Match"
       }
      }
     ],
@@ -5591,6 +5789,25 @@
        "title": "Segment Id",
        "type": "string"
       }
+     },
+     {
+      "description": "Version of the case that was read, in quotes",
+      "in": "header",
+      "name": "if-match",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^\"\\d+\"$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Version of the case that was read, in quotes",
+       "title": "If-Match"
+      }
      }
     ],
     "responses": {
@@ -5640,6 +5857,25 @@
       "schema": {
        "title": "Segment Id",
        "type": "string"
+      }
+     },
+     {
+      "description": "Version of the case that was read, in quotes",
+      "in": "header",
+      "name": "if-match",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^\"\\d+\"$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Version of the case that was read, in quotes",
+       "title": "If-Match"
       }
      }
     ],

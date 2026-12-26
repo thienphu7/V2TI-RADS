@@ -247,6 +247,15 @@ the shared rules already read it right), `proposed` (a variant `heard` → `valu
 turn it on with `POST /voice-profiles/{id}/variants`), `refused` (`problem` as for variants)
 or `missed`.
 
+## Two screens on one case
+
+`ReportRead.version` grows with every change of the case. A client sends the version it shows as
+`If-Match: "<version>"` with each change; if the case has moved on, the answer is 409
+`REPORT_CHANGED` and nothing is saved. The client then shows the case again. `POST
+/reports/{id}/finalization` needs the header (428 `REPORT_VERSION_REQUIRED` without it), because what is
+signed must be what was read. For other changes it is optional. A change and its audit events are saved
+together or not at all.
+
 ## Dictation WebSocket
 
 Client → server: binary frames of 16 kHz mono PCM16 (the UI sends 100 ms chunks), and JSON
@@ -264,6 +273,22 @@ Server → client:
 {"type": "command", "utterance": 4, "name": "next_nodule", "heard": "trợ lý ơi nhân tiếp theo", "waiting": false, "waiting_s": 0}
 {"type": "error", "code": "MODEL_NOT_READY", "message": "…"}
 ```
+
+**A lost connection.** A client that wants its dictation to survive one adds to the URL:
+
+| Parameter | Meaning |
+| --- | --- |
+| `session` | A name of its own for this dictation, 1-64 letters, digits, `_` or `-` |
+| `offset` | The last `stored` it received (bytes); 0 at first |
+| `captured` | The bytes recorded so far |
+| `muted` | `true` if the voice command had stopped the recording |
+
+Messages then carry `stored`: audio before this position is in the report, or needs no text, and the
+client may let go of it. `{"type": "ack"}` carries it when nothing else is sent. After a drop the client
+connects again with the same `session`; the first `state` message answers with `received`, the position to
+send from. The server holds the dictation for `V2R_DICTATION_RESUME_S` (30 s). After that, or after a
+restart, it starts again from `offset`: each line stores the position where it ended, so no line is
+written twice. The UI retries for 10 minutes, then says how many seconds are missing.
 
 **Voice commands.** What follows the wake word (`V2R_VOICE_WAKE_WORD`, default "trợ lý ơi"; sent as `wake_word` in `state` for the UI to show) in an
 utterance is a command and is never stored; text before the wake word and after the command is

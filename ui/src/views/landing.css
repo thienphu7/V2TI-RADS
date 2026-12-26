@@ -138,7 +138,7 @@
 .c-system h3 { font: 600 24px/1.2 var(--font-display); margin: 10px 0 2px; }
 .c-system small { margin-top: 6px; font: 13px var(--font); color: var(--soft-ink); }
 .c-system.live { border-color: color-mix(in srgb, var(--blue) 45%, transparent); }
-.c-system:not(.live) { opacity: .82; }
+.c-system:not(.live) { opacity: .92; }
 .c-system.planned { border-style: dashed; }
 .c-status { justify-self: start; padding: 3px 12px; border-radius: 999px; font: 600 12px var(--font);
   background: var(--pink-50); color: var(--pink-text); }

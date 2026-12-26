@@ -39,3 +39,14 @@ def say(client, rid: str, text: str, profile_id: str | None = None) -> dict:
 def first_lobe(view: dict):
     field = view["fields"].get("nodules.1.lobe")
     return None if field is None else field["value"]
+
+
+def seen(view: dict) -> dict[str, str]:
+    """The header that says a change is made on this version of the case."""
+    return {"If-Match": f'"{view["version"]}"'}
+
+
+def sign(client, rid: str):
+    """Hoàn tất on the case as it is now."""
+    view = client.get(f"{API}/reports/{rid}").json()
+    return client.post(f"{API}/reports/{rid}/finalization", headers=seen(view))

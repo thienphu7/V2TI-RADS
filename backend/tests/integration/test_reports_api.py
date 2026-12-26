@@ -1,6 +1,6 @@
 import pytest
 
-from tests.helpers import API, utterance
+from tests.helpers import API, sign, utterance
 
 
 def create(client, template: str = "nodule") -> dict:
@@ -88,7 +88,7 @@ def test_finalization_is_blocked_by_errors(client) -> None:
         "thùy trái có nhân đặc đồng âm bờ đều trục song song không vôi hóa "
         "kích thước 12 nhân 10 nhân 8 tirads 5",
     )
-    res = client.post(f"{API}/reports/{rid}/finalization")
+    res = sign(client, rid)
     assert res.status_code == 409
     assert res.json()["error"]["code"] == "FINALIZATION_BLOCKED"
 
@@ -96,7 +96,7 @@ def test_finalization_is_blocked_by_errors(client) -> None:
 def test_finalize_confirms_everything_and_locks_the_report(client) -> None:
     rid = create(client)["id"]
     dictate(client, rid, *FULL)
-    view = client.post(f"{API}/reports/{rid}/finalization").json()
+    view = sign(client, rid).json()
     assert view["status"] == "finalized"
     assert all(f["status"] != "suggested" for f in view["fields"].values())
     assert view["report"]["defaults_in_use"] == []
@@ -109,7 +109,7 @@ def test_finalize_confirms_everything_and_locks_the_report(client) -> None:
 def test_printed_text_equals_editor_text(client) -> None:
     rid = create(client)["id"]
     view = dictate(client, rid, *FULL)
-    final = client.post(f"{API}/reports/{rid}/finalization").json()
+    final = sign(client, rid).json()
     for key in ("description", "conclusion"):
         assert text_of(view, key) == text_of(final, key)
 
@@ -282,7 +282,7 @@ def test_pause_recording_command_stops_writing_content(client, fake_engine) -> N
 def test_dictation_into_a_finalized_report_is_refused(client) -> None:
     rid = create(client)["id"]
     dictate(client, rid, *FULL)
-    client.post(f"{API}/reports/{rid}/finalization")
+    sign(client, rid)
     with client.websocket_connect(f"{API}/reports/{rid}/dictation") as ws:
         ws.send_bytes(utterance(1.0))
         ws.send_text('{"type": "stop"}')
@@ -299,7 +299,7 @@ def test_print_requires_a_completed_report_and_reopen_clears_it(client) -> None:
     rid = create(client)["id"]
     dictate(client, rid, *FULL)
     assert client.post(f"{API}/reports/{rid}/prints").status_code == 409
-    client.post(f"{API}/reports/{rid}/finalization")
+    sign(client, rid)
     printed = client.post(f"{API}/reports/{rid}/prints").json()
     assert printed["printed_at"] is not None
     assert client.delete(f"{API}/reports/{rid}/finalization").json()["printed_at"] is None
@@ -378,7 +378,7 @@ def test_undo_keeps_the_normal_template_for_later_nodules(client) -> None:
 def test_no_switch_for_a_patient_with_an_earlier_study(client) -> None:
     earlier = create(client)["id"]
     dictate(client, earlier, *FULL)
-    assert client.post(f"{API}/reports/{earlier}/finalization").json()["status"] == "finalized"
+    assert sign(client, earlier).json()["status"] == "finalized"
     rid = create(client, "normal")["id"]
     view = dictate(client, rid, "thùy phải có nhân đặc giảm âm")
     assert view["template_id"] == "normal"

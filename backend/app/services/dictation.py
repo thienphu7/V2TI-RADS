@@ -77,6 +77,7 @@ class _Job:
     audio: bytes
     started: datetime
     ended: datetime
+    start: int  # bytes since the start of the dictation
 
 
 class DictationSession:
@@ -93,8 +94,13 @@ class DictationSession:
         has_speech: SpeechCheck | None = None,
         speech_prob: SpeechProb | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        start: int = 0,
     ) -> None:
-        """Create a session; decoding starts on the first utterance."""
+        """Create a session; decoding starts on the first utterance.
+
+        ``start``: position in the dictation of the first byte fed; ``clock`` gives the time of
+        position 0. Both matter only when a dictation goes on in a new session.
+        """
         self._engine = engine
         self._on_partial = on_partial
         self._on_final = on_final
@@ -109,7 +115,9 @@ class DictationSession:
         self._context = ""  # the last final text, for engines that use the previous line
         self._t0 = clock()
         self._pending = b""
-        self._processed = 0  # bytes since session start
+        self._processed = start  # bytes since the start of the dictation
+        self._abandoned = False
+        self._delivering = False
         self._noise_db = -55.0
         self._speech_run = 0
         self._silence_run = 0
@@ -137,8 +145,24 @@ class DictationSession:
     def _time(self, offset_bytes: int) -> datetime:
         return self._t0 + timedelta(seconds=offset_bytes / BYTES_PER_S)
 
+    @property
+    def transcribing(self) -> bool:
+        """Utterances are decoded as they end: there is never a whole pass to wait for."""
+        return False
+
+    @property
+    def stored(self) -> int:
+        """Position before which nothing is left to decode: a new session can start here."""
+        if self._finals:
+            return self._finals[0].start
+        if self._utt is not None:
+            return self._utt_start
+        return self._processed - len(self._preroll) * FRAME_BYTES
+
     async def feed(self, pcm: bytes) -> None:
         """Consume a chunk of audio."""
+        if self._abandoned:
+            return
         data = self._pending + pcm
         usable = len(data) - len(data) % FRAME_BYTES
         self._pending = data[usable:]
@@ -186,6 +210,7 @@ class DictationSession:
                 bytes(self._utt),
                 self._time(self._utt_start),
                 self._time(self._processed),
+                self._utt_start,
             )
             self._wake.set()
 
@@ -228,6 +253,7 @@ class DictationSession:
                     audio,
                     self._time(self._utt_start),
                     self._time(self._utt_start + len(audio)),
+                    self._utt_start,
                 )
             )
         if self._partial is not None and self._partial.utterance == self._utt_id:
@@ -239,7 +265,7 @@ class DictationSession:
     async def flush(self) -> None:
         """Close the open utterance (pause / stop) and wait until it is decoded."""
         self._close_utterance()
-        while self._finals:
+        while self._finals and not self._worker.done():
             await asyncio.sleep(0.02)
 
     async def close(self) -> None:
@@ -249,18 +275,38 @@ class DictationSession:
         with contextlib.suppress(asyncio.CancelledError):
             await self._worker
 
+    async def abandon(self) -> int:
+        """End without storing more: another session decodes again from what is stored.
+
+        A line that is being stored right now is finished, never cut in half.
+        """
+        self._abandoned = True
+        self._utt = None
+        if not self._delivering:
+            self._worker.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await self._worker
+        self._finals.clear()
+        self._partial = None
+        return 0
+
     async def _run(self) -> None:
-        while True:
+        while not self._abandoned:
             await self._wake.wait()
             self._wake.clear()
-            while self._finals or self._partial is not None:
+            while not self._abandoned and (self._finals or self._partial is not None):
                 if self._finals:
                     job = self._finals[0]
                     text = await self._decode(job) if await self._speech(job) else ""
-                    self._finals.popleft()
-                    if text:
-                        self._context = text
-                        await self._on_final(job.utterance, text, job.started, job.ended)
+                    # queued until its text is stored: ``stored`` and ``flush`` count on it
+                    try:
+                        if text:
+                            self._context = text
+                            self._delivering = True
+                            await self._on_final(job.utterance, text, job.started, job.ended)
+                    finally:
+                        self._delivering = False
+                        self._finals.popleft()
                     continue
                 job = self._partial  # type: ignore[assignment]
                 self._partial = None
@@ -300,7 +346,7 @@ class DictationSession:
 
 
 StateCallback = Callable[[str], Awaitable[None]]
-FallbackDecode = Callable[[bytes], Awaitable[None]]
+FallbackDecode = Callable[[bytes, int], Awaitable[None]]  # a pass and its position
 
 
 class CloudAsrEngine(Protocol):
@@ -336,10 +382,11 @@ class PassSession:
         fallback: FallbackDecode | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         keyterms: Sequence[str] | None = None,
+        start: int = 0,
     ) -> None:
         """Create a session; nothing is sent until ``flush``.
 
-        ``keyterms``: words of the form being dictated.
+        ``keyterms``: words of the form being dictated. ``start``: see ``DictationSession``.
         """
         self._engine = engine
         self._on_final = on_final
@@ -349,8 +396,11 @@ class PassSession:
         self._keyterms = keyterms
         self._t0 = clock()
         self._buffer = bytearray()
-        self._pass_start = 0  # bytes before the current pass
+        self._pass_start = start  # bytes before the current pass
+        self._stored = start
         self._utt_id = 0
+        self._abandoned = False
+        self._sending = asyncio.Lock()
 
     @property
     def in_utterance(self) -> bool:
@@ -361,16 +411,39 @@ class PassSession:
         """Time of the audio consumed so far."""
         return self._t0 + timedelta(seconds=(self._pass_start + len(self._buffer)) / BYTES_PER_S)
 
+    @property
+    def transcribing(self) -> bool:
+        """Whether a pass is at the API (or the fallback) right now."""
+        return self._sending.locked()
+
+    @property
+    def stored(self) -> int:
+        """Position before which every pass is transcribed."""
+        return self._stored
+
     async def feed(self, pcm: bytes) -> None:
         """Record a chunk of audio."""
-        self._buffer.extend(pcm)
+        if not self._abandoned:
+            self._buffer.extend(pcm)
 
     async def flush(self) -> None:
         """Transcribe the recorded pass and store its lines; an empty pass sends nothing."""
-        if not self._buffer:
-            return
+        async with self._sending:
+            if self._buffer:
+                await self._transcribe()
+                self._stored = self._pass_start
+
+    async def abandon(self) -> int:
+        """End without transcribing what is recorded; a pass already sent is finished first."""
+        self._abandoned = True
+        async with self._sending:
+            self._buffer.clear()
+        return self._stored
+
+    async def _transcribe(self) -> None:
         audio = bytes(self._buffer)
-        start = self._t0 + timedelta(seconds=self._pass_start / BYTES_PER_S)
+        position = self._pass_start
+        start = self._t0 + timedelta(seconds=position / BYTES_PER_S)
         self._pass_start += len(audio)
         self._buffer.clear()
         await self._on_state("transcribing")
@@ -390,7 +463,7 @@ class PassSession:
             )
             if self._fallback is not None:
                 await self._on_state("fallback")
-                await self._fallback(audio)
+                await self._fallback(audio, position)
             else:
                 await self._on_error(err.code, err.message)
             return
