@@ -133,6 +133,9 @@ Reasons: [ADR 0011](adr/0011-cloud-asr-and-slm-sole-source.md) (LLM as the sourc
 ## Kept in memory
 
 Dictation sessions, the LLM queue and sign-in throttling live in the process. Run **one** instance;
-a second would split them. Case changes and LLM answers are both written on the one event loop, each
-without a pause between read and write, so parallel readings cannot overwrite each other. After a restart, sign-in stays (sessions are in the database), and a
+a second would split them. After a restart, sign-in stays (sessions are in the database), and a
 dictation in progress is lost.
+
+- **Two changes of one case** cannot overwrite each other, in one process or several: the database
+  refuses a save made on an older version of the case, and the case is saved together with its audit
+  events ([API](api.md#two-screens-on-one-case)).

@@ -247,6 +247,15 @@ the shared rules already read it right), `proposed` (a variant `heard` → `valu
 turn it on with `POST /voice-profiles/{id}/variants`), `refused` (`problem` as for variants)
 or `missed`.
 
+## Two screens on one case
+
+`ReportRead.version` grows with every change of the case. A client sends the version it shows as
+`If-Match: "<version>"` with each change; if the case has moved on, the answer is 409
+`REPORT_CHANGED` and nothing is saved. The client then shows the case again. `POST
+/reports/{id}/finalization` needs the header (428 `REPORT_VERSION_REQUIRED` without it), because what is
+signed must be what was read. For other changes it is optional. A change and its audit events are saved
+together or not at all.
+
 ## Dictation WebSocket
 
 Client → server: binary frames of 16 kHz mono PCM16 (the UI sends 100 ms chunks), and JSON

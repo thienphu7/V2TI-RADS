@@ -452,3 +452,7 @@
 .dictate .end-btn { display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap; }
 .wait-slm { display: flex; gap: 12px; align-items: flex-start; line-height: 1.5; }
 .wait-slm .small { margin-top: 6px; }
+.conflict { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+.conflict pre { margin: 6px 0 0; padding: 10px; max-height: 40vh; overflow: auto; white-space: pre-wrap; font: inherit;
+  border: 1px solid var(--line); border-radius: 8px; }
+@media (max-width: 700px) { .conflict { grid-template-columns: 1fr; } }

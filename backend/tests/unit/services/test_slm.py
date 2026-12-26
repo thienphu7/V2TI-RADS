@@ -31,7 +31,7 @@ from app.schemas.extraction import (
 )
 from app.services.asr_engines import AsrEngineManager, EngineSlot
 from app.services.seed import PATIENTS
-from tests.helpers import utterance
+from tests.helpers import sign, utterance
 
 ASR_LINE = (
     "tùy phải 1/3 giữa có nhân đặc giảm âm trục song song đốm vôi thô kích thước 12 nhân 11 nhân 9"
@@ -237,7 +237,7 @@ def test_answer_arriving_after_finalization_is_recorded_not_used(
         rid = new_case(c)
         view = c.post(f"/api/v1/reports/{rid}/transcript-segments", json={"text": ASR_LINE})
         assert view.json()["slm"]["state"] in ("queued", "running")
-        assert c.post(f"/api/v1/reports/{rid}/finalization").json()["status"] == "finalized"
+        assert sign(c, rid).json()["status"] == "finalized"
         signed = c.get(f"/api/v1/reports/{rid}").json()
         gated.gate.set()
         for _ in range(200):

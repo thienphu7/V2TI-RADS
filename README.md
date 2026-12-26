@@ -332,7 +332,8 @@ The app is made for a workstation next to the imaging machine. What to settle be
 - No image analysis: reminders only reflect what was dictated, typed or confirmed.
 - The report header (`data/templates/report_header.json`) is the one of Vinmec Times City, with no fax or
   emergency number; the logo is `ui/public/assets/logo.svg`.
-- No roles, HIS/RIS/PACS integration or multi-user locking (out of MVP scope).
+- No roles and no HIS/RIS/PACS integration (out of MVP scope). Two people may open one case; a change made
+  on an outdated screen is refused, not merged.
 
 ---
 

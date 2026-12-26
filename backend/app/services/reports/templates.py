@@ -89,7 +89,16 @@ class ReportTemplates:
             id=template_id or f"custom-{uuid.uuid4().hex[:8]}", builtin=False, **body.model_dump()
         )
         self._store.save_template(tpl)
+        if template_id is not None:
+            self._drafts_changed(tpl)
         return tpl
+
+    def _drafts_changed(self, template: ReportTemplate) -> None:
+        """Save the drafts on a template again: their text changed, so their version must."""
+        for report in self._store.list_reports():
+            if report.template_id == template.id and report.status is ReportStatus.DRAFT:
+                self.keep_copy(report, template)
+                self._store.save_report(report)
 
     def delete(self, template_id: str) -> None:
         """Remove a custom template; reports that use it keep their copy of it."""

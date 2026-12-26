@@ -12,11 +12,18 @@ export class ApiError extends Error {
 
 export const SIGNED_OUT_EVENT = "v2r:signed-out";
 
-/** One backend call. `body` is sent as JSON, or as it is (audio) when `binary` is set. */
-async function request(method, path, body, binary = false) {
+/**
+ * One backend call. `body` is sent as JSON, or as it is (audio) when `binary` is set.
+ * `seen`: the version of the case a change was made on; the backend refuses the change
+ * (409 REPORT_CHANGED) when the case has moved on.
+ */
+async function request(method, path, body, { binary = false, seen } = {}) {
   const res = await fetch(BASE + path, {
     method,
-    headers: body === undefined ? {} : { "Content-Type": binary ? "application/octet-stream" : "application/json" },
+    headers: {
+      ...(body === undefined ? {} : { "Content-Type": binary ? "application/octet-stream" : "application/json" }),
+      ...(seen === undefined ? {} : { "If-Match": `"${seen}"` }),
+    },
     body: body === undefined || binary ? body : JSON.stringify(body),
   });
   if (res.status === 204) return null;
@@ -44,25 +51,26 @@ export const api = {
   reports: (form) => request("GET", withForm("/reports", form)),
   report: (id) => request("GET", `/reports/${id}`),
   createReport: (body) => request("POST", "/reports", body),
-  updateReport: (id, body) => request("PATCH", `/reports/${id}`, body),
+  updateReport: (id, body, seen) => request("PATCH", `/reports/${id}`, body, { seen }),
   // a restored line is read with the physician's voice profile, like dictation
   addSegment: (id, text) => withProfile((profile_id) =>
     request("POST", `/reports/${id}/transcript-segments`, { text, profile_id })),
-  deleteSegment: (id, segId) => request("DELETE", `/reports/${id}/transcript-segments/${segId}`),
+  deleteSegment: (id, segId, seen) => request("DELETE", `/reports/${id}/transcript-segments/${segId}`, undefined, { seen }),
   // noduleAnchor: the anchor of the nodule shown under this path, so a stale screen cannot
   // edit another nodule after renumbering (409 NODULE_MOVED)
-  setOverride: (id, path, value, unknown = false, noduleAnchor = null) =>
-    request("PUT", `/reports/${id}/overrides/${enc(path)}`, { value, unknown, nodule_anchor: noduleAnchor }),
-  clearOverride: (id, path, noduleAnchor = null) =>
-    request("DELETE", `/reports/${id}/overrides/${enc(path)}${noduleAnchor ? `?nodule_anchor=${enc(noduleAnchor)}` : ""}`),
+  setOverride: (id, path, value, unknown = false, noduleAnchor = null, seen = undefined) =>
+    request("PUT", `/reports/${id}/overrides/${enc(path)}`, { value, unknown, nodule_anchor: noduleAnchor }, { seen }),
+  clearOverride: (id, path, noduleAnchor = null, seen = undefined) =>
+    request("DELETE", `/reports/${id}/overrides/${enc(path)}${noduleAnchor ? `?nodule_anchor=${enc(noduleAnchor)}` : ""}`, undefined, { seen }),
   addNodule: (id) => request("POST", `/reports/${id}/nodules`),
-  confirm: (id, kind) => request("POST", `/reports/${id}/confirmations`, { kind }),
-  editSection: (id, key, text) => request("PUT", `/reports/${id}/section-edits/${key}`, { text }),
+  confirm: (id, kind, seen) => request("POST", `/reports/${id}/confirmations`, { kind }, { seen }),
+  editSection: (id, key, text, seen) => request("PUT", `/reports/${id}/section-edits/${key}`, { text }, { seen }),
   restoreSection: (id, key) => request("DELETE", `/reports/${id}/section-edits/${key}`),
-  finalize: (id) => request("POST", `/reports/${id}/finalization`),
-  reopen: (id) => request("DELETE", `/reports/${id}/finalization`),
+  // `seen` is required: a case is signed as it was read, never as it became since
+  finalize: (id, seen) => request("POST", `/reports/${id}/finalization`, undefined, { seen }),
+  reopen: (id, seen) => request("DELETE", `/reports/${id}/finalization`, undefined, { seen }),
   events: (id) => request("GET", `/reports/${id}/events`),
-  markPrinted: (id) => request("POST", `/reports/${id}/prints`),
+  markPrinted: (id, seen) => request("POST", `/reports/${id}/prints`, undefined, { seen }),
   patientReports: (patientId) => request("GET", `/patients/${patientId}/reports`),
   patients: () => request("GET", "/patients"),
   patientDirectory: () => request("GET", "/patient-directory"),
@@ -88,7 +96,7 @@ export const api = {
   enrollmentScript: () => request("GET", "/voice-enrollment/script"),
   // one reading as 16 kHz mono PCM16; decoded in memory with the loaded engine, never stored
   analyseEnrollment: (version, pcm) =>
-    request("POST", `/voice-enrollment/analysis?script_version=${enc(version)}`, pcm, true),
+    request("POST", `/voice-enrollment/analysis?script_version=${enc(version)}`, pcm, { binary: true }),
 };
 
 /** Run a request with the account's profile; one the backend no longer has, or no longer allows (consent withdrawn), is dropped, never an error. */

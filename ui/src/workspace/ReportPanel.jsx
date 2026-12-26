@@ -4,6 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Dropdown from "../components/Dropdown.jsx";
 import { age, fmtDate, fmtOrderTime, genderLabel, isCommitEnter } from "../util.js";
+import { sectionText } from "./saveGuard.js";
 
 const QUICK_SECTIONS = ["diagnosis", "technique"];
 
@@ -13,10 +14,6 @@ const SPAN_TITLES = {
   missing: "Chưa có thông tin · chuột phải để điền",
   confirmed: "Chuột phải để sửa",
 };
-
-function sectionText(sec) {
-  return sec.lines.map((l) => "  ".repeat(l.indent) + l.spans.map((s) => s.text).join("")).join("\n");
-}
 
 function AutoTextarea({ value, onChange, onKeyDown, className = "", minRows = 3, autoFocus, selectLine = null }) {
   const ref = useRef(null);
@@ -82,8 +79,9 @@ function ContextEditor({ menu, onClose, children }) {
 
 /** Short sections (diagnosis, technique) edited in the right-click popup: Enter or a click outside
  *  saves, Shift+Enter adds a line, Esc leaves it unchanged. */
-function QuickSectionEdit({ title, initial, onSave, onClose }) {
+function QuickSectionEdit({ title, initial, shown, onSave, onClose }) {
   const [text, setText] = useState(initial);
+  const [base] = useState(shown); // the section when the editor opened: what this edit replaces
   const ref = useRef(null);
   const latest = useRef(initial);
   const cancelled = useRef(false);
@@ -98,7 +96,7 @@ function QuickSectionEdit({ title, initial, onSave, onClose }) {
     ref.current?.select();
     // closing by a click outside also saves
     return () => {
-      if (!cancelled.current && latest.current.trim() !== initial.trim()) onSave(latest.current.trim());
+      if (!cancelled.current && latest.current.trim() !== initial.trim()) onSave(latest.current.trim(), base);
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -115,9 +113,10 @@ function QuickSectionEdit({ title, initial, onSave, onClose }) {
 
 function SectionEditor({ sec, initial, onSave, onCancel, full, focusLine = null }) {
   const [text, setText] = useState(initial);
+  const [base] = useState(() => sectionText(sec)); // what this edit replaces; dictation may move on meanwhile
   const keys = (e) => {
     if (e.key === "Escape") onCancel();
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) onSave(text);
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) onSave(text, base);
   };
   return (
     <div className={full ? "focus-editor" : "section editing"}>
@@ -125,7 +124,7 @@ function SectionEditor({ sec, initial, onSave, onCancel, full, focusLine = null 
         <h3>{full ? `Đang sửa ${sec.title}` : `${sec.title}:`}</h3>
         <div className="acts">
           <button className="btn ghost" onClick={onCancel}>Hủy</button>
-          <button className="btn primary" onClick={() => onSave(text)}>Lưu</button>
+          <button className="btn primary" onClick={() => onSave(text, base)}>Lưu</button>
         </div>
       </div>
       <AutoTextarea className={full ? "big" : ""} value={text} onChange={setText} onKeyDown={keys}
@@ -165,10 +164,10 @@ export default function ReportPanel({
   const sections = Object.fromEntries(r.report.sections.map((s) => [s.key, s]));
   useEffect(() => { if (readonly) setEditing(null); }, [readonly]);
 
-  const save = async (key, text) => {
+  const save = async (key, text, base) => {
     setEditing(null);
     setFocusLine(null);
-    await onSaveSection(key, text);
+    await onSaveSection(key, text, base);
   };
   const initialText = (sec) => (sec.key === "diagnosis" && sec.lines[0]?.spans[0]?.status === "missing"
     ? "" : sectionText(sec));
@@ -178,7 +177,7 @@ export default function ReportPanel({
     return (
       <section className="left">
         <SectionEditor sec={sec} initial={initialText(sec)} full focusLine={focusLine}
-          onSave={(t) => save("description", t)} onCancel={() => { setEditing(null); setFocusLine(null); }} />
+          onSave={(t, base) => save("description", t, base)} onCancel={() => { setEditing(null); setFocusLine(null); }} />
         {children}
       </section>
     );
@@ -187,7 +186,7 @@ export default function ReportPanel({
   const renderSection = (sec) => {
     if (editing === sec.key) {
       return <SectionEditor key={sec.key} sec={sec} initial={initialText(sec)} focusLine={focusLine}
-        onSave={(t) => save(sec.key, t)} onCancel={() => { setEditing(null); setFocusLine(null); }} />;
+        onSave={(t, base) => save(sec.key, t, base)} onCancel={() => { setEditing(null); setFocusLine(null); }} />;
     }
     return (
       <div className={`section sec-${sec.key}`} data-key={sec.key} key={sec.key}>
@@ -244,7 +243,7 @@ export default function ReportPanel({
         <ContextEditor menu={menu} onClose={closeMenu}>
           {menu.field ? editField(menu.field, closeMenu) : (
             <QuickSectionEdit title={sections[menu.section]?.title} initial={initialText(sections[menu.section])}
-              onSave={(t) => onSaveSection(menu.section, t)} onClose={closeMenu} />
+              shown={sectionText(sections[menu.section])} onSave={(t, base) => onSaveSection(menu.section, t, base)} onClose={closeMenu} />
           )}
         </ContextEditor>
       )}

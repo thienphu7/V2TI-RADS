@@ -7,12 +7,12 @@ class: run `make migrate` (Docker does it before the API starts).
 
 import json
 import threading
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import Engine, Table, create_engine, delete, event, func, insert, select
+from sqlalchemy import Engine, Table, create_engine, delete, event, func, insert, select, update
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import IntegrityError
@@ -31,9 +31,9 @@ from app.adapters.storage.tables import (
     voice_profile_versions,
     voice_profiles,
 )
-from app.core.errors import PatientExistsError, UsernameTakenError
+from app.core.errors import PatientExistsError, ReportChangedError, UsernameTakenError
 from app.schemas.auth import ConsentNotice, ConsentRecordRead, ConsentStatus, StoredUser
-from app.schemas.reports import Patient, ReportEvent, StoredReport
+from app.schemas.reports import NewEvent, Patient, ReportEvent, StoredReport
 from app.schemas.templates import ReportTemplate
 from app.schemas.voice_profiles import VoiceProfileRead, VoiceProfileVersion
 
@@ -183,17 +183,35 @@ class SqlStore:
         return Patient.model_validate(body) if body is not None else None
 
     # -- reports ---------------------------------------------------------------
-    def save_report(self, report: StoredReport) -> None:
-        """Insert or replace a case."""
+    def save_report(self, report: StoredReport, events: Sequence[NewEvent] = ()) -> None:
+        """Insert or replace a case and add its audit entries, in one transaction.
+
+        The stored row is locked while its version is compared, so of two saves made on the same
+        copy only the first is kept; the other raises ReportChangedError.
+        """
+        saved = report.model_copy(update={"version": report.version + 1})
         row = {
-            "id": report.id,
-            "patient_id": report.patient_id,
-            "status": report.status.value,
-            "updated_at": report.updated_at,
-            "body": report.model_dump(mode="json"),
+            "id": saved.id,
+            "patient_id": saved.patient_id,
+            "status": saved.status.value,
+            "updated_at": saved.updated_at,
+            "body": saved.model_dump(mode="json"),
         }
         with self._write() as conn:
-            self._upsert(conn, reports, row)
+            stored = conn.execute(
+                select(reports.c.body).where(reports.c.id == report.id).with_for_update()
+            ).scalar_one_or_none()
+            if stored is None:
+                conn.execute(insert(reports).values(**row))
+            elif stored.get("version", 0) != report.version:
+                raise ReportChangedError(
+                    "The report was changed elsewhere", {"version": stored.get("version", 0)}
+                )
+            else:
+                conn.execute(update(reports).where(reports.c.id == report.id).values(**row))
+            for entry in events:
+                self._insert_event(conn, report.id, entry)
+        report.version = saved.version
 
     def get_report(self, report_id: str) -> StoredReport | None:
         """One case or None."""
@@ -220,19 +238,24 @@ class SqlStore:
     def add_event(
         self, report_id: str, kind: str, summary: str, payload: dict[str, object] | None = None
     ) -> None:
-        """Append an audit entry."""
-        # dates, enums and other values the payload may hold are stored as their text
-        body = json.loads(json.dumps(payload or {}, ensure_ascii=False, default=str))
+        """Append an audit entry that comes with no change of the case."""
         with self._write() as conn:
-            conn.execute(
-                insert(report_events).values(
-                    report_id=report_id,
-                    at=datetime.now(UTC),
-                    kind=kind,
-                    summary=summary,
-                    payload=body,
-                )
+            entry = NewEvent(kind=kind, summary=summary, payload=payload)
+            self._insert_event(conn, report_id, entry)
+
+    @staticmethod
+    def _insert_event(conn: Connection, report_id: str, entry: NewEvent) -> None:
+        # dates, enums and other values the payload may hold are stored as their text
+        body = json.loads(json.dumps(entry.payload or {}, ensure_ascii=False, default=str))
+        conn.execute(
+            insert(report_events).values(
+                report_id=report_id,
+                at=datetime.now(UTC),
+                kind=entry.kind,
+                summary=entry.summary,
+                payload=body,
             )
+        )
 
     def list_events(self, report_id: str) -> list[ReportEvent]:
         """Audit trail of a case, newest first."""

@@ -165,6 +165,7 @@ class Derivation:
         derived = {k: v for k, v in _parts(kept).items() if k in ReportRead.model_fields}
         return ReportRead(
             id=report.id,
+            version=report.version,
             status=report.status,
             patient=patient,
             template_id=template_id,

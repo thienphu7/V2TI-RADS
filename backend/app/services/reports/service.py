@@ -5,15 +5,19 @@ the editor, the reminders and the printed report can never disagree. What a form
 of its RADS system (``services/rads``); nothing here knows which one it is.
 """
 
+import contextlib
+import functools
 import logging
 import uuid
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
+from typing import ParamSpec, TypeVar
 
 from app.core.errors import (
     FinalizationBlockedError,
     InvalidFieldError,
     PatientNotFoundError,
+    ReportChangedError,
     ReportFinalizedError,
     ReportNotFinalizedError,
     ReportNotFoundError,
@@ -32,6 +36,7 @@ from app.schemas.findings import FieldStatus, Override
 from app.schemas.forms import FormStandard, FormSummary
 from app.schemas.reports import (
     ConfirmationKind,
+    NewEvent,
     Order,
     OverrideWrite,
     PatientStudy,
@@ -69,6 +74,10 @@ from app.services.voice_profiles import VoiceProfileService
 logger = logging.getLogger(__name__)
 
 EDITABLE_SECTIONS = ("technique", "description", "conclusion")
+SAVE_ATTEMPTS = 5
+
+P = ParamSpec("P")
+T = TypeVar("T")
 
 
 def now() -> datetime:
@@ -82,6 +91,23 @@ def _field_title(system: RadsSystem, path: str, label_of: dict[int, str]) -> str
     if parts is None:
         return label
     return f"{label_of.get(parts[0], nodule_label(parts[0]))} – {label}"  # noqa: RUF001
+
+
+def again_if_changed(change: Callable[P, T]) -> Callable[P, T]:
+    """Make a change again on the new version when another process saved the case meanwhile.
+
+    One process never needs it: a change has no pause between its read and its write. A change
+    that names the version it was made on fails on the second try, as it should.
+    """
+
+    @functools.wraps(change)
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
+        for _ in range(SAVE_ATTEMPTS - 1):
+            with contextlib.suppress(ReportChangedError):
+                return change(*args, **kwargs)
+        return change(*args, **kwargs)
+
+    return wrapper
 
 
 class ReportService:
@@ -208,14 +234,19 @@ class ReportService:
         return self._legacy.freeze_views()
 
     # -- cases -----------------------------------------------------------------
-    def _load(self, report_id: str) -> StoredReport:
+    def _load(self, report_id: str, seen: int | None = None) -> StoredReport:
+        """The stored case; ``seen`` is the version the client made its change on, if it said so."""
         report = self._store.get_report(report_id)
         if report is None:
             raise ReportNotFoundError(f"Report {report_id} not found")
+        if seen is not None and seen != report.version:
+            raise ReportChangedError(
+                "The report changed since it was read", {"version": report.version}
+            )
         return report
 
-    def _load_draft(self, report_id: str) -> StoredReport:
-        report = self._load(report_id)
+    def _load_draft(self, report_id: str, seen: int | None = None) -> StoredReport:
+        report = self._load(report_id, seen)
         if report.status is ReportStatus.FINALIZED:
             raise ReportFinalizedError("Report is finalized; reopen it to edit")
         return report
@@ -226,26 +257,27 @@ class ReportService:
         kind: str,
         summary: str,
         payload: dict[str, object] | None = None,
+        before: Sequence[NewEvent] = (),
     ) -> ReportRead:
+        """Store a change with its audit entries (``before``: those that precede it)."""
         report.updated_at = self._now()
         if kind in DATA_EVENTS:
             report.state.data_revision += 1
         if report.status is ReportStatus.DRAFT or kind == "finalized":
             self._templates.keep_copy(report)
         switched = self._switch_to_nodule_template(report, kind)
-        self._store.save_report(report)
-        self._store.add_event(report.id, kind, summary, payload)
+        events = [*before, NewEvent(kind=kind, summary=summary, payload=payload)]
         if switched:
-            self._switched_event(report)
+            events.append(self._switched_event(report))
+        self._store.save_report(report, events)
         if kind in TRANSCRIPT_EVENTS:
             self._slm.request(report)
         return self.view(report)
 
-    def _switched_event(self, report: StoredReport) -> None:
+    def _switched_event(self, report: StoredReport) -> NewEvent:
         tpl = self._templates.of(report)
-        self._store.add_event(
-            report.id, "template_switched", AUDIT["template_switched"].format(template=tpl.name)
-        )
+        summary = AUDIT["template_switched"].format(template=tpl.name)
+        return NewEvent(kind="template_switched", summary=summary)
 
     def _switch_to_nodule_template(self, report: StoredReport, kind: str) -> bool:
         """Move a normal-template case to the nodule template once it has a nodule.
@@ -343,9 +375,10 @@ class ReportService:
             )
         return rows
 
-    def update(self, report_id: str, body: ReportUpdate) -> ReportRead:
+    @again_if_changed
+    def update(self, report_id: str, body: ReportUpdate, seen: int | None = None) -> ReportRead:
         """Change template, order details or signatories."""
-        report = self._load_draft(report_id)
+        report = self._load_draft(report_id, seen)
         changes = []
         if body.template_id is not None and body.template_id != report.template_id:
             own = self._templates.of_form(report.form_id)
@@ -377,6 +410,7 @@ class ReportService:
         return self._save(report, "updated", "; ".join(changes).capitalize() or AUDIT["updated"])
 
     # -- transcript ------------------------------------------------------------
+    @again_if_changed
     def add_segment(
         self,
         report_id: str,
@@ -406,11 +440,12 @@ class ReportService:
             ended_at=ended_at,
         )
         report.state.transcript.append(seg)
-        self._use_voice(report, voice)
+        before = self._use_voice(report, voice)
         who = AUDIT["source_asr"] if source is SegmentSource.ASR else AUDIT["source_typed"]
         summary = AUDIT["segment_added"].format(source=who, text=text[:80])
-        return self._save(report, "segment_added", summary)
+        return self._save(report, "segment_added", summary, before=before)
 
+    @again_if_changed
     def edit_segment(
         self,
         report_id: str,
@@ -418,19 +453,20 @@ class ReportService:
         text: str,
         profile_id: str | None = None,
         user_id: str | None = None,
+        seen: int | None = None,
     ) -> ReportRead:
         """Correct a transcript line; the ASR original is kept."""
-        report = self._load_draft(report_id)
+        report = self._load_draft(report_id, seen)
         voice = self._voice_ref(profile_id, user_id)
         seg = next((s for s in report.state.transcript if s.id == segment_id), None)
         if seg is None:
             raise SegmentNotFoundError(f"Segment {segment_id} not found")
-        self._use_voice(report, voice)
+        before = self._use_voice(report, voice)
         old = seg.text
         seg.text = text.strip()
         seg.edited = seg.text != seg.original_text
         summary = AUDIT["segment_edited"].format(old=old[:60], new=seg.text[:60])
-        return self._save(report, "segment_edited", summary)
+        return self._save(report, "segment_edited", summary, before=before)
 
     def _voice_ref(
         self, profile_id: str | None, user_id: str | None = None
@@ -442,18 +478,21 @@ class ReportService:
             raise VoiceProfileNotFoundError(f"Voice profile {profile_id} not found")
         return self._voices.current(profile_id, user_id)
 
-    def _use_voice(self, report: StoredReport, voice: VoiceProfileRef | None) -> None:
-        """Read this draft with ``voice`` from now on; the change is in the audit trail."""
+    def _use_voice(self, report: StoredReport, voice: VoiceProfileRef | None) -> list[NewEvent]:
+        """Read this draft with ``voice`` from now on; returns the audit entry of a change."""
         if voice is None or voice == report.state.voice_profile or self._voices is None:
-            return
+            return []
         report.state.voice_profile = voice
         name = self._voices.get(voice.id, voice.version).name
         summary = AUDIT["voice_profile"].format(name=name, version=voice.version)
-        self._store.add_event(report.id, "voice_profile", summary, voice.model_dump())
+        return [NewEvent(kind="voice_profile", summary=summary, payload=voice.model_dump())]
 
-    def delete_segment(self, report_id: str, segment_id: str) -> ReportRead:
+    @again_if_changed
+    def delete_segment(
+        self, report_id: str, segment_id: str, seen: int | None = None
+    ) -> ReportRead:
         """Remove a transcript line."""
-        report = self._load_draft(report_id)
+        report = self._load_draft(report_id, seen)
         before = len(report.state.transcript)
         report.state.transcript = [s for s in report.state.transcript if s.id != segment_id]
         if len(report.state.transcript) == before:
@@ -461,13 +500,16 @@ class ReportService:
         return self._save(report, "segment_deleted", AUDIT["segment_deleted"])
 
     # -- physician decisions ---------------------------------------------------
-    def set_override(self, report_id: str, path: str, body: OverrideWrite) -> ReportRead:
+    @again_if_changed
+    def set_override(
+        self, report_id: str, path: str, body: OverrideWrite, seen: int | None = None
+    ) -> ReportRead:
         """Store the physician's value for a field; later dictation never replaces it.
 
         A value on a nodule is tied to that nodule's anchor, so it stays with the nodule when
         sentences are edited or deleted and never lands on another one.
         """
-        report = self._load_draft(report_id)
+        report = self._load_draft(report_id, seen)
         value = None if body.unknown else body.value
         if not is_valid_value(path, value, self._system(report).registry) or (
             value is None and not body.unknown
@@ -511,15 +553,20 @@ class ReportService:
                 summary += AUDIT["override_suggested"].format(value=suggested)
         return self._save(report, "override", summary, {"path": path, "value": value})
 
+    @again_if_changed
     def clear_override(
-        self, report_id: str, path: str, nodule_anchor: str | None = None
+        self,
+        report_id: str,
+        path: str,
+        nodule_anchor: str | None = None,
+        seen: int | None = None,
     ) -> ReportRead:
         """Drop the physician value so the field follows dictation again.
 
         Only the value that applies to ``path`` now is dropped: a value kept under the same
         number for a nodule that has left the transcript stays (and keeps its reminder).
         """
-        report = self._load_draft(report_id)
+        report = self._load_draft(report_id, seen)
         extraction, _, resolved = self._derivation.derive(report)
         if nodule_anchor is not None:
             anchor_for(path, extraction, resolved, nodule_anchor)
@@ -528,6 +575,7 @@ class ReportService:
             overrides.pop(stored, None)
         return self._save(report, "override_cleared", AUDIT["override_cleared"].format(path=path))
 
+    @again_if_changed
     def add_nodule(self, report_id: str) -> ReportRead:
         """Add a nodule by hand, with an id from its own never-reused range."""
         report = self._load_draft(report_id)
@@ -547,9 +595,12 @@ class ReportService:
         )
         return self._save(report, "override", AUDIT["nodule_added"], {"path": path, "value": True})
 
-    def confirm(self, report_id: str, kind: ConfirmationKind) -> ReportRead:
+    @again_if_changed
+    def confirm(
+        self, report_id: str, kind: ConfirmationKind, seen: int | None = None
+    ) -> ReportRead:
         """Accept every pending suggestion, or every default phrase in use."""
-        report = self._load_draft(report_id)
+        report = self._load_draft(report_id, seen)
         view = self.view(report)
         ts = self._now().isoformat()
         if kind is ConfirmationKind.SUGGESTIONS:
@@ -577,9 +628,12 @@ class ReportService:
             )
         return self._save(report, "confirmed", summary)
 
-    def set_section_edit(self, report_id: str, key: str, text: str) -> ReportRead:
+    @again_if_changed
+    def set_section_edit(
+        self, report_id: str, key: str, text: str, seen: int | None = None
+    ) -> ReportRead:
         """Replace a section with the physician's own text (stops auto-update)."""
-        report = self._load_draft(report_id)
+        report = self._load_draft(report_id, seen)
         if key == "diagnosis":
             report.order.clinical_diagnosis = text.strip()
             return self._save(report, "section_edited", AUDIT["diagnosis_edited"])
@@ -590,18 +644,24 @@ class ReportService:
         summary = AUDIT["section_edited"].format(section=SECTION_TITLES[key])
         return self._save(report, "section_edited", summary)
 
-    def clear_section_edit(self, report_id: str, key: str) -> ReportRead:
+    @again_if_changed
+    def clear_section_edit(self, report_id: str, key: str, seen: int | None = None) -> ReportRead:
         """Return a section to the generated text."""
-        report = self._load_draft(report_id)
+        report = self._load_draft(report_id, seen)
         report.state.section_edits.pop(key, None)
         report.state.section_edited_rev.pop(key, None)
         summary = AUDIT["section_restored"].format(section=SECTION_TITLES.get(key, key))
         return self._save(report, "section_restored", summary)
 
     # -- lifecycle -------------------------------------------------------------
-    def finalize(self, report_id: str) -> ReportRead:
-        """Sign the report: pending suggestions are confirmed; errors block signing."""
-        report = self._load_draft(report_id)
+    @again_if_changed
+    def finalize(self, report_id: str, seen: int | None = None) -> ReportRead:
+        """Sign the report: pending suggestions are confirmed; errors block signing.
+
+        ``seen`` is the version the physician read. A case that moved on since then is not
+        signed: its new values would be confirmed without having been on the screen.
+        """
+        report = self._load_draft(report_id, seen)
         view = self.view(report)
         errors = [i for i in view.issues if i.severity is Severity.ERROR]
         if errors:
@@ -636,9 +696,10 @@ class ReportService:
         warnings = sum(1 for i in view.issues if i.severity is Severity.WARNING)
         return self._save(report, "finalized", AUDIT["finalized"].format(warnings=warnings))
 
-    def reopen(self, report_id: str) -> ReportRead:
+    @again_if_changed
+    def reopen(self, report_id: str, seen: int | None = None) -> ReportRead:
         """Return a finalized report to draft for editing."""
-        report = self._load(report_id)
+        report = self._load(report_id, seen)
         report.status = ReportStatus.DRAFT
         report.finalized_at = None
         report.state.finalized_extraction = None  # the draft is read with the current rules
@@ -646,9 +707,10 @@ class ReportService:
         report.printed_at = None  # the printed copy no longer matches once edited
         return self._save(report, "reopened", AUDIT["reopened"])
 
-    def mark_printed(self, report_id: str) -> ReportRead:
+    @again_if_changed
+    def mark_printed(self, report_id: str, seen: int | None = None) -> ReportRead:
         """Record that the completed report was sent to the printer."""
-        report = self._load(report_id)
+        report = self._load(report_id, seen)
         if report.status is not ReportStatus.FINALIZED:
             raise ReportNotFinalizedError("Complete the report before printing")
         report.printed_at = self._now()
@@ -715,6 +777,7 @@ class ReportService:
         if report is not None:
             self._slm.request(report, delay_s=0.0)
 
+    @again_if_changed
     def store_slm_result(self, report_id: str, record: SlmRecord) -> None:
         """Keep an SLM answer with its case, unless the transcript changed while it ran.
 
@@ -743,13 +806,13 @@ class ReportService:
         if not current:
             return
         report.state.slm = record
-        switched = self._switch_to_nodule_template(report, SLM_EVENT)
-        self._store.save_report(report)
-        self._store.add_event(
-            report.id,
-            SLM_EVENT,
-            AUDIT["slm_extracted"].format(model=record.model, result=result),
-            {"request_version": record.request_version, "error": record.error_message},
-        )
-        if switched:
-            self._switched_event(report)
+        events = [
+            NewEvent(
+                kind=SLM_EVENT,
+                summary=AUDIT["slm_extracted"].format(model=record.model, result=result),
+                payload={"request_version": record.request_version, "error": record.error_message},
+            )
+        ]
+        if self._switch_to_nodule_template(report, SLM_EVENT):
+            events.append(self._switched_event(report))
+        self._store.save_report(report, events)

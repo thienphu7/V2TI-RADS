@@ -24,7 +24,7 @@ from app.services.rads import registry
 from app.services.rads.registry import RadsContext, RadsRegistry
 from app.services.reports import load_rules
 from tests.contract.fake_rads import FAKE_FORM_ID, FakeSystem
-from tests.helpers import API
+from tests.helpers import API, sign
 
 DATA_FORMS = Path("data/forms")
 FAKE_PACK = Path(__file__).parents[1] / "fixtures" / "forms" / FAKE_FORM_ID
@@ -266,7 +266,7 @@ def test_a_case_from_dictation_to_signing(client: TestClient, form_id: str) -> N
 
     draft = case.view()
     assert [f for f in draft["fields"].values() if f["status"] == "suggested"] == []
-    signed = case.call("POST", "/finalization")
+    signed = sign(client, case.id).json()
     assert signed["status"] == "finalized"
     assert case.view() == signed
     assert case.row()["category"] == sample.category
