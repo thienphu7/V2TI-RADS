@@ -11,6 +11,7 @@ Where to make a change. Paths under `app/` are in `backend/`.
 | A Lung-RADS field, value, rule row or phrase | `data/forms/lungrads-<version>/ontology.yaml`, each version on its own | Physicians' review; `test_lungrads_*` |
 | What the LLM is told (Lung-RADS) | `data/forms/lungrads-<version>/prompts/extraction/v<N>/`, as a new version; the one in use is `PROMPT_VERSION` in `services/rads/lungrads.py` | [ADR 0013](adr/0013-lungrads-extraction-contract.md); evaluate before and after ([`eval/lungrads`](../eval/lungrads/README.md)) |
 | Which phrases the TI-RADS rules hear | `app/domain/tirads/dictation/lexicon.py`, `extraction.py` | Golden tests |
+| When a denied finding is left empty | `app/domain/tirads/dictation/denial.py`; `app/domain/lungrads/negation.py` | Evaluate |
 | How rules and LLM are merged (TI-RADS) | `app/domain/tirads/dictation/slm_merge.py` | Evaluate |
 | How a level or category is computed | `app/domain/tirads/scoring.py`; `app/domain/lungrads/table_2022.py`, `table_2026.py` (one version), `lesion.py`, `assess.py` (both) | Cite the source; [ADR 0015](adr/0015-two-lung-rads-versions-side-by-side.md) |
 | A check or reminder | `app/domain/<system>/validation.py` or `checks.py`; shared ones in `domain/common/issues.py` | Text goes in `app/messages/` |

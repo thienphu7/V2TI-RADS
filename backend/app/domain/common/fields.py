@@ -146,6 +146,11 @@ def nodule_ids(extraction: ExtractionResult, overrides: Mapping[str, Override]) 
     return sorted(ids - removed)
 
 
+def decided(state: FieldState) -> bool:
+    """Whether the physician set the field, or marked it as not determinable."""
+    return state.status in (FieldStatus.CONFIRMED, FieldStatus.UNKNOWN)
+
+
 def all_paths(ids: list[int], registry: FieldRegistry) -> list[str]:
     """Every field path of a case with the given nodules."""
     paths = list(registry.report)

@@ -27,7 +27,8 @@ MSG: dict[str, str] = {
         "Bệnh nhân đã chẩn đoán ung thư phổi: không phân loại Lung-RADS (ACR note {note})."
     ),
     "LUNGRADS_NEGATED_QUOTE": (
-        "{where}AI ghi “{feature}” nhưng câu trích là lời phủ định (“{quote}”); kiểm tra lại."
+        "{where}AI ghi “{feature}” nhưng câu trích là lời phủ định (“{quote}”); đã để trống giá "
+        "trị này, hãy kiểm tra và điền nếu cần."
     ),
     "LUNGRADS_SUGGEST_0": (
         "Có tổn thương nghĩ tới viêm nhiễm: có thể xếp Lung-RADS 0 (CLVT liều thấp sau 1-3 "

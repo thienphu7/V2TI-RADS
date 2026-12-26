@@ -316,9 +316,10 @@ The app is made for a workstation next to the imaging machine. What to settle be
 
 ## Known limitations
 
-- The LLM can miss or misread a finding, including a negation ("không có vi vôi hóa"); the physician
-  must check every value ([known problems](docs/handover.md#known-problems)). The TI-RADS rules that
-  replace it when it is off are tuned on synthetic scripts and miss unusual phrasing.
+- The LLM can miss or misread a finding, including a negation ("không có vi vôi hóa"). Most denied
+  findings are left empty with a reminder, not all; the physician must check every value
+  ([known problems](docs/handover.md#known-problems)). The TI-RADS rules that replace it when it is off
+  are tuned on synthetic scripts and miss unusual phrasing.
 - A local `qwen3.5:4b` was the best local model on clean text in the SLM benchmark
   (`eval/results/2026-11-07-slm-benchmark.md`); on a 4 GB GPU Ollama runs part of it on the CPU, which
   is slow.

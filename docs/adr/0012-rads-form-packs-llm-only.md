@@ -127,3 +127,9 @@ Two facts settle the open points:
   and LLM APIs. A hospital deployment needs the hospital's agreement, and with no local
   extraction there is no offline draft.
 - The physicians get one list of open questions per pack, kept in its `ontology.yaml`.
+
+## Amendment 2026-12-26: a denied finding is left empty
+
+Project owner, 2026-12-26. An abnormal Lung-RADS value whose own quote denies it is left out of the draft; the
+reminder `LUNGRADS_NEGATED_QUOTE` stays until the physician decides the field. Before, it only warned and the value
+was confirmed at Hoàn tất. Point 2 holds: the check reads the LLM's quote, never the dictation, and fills nothing.

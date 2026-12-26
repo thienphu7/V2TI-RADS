@@ -49,9 +49,9 @@ Found and left as they are, because fixing them changes results and needs a deci
 
 | Problem | Effect | Where |
 | --- | --- | --- |
-| **The LLM can turn a negation around.** "Không có vi vôi hóa" came back as micro-calcification in 2 of 9 runs of one dictation (2026-12-24) | A TR4 nodule showed as TR5. With the LLM as sole source, the rules' different reading is not shown; the only warning is a mismatch with a level the physician dictated | `slm_merge.py`, `V2R_SLM_SOLE_SOURCE` |
+| **The LLM can turn a negation around.** A denied finding is now left empty with a reminder, but not always: a Lung-RADS quote cut before "không", a TI-RADS nodule whose size the rules read differently, and TI-RADS features other than foci, capsule break and vertical shape are not caught | Such a finding still reaches the draft as present ([result](../eval/results/2026-12-26-denied-findings.md)) | `domain/tirads/dictation/denial.py`, `domain/lungrads/negation.py` |
 | TI-RADS reads "năm" (year) as 5: "sau 1 năm" becomes "sau 1 5"; every form reads "25/9/2026" as "25 phần 9 2026" | Kept for TI-RADS because its prompt and rules were measured with it; other forms tell the year from the 5 ([result](../eval/results/2026-12-25-lungrads-years.md)). The Lung-RADS prompt explains the dates | `domain/common/text.py`, `LlmReader.years` |
-| "không giãn phế nang, không xơ hóa" can be read as both findings | A reminder shows on the case; the prompt is not fixed ([result](../eval/results/2026-12-24-lungrads-merged-forms.md)) | `data/forms/lungrads-<version>/prompts/` |
+| "không giãn phế nang, không xơ hóa" can be read as both findings | The field is left empty and a reminder shows; the prompt is not fixed ([result](../eval/results/2026-12-26-denied-findings.md)) | `data/forms/lungrads-<version>/prompts/` |
 | Nhanh mode expects the thyroid words in every form; the lung words of the cloud mode are not measured | Lung terms get no help in Nhanh, and may be pulled towards thyroid words | `adapters/asr/biasing.py`, `forms/keyterms.py` |
 | The result of a new system is not in `GET /reports/{id}` | Its UI cannot show an exam category yet | [adding a RADS system](adding-a-rads-system.md#5-ui) |
 | A case opened through the API without `order` gets the thyroid order name | The UI always sends one | `schemas/reports.py` |
