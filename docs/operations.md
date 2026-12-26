@@ -22,6 +22,7 @@ before the rename of 2026-12-09 still work when no `V2R_` twin is set, and log a
 | `V2R_ASR_CLOUD_API_KEY` | empty | ElevenLabs key of Tối ưu |
 | `V2R_ASR_KEEP_LOADED` | `true` | Keep the local engine in memory while Tối ưu is active, so switching is instant |
 | `V2R_SLM_BACKEND`, `V2R_SLM_MODEL` | `off`, `qwen3.5:4b` | `ollama`, `openai` (any compatible API, needs `V2R_SLM_API_KEY`) or `off` |
+| `V2R_SLM_MAX_PARALLEL` | `0` | Reports the LLM reads at the same time. `0` picks by backend: 4 for `openai`, 1 for `ollama` |
 | `V2R_SLM_SOLE_SOURCE` | `true` | The LLM alone fills a TI-RADS draft; the rules only when it is off or failed |
 | `V2R_DEPARTMENT_RULES` | `true` | Department FNA rules ([ADR 0005](adr/0005-department-fna-rules.md)); `off` is pure ACR |
 | `V2R_AUTH_REQUIRED`, `V2R_SIGNUP_CODE` | `true`, empty | Sign-in; code for new accounts. Empty: sign-up only when `V2R_ENV=dev` |
@@ -104,6 +105,11 @@ types. PhoWhisper is no longer a mode of the app.
 The LLM reads the whole transcript once, after dictation ends. With `V2R_SLM_SOLE_SOURCE=true` its
 answer is the only source of a draft's values ([ADR 0011](adr/0011-cloud-asr-and-slm-sole-source.md)).
 If it is off or fails, TI-RADS falls back to its rules and other systems stay empty.
+
+Up to `V2R_SLM_MAX_PARALLEL` reports are read at once; the others wait as "queued". A slow or hanging
+request keeps one place until `V2R_SLM_TIMEOUT_S` and does not delay the rest while another place is
+free. Raise the number only if the API's rate limit allows it, and keep 1 for a local model on one GPU.
+The number in use is logged at start.
 
 **An API** (what the KPI benchmark chose; the transcript leaves the machine):
 
@@ -188,6 +194,8 @@ added one, restore the backup taken before the upgrade.
 | ASR libraries vanished from `.venv` | A plain `uv run` or `uv sync` removed them. Use `make`, or add `--all-extras` |
 | "Using energy VAD" in the log | faster-whisper is missing: `uv sync --all-extras` |
 | Ollama port 11434 is taken | Quit the Ollama app on the host |
+| Reports wait long as "queued" when several end together | All places are taken: raise `V2R_SLM_MAX_PARALLEL` (API only) |
+| LLM errors "rate limit reached" (HTTP 429) | Lower `V2R_SLM_MAX_PARALLEL`, or raise the limit at the provider |
 | LLM errors with a local model | It is not pulled, or too slow: use a smaller model or raise `V2R_SLM_TIMEOUT_S` |
 | Lung-RADS case stays empty after dictation | The LLM is off or failed; that form has no rules to fall back on |
 | Lung-RADS case cannot be signed | Its pack is a draft: only `V2R_ENV=dev` or the demo may sign it |

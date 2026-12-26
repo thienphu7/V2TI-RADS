@@ -1,12 +1,15 @@
-"""Background SLM extraction: one job at a time, once the physician stops dictating.
+"""Background SLM extraction: a few reports at a time, once the physician stops dictating.
 
 The SLM takes seconds, the rules milliseconds, so the case view never waits for it. The case
-service asks for one run when a dictation session ends, and a run ``debounce_s`` after a
-transcript change made outside dictation; requests for the same case collapse into one. Only
-one model call runs at a time, because the SLM shares the GPU with PhoWhisper. A finished run
-is handed to ``on_result``, which stores it with the case only if the transcript has not
-changed meanwhile. Each form has its own request (prompt, schema) and answer model; the model
-and the queue are shared (owner decision 8, 2026-12-09).
+service asks for one run when a dictation session ends, and a run ``debounce_s`` after a transcript
+change made outside dictation; requests for the same case collapse into one. Up to ``max_parallel``
+cases are read at once, so a slow request holds up only its own case; a local model on one GPU gets
+1. The same case is never read twice at once: a newer transcript waits for the run under way. A
+finished run is handed to ``on_result``, which stores it with the case only if the transcript has
+not changed meanwhile. ``on_result`` is a plain function called on the event loop, like every
+request handler that changes a case, so none of them can interleave. Each form has its own request
+(prompt, schema) and answer model; the model and the queue are shared (owner decision 8,
+2026-12-09).
 """
 
 import asyncio
@@ -77,7 +80,7 @@ class _Job:
 
 
 class SlmRunner:
-    """Queue of SLM extractions with a single worker on the event loop."""
+    """Queue of SLM extractions; one task on the event loop starts them, each in its own task."""
 
     def __init__(
         self,
@@ -85,17 +88,23 @@ class SlmRunner:
         readers: Mapping[str, LlmReader],
         on_result: Callable[[str, SlmRecord], None],
         debounce_s: float = 1.5,
+        max_parallel: int = 1,
     ) -> None:
         """Create the runner; the worker starts with the first request.
 
         ``readers``: request and answer model of each form the LLM reads, by form id.
+        ``max_parallel``: how many reports are read at the same time.
         """
+        if max_parallel < 1:
+            raise ValueError("max_parallel must be at least 1")
         self.client = client
         self._readers = dict(readers)
         self._on_result = on_result
         self._debounce_s = debounce_s
         self._pending: dict[str, _Job] = {}
-        self._running: tuple[str, str] | None = None
+        self._max_parallel = max_parallel
+        self._running: dict[str, str] = {}  # report id -> transcript hash being read
+        self._runs: set[asyncio.Task[None]] = set()
         self._wake: asyncio.Event | None = None
         self._worker: asyncio.Task[None] | None = None
 
@@ -116,7 +125,7 @@ class SlmRunner:
 
     def state_of(self, report_id: str, digest: str) -> SlmState | None:
         """QUEUED or RUNNING when a run for this transcript is under way, else None."""
-        if self._running == (report_id, digest):
+        if self._running.get(report_id) == digest:
             return SlmState.RUNNING
         job = self._pending.get(report_id)
         return SlmState.QUEUED if job and job.transcript_hash == digest else None
@@ -158,11 +167,13 @@ class SlmRunner:
         assert self._wake is not None
         wake = self._wake
         while True:
-            if not self._pending:
+            # a report being read keeps its newer transcript waiting until that run ends
+            ready = [kv for kv in self._pending.items() if kv[0] not in self._running]
+            if not ready or len(self._running) >= self._max_parallel:
                 wake.clear()
                 await wake.wait()
                 continue
-            report_id, job = min(self._pending.items(), key=lambda kv: kv[1].due)
+            report_id, job = min(ready, key=lambda kv: kv[1].due)
             delay = job.due - time.monotonic()
             if delay > 0:
                 wake.clear()
@@ -170,15 +181,23 @@ class SlmRunner:
                     await asyncio.wait_for(wake.wait(), delay)
                 continue
             del self._pending[report_id]
-            self._running = (report_id, job.transcript_hash)
-            try:
-                record = await self.run(job.transcript_hash, job.text, job.form_id)
-            finally:
-                self._running = None
-            try:
-                self._on_result(report_id, record)
-            except Exception:
-                logger.exception("storing the SLM result of %s failed", report_id)
+            self._running[report_id] = job.transcript_hash
+            run = asyncio.create_task(self._read(report_id, job), name="slm-run")
+            self._runs.add(run)
+            run.add_done_callback(self._runs.discard)
+
+    async def _read(self, report_id: str, job: _Job) -> None:
+        """Read one report and hand over its answer; its place is free again afterwards."""
+        try:
+            record = await self.run(job.transcript_hash, job.text, job.form_id)
+        finally:
+            del self._running[report_id]
+            if self._wake is not None:
+                self._wake.set()
+        try:
+            self._on_result(report_id, record)
+        except Exception:
+            logger.exception("storing the SLM result of %s failed", report_id)
 
     async def run(self, digest: str, text: str, form_id: str) -> SlmRecord:
         """One extraction; failures become a record with an error code, never an exception."""
@@ -219,9 +238,10 @@ class SlmRunner:
         return reader.answer.store(record, answer)
 
     async def aclose(self) -> None:
-        """Stop the worker and close the client."""
-        if self._worker is not None:
-            self._worker.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await self._worker
+        """Stop the worker and every run under way, then close the client."""
+        self._pending.clear()
+        tasks = [*self._runs, *([self._worker] if self._worker else [])]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
         await self.client.aclose()

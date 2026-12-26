@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -36,6 +37,9 @@ class Settings(BaseSettings):
     # the SLM reads a dictation once, when its session ends; a transcript change made outside
     # dictation is read this long after the last such change
     slm_debounce_s: float = 1.5
+    # reports the SLM reads at the same time; 0 = by backend: 4 for "openai", 1 for "ollama",
+    # which has one GPU
+    slm_max_parallel: int = Field(default=0, ge=0)
     # ADR 0011: the SLM answer alone fills the draft; rules only while it is off or failed
     slm_sole_source: bool = True
     prompt_extraction_version: str = "v2"
@@ -119,6 +123,11 @@ class Settings(BaseSettings):
     demo_mode: bool = False
     # page where demo testers leave feedback (e.g. a Google Form); empty hides the button
     feedback_url: str = ""
+
+    @property
+    def slm_parallel_limit(self) -> int:
+        """Reports the SLM reads at the same time: as configured, or by backend when 0."""
+        return self.slm_max_parallel or (4 if self.slm_backend == "openai" else 1)
 
 
 # the prefix before the project became Voice2RADS (2026-12-09); still read, with a warning
