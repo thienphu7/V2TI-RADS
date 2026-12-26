@@ -18,6 +18,7 @@
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.66.1",
     "@vitejs/plugin-react": "4.3.4",
+    "happy-dom": "21.0.4",
     "vite": "5.4.11"
   }
 }

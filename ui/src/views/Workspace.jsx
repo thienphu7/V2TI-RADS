@@ -102,6 +102,7 @@ export default function Workspace({ id }) {
   // what the assistant is doing, drawn as a frame around the screen: { kind: "waiting" | "done", ms, n }
   const [frame, setFrame] = useState(null);
   const [flash, setFlash] = useState({ paths: [], rows: false, n: 0 });
+  const [focusTarget, setFocusTarget] = useState(null);
   const root = useRef(null);
   const dictation = useRef(null);
   const saving = useRef(null); // the last change of this page still on its way to the backend
@@ -337,6 +338,19 @@ export default function Workspace({ id }) {
     }
   }, [flash]);
 
+  // The requested pane and tab must be visible before scrolling to a reminder's target.
+  useLayoutEffect(() => {
+    if (!focusTarget || !root.current) return;
+    const { selector, block } = focusTarget;
+    const elements = root.current.querySelectorAll(selector);
+    elements[0]?.scrollIntoView({ block, behavior: "smooth" });
+    for (const el of elements) {
+      el.classList.remove("flash");
+      void el.offsetWidth;
+      el.classList.add("flash");
+    }
+  }, [focusTarget]);
+
   const audioSettings = useAudioSettings(dictState !== "off");
 
   if (failed) {
@@ -371,26 +385,20 @@ export default function Workspace({ id }) {
 
   function focusField(field) {
     if (!field) return;
-    const flashEl = (el) => { if (el) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); } };
-    if (field.startsWith("section.")) {
-      const el = root.current.querySelector(`[data-key="${field.slice(8)}"]`);
-      el?.scrollIntoView({ block: "center", behavior: "smooth" });
-      return flashEl(el);
-    }
-    if (field === "defaults" || field === "suggestions") {
-      root.current.querySelectorAll(field === "defaults" ? "[data-default]" : ".s-suggested").forEach(flashEl);
-      return undefined;
+    const section = field.startsWith("section.");
+    if (section || field === "defaults" || field === "suggestions") {
+      const selector = section ? `[data-key="${field.slice(8)}"]`
+        : field === "defaults" ? "[data-default]" : ".s-suggested";
+      const inReport = field !== "suggestions" || root.current.querySelector(`.wx-doc ${selector}`);
+      setPane(inReport ? "report" : "assist");
+      setFocusTarget({ selector: `${inReport ? ".wx-doc" : ".wx-assist"} ${selector}`, block: "center" });
+      return;
     }
     setPane("assist");
     const path = field.replace(/\.tirads$/, ".physician_tirads");
     const t = tabFor(path, ref.defs);
     if (t) { setTab(t); lastTabClick.current = Date.now(); }
-    setTimeout(() => {
-      const row = root.current?.querySelector(`[data-attr="${path}"]`);
-      row?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-      flashEl(row);
-    }, 30);
-    return undefined;
+    setFocusTarget({ selector: `[data-attr="${path}"]`, block: "nearest" });
   }
 
   const h = {
