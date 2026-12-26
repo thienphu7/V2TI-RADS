@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useDeployment } from "../deployment.js";
 import { readPref, writePref } from "../prefs.js";
+import { useFocusTrap } from "./focusTrap.js";
 
 const paths = {
   mic: "M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0M12 17v4m-3 0h6",
@@ -68,6 +69,11 @@ export function Logo({ className = "" }) {
   );
 }
 
+/** The product name beside the logo, set the same way on every page. */
+export function Wordmark() {
+  return <span className="wordmark">Voice2<b>RADS</b></span>;
+}
+
 /** Online demo only: fictional data only, and where to leave feedback. */
 export function DemoBanner() {
   const { demo, feedback_url: feedbackUrl } = useDeployment();
@@ -104,21 +110,30 @@ export function ThemeToggle() {
   );
 }
 
-/** Native <dialog>; onClose receives the value of the button that closed it. */
-/** A modal dialog; without a title the body starts at the top (alerts lay out their own heading). */
+/** A modal on the native <dialog>; onClose receives the value of the button that closed it. Without a title the
+ *  body starts at the top (alerts lay out their own heading). */
 export function Modal({ title, children, footer, onClose, wide = false, className = "" }) {
   const ref = useRef(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
     const dlg = ref.current;
-    if (!dlg.open) dlg.showModal();
+    if (!dlg.open) {
+      // showModal() focuses the first thing it can, and a body long enough to scroll counts: keep the field that asked
+      // for the focus, else take the first control
+      const wanted = dlg.contains(document.activeElement) ? document.activeElement : null;
+      dlg.showModal();
+      if (wanted) wanted.focus();
+      else if (document.activeElement?.matches(".dlg-body")) dlg.querySelector("input, select, textarea, button")?.focus();
+    }
     const handle = () => closeRef.current(dlg.returnValue);
     dlg.addEventListener("close", handle);
     return () => dlg.removeEventListener("close", handle);
   }, []);
+  // Enter in a field would press the form's first button, which is Hủy (or Xóa mẫu), and lose what was typed
+  const onKeyDown = (e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") e.preventDefault(); };
   return (
-    <dialog ref={ref} className={[wide && "wide", className].filter(Boolean).join(" ")}>
+    <dialog ref={ref} className={[wide && "wide", className].filter(Boolean).join(" ")} onKeyDown={onKeyDown}>
       <form method="dialog">
         {title && <div className="dlg-head">{title}</div>}
         <div className="dlg-body">{children}</div>
@@ -130,6 +145,7 @@ export function Modal({ title, children, footer, onClose, wide = false, classNam
 
 /** Side panel over the page; a click outside it or Esc closes it. */
 export function Drawer({ title, onClose, children }) {
+  const box = useFocusTrap();
   useEffect(() => {
     const key = (e) => { if (e.key === "Escape") onClose(); };
     document.addEventListener("keydown", key);
@@ -137,7 +153,7 @@ export function Drawer({ title, onClose, children }) {
   }, [onClose]);
   return (
     <div className="drawer-backdrop" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <aside className="drawer" role="dialog" aria-label={title}>
+      <aside className="drawer" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={box}>
         <div className="drawer-head">
           <b>{title}</b>
           <button className="btn ghost icon-btn" onClick={onClose} aria-label="Đóng"><Icon name="close" /></button>

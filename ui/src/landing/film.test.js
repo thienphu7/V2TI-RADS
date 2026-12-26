@@ -8,6 +8,12 @@ test("the live systems are named in order, the others left out", () => {
   assert.equal(systemNames(systems), "TI-RADS · Lung-RADS");
 });
 
+test("many live systems are cut to three names and a count", () => {
+  const systems = ["A", "B", "C", "D", "E"].map((name) => ({ name, live: true }));
+  assert.equal(systemNames(systems), "A · B · C và 2 hệ khác");
+  assert.equal(systemNames(systems.slice(0, 3)), "A · B · C");
+});
+
 test("the film's label gives its length in minutes and seconds", () => {
   assert.match(filmLabel(62.4), /1 phút 2 giây/);
   assert.match(filmLabel(58), /58 giây/);

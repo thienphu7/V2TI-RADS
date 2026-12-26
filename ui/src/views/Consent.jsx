@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
 import { consentDecided, signOut } from "../auth.js";
-import { Icon, Logo, Spinner, ThemeToggle } from "../components/common.jsx";
+import { Icon, Logo, Spinner, ThemeToggle, Wordmark } from "../components/common.jsx";
 import UserMenu from "../components/UserMenu.jsx";
 import { fmtDateTime, toast } from "../util.js";
 import "./auth.css";
@@ -74,7 +74,7 @@ export default function Consent({ gate = false }) {
     <div className="au">
       <div className="au-wash" aria-hidden="true" />
       <nav className="au-nav">
-        <a className="brand" href="#/"><Logo /><span>Voice2RADS</span></a>
+        <a className="brand" href="#/"><Logo /><Wordmark /></a>
         <ThemeToggle />
         {gate
           ? <button className="btn ghost" onClick={signOut}><Icon name="logout" size={16} /> Đăng xuất</button>

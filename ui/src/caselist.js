@@ -3,9 +3,21 @@
 // reader are usually different people), and is only where the list starts: every case stays one
 // click away, and a PID search looks in every system.
 import { radsOf } from "./rads/index.js";
+import { systemPicks } from "./rads/pick.js";
 
 export const ALL_SYSTEMS = "all";
 const STATUSES = ["draft", "ready", "printed"];
+
+/** The choices of the system box: all systems, then each offered one with its exam and number of cases, the ones
+ *  this account used last first (`recent`). */
+export function systemOptions(choices, reports, recent = []) {
+  const counts = {};
+  for (const r of reports) counts[radsOf(r).id] = (counts[radsOf(r).id] ?? 0) + 1;
+  return [
+    { value: ALL_SYSTEMS, label: "Tất cả hệ", count: reports.length },
+    ...systemPicks(choices, recent).map((o) => ({ ...o, count: counts[o.value] ?? 0 })),
+  ];
+}
 
 /** The systems the list can be filtered by: the live ones, and none at all when only one is live. */
 export function systemChoices(systems) {

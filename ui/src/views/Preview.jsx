@@ -3,11 +3,15 @@ import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
 import { useDeployment } from "../deployment.js";
+import LoadFailed from "../components/LoadFailed.jsx";
+import RadsChip from "../components/RadsChip.jsx";
 import { fmtDate, fmtOrderTime, genderLabel, toast } from "../util.js";
 import { contactLine } from "../report/header.js";
 
 export default function Preview({ id, fromHistory }) {
   const [data, setData] = useState(null);
+  const [failed, setFailed] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   const [logoOk, setLogoOk] = useState(true);
   const { demo } = useDeployment();
 
@@ -21,11 +25,19 @@ export default function Preview({ id, fromHistory }) {
   }, []);
 
   useEffect(() => {
+    setFailed(null);
     Promise.all([api.report(id), api.reportHeader()])
       .then(([report, header]) => setData({ report, header }))
-      .catch((err) => toast(err.message));
-  }, [id]);
+      .catch(setFailed);
+  }, [id, attempt]);
 
+  if (failed) {
+    return (
+      <LoadFailed error={failed} onRetry={() => setAttempt((n) => n + 1)}>
+        <button className="btn" onClick={() => navigate("#/cases")}>Danh sách ca</button>
+      </LoadFailed>
+    );
+  }
   if (!data) return <div className="page muted">Đang dựng bản in…</div>;
   const { report: r, header } = data;
   const draft = r.status !== "finalized";
@@ -54,12 +66,14 @@ export default function Preview({ id, fromHistory }) {
       <div className="pv-bar">
         {fromHistory ? <button className="btn" onClick={() => history.back()}>← Quay lại</button> : (
           <>
-            <button className="btn" onClick={() => navigate("#/cases")}>Danh sách hồ sơ</button>
+            <button className="btn" onClick={() => navigate("#/cases")}>Danh sách ca</button>
             <button className="btn" onClick={backToEdit}>Quay lại chỉnh sửa</button>
           </>
         )}
         <button className="btn primary" onClick={print} disabled={draft}
           title={draft ? "Cần hoàn tất báo cáo trước khi in" : ""}>{r.printed_at ? "In lại" : "In báo cáo"}</button>
+        {/* which system and version the sheet below was scored with; not printed */}
+        <span className="center"><RadsChip report={r} withVersion /></span>
         {draft && <span className="muted small center">Bản nháp – chưa hoàn tất</span>}
       </div>
       <div className="pv-wrap">

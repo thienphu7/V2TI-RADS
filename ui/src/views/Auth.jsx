@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { signIn, signUp } from "../auth.js";
-import { Icon, Logo, Spinner, ThemeToggle } from "../components/common.jsx";
+import { Icon, Logo, Spinner, ThemeToggle, Wordmark } from "../components/common.jsx";
 import "./auth.css";
 
 const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{2,31}$/;
@@ -37,7 +37,7 @@ function AuthShell({ title, lead, children, footer }) {
     <div className="au">
       <div className="au-wash" aria-hidden="true" />
       <nav className="au-nav">
-        <a className="brand" href="#/"><Logo /><span>Voice2RADS</span></a>
+        <a className="brand" href="#/"><Logo /><Wordmark /></a>
         <ThemeToggle />
       </nav>
       <main className="au-frame">

@@ -10,7 +10,9 @@ import { syncProfile } from "../audio/voiceProfile.js";
 import { AudioSettingsButton, useAudioSettings } from "../components/AudioSettings.jsx";
 import { Icon, Spinner, ThemeToggle } from "../components/common.jsx";
 import PatientHistory from "../components/PatientHistory.jsx";
+import LoadFailed from "../components/LoadFailed.jsx";
 import PidChip from "../components/PidChip.jsx";
+import RadsChip from "../components/RadsChip.jsx";
 import { readPref, writePref } from "../prefs.js";
 import { lesionLevel, radsOf, templatesEditable, versionOf } from "../rads/index.js";
 import { capitalize, fmtNum, sameValue, toast } from "../util.js";
@@ -43,6 +45,8 @@ function noduleFacts(n, report, defs) {
 
 export default function Workspace({ id }) {
   const [report, setReport] = useState(null);
+  const [failed, setFailed] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   const [ref, setRef] = useState(null); // defs + templates
   const [engines, setEngines] = useState(null);
   const [dictState, setDictState] = useState("off");
@@ -152,6 +156,7 @@ export default function Workspace({ id }) {
   useEffect(() => {
     // dictation opens with this account's voice profile, or none when there is no consent for it
     // the findings layout and the templates are those of the report's form (RADS system)
+    setFailed(null);
     const loading = api.report(id);
     const ofForm = (load) => loading.then((r) => load(r.form_id));
     Promise.all([loading, ofForm(api.fieldDefinitions), ofForm(api.templates), api.engines(), syncProfile()])
@@ -161,8 +166,8 @@ export default function Workspace({ id }) {
         setEngines(eng);
         if (r.nodules.length) setTab(`n${r.nodules[0].id}`);
       })
-      .catch((err) => setReport({ error: err.message }));
-  }, [id]);
+      .catch(setFailed);
+  }, [id, attempt]);
 
   // microphone + websocket
   useEffect(() => {
@@ -283,8 +288,14 @@ export default function Workspace({ id }) {
 
   const audioSettings = useAudioSettings(dictState !== "off");
 
-  if (!report || !ref) return <div className="page muted">Đang mở hồ sơ…</div>;
-  if (report.error) return <div className="page">Không mở được hồ sơ: {report.error}. <a href="#/cases">Về danh sách</a></div>;
+  if (failed) {
+    return (
+      <LoadFailed error={failed} onRetry={() => setAttempt((n) => n + 1)}>
+        <button className="btn" onClick={() => navigate("#/cases")}>Danh sách ca</button>
+      </LoadFailed>
+    );
+  }
+  if (!report || !ref) return <div className="page muted" role="status">Đang mở ca…</div>;
 
   async function switchMode(mode) {
     if (mode === engines.active) return;
@@ -499,13 +510,12 @@ export default function Workspace({ id }) {
       {audioSettings.dialog}
       <header className="wx-bar">
         <div className="wx-id">
-          <button className="wx-back" onClick={() => navigate("#/cases")} aria-label="Về danh sách hồ sơ" title="Danh sách hồ sơ">
+          <button className="wx-back" onClick={() => navigate("#/cases")} aria-label="Về danh sách ca" title="Danh sách ca">
             <Icon name="back" size={20} />
           </button>
           <div className="wx-who">
             <PidChip pid={p.pid} label={false} />
-            <span className="rads-chip" title={`${rads.standard} ${versionOf(report)} · ${rads.modality} ${rads.exam.toLowerCase()}`}>
-              {rads.name}</span>
+            <RadsChip report={report} withVersion />
           </div>
         </div>
         <DictationControl dictState={dictState} level={level} engines={engines} readonly={readonly} elapsed={elapsed}
@@ -515,8 +525,8 @@ export default function Workspace({ id }) {
         <div className="wx-actions">
           <AudioSettingsButton onOpen={audioSettings.open} />
           <ThemeToggle />
-          <button className="btn ghost" onClick={() => setDialog({ kind: "history" })} title="Các lần khám trước của bệnh nhân">
-            <Icon name="history" />Lịch sử</button>
+          <button className="btn ghost wx-history" aria-label="Lịch sử khám" onClick={() => setDialog({ kind: "history" })} title="Các lần khám trước của bệnh nhân">
+            <Icon name="history" /><span className="wx-label">Lịch sử</span></button>
           {aiBadge && (
             <span className={`wx-ai ${aiBadge.tone}`} title={aiBadge.title} role="status" aria-live="polite">
               {aiBadge.busy ? <Spinner size={12} /> : <span className="wx-ai-dot" aria-hidden="true" />}{aiBadge.label}
@@ -534,7 +544,10 @@ export default function Workspace({ id }) {
       ) : <div />}
       <div className="pane-switch" role="group" aria-label="Chọn khung hiển thị">
         <button aria-pressed={pane === "assist"} onClick={() => setPane("assist")}>
-          Chấm {rads.name}{openItems ? ` (${openItems})` : ""}</button>
+          Chấm {rads.name}</button>
+        {/* phones only: elsewhere the list is always in view under the sections */}
+        <button className="pane-todo" aria-pressed={pane === "todo"} onClick={() => setPane("todo")}>
+          Còn thiếu{openItems ? ` (${openItems})` : ""}</button>
         <button aria-pressed={pane === "report"} onClick={() => setPane("report")}>Báo cáo</button>
       </div>
       <div className={`wx-main show-${pane}`} ref={mainRef} style={{ "--left": `${leftPct}%` }}>
