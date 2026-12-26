@@ -154,3 +154,29 @@ def test_only_the_same_nodule_can_refute_a_focus(size, kept) -> None:
     answer = TiradsExtraction(nodules=[nodule])
     result = merge_slm(extract([SegmentInput("s0", line)]), answer, SRC, sole=True)[0]
     assert ("nodules.1.echogenic_foci" in result.suggestions) is kept
+
+
+@pytest.mark.parametrize(
+    ("second_size", "answer_size"),
+    [
+        ("8 nhân 7 nhân 6", NoduleSize()),
+        ("12 nhân 11 nhân 9", NoduleSize(length_mm=12, width_mm=11, ap_mm=9)),
+    ],
+)
+def test_an_ambiguous_pair_cannot_delete_a_neighbours_calcification(
+    second_size: str, answer_size: NoduleSize
+) -> None:
+    source = [
+        HEAD + " không vôi hóa",
+        f"thùy phải 1/3 giữa có nhân đặc giảm âm kích thước {second_size} có vôi hóa thô",
+    ]
+    rules = extract([SegmentInput(f"s{i}", text) for i, text in enumerate(source)])
+    model = Nodule(
+        nodule_id=1,
+        location=Location(lobe="right"),
+        size=answer_size,
+        **foci(MACRO),
+    )
+    result = merge_slm(rules, TiradsExtraction(nodules=[model]), SRC, sole=True)[0]
+    found = result.suggestions.get("nodules.1.echogenic_foci")
+    assert found is not None and found.value == [MACRO]

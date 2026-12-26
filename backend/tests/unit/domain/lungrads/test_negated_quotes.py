@@ -86,6 +86,10 @@ def test_other_quotes_are_not(key: str, value: FieldValue, quote: str) -> None:
         (["infection", "emphysema"], "đông đặc thùy dưới, không giãn phế nang", ["infection"]),
         (["fibrosis", "emphysema"], "không giãn phế nang, có xơ hóa", ["fibrosis"]),
         (["fibrosis"], "không giãn phế nang nhưng có xơ hóa", ["fibrosis"]),
+        (["fibrosis"], "không tràn dịch, ghi nhận xơ hóa", ["fibrosis"]),
+        (["fibrosis"], "không thấy thay đổi của tình trạng xơ hóa", ["fibrosis"]),
+        (["emphysema", "fibrosis"], "không giãn phế nang nhưng không xơ hóa", []),
+        (["fibrosis"], "không tràn dịch, không ghi nhận xơ hóa", []),
         # words the pack does not know, before the denial: they may be the other finding
         (["other", "emphysema"], "vài dải mờ, không giãn phế nang", ["other"]),
         (["infection", "interstitial_lung_disease"], "không có đông đặc hay dày kẽ", []),

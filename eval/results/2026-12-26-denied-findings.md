@@ -3,6 +3,9 @@
 Question: when the LLM reads a denied finding as present, does the check catch it, and does it take away right
 values? Stored answers of earlier runs, replayed through the new code. **No model was called; 0 ₫.**
 
+The figures below predate the review fixes for mixed positive and negative clauses and ambiguous
+nodule matches. Those fixes are covered by regression tests.
+
 ## Short answer
 
 | Stored answers of `gpt-6-luna` | Readings | Wrong values caught | Right values taken away | Denied, still in the draft |
@@ -22,8 +25,9 @@ values? Stored answers of earlier runs, replayed through the new code. **No mode
 
 - **A quote cut before the negation.** All 4 of `lungrads-2026` quote "dày kẽ" where "không có đông đặc hay dày kẽ"
   was said. Looking further would mean reading the dictation, which ADR 0012 rules out.
-- **TI-RADS nodules whose size differs between the LLM and the rules.** The rules' words may then be about another
-  nodule. Without this condition the 2 left were caught, and one right coarse calcification was lost (SYN-130).
+- **TI-RADS nodules without a unique match by side and size.** The rules' words may then be about another
+  nodule. Without the original size condition the 2 left were caught, and one right coarse calcification
+  was lost (SYN-130).
 - TI-RADS findings other than echogenic foci, a capsule break and a vertical shape. The last two are covered by
   unit tests only: no stored case denies them.
 

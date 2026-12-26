@@ -323,19 +323,21 @@ def match_nodules(
     return pairs, sorted(new)
 
 
-def _foci_of(rules: ExtractionResult, rid: int | None, item: _Item) -> Suggestion | None:
-    """The foci the rules read on nodule ``rid``, if it is surely the SLM's nodule.
-
-    Two nodules may be paired by place alone; their sizes, when both have one, must be equal
-    before the words about one may refute the other.
-    """
-    if rid is None:
+def _foci_of(
+    rules: ExtractionResult, rule_items: Mapping[int, _Item], rid: int, item: _Item
+) -> Suggestion | None:
+    """Use a denial only if the paired nodule is the unique match for side and size."""
+    foci = rules.suggestions.get(f"nodules.{rid}.echogenic_foci")
+    if foci is None or foci.value != ["none"]:
         return None
-    size = rules.suggestions.get(f"nodules.{rid}.size")
-    dims = _sorted_dims(size.value) if size else ()
-    if dims and item.dims and dims != item.dims:
-        return None
-    return rules.suggestions.get(f"nodules.{rid}.echogenic_foci")
+    possible = [
+        nid
+        for nid, other in rule_items.items()
+        if other.non_mass is item.non_mass
+        and (not other.lobe or not item.lobe or other.lobe == item.lobe)
+        and (not other.dims or not item.dims or other.dims == item.dims)
+    ]
+    return foci if possible == [rid] else None
 
 
 def merge_slm(
@@ -435,10 +437,12 @@ def merge_slm(
         lobe = rules.suggestions.get(path) or out.get(path)
         if lobe is not None and (dims := _sorted_dims(lobe.value)):
             lobe_dims[side] = (*dims, *_read_after(lobe))
-    pairs, new = match_nodules(_rule_items(rules), slm, lobe_dims)
+    rule_items = _rule_items(rules)
+    pairs, new = match_nodules(rule_items, slm, lobe_dims)
+    paired_foci = {i: _foci_of(rules, rule_items, rid, slm[i]) for i, rid in pairs.items()}
     if slm_first:
         keep = set(pairs) | set(_addable(slm, pairs, lobe_dims))
-        merged = _slm_first(rules, slm, pairs, keep, out, put, new_nodule, sole)
+        merged = _slm_first(rules, slm, pairs, keep, out, put, new_nodule, paired_foci, sole)
         return replace(merged, denied=denied), filled
 
     ids = list(rules.nodule_ids)
@@ -452,8 +456,7 @@ def merge_slm(
     for i, nid in sorted(pairs.items(), key=lambda p: p[1]):
         for key, value in slm[i].values.items():
             path = f"nodules.{nid}.{key}"  # a paired nodule keeps its rule id here
-            foci = _foci_of(rules, nid, slm[i])
-            put(path, f"nodule.{key}", value, rules.suggestions.get(path), foci)
+            put(path, f"nodule.{key}", value, rules.suggestions.get(path), paired_foci[i])
     return ExtractionResult(
         suggestions=out,
         nodule_ids=ids,
@@ -471,6 +474,7 @@ def _slm_first(
     out: dict[str, Suggestion],
     put: Callable[[str, str, FieldValue, Suggestion | None, Suggestion | None], None],
     new_nodule: Callable[[int], tuple[str, Evidence]],
+    paired_foci: Mapping[int, Suggestion | None],
     sole: bool = False,
 ) -> ExtractionResult:
     """The SLM's nodules in ``keep``, in its order; a pair keeps the rules' anchor, fills gaps."""
@@ -483,11 +487,10 @@ def _slm_first(
         nid = len(ids) + 1
         ids.append(nid)
         rid = pairs.get(i)
-        foci = _foci_of(rules, rid, item)
         for key, value in item.values.items():
             # a nodule only the SLM read has no rule reading, whatever its number
             rule = rules.suggestions.get(f"nodules.{rid}.{key}") if rid is not None else None
-            put(f"nodules.{nid}.{key}", f"nodule.{key}", value, rule, foci)
+            put(f"nodules.{nid}.{key}", f"nodule.{key}", value, rule, paired_foci.get(i))
         if rid is None or rid not in rules.nodule_anchors:
             anchors[nid], nodule_evidence[nid] = new_nodule(i)
         else:

@@ -57,15 +57,20 @@ _NORMAL: Mapping[str, frozenset[FieldValue]] = {
 }
 # "không" that is part of a finding, or that leaves it standing
 _NOT_A_DENIAL = re.compile(
-    r"\bkhông (?:đều|đặc hiệu|đồng nhất|hoàn toàn|thay đổi|(?:thể )?loại trừ)\b"
+    r"\bkhông (?:đều|đặc hiệu|đồng nhất|hoàn toàn|(?:thể )?loại trừ)\b"
     r"|\b(?:bờ|viền|giới hạn|ranh giới) không rõ\b"
+    r"|\b(?:không|chưa) (?:(?:có|thấy|ghi nhận|phát hiện) )?(?:thay đổi|tiến triển)\b"
 )
-_DENIAL = re.compile(r"\b(?:không|ko|chưa|loại trừ)\b")
+# Consume the reporting verb with its negation so "không ghi nhận" cannot reopen a finding.
+_DENIAL = re.compile(
+    r"\b(?:không|ko|chưa|loại trừ)\b(?:\s+(?:hề|từng|có|thấy|ghi nhận|phát hiện|kèm)\b)*"
+)
 # words after a denial that name nothing: "tràn dịch: không có" denies what came before it
 _EMPTY = {"có", "thấy", "ghi", "nhận", "phát", "hiện", "rõ", "gì"}
 _WORD = re.compile(r"\w+")
-# after a denial, where something is said to be there again; "không có" is still a denial
-_SAID_AGAIN = re.compile(r"(?<=\S\s)(?<!không )(?<!chưa )(?<!thấy )\b(?:có|kèm)\b|\bnhưng\b")
+_SCOPE_CUE = re.compile(
+    rf"(?P<denial>{_DENIAL.pattern})|(?P<affirmed>\b(?:có|kèm|thấy|ghi nhận|phát hiện|nhưng)\b)"
+)
 
 
 def _phrases(onto: PackOntology, key: str, value: FieldValue) -> Iterator[str]:
@@ -77,9 +82,13 @@ def _phrases(onto: PackOntology, key: str, value: FieldValue) -> Iterator[str]:
 
 
 def _stands(phrases: Sequence[str], after: str) -> bool:
-    """Whether the words after a denial say one of the phrases anew ("..., có xơ hóa")."""
-    again = _SAID_AGAIN.search(after)
-    return again is not None and any(p in after[again.end() :] for p in phrases)
+    """Whether an affirmative clause names a finding before the next polarity cue."""
+    cues = list(_SCOPE_CUE.finditer(after))
+    for i, cue in enumerate(cues):
+        end = cues[i + 1].start() if i + 1 < len(cues) else len(after)
+        if cue.lastgroup == "affirmed" and any(p in after[cue.end() : end] for p in phrases):
+            return True
+    return False
 
 
 def denied(onto: PackOntology, key: str, value: FieldValue, quote: str) -> bool:
