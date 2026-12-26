@@ -275,6 +275,12 @@ export default function FindingsPanel({ report, defs, templates, tab, onTab, rea
     });
   };
 
+  // the section can change from a voice command or a reminder: keep its tab in view in the rail
+  const tabList = useRef(null);
+  useEffect(() => {
+    tabList.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [tab]);
+
   // open checklist items, keyed by field and counted per section, so gaps show where they are fixed
   const need = {};
   const needPerTab = {};
@@ -352,7 +358,7 @@ export default function FindingsPanel({ report, defs, templates, tab, onTab, rea
   return (
     <div className={`fx ${railOpen ? "" : "rail-closed"}`}>
       <nav className="fx-rail" aria-label="Phần của báo cáo">
-        <div className="fx-tabs" role="tablist">
+        <div className="fx-tabs" role="tablist" ref={tabList}>
           <button className="fx-toggle" onClick={toggleRail} aria-expanded={railOpen}
             title={railOpen ? "Thu gọn cột" : "Mở rộng cột"} aria-label={railOpen ? "Thu gọn cột" : "Mở rộng cột"}>
             <Icon name="sidebar" size={18} />
