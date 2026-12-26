@@ -1,3 +1,5 @@
+import pytest
+
 from app.domain.common.extraction_result import SegmentInput
 from app.domain.common.fields import merge
 from app.domain.tirads.dictation.extraction import extract
@@ -196,3 +198,58 @@ def test_features_helper_reads_effective_values(rules) -> None:
     fields, ids, *_ = build(["có nhân đặc giảm âm kích thước 9"], rules)
     f = features_of(fields, ids[0])
     assert f == NoduleFeatures(composition="solid", echogenicity="hypoechoic", dimensions_mm=(9.0,))
+
+
+def _lymph(side: str, status: str, description: str) -> dict[str, Override]:
+    return {
+        f"lymph.{side}.status": Override(value=status, at="2026-12-26T08:00:00Z"),
+        f"lymph.{side}.description": Override(value=description, at="2026-12-26T08:00:00Z"),
+    }
+
+
+@pytest.mark.parametrize(
+    ("status", "label"),
+    [
+        ("reactive", "Nghĩ tới hạch viêm phản ứng."),
+        ("indeterminate", "Cần phân biệt hạch viêm / hạch bệnh lý."),
+        ("suspicious", "Nghi hạch bệnh lý."),
+    ],
+)
+def test_described_lymph_node_keeps_its_impression(rules, status: str, label: str) -> None:
+    _, _, _, doc = build([], rules, _lymph("right", status, "nhóm IV, 1 hạch, 8 x 4 mm"))
+    line = f"Hạch cổ phải: Nhóm IV, 1 hạch, 8 x 4 mm. {label}"
+    assert line in section_text(doc, "description")
+    assert line in section_text(doc, "conclusion")
+
+
+def test_lymph_impression_is_not_repeated_when_the_description_states_it(rules) -> None:
+    _, _, _, doc = build([], rules, _lymph("left", "suspicious", "nhóm III, nghi hạch di căn"))
+    for key in ("description", "conclusion"):
+        text = section_text(doc, key)
+        assert "Hạch cổ trái: Nhóm III, nghi hạch di căn." in text
+        assert "Nghi hạch bệnh lý" not in text
+
+
+@pytest.mark.parametrize("separator", [" / ", "/"])
+def test_the_printed_indeterminate_impression_is_not_repeated(rules, separator: str) -> None:
+    phrase = f"Cần phân biệt hạch viêm{separator}hạch bệnh lý."
+    _, _, _, doc = build([], rules, _lymph("left", "indeterminate", f"Nhóm IV. {phrase}"))
+    for section in ("description", "conclusion"):
+        text = section_text(doc, section)
+        assert phrase in text
+        assert text.count("Cần phân biệt hạch viêm") == 1
+
+
+@pytest.mark.parametrize(
+    "description",
+    [
+        "nhóm III, không thấy dấu hiệu hạch di căn",
+        "nhóm III, phân biệt hạch viêm với hạch di căn",
+    ],
+)
+def test_lymph_impression_is_printed_when_the_description_says_otherwise(
+    rules, description: str
+) -> None:
+    _, _, _, doc = build([], rules, _lymph("left", "suspicious", description))
+    assert "Nghi hạch bệnh lý." in section_text(doc, "description")
+    assert "Nghi hạch bệnh lý." in section_text(doc, "conclusion")

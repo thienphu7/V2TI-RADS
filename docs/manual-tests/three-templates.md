@@ -63,7 +63,7 @@ kết luận tình trạng sau cắt toàn bộ tuyến giáp hiện không th�
 
 Expected:
 - **Phẫu thuật**: Cắt toàn bộ. **Mô giáp còn lại**: không còn. **Giường tuyến giáp**: "Hai bên không thấy khối bất thường". Thùy phải and thùy trái print "Đã phẫu thuật cắt bỏ".
-- **Hạch cổ phải**: Nghĩ tới hạch viêm phản ứng. Description: "Nhóm III có 1 hạch kích thước 8 x 4 mm còn rốn hạch …".
+- **Hạch cổ phải**: Nghĩ tới hạch viêm phản ứng. Description: "Nhóm III có 1 hạch kích thước 8 x 4 mm còn rốn hạch …". The report prints "Nghĩ tới hạch viêm phản ứng" once in MÔ TẢ and once in the conclusion.
 - **Hạch cổ trái**: Không thấy hạch bệnh lý.
 - **No nodule.** On `develop` without `fix/negated-nodule-phrases`, "không thấy khối" opened an empty Nốt 1 with seven yellow reminders.
 - **Đề xuất bổ sung**: grey only.
