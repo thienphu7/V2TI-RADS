@@ -112,7 +112,7 @@ export function ThemeToggle() {
 
 /** A modal on the native <dialog>; onClose receives the value of the button that closed it. Without a title the
  *  body starts at the top (alerts lay out their own heading). */
-export function Modal({ title, children, footer, onClose, wide = false, className = "" }) {
+export function Modal({ title, children, footer, onClose, preventCancel = false, wide = false, className = "" }) {
   const ref = useRef(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -133,7 +133,8 @@ export function Modal({ title, children, footer, onClose, wide = false, classNam
   // Enter in a field would press the form's first button, which is Hủy (or Xóa mẫu), and lose what was typed
   const onKeyDown = (e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") e.preventDefault(); };
   return (
-    <dialog ref={ref} className={[wide && "wide", className].filter(Boolean).join(" ")} onKeyDown={onKeyDown}>
+    <dialog ref={ref} className={[wide && "wide", className].filter(Boolean).join(" ")} onKeyDown={onKeyDown}
+      onCancel={preventCancel ? (e) => e.preventDefault() : undefined}>
       <form method="dialog">
         {title && <div className="dlg-head">{title}</div>}
         <div className="dlg-body">{children}</div>

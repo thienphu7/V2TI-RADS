@@ -27,6 +27,7 @@ export default function NewCaseDialog({ templates, onDone, initialRads = null, s
   const recentPref = recentKey(useSession().user?.username);
   const [recent] = useState(() => recentSystems(readPref(recentPref)));
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [failed, setFailed] = useState("");
   const [form, setForm] = useState(() => {
     const base = {
@@ -117,6 +118,8 @@ export default function NewCaseDialog({ templates, onDone, initialRads = null, s
 
   // the dialog stays open until the case exists, so a failed request loses nothing that was filled in
   async function create() {
+    if (savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     setFailed("");
     try {
@@ -134,6 +137,7 @@ export default function NewCaseDialog({ templates, onDone, initialRads = null, s
       navigate(`#/cases/${r.id}`);
     } catch (err) {
       setFailed(`Chưa tạo được ca. ${loadError(err)}`);
+      savingRef.current = false;
       setSaving(false);
     }
   }
@@ -143,10 +147,10 @@ export default function NewCaseDialog({ templates, onDone, initialRads = null, s
     && newPatient.date_of_birth && newPatient.date_of_birth <= today();
 
   return (
-    <Modal title="Tạo ca mới" onClose={() => onDone()}
+    <Modal title="Tạo ca mới" onClose={() => onDone()} preventCancel={saving}
       footer={<>
         {failed && <p className="dlg-error" role="alert">{failed}</p>}
-        <button className="btn" value="cancel">Hủy</button>
+        <button className="btn" value="cancel" disabled={saving}>Hủy</button>
         <button type="button" className="btn primary" onClick={create} disabled={!patient || !live || !templateId || saving}>
           {saving && <Spinner size={13} />}Tạo và mở</button>
       </>}>
