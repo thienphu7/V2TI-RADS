@@ -111,6 +111,22 @@ _FOCUS = r"(?:vi )?vôi hóa|(?:các )?(?:nốt|chấm) tăng âm(?: (?:lấm t�
 _FOCUS_HEARD = rf"{_FOCUS}|(?:vi )?phôi hóa|vi (?:vô|mô|voi|vui) hóa"
 
 
+# A denied capsule break or vertical shape: names no feature, and refutes an LLM that read one
+DENIED_EXTENSION = (
+    r"(?:không|chưa)(?: (?:thấy|có|ghi nhận|phát hiện))?(?: dấu hiệu)?"
+    r" (?:xâm lấn(?: phá vỡ)?|phá vỡ)(?: ra)?(?: ngoài)?"
+    r" (?:vỏ bao|bao giáp|bao tuyến|tuyến giáp)"
+)
+DENIED_VERTICAL = r"(?:không|chưa)(?: (?:thấy|có))? (?:trục(?: lớn)? vuông góc|cao hơn rộng)"
+
+# words that may say either of them, in any wording: then a denial elsewhere refutes nothing
+MAY_SAY_EXTENSION = r"xâm lấn|phá vỡ"
+MAY_SAY_VERTICAL = r"vuông góc|cao hơn rộng|lớn hơn|rộng nhỏ hơn"
+# "không vôi hóa" denies every calcification, "không có vi vôi hóa" only the punctate foci; ASR
+# writes the word before "hóa" in several ways
+ANY_CALCIFICATION = r"(?<!\bvi )\b\w+ hóa\b"
+
+
 def _negated_foci(items: str) -> str:
     """A negation followed by a list of foci joined by "hay" / "hoặc" / "và"."""
     return rf"không (?:có |thấy )?(?:{items})(?: (?:hay|hoặc|và) (?:{items}))+"
@@ -149,18 +165,8 @@ RULES: list[Rule] = [
     ),
     # a negated feature names nothing: "chưa thấy phá vỡ vỏ bao", "không cao hơn rộng". Matched
     # from "không" / "chưa", so it wins over the feature phrase inside it
-    _r(
-        K.IGNORE,
-        None,
-        r"(?:không|chưa)(?: (?:thấy|có|ghi nhận|phát hiện))?(?: dấu hiệu)?"
-        r" (?:xâm lấn(?: phá vỡ)?|phá vỡ)(?: ra)?(?: ngoài)?"
-        r" (?:vỏ bao|bao giáp|bao tuyến|tuyến giáp)",
-    ),
-    _r(
-        K.IGNORE,
-        None,
-        r"(?:không|chưa)(?: (?:thấy|có))? (?:trục(?: lớn)? vuông góc|cao hơn rộng)",
-    ),
+    _r(K.IGNORE, None, DENIED_EXTENSION),
+    _r(K.IGNORE, None, DENIED_VERTICAL),
     # nodule start; "nốt tăng âm" / "nốt vôi hóa" inside a nodule is an echogenic focus, not a
     # new nodule ("có một nốt vôi hóa thô 1.2 mm" describes the nodule being read)
     _r(

@@ -628,6 +628,7 @@ class ReportService:
         )
         report.state.finalized_extraction = freeze(extraction)
         report.state.volumes_dictated = True
+        report.state.lymph_impression_printed = True
         report.status = ReportStatus.FINALIZED
         report.finalized_at = ts
         self._templates.keep_copy(report)  # as _save does; the view is built from it

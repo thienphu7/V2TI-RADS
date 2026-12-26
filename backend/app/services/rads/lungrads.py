@@ -22,6 +22,7 @@ from app.domain.lungrads.extraction import AnswerSegment, lung_extraction_result
 from app.domain.lungrads.inputs import exam_input
 from app.domain.lungrads.layout import CATEGORY_PATH, S_PATH, YES_NO_FIELDS, layout_of, unit_of
 from app.domain.lungrads.models import ExamAssessment
+from app.domain.lungrads.negation import withhold_denied
 from app.domain.lungrads.render import (
     DEFAULT_LABELS,
     LungPackWording,
@@ -194,7 +195,8 @@ class LungRadsSystem:
         result = lung_extraction_result(
             answer.content, segments, self.registry, self.label, answer.model, dictation.digest
         )
-        return Reading(result, len(result.suggestions))
+        kept = withhold_denied(result, self.ontology)
+        return Reading(kept, len(kept.suggestions))
 
     def default_labels(self, template: AnyTemplate) -> Mapping[str, str]:
         """Names of the default phrases, the same for every template of the pack."""
@@ -290,6 +292,7 @@ class LungRadsSystem:
             labels,
             self.ontology,
             report.order.ordered_at.date(),
+            found.extraction.denied,
         )
         named = {issue.field for issue in findings}
         issues = [

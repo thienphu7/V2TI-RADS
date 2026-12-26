@@ -245,3 +245,18 @@ def test_a_thyroid_case_still_reads_the_shorthand_as_a_level(store) -> None:
         dictate(c, rid, "thùy phải có nhân đặc xếp loại T4")
         wait_slm(c, rid)
     assert fake.calls[-1][-1]["content"].endswith("xếp loại tirads 4")
+
+
+# Owner, 2026-12-26: a denied finding is left empty with a reminder, not kept for "Hoàn tất".
+def test_a_denied_finding_is_left_empty_with_a_reminder(store) -> None:
+    answer = json.loads(ANSWER)
+    path, quote = "lungs.other_findings", "không giãn phế nang, không xơ hóa"
+    answer["fields"][path] = {"value": ["emphysema", "fibrosis"], "quote": quote}
+    for c in make_client(store, FakeSlmClient(json.dumps(answer))):
+        rid = new_case(c)
+        dictate(c, rid, *LINES, quote)
+        view = wait_slm(c, rid)
+        assert view["fields"][path]["value"] is None
+        codes = [i["code"] for i in view["issues"] if i["field"] == path]
+        assert codes == ["LUNGRADS_NEGATED_QUOTE"]
+        assert "giãn phế nang" not in json.dumps(view["report"], ensure_ascii=False).lower()

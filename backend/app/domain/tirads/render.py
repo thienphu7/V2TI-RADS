@@ -10,7 +10,7 @@ import re
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 
-from app.domain.common.text import format_number
+from app.domain.common.text import clean_text, format_number
 from app.forms.tirads import get_ontology
 from app.messages.tirads import OPTION_LABELS
 from app.messages.vi import SECTION_TITLES
@@ -103,6 +103,8 @@ _HISTORY_ITEMS = (
 # before each finding, and before "hạch" only right after a TI-RADS number ("tirads 4 hạch ...").
 _IMPRESSION_SPLIT = re.compile(r"\s*[,;]\s*|\s+(?=(?:nhân|nốt|nang|nhu mô)\b)|(?<=\d)\s+(?=hạch\b)")
 _COVERED = re.compile(r"\b(nhân|nốt|nang|nhu mô|tirads|bình thường)\b")
+# the clause does not plainly state the lymph node impression it mentions
+_HEDGED = re.compile(r"\b(không|chưa|ít|phân biệt|loại trừ|hoặc|hay)\b")
 
 _STATUS_MAP = {
     FieldStatus.CONFIRMED: SpanStatus.CONFIRMED,
@@ -126,6 +128,8 @@ class ReportContext:
     confirmed_defaults: Collection[str] = ()
     # a report signed before volumes were dictated prints the volume the app computed then
     computed_volumes: bool = False
+    # reports signed before the impression was printed after a lymph node's description
+    omit_lymph_impression: bool = False
 
 
 def volume_path(size_path: str) -> str:
@@ -512,7 +516,15 @@ class _Builder:
         status = self.value(f"lymph.{side}.status")
         desc = self.value(f"lymph.{side}.description")
         if isinstance(desc, str) and desc and status != "normal":
-            return [self.span(f"lymph.{side}.description", _sentence(desc))]
+            spans = [self.span(f"lymph.{side}.description", _sentence(desc))]
+            if (
+                isinstance(status, str)
+                and not self.ctx.omit_lymph_impression
+                and not _states_impression(desc, status)
+            ):
+                label = OPTION_LABELS["lymph.status"][status]
+                spans += [self.text(" "), self.span(f"lymph.{side}.status", _sentence(label))]
+            return spans
         if status == "normal":
             return [self.span(f"lymph.{side}.status", self.phrases["lymph"])]
         if isinstance(status, str):
@@ -702,20 +714,8 @@ class _Builder:
         elif abnormal:
             for side in abnormal:
                 word = "phải" if side == "right" else "trái"
-                desc = self.value(f"lymph.{side}.description")
-                status = self.value(f"lymph.{side}.status")
-                text = (
-                    _sentence(desc)
-                    if isinstance(desc, str) and desc
-                    else _sentence(OPTION_LABELS["lymph.status"].get(str(status), "có hạch"))
-                )
                 lines.append(
-                    ReportLine(
-                        spans=[
-                            self.text(f"Hạch cổ {word}: "),
-                            self.span(f"lymph.{side}.description", text),
-                        ]
-                    )
+                    ReportLine(spans=[self.text(f"Hạch cổ {word}: "), *self.lymph_side(side)])
                 )
         else:
             both_normal = all(
@@ -837,6 +837,25 @@ def _field_text(value: FieldValue) -> str:
     if isinstance(value, bool) or value is None or isinstance(value, dict):
         return ""
     return format_number(value)
+
+
+def _states_impression(description: str, status: str) -> bool:
+    """The description already gives this lymph node impression in the physician's words.
+
+    A clause that denies the phrase or weighs it against another does not count: printing the
+    impression twice is harmless, losing it is not.
+    """
+
+    def normalized(text: str) -> str:
+        return re.sub(r"\s*/\s*", " / ", " ".join(clean_text(text).split()))
+
+    said = get_ontology().field("lymph.status").values[status].say
+    phrases = [normalized(p) for p in (*said, OPTION_LABELS["lymph.status"][status])]
+    return any(
+        phrase in clause and not _HEDGED.search(clause.replace(phrase, " "))
+        for clause in re.split(r"[,.;:]", normalized(description))
+        for phrase in phrases
+    )
 
 
 def _sentence(text: str) -> str:

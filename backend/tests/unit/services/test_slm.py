@@ -430,3 +430,25 @@ def test_as_sole_source_the_last_answer_stays_while_the_next_is_read(gated_api, 
     assert [n["anchor"] for n in again["nodules"]] == [n["anchor"] for n in first["nodules"]]
     gated.gate.set()
     assert wait_slm(c, rid)["fields"]["nodules.1.margin"]["value"] == "smooth"
+
+
+# Handover, 2026-12-24: "Không có vi vôi hóa" came back as micro-calcification and showed TR5
+# for a TR4 nodule. Owner, 2026-12-26: the field is left empty and a reminder stays.
+def test_a_denied_finding_is_left_empty_with_a_reminder(store) -> None:
+    answer = json.loads(SLM_ANSWER)
+    answer["nodules"][0]["echogenic_foci"]["value"] = ["punctate_echogenic_foci"]
+    path = "nodules.1.echogenic_foci"
+    line = "thùy phải 1/3 giữa có nhân đặc giảm âm không có vi vôi hóa kích thước 12 nhân 11 nhân 9"
+    for c in make_client(store, FakeSlmClient(json.dumps(answer))):
+        rid = new_case(c)
+        c.post(f"/api/v1/reports/{rid}/transcript-segments", json={"text": line})
+        view = wait_slm(c, rid)
+        assert view["fields"][path]["value"] is None
+        assert view["fields"][path]["status"] == "missing"
+        about = [i for i in view["issues"] if i["field"] == path]
+        assert [i["code"] for i in about] == ["DENIED_FINDING"]  # not "chưa mô tả" as well
+        assert "không có vi vôi hóa" in about[0]["message"]
+        # the physician's own value ends the reminder
+        r = c.put(f"/api/v1/reports/{rid}/overrides/{path}", json={"value": ["none"]})
+        assert r.status_code == 200
+        assert "DENIED_FINDING" not in [i["code"] for i in r.json()["issues"]]

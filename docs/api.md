@@ -188,6 +188,9 @@ so their responses are unchanged.
   `slm.request_version` starts with `lungrads-2022-`. Values read by the LLM are `suggested`
   with `evidence.source = "slm"` and the LLM's quote; without an answer for the current
   transcript (off, error, queued, stale) the fields stay empty for the physician to fill.
+  A value whose quote denies it is left out too: the field is `missing` and the warning
+  `LUNGRADS_NEGATED_QUOTE` quotes it until the physician sets the field. TI-RADS does the same with
+  `DENIED_FINDING`, which replaces `MISSING_FEATURE` for that field.
 - **`lungrads-2026`:** `rules_version` is `ACR-LungRADS-v2026`, templates are `lungrads-2026-normal` and
   `lungrads-2026-nodule`, `slm.request_version` starts with `lungrads-2026-`. More fields:
   `exam.prior_category_0`, `lungs.consolidation`, `lungs.chronic_nodular_disease`,
