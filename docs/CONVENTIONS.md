@@ -47,7 +47,7 @@ voice2rads/
 │  │  ├─ messages/              # physician-facing text
 │  │  └─ adapters/              # asr/, slm/, patients/, storage/
 │  ├─ migrations/               # Alembic revisions; the only place the schema changes
-│  └─ tests/                    # unit/, integration/, contract/, golden/, e2e/, model/, fixtures/
+│  └─ tests/                    # unit/, integration/, contract/, golden/, e2e/, mutation/, model/, fixtures/
 ├─ ui/                          # React + Vite, built to ui/dist and served by FastAPI
 │  └─ src/rads/                 # registry of the systems in the UI, one folder per system
 ├─ data/

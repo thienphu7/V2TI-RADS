@@ -22,6 +22,7 @@ CI runs these on every pull request, with PostgreSQL. No test needs a GPU, a key
 | Golden | `unit/golden/`, `unit/domain/test_lungrads_report.py` | Output is byte for byte what it was |
 | Stored reports | `unit/services/test_stored_reports.py` | Reports saved by older versions still load |
 | Messages | `unit/test_messages_location.py` | Physician-facing text is in `app/messages/` |
+| Generated cases | `unit/domain/**/test_*_properties.py` | Every TI-RADS combination, each size step of Lung-RADS v2022, denials in every wording, spoken numbers |
 | UI | `ui/src/**/*.test.js` | Logic of the screens; no browser |
 | Browser | [`ui/e2e/`](../ui/e2e/README.md) | The real UI and API from dictation to print, a second screen, a lost connection, keyboard and WCAG rules, the look of each screen |
 | Real model | `backend/tests/model/`, `pytest -m model` | Not in CI; needs `V2R_TEST_AUDIO` |
@@ -33,6 +34,12 @@ without it. They use a schema of their own and leave the data alone.
 
 A red golden test means the output changed. If you did not intend it, fix the code. If you did, the
 new file is a clinical change: review the diff with a physician and explain it in the pull request.
+
+### Do the tests notice a broken rule?
+
+`python backend/tests/mutation/run.py [target ...]` makes one small change at a time in the scoring and
+reading rules and lists those no test fails on. Run it after changing a rule. It takes minutes and is
+not in CI. Some changes on its list alter nothing that can happen; read them before writing a test.
 
 ### By hand
 
