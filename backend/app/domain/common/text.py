@@ -567,6 +567,8 @@ def _continues(prev: list[str], cur: list[str]) -> bool:
         return False
     if first in ("mươi", "trăm", "linh", "lẻ"):
         return True  # these never start a number: "bốn | mươi lăm" is 45
+    if last in ("mười", "mươi") and first in ("mốt", "lăm"):
+        return True  # nor do these: "hai mươi | mốt mm" is 21
     if last in ("mười", "mươi") and first in _AFTER_TENS and nxt in ("nhân", "x", *_TIMES_HEARD):
         return True  # "kích thước mười | tám nhân mười sáu" is 18 x 16, not 10 and 8 x 16
     return first in _OPERATORS and _is_number_word(nxt)

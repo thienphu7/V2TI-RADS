@@ -19,7 +19,7 @@ function modeNote(engine) {
 
 export default function DictationControl({
   dictState, level, engines, readonly, elapsed, error, switching, loadingFor, onToggle, onMode, caption, live, commands, wake,
-  onEnd, slm, phase,
+  onEnd, slm, phase, offline,
 }) {
   const active = engines?.engines.find((e) => e.mode === engines.active);
   const ready = active?.state === "ready";
@@ -34,6 +34,10 @@ export default function DictationControl({
   } else if (error) {
     status = "Không dùng được micro";
     sub = error;
+  } else if (offline) {
+    const reading = dictState === "listening";
+    status = reading ? `Mất kết nối, vẫn đang ghi · ${fmtDuration(elapsed)}` : "Mất kết nối, đang thử lại…";
+    sub = reading ? "Cứ đọc tiếp: lời đọc được giữ lại và tự gửi khi có mạng" : "Lời đọc được giữ lại và tự gửi khi có mạng. Đừng đóng trang này.";
   } else if (phase === "transcribing") {
     status = "Đang chuyển giọng nói…";
     sub = "Lời đọc đã gửi đi, chữ và các mục sẽ hiện sau vài giây";
@@ -70,7 +74,7 @@ export default function DictationControl({
 
   const micClass = dictState === "listening" ? "listening" : dictState === "paused" || dictState === "muted" ? "paused"
     : loading || dictState === "starting" ? "busy" : "";
-  const micDisabled = readonly || (dictState === "off" && !ready);
+  const micDisabled = readonly || (dictState === "off" && (!ready || offline || Boolean(phase)));
   const ring = dictState === "listening" ? 1 + Math.min(1, level * 6) * 0.45 : 1;
 
   return (
@@ -95,7 +99,7 @@ export default function DictationControl({
             && <span className="wake-badge" title={`Lệnh giọng nói đang bật: nói “${wake}” rồi đọc lệnh`}>{wake}</span>}
         </div>
         {/* what the recogniser just heard, readable from the probe side of the room */}
-        {caption && !error && !readonly
+        {caption && !error && !readonly && !offline
           ? <div className={`dictate-caption ${live ? "live" : ""}`} title={sub}>{caption}</div>
           : <div className="dictate-sub" title={error || active?.message || ""}>{sub}</div>}
       </div>

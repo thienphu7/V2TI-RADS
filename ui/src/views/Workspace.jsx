@@ -17,10 +17,11 @@ import { readPref, writePref } from "../prefs.js";
 import { lesionLevel, radsOf, templatesEditable, versionOf } from "../rads/index.js";
 import { capitalize, fmtNum, sameValue, toast } from "../util.js";
 import DictationControl from "../workspace/DictationControl.jsx";
-import { BlockedDialog, DeleteNoduleDialog, FinalizeDialog, TemplateEditor, WaitSlmDialog } from "../workspace/Dialogs.jsx";
+import { BlockedDialog, DeleteNoduleDialog, FinalizeDialog, SectionConflictDialog, TemplateEditor, WaitSlmDialog } from "../workspace/Dialogs.jsx";
 import FindingsPanel, { FieldEditor, findingTabs, tabFor } from "../workspace/FindingsPanel.jsx";
 import { stepNoduleTab } from "../workspace/noduleStep.js";
 import ReportPanel from "../workspace/ReportPanel.jsx";
+import { rests, saveOnSeen, sectionText } from "../workspace/saveGuard.js";
 import { slmBadge } from "../workspace/slmBadge.js";
 import { RemindersPanel } from "../workspace/SidePanels.jsx";
 import "../workspace/workspace.css";
@@ -51,6 +52,7 @@ export default function Workspace({ id }) {
   const [engines, setEngines] = useState(null);
   const [dictState, setDictState] = useState("off");
   const [asrPhase, setAsrPhase] = useState(null); // "transcribing" | "fallback" while a cloud pass is decoded
+  const [offline, setOffline] = useState(false); // the server is away; the reading is kept and sent later
   const [level, setLevel] = useState(0);
   const [partial, setPartial] = useState("");
   const [micError, setMicError] = useState("");
@@ -103,6 +105,7 @@ export default function Workspace({ id }) {
   const [focusTarget, setFocusTarget] = useState(null);
   const root = useRef(null);
   const dictation = useRef(null);
+  const saving = useRef(null); // the last change of this page still on its way to the backend
   const reportRef = useRef(null);
   const defsRef = useRef(null); // the findings layout, for callbacks made before a re-render
   const lastTabClick = useRef(0);
@@ -114,6 +117,7 @@ export default function Workspace({ id }) {
   /** Apply a new case view and highlight the fields whose value changed. */
   const applyReport = useCallback((next, fromVoice = false) => {
     const prev = reportRef.current;
+    if (prev?.id === next.id && next.version < prev.version) return; // an answer overtaken by a newer one
     if (prev) {
       const changed = Object.keys(next.fields).filter((p) => !sameValue(prev.fields[p]?.value, next.fields[p].value)
         || prev.fields[p]?.status !== next.fields[p].status);
@@ -136,7 +140,10 @@ export default function Workspace({ id }) {
       return next;
     } catch (err) {
       if (err.code === "FINALIZATION_BLOCKED") setDialog({ kind: "blocked", errors: err.details.issues || [] });
-      else if (err.code === "NODULE_MOVED") {
+      else if (err.code === "STALE_EDIT") {
+        applyReport(err.latest);
+        toast("Nội dung này vừa thay đổi (lời đọc, AI hoặc màn hình khác) nên thao tác chưa được lưu. Hãy xem lại.", { ms: 6000 });
+      } else if (err.code === "NODULE_MOVED") {
         // the nodules were renumbered since this screen was drawn: show the current ones
         toast("Danh sách nốt vừa thay đổi theo lời đọc. Hãy kiểm tra lại và chọn lại trên đúng nốt.");
         api.report(id).then(applyReport).catch(() => {});
@@ -145,13 +152,31 @@ export default function Workspace({ id }) {
     }
   }, [applyReport, id]);
 
+  /**
+   * Make a change that rests on `read` of the case as it is on the screen, or as it was in `seen`.
+   * Changes of this page go one after the other; one that waited for another (a double click)
+   * rests on what that one left.
+   */
+  const change = (read, send, seen = null) => {
+    const before = saving.current;
+    const shown = read(seen ?? report);
+    const mine = (before ?? Promise.resolve()).then(() => act(() => saveOnSeen({
+      current: () => reportRef.current, reload: () => api.report(id), read,
+      was: before && !seen ? read(reportRef.current) : shown, send,
+    })));
+    saving.current = mine;
+    mine.finally(() => { if (saving.current === mine) saving.current = null; });
+    return mine;
+  };
+
   // anchor of the nodule shown under a nodules.<id>.* path, sent with each edit on it
   const anchorOf = (path) => {
     const m = /^nodules\.(\d+)\./.exec(path);
     return m ? report?.nodules.find((n) => n.id === Number(m[1]))?.anchor ?? null : null;
   };
-  const setOv = (path, value, unknown = false) => api.setOverride(id, path, value, unknown, anchorOf(path));
-  const clearOv = (path) => api.clearOverride(id, path, anchorOf(path));
+  const setOv = (path, value, unknown = false) => change(rests.field(path),
+    (v) => api.setOverride(id, path, value, unknown, anchorOf(path), v));
+  const clearOv = (path) => change(rests.field(path), (v) => api.clearOverride(id, path, anchorOf(path), v));
 
   // initial load
   useEffect(() => {
@@ -175,6 +200,7 @@ export default function Workspace({ id }) {
     const d = new Dictation(id, {
       onState: (s) => setDictState(s),
       onPhase: (p) => setAsrPhase(p),
+      onLink: (up) => setOffline(!up),
       onPartial: (t) => setPartial(t),
       onFinal: () => { setPartial(""); setFrame(null); },
       onCommands: (mode, word) => { setCommands(mode); setWake(capitalize(word)); },
@@ -186,7 +212,18 @@ export default function Workspace({ id }) {
       onLevel: (lv) => setLevel(lv),
     });
     dictation.current = d;
-    return () => { d.stop(); };
+    const online = () => d.retry();
+    // what was read while the server was away exists only in this page
+    const leaving = (e) => { if (d.pending > 0) e.preventDefault(); };
+    window.addEventListener("online", online);
+    window.addEventListener("beforeunload", leaving);
+    return () => {
+      // another screen of the app may open meanwhile: the reading is still delivered
+      d.stop().then(() => {
+        window.removeEventListener("online", online);
+        window.removeEventListener("beforeunload", leaving);
+      });
+    };
   }, [id, applyReport]);
 
   // engine status polling; restart the microphone after a mode switch finishes loading
@@ -221,6 +258,20 @@ export default function Workspace({ id }) {
     return () => clearInterval(t);
   }, [id, slmState, applyReport]);
 
+  // back on this tab: show what another tab or person changed meanwhile
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState !== "visible" || !reportRef.current) return;
+      api.report(id).then((next) => { if (next.version > reportRef.current.version) applyReport(next); }).catch(() => {});
+    };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [id, applyReport]);
+
   // the AI answered (or failed) while "Hoàn tất" waited for it: go on to the finalize step
   useEffect(() => {
     if (dialog?.kind !== "waitSlm" || slmState === "queued" || slmState === "running") return;
@@ -244,7 +295,7 @@ export default function Workspace({ id }) {
     const d = dictation.current;
     if (!d || reportRef.current?.status === "finalized") return;
     setMicError("");
-    if (d.state === "off") await d.start();
+    if (d.state === "off") await d.start(); // nothing while the last reading is still being delivered
     else if (d.state === "listening") d.pause();
     else if (d.state === "muted") d.resume();
     else if (d.state === "paused") {
@@ -355,25 +406,26 @@ export default function Workspace({ id }) {
       lastTabClick.current = Date.now();
       if (kind === "multi") {
         let cur = Array.isArray(fs.value) ? [...fs.value] : [];
-        if (fs.status === "suggested" && cur.includes(value) && cur.length === 1) return act(() => setOv(path, cur));
+        if (fs.status === "suggested" && cur.includes(value) && cur.length === 1) return setOv(path, cur);
         if (value === "none") cur = cur.includes("none") ? [] : ["none"];
         else cur = cur.includes(value) ? cur.filter((v) => v !== value) : [...cur.filter((v) => v !== "none"), value];
-        return act(() => (cur.length ? setOv(path, cur) : clearOv(path)));
+        return cur.length ? setOv(path, cur) : clearOv(path);
       }
       if (fs.value === value && fs.status === "confirmed") return null;
-      return act(() => setOv(path, value));
+      return setOv(path, value);
     },
-    unknown: (path) => act(() => setOv(path, null, true)),
+    unknown: (path) => setOv(path, null, true),
     flag: (path, fs) => {
       const on = fs.value === true || fs.value === "normal";
-      if (on && fs.status === "suggested") return act(() => setOv(path, fs.value));
-      return act(() => setOv(path, !on));
+      if (on && fs.status === "suggested") return setOv(path, fs.value);
+      return setOv(path, !on);
     },
-    setDims: (path, dims) => act(() => (Object.values(dims).every((v) => v === null)
-      ? clearOv(path) : setOv(path, dims))),
-    setValue: (path, v) => act(() => (v === null ? clearOv(path) : setOv(path, v))),
-    revert: (path) => act(() => clearOv(path)),
-    setHistory: (key, value) => act(() => api.updateReport(id, { history: { ...report.patient.history, [key]: value } })),
+    setDims: (path, dims) => (Object.values(dims).every((v) => v === null)
+      ? clearOv(path) : setOv(path, dims)),
+    setValue: (path, v) => (v === null ? clearOv(path) : setOv(path, v)),
+    revert: (path) => clearOv(path),
+    setHistory: (key, value) => change(rests.history,
+      (v) => api.updateReport(id, { history: { ...report.patient.history, [key]: value } }, v)),
     addNodule: async () => {
       // the server picks the id (never reused); open the tab of the nodule it created
       const before = new Set(report.nodules.map((n) => n.id));
@@ -388,16 +440,16 @@ export default function Workspace({ id }) {
     // the warning dialog names the nodule; the delete itself runs in deleteNodule
     removeNodule: (nid) => {
       const n = report.nodules.find((x) => x.id === nid);
-      if (n) setDialog({ kind: "removeNodule", nid, anchor: n.anchor, facts: noduleFacts(n, report, ref?.defs) });
+      if (n) setDialog({ kind: "removeNodule", seen: report, nid, anchor: n.anchor, facts: noduleFacts(n, report, ref?.defs) });
       return null;
     },
   };
 
   // after the delete a toast offers an undo that brings the same nodule back (the anchor taken
   // when the dialog opened is sent, so neither step can land on a renumbered nodule)
-  async function deleteNodule({ nid, anchor, facts }) {
+  async function deleteNodule({ nid, anchor, facts, seen }) {
     const path = `nodules.${nid}._removed`;
-    const next = await act(() => api.setOverride(id, path, true, false, anchor));
+    const next = await change(rests.nodule(nid), (v) => api.setOverride(id, path, true, false, anchor, v), seen);
     if (!next) return null;
     toast(`Đã xóa ${facts.summary}. Lời đọc không thay đổi.`, {
       ms: 10000,
@@ -427,17 +479,39 @@ export default function Workspace({ id }) {
 
   function openFinalize(r) {
     const errors = r.issues.filter((i) => i.severity === "error");
-    setDialog(errors.length ? { kind: "blocked", errors } : { kind: "finalize" });
+    setDialog(errors.length ? { kind: "blocked", errors } : { kind: "finalize", seen: r });
   }
 
   // a report is never signed before the AI has read the dictation: wait for it, or sign without it
   async function startFinalize() {
-    if (dictation.current.state !== "off") await endDictation();
+    if (!dictation.current.idle) await endDictation(); // the whole reading is in the report first
+    await saving.current; // a name typed just before the click is part of what is signed
     const current = reportRef.current || report;
     const s = current.slm?.state;
     if (s === "queued" || s === "running") setDialog({ kind: "waitSlm" });
     else openFinalize(current);
   }
+
+  // `base` is the section as it was when its editor opened; text typed on an older one is not lost
+  const saveSection = (key, text, base) => {
+    const mine = act(async () => {
+      try {
+        return await saveOnSeen({
+          current: () => reportRef.current, reload: () => api.report(id),
+          read: rests.section(key), was: ["draft", base], send: (v) => api.editSection(id, key, text, v),
+        });
+      } catch (err) {
+        if (err.code !== "STALE_EDIT" || err.latest.status !== "draft") throw err;
+        const sec = err.latest.report.sections.find((s) => s.key === key);
+        const theirs = sectionText(sec);
+        if (theirs !== text) setDialog({ kind: "sectionConflict", key, title: sec.title, text, theirs });
+        return err.latest;
+      }
+    });
+    saving.current = mine;
+    mine.finally(() => { if (saving.current === mine) saving.current = null; });
+    return mine;
+  };
 
   async function closeTemplateEditor(choice, body) {
     setDialog(null);
@@ -492,7 +566,7 @@ export default function Workspace({ id }) {
     else if (name === "undo") {
       const seg = reportRef.current.transcript.at(-1);
       if (!seg) { note("Chưa có câu nào để bỏ", null, "unknown"); return; }
-      act(() => api.deleteSegment(id, seg.id));
+      change(rests.segment(seg.id), (v) => api.deleteSegment(id, seg.id, v), reportRef.current);
       note(`Đã bỏ câu: “${seg.text}”`, { label: "Khôi phục", run: () => act(() => api.addSegment(id, seg.text)) });
     } else if (name === "preview") {
       // this screen and its microphone close: the note comes back here with the words kept
@@ -529,7 +603,7 @@ export default function Workspace({ id }) {
         <DictationControl dictState={dictState} level={level} engines={engines} readonly={readonly} elapsed={elapsed}
           error={micError} switching={resumeAfterLoad.current} loadingFor={loadingFor} onToggle={toggleMic} onMode={switchMode}
           caption={caption} live={Boolean(partial)} commands={commands} wake={wake}
-          onEnd={endDictation} slm={slmState} phase={asrPhase} />
+          onEnd={endDictation} slm={slmState} phase={asrPhase} offline={offline} />
         <div className="wx-actions">
           <AudioSettingsButton onOpen={audioSettings.open} />
           <ThemeToggle />
@@ -548,7 +622,7 @@ export default function Workspace({ id }) {
       </header>
       {readonly ? (
         <div className="banner">Báo cáo đã hoàn tất{report.printed_at ? " và đã in" : ""}. Nội dung chỉ xem.
-          <button className="link" onClick={() => act(() => api.reopen(id))}>Mở lại để chỉnh sửa</button></div>
+          <button className="link" onClick={() => change(rests.all, (v) => api.reopen(id, v))}>Mở lại để chỉnh sửa</button></div>
       ) : <div />}
       <div className="pane-switch" role="group" aria-label="Chọn khung hiển thị">
         <button aria-pressed={pane === "assist"} onClick={() => setPane("assist")}>
@@ -563,17 +637,18 @@ export default function Workspace({ id }) {
           <FindingsPanel report={report} defs={ref.defs} templates={ref.templates} tab={currentTab} readonly={readonly} h={h}
             onTab={(t) => { setTab(t); lastTabClick.current = Date.now(); }} onFocus={focusField}
             reminders={<RemindersPanel checklist={report.checklist} readonly={readonly} onFocus={focusField}
-              onConfirm={(kind) => act(() => api.confirm(id, kind))} />} />
+              onConfirm={(kind) => change(rests[kind], (v) => api.confirm(id, kind, v))} />} />
         </section>
         <div className="col-splitter" role="separator" aria-orientation="vertical" tabIndex={0}
+          aria-valuenow={Math.round(leftPct)} aria-valuemin={38} aria-valuemax={70}
           aria-label="Kéo để đổi độ rộng" title="Kéo để đổi độ rộng, bấm đúp để đặt lại"
           onPointerDown={startColumnDrag} onKeyDown={nudgeColumns} onDoubleClick={() => saveLeft(60)} />
         <section className="wx-doc" aria-label="Báo cáo">
           <ReportPanel report={report} templates={ref.templates} readonly={readonly} onFieldClick={focusField}
-              onTemplateChange={(tid) => act(() => api.updateReport(id, { template_id: tid }))}
+              onTemplateChange={(tid) => change(rests.template, (v) => api.updateReport(id, { template_id: tid }, v))}
               onTemplateEdit={templatesEditable(report) ? () => setDialog({ kind: "template" }) : null}
-              onSaveSection={(key, text) => act(() => api.editSection(id, key, text))}
-              onSign={(k, v) => act(() => api.updateReport(id, { [k]: v }))}
+              onSaveSection={saveSection}
+              onSign={(k, name) => change(rests.signatory(k), (v) => api.updateReport(id, { [k]: name }, v))}
               editField={(path, close) => (
                 <FieldEditor path={path} report={report} defs={ref.defs} readonly={readonly} h={h}
                   onClose={close} onShow={focusField} />
@@ -583,7 +658,14 @@ export default function Workspace({ id }) {
       {dialog?.kind === "finalize" && (
         <FinalizeDialog report={report} onClose={async (v) => {
           setDialog(null);
-          if (v === "ok" && await act(() => api.finalize(id))) navigate(`#/cases/${id}/preview`);
+          // signs the version that was on the screen when this dialog opened, or nothing
+          if (v === "ok" && await change(rests.all, (ver) => api.finalize(id, ver), dialog.seen)) navigate(`#/cases/${id}/preview`);
+        }} />
+      )}
+      {dialog?.kind === "sectionConflict" && (
+        <SectionConflictDialog title={dialog.title} mine={dialog.text} theirs={dialog.theirs} onClose={(v) => {
+          setDialog(null);
+          if (v === "ok") saveSection(dialog.key, dialog.text, dialog.theirs);
         }} />
       )}
       {dialog?.kind === "waitSlm" && (

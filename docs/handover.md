@@ -49,7 +49,7 @@ Found and left as they are, because fixing them changes results and needs a deci
 
 | Problem | Effect | Where |
 | --- | --- | --- |
-| **The LLM can turn a negation around.** A denied finding is now left empty with a reminder, but not always: a Lung-RADS quote cut before "không", a TI-RADS nodule whose size the rules read differently, and TI-RADS features other than foci, capsule break and vertical shape are not caught | Such a finding still reaches the draft as present ([result](../eval/results/2026-12-26-denied-findings.md)) | `domain/tirads/dictation/denial.py`, `domain/lungrads/negation.py` |
+| **The LLM can turn a negation around.** A denied finding is now left empty with a reminder, but not always: a Lung-RADS quote cut before "không", a TI-RADS nodule whose size the rules read differently, and TI-RADS features other than foci, capsule break and vertical shape are not caught. Every usual wording of a denial is recognized since 2026-12-26 ([result](../eval/results/2026-12-26-rule-fuzzing-and-mutation.md)) | Such a finding still reaches the draft as present ([result](../eval/results/2026-12-26-denied-findings.md)) | `domain/tirads/dictation/denial.py`, `domain/lungrads/negation.py` |
 | TI-RADS reads "năm" (year) as 5: "sau 1 năm" becomes "sau 1 5"; every form reads "25/9/2026" as "25 phần 9 2026" | Kept for TI-RADS because its prompt and rules were measured with it; other forms tell the year from the 5 ([result](../eval/results/2026-12-25-lungrads-years.md)). The Lung-RADS prompt explains the dates | `domain/common/text.py`, `LlmReader.years` |
 | "không giãn phế nang, không xơ hóa" can be read as both findings | The field is left empty and a reminder shows; the prompt is not fixed ([result](../eval/results/2026-12-26-denied-findings.md)) | `data/forms/lungrads-<version>/prompts/` |
 | Nhanh mode expects the thyroid words in every form; the lung words of the cloud mode are not measured | Lung terms get no help in Nhanh, and may be pulled towards thyroid words | `adapters/asr/biasing.py`, `forms/keyterms.py` |
@@ -57,7 +57,7 @@ Found and left as they are, because fixing them changes results and needs a deci
 | A case opened through the API without `order` gets the thyroid order name | The UI always sends one | `schemas/reports.py` |
 | The active S button is dark on dark while the pointer is on it | Cosmetic | `workspace.css` |
 | `V2R_ASR_ENGINE` and `V2R_ASR_MODEL` only fill `/version` | The model named there is not the one in use | `core/config.py` |
-| The `ui` job of CI is not a required check | A red UI test does not block a merge until an admin adds it to branch protection | GitHub settings |
+| The `ui` and `browser` jobs of CI are not required checks | A red UI or browser test does not block a merge until an admin adds them to branch protection | GitHub settings |
 
 Limits of the product, rather than faults, are in the [README](../README.md#known-limitations).
 

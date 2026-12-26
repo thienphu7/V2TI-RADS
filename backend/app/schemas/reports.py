@@ -116,6 +116,10 @@ class TranscriptSegment(BaseModel):
     started_at: datetime
     ended_at: datetime | None = None
     edited: bool = False
+    # which dictation the line comes from and where its audio ends there (bytes), so that a
+    # dictation goes on after a lost connection or a restart without storing a line twice
+    dictation: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    audio_end: int | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class SlmRecord(BaseModel):
@@ -272,6 +276,9 @@ class StoredReport(BaseModel):
     printed_at: datetime | None = None
     order: Order
     state: ReportState = ReportState()
+    # counts the saves of the case: the store refuses a save made on an older copy, and the
+    # client names the version it has read when it signs. 0 = never saved, or saved before then.
+    version: int = Field(default=0, exclude_if=lambda v: v == 0)
 
 
 class ReportCreate(BaseModel):
@@ -291,6 +298,14 @@ class ReportUpdate(BaseModel):
     doctor_name: str | None = None
     typist_name: str | None = None
     history: PatientHistory | None = None
+
+
+class NewEvent(BaseModel):
+    """An audit entry to be stored together with the change it describes."""
+
+    kind: str
+    summary: str
+    payload: dict[str, Any] | None = None
 
 
 class SegmentCreate(BaseModel):
@@ -413,6 +428,7 @@ class ReportRead(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
     id: str
+    version: int  # sent back in If-Match, so a change is made on what was read
     status: ReportStatus
     patient: Patient
     template_id: str

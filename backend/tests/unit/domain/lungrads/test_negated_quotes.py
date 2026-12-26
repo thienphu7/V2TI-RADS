@@ -169,3 +169,41 @@ def test_the_fields_only_v2026_has_are_watched_too() -> None:
     # a negation is how these two are said
     assert not denied(onto, "nodule.resolved", True, "nốt cũ không còn thấy")
     assert not denied(onto, "nodule.pet_ct_negative", True, "PET/CT không tăng chuyển hóa")
+
+
+@pytest.mark.parametrize(
+    ("quote", "gone"),
+    [
+        # nothing is said before the denial: what the quote does not name goes with the rest
+        ("không giãn phế nang", ["emphysema", "fibrosis"]),
+        # something is: the value the quote does not name may be meant there
+        ("có dải mờ, không giãn phế nang", ["emphysema"]),
+        # no value is named: the denial is about all of them
+        ("nhu mô phổi hai bên không thấy bất thường", ["emphysema", "fibrosis"]),
+    ],
+)
+def test_a_value_its_quote_does_not_name(quote: str, gone: list[str]) -> None:
+    assert denied_part(ONTO, "lungs.other_findings", ["emphysema", "fibrosis"], quote) == gone
+
+
+@pytest.mark.parametrize("value", [None, [], ""])
+def test_an_empty_value_is_never_denied(value: FieldValue) -> None:
+    assert not denied(ONTO, "pleura.findings", value, "không tràn dịch")
+
+
+def test_the_reminder_names_the_field_and_the_values_it_left_out() -> None:
+    held = {
+        "lungs.other_findings": (["emphysema", "fibrosis"], "không giãn phế nang, xơ hóa"),
+        "nodules.2.cavitary": (True, "không tạo hang"),
+    }
+    read = withhold_denied(result_of(**held), ONTO)
+    issues = negated_quote_issues(read.denied, missing(*held), {2: "Nốt 1"}, ONTO)
+    fields = ONTO.fields
+    options = ONTO.values_of("lungs.other_findings")
+    values = f"{options['emphysema'].label}, {options['fibrosis'].label}"
+    named = [i.message.split("“")[1].split("”")[0] for i in issues]
+    assert named == [
+        f"{fields['lungs.other_findings'].label}: {values}",
+        fields["nodule.cavitary"].label,  # yes / no: there is no value to name
+    ]
+    assert [i.message.startswith("Nốt 1: ") for i in issues] == [False, True]

@@ -39,6 +39,7 @@ from app.services.asr_engines import (
 )
 from app.services.auth import AuthService
 from app.services.dictation import VadConfig
+from app.services.dictation_live import LiveDictations
 from app.services.interfaces import SlmClient
 from app.services.reports import ReportService, configured_templates, load_rules
 from app.services.seed import seed_demo
@@ -145,9 +146,11 @@ def create_app(
         app.state.engines = manager
         # injected (fake) engines get the plain energy VAD: their test audio is tones
         app.state.vad = DictationVad(VadConfig()) if engines else build_dictation_vad(settings)
+        app.state.dictations = LiveDictations(settings.dictation_resume_s)
         if settings.asr_preload:
             manager.preload_in_background()
         yield
+        await app.state.dictations.stop()
         await manager.shutdown()
         if slm is not None:
             await slm.aclose()

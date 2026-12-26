@@ -3,7 +3,7 @@
 import pytest
 
 from tests.conftest import decide_voice_consent
-from tests.helpers import API, create_report, say, utterance
+from tests.helpers import API, create_report, say, sign, utterance
 from tests.helpers import first_lobe as lobe
 
 ACCENT = "từ trái có nhân đặc giảm âm"
@@ -98,7 +98,7 @@ def test_finalized_report_does_not_change_when_the_profile_changes(client) -> No
     variant = add_variant(client, pid, "nodule.lobe", "left", "từ trái").json()["variants"][0]
     rid = create_report(client)
     say(client, rid, ACCENT, pid)
-    before = client.post(f"{API}/reports/{rid}/finalization")
+    before = sign(client, rid)
     assert before.status_code == 200, before.text
     client.delete(f"{API}/voice-profiles/{pid}/variants/{variant['id']}")
     add_variant(client, pid, "nodule.lobe", "right", "từ trái chú")

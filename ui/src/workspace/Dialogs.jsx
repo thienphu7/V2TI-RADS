@@ -68,6 +68,21 @@ export function DeleteNoduleDialog({ facts, onClose }) {
   );
 }
 
+/** A section saved on top of text that changed meanwhile: neither version is dropped unasked. */
+export function SectionConflictDialog({ title, mine, theirs, onClose }) {
+  return (
+    <Modal wide title={`${title} vừa thay đổi trong lúc sửa`} onClose={onClose}
+      footer={<><button className="btn" value="cancel">Dùng nội dung mới</button>
+        <button className="btn primary" value="ok">Ghi bản tôi vừa sửa</button></>}>
+      <div>Lời đọc, AI hoặc một màn hình khác đã đổi phần này sau khi mở để sửa. Bản vừa sửa chưa được lưu.</div>
+      <div className="conflict">
+        <div><b>Nội dung mới</b><pre>{theirs}</pre></div>
+        <div><b>Bản vừa sửa</b><pre>{mine}</pre></div>
+      </div>
+    </Modal>
+  );
+}
+
 export function BlockedDialog({ errors, onClose }) {
   return (
     <Modal title="Chưa thể hoàn tất báo cáo" onClose={onClose}

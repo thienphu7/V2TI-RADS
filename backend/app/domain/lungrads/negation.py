@@ -57,13 +57,14 @@ _NORMAL: Mapping[str, frozenset[FieldValue]] = {
 }
 # "không" that is part of a finding, or that leaves it standing
 _NOT_A_DENIAL = re.compile(
-    r"\bkhông (?:đều|đặc hiệu|đồng nhất|hoàn toàn|(?:thể )?loại trừ)\b"
+    r"\bkhông (?:đều|đặc hiệu|đồng nhất|hoàn toàn)\b"
+    r"|\b(?:không|chưa) (?:thể )?loại trừ\b"
     r"|\b(?:bờ|viền|giới hạn|ranh giới) không rõ\b"
     r"|\b(?:không|chưa) (?:(?:có|thấy|ghi nhận|phát hiện) )?(?:thay đổi|tiến triển)\b"
 )
 # Consume the reporting verb with its negation so "không ghi nhận" cannot reopen a finding.
 _DENIAL = re.compile(
-    r"\b(?:không|ko|chưa|loại trừ)\b(?:\s+(?:hề|từng|có|thấy|ghi nhận|phát hiện|kèm)\b)*"
+    r"\b(?:không|ko|chưa|loại trừ)\b(?:\s+(?:hề|từng|còn|có|thấy|ghi nhận|phát hiện|kèm)\b)*"
 )
 # words after a denial that name nothing: "tràn dịch: không có" denies what came before it
 _EMPTY = {"có", "thấy", "ghi", "nhận", "phát", "hiện", "rõ", "gì"}
@@ -73,12 +74,17 @@ _SCOPE_CUE = re.compile(
 )
 
 
+def _read(text: str) -> str:
+    """Clean text in which a "không" that denies nothing is tied to its words ("không_đều")."""
+    return _NOT_A_DENIAL.sub(lambda m: m.group(0).replace(" ", "_"), clean_text(text))
+
+
 def _phrases(onto: PackOntology, key: str, value: FieldValue) -> Iterator[str]:
     """How the pack says the value, or each value of a list."""
     options = onto.values_of(key)
     for one in value if isinstance(value, list) else [value]:
         if isinstance(one, str) and one in options:
-            yield from (clean_text(p) for p in options[one].say)
+            yield from (_read(p) for p in options[one].say)
 
 
 def _stands(phrases: Sequence[str], after: str) -> bool:
@@ -103,7 +109,7 @@ def denied(onto: PackOntology, key: str, value: FieldValue, quote: str) -> bool:
         return False
     if not isinstance(value, list | dict) and value in normal:
         return False
-    text = _NOT_A_DENIAL.sub(" ", clean_text(quote))
+    text = _read(quote)
     hit = _DENIAL.search(text)
     if hit is None:
         return False
@@ -123,7 +129,7 @@ def denied_part(onto: PackOntology, key: str, value: FieldValue, quote: str) -> 
     """
     if not isinstance(value, list):
         return value if denied(onto, key, value, quote) else None
-    text = _NOT_A_DENIAL.sub(" ", clean_text(quote))
+    text = _read(quote)
     hit = _DENIAL.search(text)
     said_before = hit is not None and bool(_WORD.search(text[: hit.start()]))
 
