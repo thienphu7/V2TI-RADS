@@ -57,7 +57,7 @@ Found and left as they are, because fixing them changes results and needs a deci
 | A case opened through the API without `order` gets the thyroid order name | The UI always sends one | `schemas/reports.py` |
 | The active S button is dark on dark while the pointer is on it | Cosmetic | `workspace.css` |
 | `V2R_ASR_ENGINE` and `V2R_ASR_MODEL` only fill `/version` | The model named there is not the one in use | `core/config.py` |
-| The `ui` job of CI is not a required check | A red UI test does not block a merge until an admin adds it to branch protection | GitHub settings |
+| The `ui` and `browser` jobs of CI are not required checks | A red UI or browser test does not block a merge until an admin adds them to branch protection | GitHub settings |
 
 Limits of the product, rather than faults, are in the [README](../README.md#known-limitations).
 

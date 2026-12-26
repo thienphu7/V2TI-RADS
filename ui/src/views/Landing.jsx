@@ -131,7 +131,7 @@ function IntroFilm() {
         </video>
         <figcaption className="c-film-cap">Ví dụ: TI-RADS và Lung-RADS.</figcaption>
         {!started && (
-          <button className="c-play" onClick={() => play()} aria-label="Phát video giới thiệu, có âm thanh">
+          <button className="c-play" onClick={() => play()} aria-label="Xem video giới thiệu, có âm thanh">
             <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor" /></svg>
             Xem video
           </button>
@@ -140,7 +140,8 @@ function IntroFilm() {
         <ol className="c-chapters" aria-label="Các bước trong video">
           {film.chapters.map((c, i) => (
             <li key={c.title}>
-              <button onClick={() => play(c.start)} aria-label={`Xem bước ${i + 1}: ${c.title}`}>
+              <button onClick={() => play(c.start)}>
+                <span className="sr-only">Xem bước </span>
                 <span className="c-num">{i + 1}</span>
                 <span className="c-chapter-text"><b>{c.title}</b><small>{STEP_TEXT[c.title]}</small></span>
               </button>

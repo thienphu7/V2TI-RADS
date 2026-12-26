@@ -8,6 +8,7 @@ Tests say the code does what was decided. Evaluation says how well a model or ru
 make check                    # generated files, ruff, mypy, pytest
 npm --prefix ui test
 npm --prefix ui run build
+npm --prefix ui run test:e2e  # after the build; needs Chrome
 ```
 
 CI runs these on every pull request, with PostgreSQL. No test needs a GPU, a key or a network.
@@ -22,6 +23,7 @@ CI runs these on every pull request, with PostgreSQL. No test needs a GPU, a key
 | Stored reports | `unit/services/test_stored_reports.py` | Reports saved by older versions still load |
 | Messages | `unit/test_messages_location.py` | Physician-facing text is in `app/messages/` |
 | UI | `ui/src/**/*.test.js` | Logic of the screens; no browser |
+| Browser | [`ui/e2e/`](../ui/e2e/README.md) | The real UI and API from dictation to print, a second screen, a lost connection, keyboard and WCAG rules, the look of each screen |
 | Real model | `backend/tests/model/`, `pytest -m model` | Not in CI; needs `V2R_TEST_AUDIO` |
 
 Storage tests use SQLite unless `V2R_TEST_DATABASE_URL` names a PostgreSQL; ten tests are skipped
@@ -35,7 +37,7 @@ new file is a clinical change: review the diff with a physician and explain it i
 ### By hand
 
 [three-templates.md](manual-tests/three-templates.md) has dictation scripts with expected results.
-Not covered by any automatic test: a real microphone, the look of a page, printing.
+Not covered by any automatic test: a real microphone, the paper that leaves the printer.
 
 ## Evaluation
 

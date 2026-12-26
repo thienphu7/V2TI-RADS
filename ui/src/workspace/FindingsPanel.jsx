@@ -358,11 +358,13 @@ export default function FindingsPanel({ report, defs, templates, tab, onTab, rea
   return (
     <div className={`fx ${railOpen ? "" : "rail-closed"}`}>
       <nav className="fx-rail" aria-label="Phần của báo cáo">
-        <div className="fx-tabs" role="tablist" ref={tabList}>
+        <div className="fx-tabs">
           <button className="fx-toggle" onClick={toggleRail} aria-expanded={railOpen}
             title={railOpen ? "Thu gọn cột" : "Mở rộng cột"} aria-label={railOpen ? "Thu gọn cột" : "Mở rộng cột"}>
             <Icon name="sidebar" size={18} />
           </button>
+          {/* only the tabs: the two buttons around them are not sections */}
+          <div className="fx-tablist" role="tablist" aria-label="Phần của báo cáo" ref={tabList}>
           {tabs.map((t) => (
             <button key={t.id} role="tab" aria-selected={t.id === tab} onClick={() => onTab(t.id)}
               className={t.tr ? `lv${levelTone(t.tr, system)}` : ""}>
@@ -372,6 +374,7 @@ export default function FindingsPanel({ report, defs, templates, tab, onTab, rea
               {needPerTab[t.id] > 0 && <span className="fx-need" title={`${needPerTab[t.id]} mục cần xem`}>{needPerTab[t.id]}</span>}
             </button>
           ))}
+          </div>
           {!readonly && lesions?.add && (
             <button className="fx-add" onClick={h.addNodule} title={lesions.add}>+<span> {lesions.add}</span></button>
           )}

@@ -632,6 +632,7 @@ export default function Workspace({ id }) {
               onConfirm={(kind) => change(rests[kind], (v) => api.confirm(id, kind, v))} />} />
         </section>
         <div className="col-splitter" role="separator" aria-orientation="vertical" tabIndex={0}
+          aria-valuenow={Math.round(leftPct)} aria-valuemin={38} aria-valuemax={70}
           aria-label="Kéo để đổi độ rộng" title="Kéo để đổi độ rộng, bấm đúp để đặt lại"
           onPointerDown={startColumnDrag} onKeyDown={nudgeColumns} onDoubleClick={() => saveLeft(60)} />
         <section className="wx-doc" aria-label="Báo cáo">

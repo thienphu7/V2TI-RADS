@@ -37,7 +37,7 @@ Where to make a change. Paths under `app/` are in `backend/`.
 | --- | --- |
 | `backend/app/` | The application; layers in [architecture.md](architecture.md#layers) |
 | `backend/migrations/` | Alembic revisions |
-| `backend/tests/` | `unit/`, `integration/`, `contract/` (every RADS system), `golden/` (makers of the golden files), `model/` (real models, not in CI), `fixtures/` |
+| `backend/tests/` | `unit/`, `integration/`, `contract/` (every RADS system), `golden/` (makers of the golden files), `e2e/` (server of the browser tests), `model/` (real models, not in CI), `fixtures/` |
 | `data/forms/<form_id>/` | A form pack: everything one RADS system knows |
 | `data/templates/` | Report headers |
 | `ui/` | React and Vite; `src/rads/` is the registry of systems |
