@@ -116,6 +116,10 @@ class TranscriptSegment(BaseModel):
     started_at: datetime
     ended_at: datetime | None = None
     edited: bool = False
+    # which dictation the line comes from and where its audio ends there (bytes), so that a
+    # dictation goes on after a lost connection or a restart without storing a line twice
+    dictation: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    audio_end: int | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class SlmRecord(BaseModel):

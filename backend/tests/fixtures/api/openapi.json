@@ -3795,6 +3795,28 @@
    "TranscriptSegment": {
     "description": "One final utterance. ``original_text`` keeps what ASR produced before edits.",
     "properties": {
+     "audio_end": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Audio End"
+     },
+     "dictation": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dictation"
+     },
      "edited": {
       "default": false,
       "title": "Edited",

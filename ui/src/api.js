@@ -121,9 +121,10 @@ export function connectProfileStore(getter, reset) {
   profileIdReset = reset;
 }
 
-export function dictationUrl(reportId) {
+/** `query`: which dictation this is and where it stands (audio/link.js). */
+export function dictationUrl(reportId, query) {
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   const profile = profileIdGetter();
-  const query = profile ? `?profile_id=${enc(profile)}` : "";
-  return `${proto}//${location.host}${BASE}/reports/${reportId}/dictation${query}`;
+  const params = new URLSearchParams(profile ? { ...query, profile_id: profile } : query);
+  return `${proto}//${location.host}${BASE}/reports/${reportId}/dictation?${params}`;
 }

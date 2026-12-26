@@ -274,6 +274,22 @@ Server → client:
 {"type": "error", "code": "MODEL_NOT_READY", "message": "…"}
 ```
 
+**A lost connection.** A client that wants its dictation to survive one adds to the URL:
+
+| Parameter | Meaning |
+| --- | --- |
+| `session` | A name of its own for this dictation, 1-64 letters, digits, `_` or `-` |
+| `offset` | The last `stored` it received (bytes); 0 at first |
+| `captured` | The bytes recorded so far |
+| `muted` | `true` if the voice command had stopped the recording |
+
+Messages then carry `stored`: audio before this position is in the report, or needs no text, and the
+client may let go of it. `{"type": "ack"}` carries it when nothing else is sent. After a drop the client
+connects again with the same `session`; the first `state` message answers with `received`, the position to
+send from. The server holds the dictation for `V2R_DICTATION_RESUME_S` (30 s). After that, or after a
+restart, it starts again from `offset`: each line stores the position where it ended, so no line is
+written twice. The UI retries for 10 minutes, then says how many seconds are missing.
+
 **Voice commands.** What follows the wake word (`V2R_VOICE_WAKE_WORD`, default "trợ lý ơi"; sent as `wake_word` in `state` for the UI to show) in an
 utterance is a command and is never stored; text before the wake word and after the command is
 stored as usual. `name` is one of `next_nodule`, `previous_nodule`, `pause_recording`,

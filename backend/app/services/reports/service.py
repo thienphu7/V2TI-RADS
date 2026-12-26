@@ -421,10 +421,13 @@ class ReportService:
         ended_at: datetime | None = None,
         profile_id: str | None = None,
         user_id: str | None = None,
+        dictation: str | None = None,
+        audio_end: int | None = None,
     ) -> ReportRead:
         """Append a final utterance (ASR) or a typed line, read with ``profile_id`` if given.
 
-        ``user_id`` is the signed-in user; the profile must be theirs.
+        ``user_id`` is the signed-in user; the profile must be theirs. ``dictation`` and
+        ``audio_end`` say where the line comes from (see ``dictated_until``).
         """
         report = self._load_draft(report_id)
         voice = self._voice_ref(profile_id, user_id)
@@ -438,6 +441,8 @@ class ReportService:
             engine=engine,
             started_at=ts,
             ended_at=ended_at,
+            dictation=dictation,
+            audio_end=audio_end,
         )
         report.state.transcript.append(seg)
         before = self._use_voice(report, voice)
@@ -764,6 +769,12 @@ class ReportService:
     def keyterms(self, report_id: str) -> Sequence[str]:
         """Words of the report's form, for a cloud speech engine."""
         return self._system(self._load(report_id)).keyterms()
+
+    def dictated_until(self, report_id: str, dictation: str) -> int:
+        """Position in this dictation's audio up to which its lines are in the report."""
+        report = self._load(report_id)
+        ends = (s.audio_end for s in report.state.transcript if s.dictation == dictation)
+        return max((e for e in ends if e is not None), default=0)
 
     def begin_dictation(self, report_id: str) -> None:
         """A dictation session opened on the case: hold the LLM until it ends."""

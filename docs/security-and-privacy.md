@@ -33,7 +33,7 @@ with real patients needs the hospital's agreement and terms that exclude trainin
 | Accounts | `users`, `sessions` | Passwords as scrypt hashes, session tokens as SHA-256 |
 | Consent decisions | `consent_records`, `consent_notices` | Added to, never changed |
 | Voice profiles | `voice_profiles` | Words the ASR mishears per physician; needs their consent |
-| Dictation audio | Not stored | Held in memory while it is decoded |
+| Dictation audio | Not stored | In server memory while it is decoded, and up to 30 s after a lost connection. In the page's memory until its text is stored; never written to the disk by the app |
 
 The database is not encrypted by the app: that is up to the server and its disks. Backups hold the
 same data.

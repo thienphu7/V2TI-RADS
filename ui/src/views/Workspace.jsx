@@ -52,6 +52,7 @@ export default function Workspace({ id }) {
   const [engines, setEngines] = useState(null);
   const [dictState, setDictState] = useState("off");
   const [asrPhase, setAsrPhase] = useState(null); // "transcribing" | "fallback" while a cloud pass is decoded
+  const [offline, setOffline] = useState(false); // the server is away; the reading is kept and sent later
   const [level, setLevel] = useState(0);
   const [partial, setPartial] = useState("");
   const [micError, setMicError] = useState("");
@@ -198,6 +199,7 @@ export default function Workspace({ id }) {
     const d = new Dictation(id, {
       onState: (s) => setDictState(s),
       onPhase: (p) => setAsrPhase(p),
+      onLink: (up) => setOffline(!up),
       onPartial: (t) => setPartial(t),
       onFinal: () => { setPartial(""); setFrame(null); },
       onCommands: (mode, word) => { setCommands(mode); setWake(capitalize(word)); },
@@ -209,7 +211,18 @@ export default function Workspace({ id }) {
       onLevel: (lv) => setLevel(lv),
     });
     dictation.current = d;
-    return () => { d.stop(); };
+    const online = () => d.retry();
+    // what was read while the server was away exists only in this page
+    const leaving = (e) => { if (d.pending > 0) e.preventDefault(); };
+    window.addEventListener("online", online);
+    window.addEventListener("beforeunload", leaving);
+    return () => {
+      // another screen of the app may open meanwhile: the reading is still delivered
+      d.stop().then(() => {
+        window.removeEventListener("online", online);
+        window.removeEventListener("beforeunload", leaving);
+      });
+    };
   }, [id, applyReport]);
 
   // engine status polling; restart the microphone after a mode switch finishes loading
@@ -281,7 +294,7 @@ export default function Workspace({ id }) {
     const d = dictation.current;
     if (!d || reportRef.current?.status === "finalized") return;
     setMicError("");
-    if (d.state === "off") await d.start();
+    if (d.state === "off") await d.start(); // nothing while the last reading is still being delivered
     else if (d.state === "listening") d.pause();
     else if (d.state === "muted") d.resume();
     else if (d.state === "paused") {
@@ -463,7 +476,7 @@ export default function Workspace({ id }) {
 
   // a report is never signed before the AI has read the dictation: wait for it, or sign without it
   async function startFinalize() {
-    if (dictation.current.state !== "off") await endDictation();
+    if (!dictation.current.idle) await endDictation(); // the whole reading is in the report first
     await saving.current; // a name typed just before the click is part of what is signed
     const current = reportRef.current || report;
     const s = current.slm?.state;
@@ -582,7 +595,7 @@ export default function Workspace({ id }) {
         <DictationControl dictState={dictState} level={level} engines={engines} readonly={readonly} elapsed={elapsed}
           error={micError} switching={resumeAfterLoad.current} loadingFor={loadingFor} onToggle={toggleMic} onMode={switchMode}
           caption={caption} live={Boolean(partial)} commands={commands} wake={wake}
-          onEnd={endDictation} slm={slmState} phase={asrPhase} />
+          onEnd={endDictation} slm={slmState} phase={asrPhase} offline={offline} />
         <div className="wx-actions">
           <AudioSettingsButton onOpen={audioSettings.open} />
           <ThemeToggle />
