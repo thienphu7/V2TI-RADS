@@ -75,6 +75,14 @@ def test_a_finding_prints_even_when_its_block_is_off(lung) -> None:
     assert text(view, "description") == "Màng phổi: tràn dịch màng phổi."
 
 
+def test_each_line_of_a_free_text_block_is_a_line(lung) -> None:
+    custom = {"type": "custom", "text": "Đã hội chẩn.\n\nHẹn khám lại."}
+    blocks = [custom, *(b.model_dump() for b in written(lung).blocks)]
+    view = report(lung, lung.save_template(written(lung, blocks=blocks)).id)
+    section = next(s for s in view.report.sections if s.key == "description")
+    assert [line.text for line in section.lines[:2]] == ["Đã hội chẩn.", "Hẹn khám lại."]
+
+
 def test_every_block_of_the_form_must_be_in_the_template(lung) -> None:
     blocks = [b.model_dump() for b in written(lung).blocks if b.type is not LungBlockType.PLEURA]
     with pytest.raises(TemplateInvalidError, match="pleura"):
