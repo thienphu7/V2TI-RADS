@@ -111,3 +111,36 @@ test("a microphone slow to start: nothing said after \"Đang nghe\" is lost", as
   await endDictation(page);
   await expect.poll(api.lines).toEqual(text(ALPHA, BRAVO));
 });
+
+test("an answer cut off while reading: the page and every line survive", async ({ signedIn: page }) => {
+  const api = await openCase(page);
+  await startDictation(page);
+  await say(page, ALPHA);
+  const reading = say(page, BRAVO, CHARLIE);
+  // what the page's engine check gets when the server dies halfway through its answer
+  const cutOff = page.waitForResponse("**/api/v1/asr/engines");
+  await page.route("**/api/v1/asr/engines", (route) => route.fulfill({
+    status: 200, contentType: "application/json", body: '{"active": "fast", "engi',
+  }), { times: 1 });
+  await (await cutOff).finished();
+  await reading;
+  await expect(status(page)).toContainText("Đang nghe");
+  await say(page, DELTA);
+  await endDictation(page);
+  await expect.poll(api.lines).toEqual(text(ALPHA, BRAVO, CHARLIE, DELTA));
+});
+
+test("an answer cut off while changing the speech mode: said, and the reading goes on", async ({ signedIn: page }) => {
+  const api = await openCase(page);
+  await startDictation(page);
+  await say(page, ALPHA);
+  await page.route("**/api/v1/asr/active-engine", (route) => route.fulfill({
+    status: 200, contentType: "application/json", body: '{"active": "accu',
+  }), { times: 1 });
+  await page.getByRole("radio", { name: "Tối ưu" }).click();
+  await expect(page.getByText("Chưa đổi được chế độ nhận diện")).toBeVisible();
+  await startDictation(page); // changing to this mode had ended the first reading
+  await say(page, BRAVO);
+  await endDictation(page);
+  await expect.poll(api.lines).toEqual(text(ALPHA, BRAVO));
+});
