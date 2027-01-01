@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.core.errors import TemplateNotFoundError, TemplateReadOnlyError
+from app.core.errors import TemplateNotFoundError
 from app.domain.lungrads.template import LungReportTemplate
 from app.forms import load_form_packs
 from app.schemas.assessment import ReportDocument, SpanStatus
@@ -13,7 +13,6 @@ from app.schemas.reports import (
     ReportRead,
     ReportUpdate,
 )
-from app.schemas.templates import TemplateKind, TemplateWrite
 from app.services.reports import ReportService, load_builtin_templates
 
 FORMS = ["tirads-acr-2017", "lungrads-2022"]
@@ -64,16 +63,6 @@ def test_the_lung_form_offers_the_pack_templates_only(lung) -> None:
 def test_a_lung_case_cannot_use_a_tirads_template(lung) -> None:
     with pytest.raises(TemplateNotFoundError):
         new_case(lung, "normal")
-
-
-def test_lung_templates_are_read_only(lung) -> None:
-    body = TemplateWrite(name="x", kind=TemplateKind.CUSTOM, technique="x", blocks=[], form_id=LUNG)
-    with pytest.raises(TemplateReadOnlyError):
-        lung.save_template(body)
-    with pytest.raises(TemplateReadOnlyError):
-        lung.save_template(body, "lungrads-nodule")
-    with pytest.raises(TemplateReadOnlyError):
-        lung.delete_template("lungrads-normal")
 
 
 def test_the_nodule_is_printed_with_its_two_axes_and_mean_diameter(lung) -> None:

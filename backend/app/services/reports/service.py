@@ -54,7 +54,7 @@ from app.schemas.reports import (
     TemplateSwitch,
     TranscriptSegment,
 )
-from app.schemas.templates import AnyTemplate, ReportTemplate, TemplateWrite
+from app.schemas.templates import AnyTemplate, AnyTemplateWrite, ReportTemplate
 from app.schemas.voice_profiles import VoiceProfileRef
 from app.services.interfaces import Extractor, ReportStore
 from app.services.rads.base import (
@@ -214,7 +214,7 @@ class ReportService:
         """One template, of any form (creating a report checks that its form is enabled)."""
         return self._templates.get(template_id)
 
-    def save_template(self, body: TemplateWrite, template_id: str | None = None) -> ReportTemplate:
+    def save_template(self, body: AnyTemplateWrite, template_id: str | None = None) -> AnyTemplate:
         """Create a custom template, or update one (built-ins are read-only)."""
         return self._templates.save(body, template_id)
 

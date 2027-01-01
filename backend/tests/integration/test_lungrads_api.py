@@ -209,7 +209,8 @@ def test_the_lung_templates_are_the_packs(lung_client) -> None:
             "form_id": "lungrads-2022",
         },
     )
-    assert refused.status_code == 409, refused.text
+    assert refused.status_code == 422, refused.text  # a template without the form's blocks
+    assert refused.json()["error"]["code"] == "TEMPLATE_INVALID"
 
 
 def test_a_lung_report_reads_as_the_pack_prints_it(lung_client) -> None:

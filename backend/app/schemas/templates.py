@@ -1,11 +1,24 @@
 """Structured report templates (built-in ones live in the form packs)."""
 
 from enum import StrEnum
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Discriminator,
+    Field,
+    Tag,
+    TypeAdapter,
+    model_validator,
+)
 
-from app.domain.lungrads.template import LungReportTemplate
-from app.schemas.forms import TIRADS_FORM_ID
+from app.domain.lungrads.template import (
+    LungReportTemplate,
+    LungTemplateBlock,
+    LungTemplateKind,
+)
+from app.schemas.forms import LUNGRADS_2026_FORM_ID, LUNGRADS_FORM_ID, TIRADS_FORM_ID
 
 
 class BlockType(StrEnum):
@@ -82,5 +95,37 @@ class TemplateWrite(BaseModel):
     phrases: dict[str, str] = Field(default_factory=dict)
 
 
-# what GET /templates lists: TI-RADS-style templates, and the Lung-RADS pack's own (PR #92)
+class LungTemplateWrite(BaseModel):
+    """Create or update a custom Lung-RADS template."""
+
+    name: str = Field(min_length=1, max_length=120)
+    kind: LungTemplateKind = LungTemplateKind.CUSTOM
+    form_id: str
+    technique: str
+    blocks: list[LungTemplateBlock]
+    phrases: dict[str, str] = Field(default_factory=dict)
+
+
+def _shape(value: Any) -> str:
+    """Which of the two template shapes a stored or sent template has: its form says."""
+    form_id = value.get("form_id") if isinstance(value, dict) else value.form_id
+    return "lung" if form_id in (LUNGRADS_FORM_ID, LUNGRADS_2026_FORM_ID) else "blocks"
+
+
+# what GET /templates lists: TI-RADS-style templates, and Lung-RADS ones (PR #92)
 AnyTemplate = ReportTemplate | LungReportTemplate
+AnyTemplateWrite = Annotated[
+    Annotated[TemplateWrite, Tag("blocks")] | Annotated[LungTemplateWrite, Tag("lung")],
+    Discriminator(_shape),
+]
+_STORED: TypeAdapter[AnyTemplate] = TypeAdapter(
+    Annotated[
+        Annotated[ReportTemplate, Tag("blocks")] | Annotated[LungReportTemplate, Tag("lung")],
+        Discriminator(_shape),
+    ]
+)
+
+
+def stored_template(body: dict[str, Any]) -> AnyTemplate:
+    """A template as it was saved."""
+    return _STORED.validate_python(body)

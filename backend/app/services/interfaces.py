@@ -8,7 +8,7 @@ from app.domain.common.extraction_result import ExtractionResult, SegmentInput
 from app.domain.tirads.dictation.lexicon import CompiledRule
 from app.schemas.auth import ConsentNotice, ConsentRecordRead, ConsentStatus, StoredUser
 from app.schemas.reports import NewEvent, Patient, PatientCreate, ReportEvent, StoredReport
-from app.schemas.templates import ReportTemplate
+from app.schemas.templates import AnyTemplate
 from app.schemas.voice_profiles import VoiceProfileRead, VoiceProfileVersion
 
 
@@ -180,11 +180,11 @@ class ReportStore(Protocol):
         """Audit trail of a case."""
         ...
 
-    def save_template(self, template: ReportTemplate) -> None:
+    def save_template(self, template: AnyTemplate) -> None:
         """Insert or replace a custom template."""
         ...
 
-    def list_templates(self) -> list[ReportTemplate]:
+    def list_templates(self) -> list[AnyTemplate]:
         """Custom templates."""
         ...
 

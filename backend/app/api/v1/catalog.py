@@ -20,7 +20,7 @@ from app.schemas.reports import (
     PatientLookup,
     PatientStudy,
 )
-from app.schemas.templates import AnyTemplate, ReportTemplate, TemplateWrite
+from app.schemas.templates import AnyTemplate, AnyTemplateWrite
 from app.services.interfaces import PatientDirectory
 from app.services.reports import ReportService
 
@@ -95,21 +95,21 @@ async def list_patient_reports(patient_id: str, service: Service) -> list[Patien
 async def list_templates(service: Service, form: FormQuery = None) -> list[AnyTemplate]:
     """Built-in and custom report templates; only those of ``form`` when named.
 
-    Lung-RADS templates are the pack's (``LungReportTemplate``): read-only, other blocks.
+    Lung-RADS templates are ``LungReportTemplate``: other blocks, a label instead of a title.
     """
     return service.list_templates(form)
 
 
 @router.post("/templates", status_code=status.HTTP_201_CREATED)
-async def create_template(body: TemplateWrite, service: Service) -> ReportTemplate:
+async def create_template(body: AnyTemplateWrite, service: Service) -> AnyTemplate:
     """Save a custom template."""
     return service.save_template(body)
 
 
 @router.put("/templates/{template_id}")
 async def update_template(
-    template_id: str, body: TemplateWrite, service: Service
-) -> ReportTemplate:
+    template_id: str, body: AnyTemplateWrite, service: Service
+) -> AnyTemplate:
     """Update a custom template."""
     return service.save_template(body, template_id)
 
