@@ -18,7 +18,7 @@ import { lesionLevel, radsOf, templatesEditable, versionOf } from "../rads/index
 import { plainLines, sameContent, sectionContent, sectionText, withMarkers } from "../report/lines.js";
 import { capitalize, fmtNum, sameValue, toast } from "../util.js";
 import DictationControl from "../workspace/DictationControl.jsx";
-import { BlockedDialog, DeleteNoduleDialog, FinalizeDialog, SectionConflictDialog, WaitSlmDialog } from "../workspace/Dialogs.jsx";
+import { BlockedDialog, DeleteNoduleDialog, FinalizeDialog, RestoreSectionDialog, SectionConflictDialog, WaitSlmDialog } from "../workspace/Dialogs.jsx";
 import TemplateEditor from "../workspace/TemplateEditor.jsx";
 import FindingsPanel, { FieldEditor, findingTabs, tabFor } from "../workspace/FindingsPanel.jsx";
 import { stepNoduleTab } from "../workspace/noduleStep.js";
@@ -655,6 +655,7 @@ export default function Workspace({ id }) {
               onTemplateChange={(tid) => change(rests.template, (v) => api.updateReport(id, { template_id: tid }, v))}
               onTemplateEdit={templatesEditable(report) ? () => setDialog({ kind: "template" }) : null}
               onSaveSection={saveSection}
+              onRestoreSection={(sec) => setDialog({ kind: "restoreSection", seen: report, key: sec.key, title: sec.title })}
               onSign={(k, name) => change(rests.signatory(k), (v) => api.updateReport(id, { [k]: name }, v))}
               editField={(path, close) => (
                 <FieldEditor path={path} report={report} defs={ref.defs} readonly={readonly} h={h}
@@ -673,6 +674,13 @@ export default function Workspace({ id }) {
         <SectionConflictDialog title={dialog.title} mine={dialog.mineLines} theirs={dialog.theirLines} onClose={(v) => {
           setDialog(null);
           if (v === "ok") saveSection(dialog.key, dialog.edit, dialog.theirs);
+        }} />
+      )}
+      {dialog?.kind === "restoreSection" && (
+        <RestoreSectionDialog title={dialog.title} onClose={(v) => {
+          setDialog(null);
+          // drops the edit that was on the screen when the dialog opened, never a later one
+          if (v === "ok") change(rests.section(dialog.key), (ver) => api.restoreSection(id, dialog.key, ver), dialog.seen);
         }} />
       )}
       {dialog?.kind === "waitSlm" && (
