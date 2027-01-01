@@ -6,6 +6,9 @@ sample reports (docs/lungrads-report.md). A template picks which of these blocks
 label in front of each, the technique line and phrase overrides. The TI-RADS block types
 (lobe, isthmus, ...) mean nothing here, so the two template models are kept apart; the
 TI-RADS loader reads only its own pack's folder and never sees these files.
+
+Keys these models do not know are ignored, so that a template saved by a later version can still
+be read after a rollback; the pack loader refuses them, where they are typing mistakes.
 """
 
 from enum import StrEnum
@@ -52,7 +55,7 @@ class LungTemplateBlock(BaseModel):
     fixed sentence of a custom block.
     """
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True)
 
     type: LungBlockType
     enabled: bool = True
@@ -69,7 +72,7 @@ class LungTemplateBlock(BaseModel):
 class LungReportTemplate(BaseModel):
     """Report structure and phrase overrides of a lung screening template."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True)
 
     id: str
     form_id: str = LUNGRADS_FORM_ID

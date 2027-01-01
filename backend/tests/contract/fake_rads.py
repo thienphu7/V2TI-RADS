@@ -26,7 +26,7 @@ from app.forms.ontology import PackOntology
 from app.schemas.assessment import ReportDocument, ReportLine, ReportSection, ReportSpan
 from app.schemas.findings import Evidence, FieldState, FieldValue, Suggestion
 from app.schemas.reports import NoduleView, Patient, StoredReport
-from app.schemas.templates import AnyTemplate, ReportTemplate
+from app.schemas.templates import AnyTemplate, AnyTemplateWrite, ReportTemplate
 from app.services.rads.base import (
     DATA_EVENTS,
     SLM_EVENT,
@@ -88,6 +88,9 @@ class FakeSystem:
         ]
         registry = registry_from_pack(onto, FAKE_FORM_ID)
         return cls(onto, registry, {t.id: t for t in templates}, folder)
+
+    def custom_template(self, template_id: str, body: AnyTemplateWrite) -> AnyTemplate:
+        raise AssertionError("its templates are the pack's")
 
     def default_labels(self, template: AnyTemplate) -> Mapping[str, str]:
         return {"section.organ": "organ"}

@@ -42,8 +42,46 @@
    "source": "ACR v2022 note 16 - after a lung cancer diagnosis the exam is no longer screening"
   }
  ],
- "default_labels": {},
- "default_phrases": {},
+ "default_labels": {
+  "adrenal": "tuyến thượng thận",
+  "airway": "đường dẫn khí",
+  "bones": "xương",
+  "breast": "tuyến vú",
+  "comparison_none": "so sánh với phim trước",
+  "conclusion_normal": "kết luận bình thường",
+  "conclusion_other": "bất thường khác",
+  "coronary": "vôi hóa động mạch vành",
+  "devices": "thiết bị y khoa",
+  "esophagus": "thực quản",
+  "great_vessels": "động mạch chủ, động mạch phổi",
+  "heart": "tim và màng ngoài tim",
+  "lungs_normal": "hai phổi và đường dẫn khí",
+  "lungs_rest": "nhu mô phổi còn lại",
+  "lymph_nodes": "hạch trung thất, rốn phổi",
+  "neck_base": "vùng nền cổ",
+  "pleura": "màng phổi",
+  "soft_tissue": "phần mềm"
+ },
+ "default_phrases": {
+  "adrenal": "không có khối bất thường",
+  "airway": "Đường dẫn khí không thấy bất thường",
+  "bones": "trong giới hạn bình thường",
+  "breast": "không thấy khối bất thường",
+  "comparison_none": "So sánh với phim chụp trước: không",
+  "conclusion_normal": "Hiện không thấy khối - nốt bất thường hai phổi trên phim chụp CLVT phổi liều thấp",
+  "conclusion_other": "không thấy bất thường có ý nghĩa ngoài phổi trên phim",
+  "coronary": "không thấy vôi hóa động mạch vành",
+  "devices": "không có",
+  "esophagus": "không giãn",
+  "great_vessels": "động mạch chủ và thân chung động mạch phổi không thấy giãn",
+  "heart": "trong giới hạn bình thường",
+  "lungs_normal": "Hai phổi và đường dẫn khí bình thường, không thấy tổn thương dạng khối, nốt hay đông đặc trên phim",
+  "lungs_rest": "Nhu mô phổi còn lại: không thấy nốt, khối, đông đặc hay dạng hang",
+  "lymph_nodes": "không thấy hạch bất thường trung thất, rốn phổi và hố nách hai bên",
+  "neck_base": "tuyến giáp có kích thước bình thường",
+  "pleura": "không thấy bất thường khoang màng phổi hai bên",
+  "soft_tissue": "không thấy bất thường phần mềm"
+ },
  "fields": {
   "adrenal.description": {
    "acr_category": null,

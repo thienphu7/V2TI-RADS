@@ -34,7 +34,7 @@ from app.adapters.storage.tables import (
 from app.core.errors import PatientExistsError, ReportChangedError, UsernameTakenError
 from app.schemas.auth import ConsentNotice, ConsentRecordRead, ConsentStatus, StoredUser
 from app.schemas.reports import NewEvent, Patient, ReportEvent, StoredReport
-from app.schemas.templates import ReportTemplate
+from app.schemas.templates import AnyTemplate, stored_template
 from app.schemas.voice_profiles import VoiceProfileRead, VoiceProfileVersion
 
 
@@ -269,17 +269,17 @@ class SqlStore:
         return [ReportEvent(id=r.id, at=_aware(r.at), kind=r.kind, summary=r.summary) for r in rows]
 
     # -- custom templates ------------------------------------------------------
-    def save_template(self, template: ReportTemplate) -> None:
+    def save_template(self, template: AnyTemplate) -> None:
         """Insert or replace a custom template."""
         with self._write() as conn:
             body = template.model_dump(mode="json")
             self._upsert(conn, templates, {"id": template.id, "body": body})
 
-    def list_templates(self) -> list[ReportTemplate]:
+    def list_templates(self) -> list[AnyTemplate]:
         """Custom templates."""
         with self._read() as conn:
             rows = conn.execute(select(templates.c.body).order_by(templates.c.id)).scalars()
-            return [ReportTemplate.model_validate(r) for r in rows]
+            return [stored_template(r) for r in rows]
 
     def delete_template(self, template_id: str) -> None:
         """Remove a custom template."""

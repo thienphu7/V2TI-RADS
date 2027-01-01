@@ -27,7 +27,7 @@ from app.schemas.reports import (
     StoredReport,
     TranscriptSegment,
 )
-from app.schemas.templates import AnyTemplate
+from app.schemas.templates import AnyTemplate, AnyTemplateWrite
 
 # audit-trail kinds of the changes a system may react to (``RadsSystem.switch_target``)
 TRANSCRIPT_EVENTS = frozenset({"segment_added", "segment_edited", "segment_deleted"})
@@ -192,6 +192,13 @@ class RadsSystem(Protocol):
     @property
     def custom_templates(self) -> bool:
         """Whether physicians may add templates; False: the form pack's are the only ones."""
+        ...
+
+    def custom_template(self, template_id: str, body: AnyTemplateWrite) -> AnyTemplate:
+        """The template a physician saves; ``TemplateInvalidError`` when the form refuses it.
+
+        Called only when ``custom_templates`` is true.
+        """
         ...
 
     @property
