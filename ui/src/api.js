@@ -65,7 +65,7 @@ export const api = {
   addNodule: (id) => request("POST", `/reports/${id}/nodules`),
   confirm: (id, kind, seen) => request("POST", `/reports/${id}/confirmations`, { kind }, { seen }),
   editSection: (id, key, text, seen) => request("PUT", `/reports/${id}/section-edits/${key}`, { text }, { seen }),
-  restoreSection: (id, key) => request("DELETE", `/reports/${id}/section-edits/${key}`),
+  restoreSection: (id, key, seen) => request("DELETE", `/reports/${id}/section-edits/${key}`, undefined, { seen }),
   // `seen` is required: a case is signed as it was read, never as it became since
   finalize: (id, seen) => request("POST", `/reports/${id}/finalization`, undefined, { seen }),
   reopen: (id, seen) => request("DELETE", `/reports/${id}/finalization`, undefined, { seen }),

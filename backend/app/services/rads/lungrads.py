@@ -11,6 +11,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+from pydantic import ValidationError
+
+from app.core.errors import TemplateInvalidError
 from app.domain.common.assessment import not_scored
 from app.domain.common.extraction_result import ExtractionResult
 from app.domain.common.fields import manual_anchor
@@ -25,6 +28,8 @@ from app.domain.lungrads.models import ExamAssessment
 from app.domain.lungrads.negation import withhold_denied
 from app.domain.lungrads.render import (
     DEFAULT_LABELS,
+    DEFAULT_PHRASES,
+    EDITABLE_PHRASES,
     LungPackWording,
     LungRadsSuggestion,
     LungReportContext,
@@ -33,7 +38,11 @@ from app.domain.lungrads.render import (
     wording_from_pack,
 )
 from app.domain.lungrads.rules import LungRadsRules, rules_from_ontology
-from app.domain.lungrads.template import LungReportTemplate, LungTemplateKind
+from app.domain.lungrads.template import (
+    LungBlockType,
+    LungReportTemplate,
+    LungTemplateKind,
+)
 from app.domain.lungrads.view import LungResult, lung_view
 from app.forms import LUNGRADS_FORM_ID, pack_folder, pack_ontology
 from app.forms.extraction import form_extraction_request
@@ -51,7 +60,7 @@ from app.messages.vi import AUDIT, SECTION_TITLES
 from app.schemas.findings import FieldState, FieldValue
 from app.schemas.lungrads import LungExtraction, LungRadsView
 from app.schemas.reports import NoduleView, Patient, StoredReport
-from app.schemas.templates import AnyTemplate
+from app.schemas.templates import AnyTemplate, AnyTemplateWrite, LungTemplateWrite
 from app.services.rads.base import (
     DATA_EVENTS,
     SLM_EVENT,
@@ -78,7 +87,7 @@ def load_lung_templates(directory: Path) -> dict[str, LungReportTemplate]:
     out: dict[str, LungReportTemplate] = {}
     for path in sorted(directory.glob("*.json")):
         raw = json.loads(path.read_text(encoding="utf-8"))
-        tpl = LungReportTemplate.model_validate({**raw, "builtin": True})
+        tpl = LungReportTemplate.model_validate({**raw, "builtin": True}, extra="forbid")
         if tpl.id in out:
             raise ValueError(f"{path.name}: template id {tpl.id!r} is used twice")
         out[tpl.id] = tpl
@@ -116,7 +125,7 @@ class LungRadsSystem:
     form_id: str = LUNGRADS_FORM_ID
     name: str = "Lung-RADS"
     answer: AnswerSlot = _ANSWER
-    custom_templates: bool = False
+    custom_templates: bool = True
     template_copy_key: Literal["lung_template_snapshot"] = "lung_template_snapshot"
 
     @classmethod
@@ -140,6 +149,44 @@ class LungRadsSystem:
     def nodule_template(self) -> LungReportTemplate | None:
         """The built-in template a normal case moves to once it has a nodule."""
         return next((t for t in self.templates.values() if t.kind is LungTemplateKind.NODULE), None)
+
+    def custom_template(self, template_id: str, body: AnyTemplateWrite) -> LungReportTemplate:
+        """The template, with only the sentences that differ from the form's.
+
+        Every block must be there, switched off or not: a finding of a block that is off is still
+        printed, one of a block that is missing would not be.
+        """
+        if not isinstance(body, LungTemplateWrite):
+            raise TemplateInvalidError(f"Not a {self.name} template")
+        listed = {b.type for b in body.blocks}
+        if missing := [t.value for t in LungBlockType if t not in listed | {LungBlockType.CUSTOM}]:
+            raise TemplateInvalidError(f"Blocks missing: {', '.join(missing)}")
+        # the renderer ends the sentence
+        phrases = {key: text.strip().rstrip(". ") for key, text in body.phrases.items()}
+        refused = [k for k, text in phrases.items() if k not in EDITABLE_PHRASES or not text]
+        if refused:
+            raise TemplateInvalidError(
+                f"Phrases that are empty or not a template's to change: {', '.join(refused)}"
+            )
+        changed = {k: text for k, text in phrases.items() if text != DEFAULT_PHRASES[k]}
+        try:
+            return LungReportTemplate.model_validate(
+                {**body.model_dump(), "id": template_id, "phrases": changed}
+            )
+        except ValidationError as exc:
+            raise TemplateInvalidError(str(exc.errors()[0]["msg"])) from exc
+
+    def _with_pack_wording(self, template: LungReportTemplate) -> LungReportTemplate:
+        """A physician's template prints the version and other fixed wording of the pack."""
+        if template.builtin:
+            return template
+        fixed = {
+            key: text
+            for built_in in self.templates.values()
+            for key, text in built_in.phrases.items()
+            if key not in EDITABLE_PHRASES
+        }
+        return template.model_copy(update={"phrases": {**template.phrases, **fixed}})
 
     @property
     def ontology_version(self) -> str:
@@ -207,8 +254,7 @@ class LungRadsSystem:
         if case.trigger not in DATA_EVENTS and case.trigger != SLM_EVENT:
             return None
         target = self.nodule_template()
-        current = self.templates.get(case.template_id)
-        if target is None or current is None or current.kind is not LungTemplateKind.NORMAL:
+        if target is None or case.template().kind != LungTemplateKind.NORMAL:
             return None
         return target.id if case.nodule_ids() else None
 
@@ -255,7 +301,7 @@ class LungRadsSystem:
         # never printed from a suggestion (the physician sets incidental.significant)
         computed = exam.computed_category if exam.complete else None
         context = LungReportContext(
-            template=template,
+            template=self._with_pack_wording(template),
             order=report.order,
             fields=fields,
             nodule_ids=ids,
@@ -352,8 +398,8 @@ class LungRadsSystem:
                 {"id": c.get("id"), "severity": c.get("severity"), "source": c.get("source")}
                 for c in onto.constraints
             ],
-            "default_phrases": {},
-            "default_labels": {},
+            "default_phrases": {key: DEFAULT_PHRASES[key] for key in EDITABLE_PHRASES},
+            "default_labels": dict(EDITABLE_PHRASES),
             "lungrads": {
                 "category_path": CATEGORY_PATH,
                 "s_path": S_PATH,

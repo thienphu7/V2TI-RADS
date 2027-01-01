@@ -135,7 +135,7 @@ function SectionEditor({ sec, initial, onSave, onCancel, full, focusLine = null 
 }
 
 export default function ReportPanel({
-  report, templates, readonly, onFieldClick, onTemplateChange, onTemplateEdit, onSaveSection,
+  report, templates, readonly, onFieldClick, onTemplateChange, onTemplateEdit, onSaveSection, onRestoreSection,
   onSign, editField, children,
 }) {
   const [editing, setEditing] = useState(null);
@@ -194,7 +194,11 @@ export default function ReportPanel({
         <div className="section-head">
           <h3>{sec.title}:</h3>
           {!readonly && (
-            <div className="acts"><button className="link" onClick={() => { setFocusLine(null); setEditing(sec.key); }}>Sửa</button></div>
+            <div className="acts">
+              {sec.edited && <button className="link" title="Bỏ bản sửa tay, hiển thị lại nội dung tạo từ các thông tin của ca"
+                onClick={() => onRestoreSection(sec)}>Về nội dung tự động</button>}
+              <button className="link" onClick={() => { setFocusLine(null); setEditing(sec.key); }}>Sửa</button>
+            </div>
           )}
         </div>
         <div className="lines"><ReportLines lines={sec.lines} Span={Span} onFieldClick={onFieldClick} /></div>

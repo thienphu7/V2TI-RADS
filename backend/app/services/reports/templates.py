@@ -6,12 +6,13 @@ from pathlib import Path
 
 from app.core.errors import (
     ReportTemplateMissingError,
+    TemplateInvalidError,
     TemplateNotFoundError,
     TemplateReadOnlyError,
 )
 from app.forms.tirads import PACK_DIR
 from app.schemas.reports import ReportStatus, StoredReport
-from app.schemas.templates import AnyTemplate, ReportTemplate, TemplateWrite
+from app.schemas.templates import AnyTemplate, AnyTemplateWrite, ReportTemplate
 from app.services.interfaces import ReportStore
 from app.services.rads.base import RadsSystem
 from app.services.rads.registry import RadsRegistry
@@ -79,21 +80,21 @@ class ReportTemplates:
         if any(template_id in s.templates for s in self._systems.active()):
             raise TemplateReadOnlyError("Built-in templates are read-only")
 
-    def save(self, body: TemplateWrite, template_id: str | None = None) -> ReportTemplate:
+    def save(self, body: AnyTemplateWrite, template_id: str | None = None) -> AnyTemplate:
         """Create a custom template, or update one (built-ins are read-only)."""
         self._refuse_pack_template(body.form_id, template_id)
         if template_id is not None:
             self._refuse_built_in(template_id)
-            self.get(template_id)
-        tpl = ReportTemplate(
-            id=template_id or f"custom-{uuid.uuid4().hex[:8]}", builtin=False, **body.model_dump()
-        )
+            if self.get(template_id).form_id != body.form_id:
+                raise TemplateInvalidError("A template stays with the form it was made for")
+        system = self._systems.of_report(body.form_id)
+        tpl = system.custom_template(template_id or f"custom-{uuid.uuid4().hex[:8]}", body)
         self._store.save_template(tpl)
         if template_id is not None:
             self._drafts_changed(tpl)
         return tpl
 
-    def _drafts_changed(self, template: ReportTemplate) -> None:
+    def _drafts_changed(self, template: AnyTemplate) -> None:
         """Save the drafts on a template again: their text changed, so their version must."""
         for report in self._store.list_reports():
             if report.template_id == template.id and report.status is ReportStatus.DRAFT:

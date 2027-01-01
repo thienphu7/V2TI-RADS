@@ -340,11 +340,26 @@ Done by the core work (branch `feat/lungrads-form`):
   `short_mm`; `dims_list` reads those keys as well as the TI-RADS ones.
 - **Service, API and UI.** The report service prints Lung-RADS cases with this renderer and
   these templates, keeps a copy of the template on signing, and moves a normal case to the
-  nodule template once it has a nodule. `GET /templates?form=lungrads-2022` lists them; the UI
-  offers no template editing for Lung-RADS cases.
+  nodule template once it has a nodule. `GET /templates?form=lungrads-2022` lists them with
+  the ones physicians made; the UI has no editor for them yet.
 
 The phrases added with the rules of 2026-12-24 (features behind 4X, changes of a solid component or
 a cyst, reasons of a category 0) are ours, not the department's: they wait for a physician's review.
+
+### Templates physicians make
+
+`POST` and `PUT /templates` with a Lung-RADS `form_id` save a template of that version, shared by all
+accounts like the TI-RADS ones. `LungRadsSystem.custom_template` checks it:
+
+| Part | Physicians may | Kept from the pack |
+| --- | --- | --- |
+| Name, kind, technique line | change it | |
+| Blocks | reorder, switch off, relabel, add `custom` ones | every block of the form must stay in the list: a finding of a block that is off is still printed, one of a missing block would not be |
+| `phrases` | reword the sentences for a normal finding (`EDITABLE_PHRASES`) | wording of findings, aorta and pulmonary artery reference values, recommendations per category, the Lung-RADS version |
+
+Only sentences that differ from the default are stored. The pack's fixed wording is added when the
+report is drawn, so a template made from v2026 says "phiên bản 2026". A template of kind `normal`
+moves to the pack's nodule template once the case has a nodule, like the built-in one.
 
 ## Template tests
 
