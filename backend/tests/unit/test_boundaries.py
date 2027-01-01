@@ -54,7 +54,17 @@ ALLOWED: dict[str, tuple[str, set[str]]] = {
     ),
     "schemas/templates.py": (
         V1,
-        {"app.domain.lungrads.template", "LungReportTemplate", "TIRADS_FORM_ID"},
+        {
+            "app.domain.lungrads.template",
+            "LungReportTemplate",
+            "LungTemplateBlock",
+            "LungTemplateKind",
+            "LungTemplateWrite",
+            "TIRADS_FORM_ID",
+            "LUNGRADS_FORM_ID",
+            "LUNGRADS_2026_FORM_ID",
+            "lung",
+        },
     ),
     "schemas/forms.py": (
         "ids of the forms, stored with every report",
@@ -95,7 +105,7 @@ ALLOWED: dict[str, tuple[str, set[str]]] = {
         {"app.domain.tirads.contract", "app.services.rads.tirads"},
     ),
     "services/reports/templates.py": (
-        "V2R_TEMPLATES_DIR and the templates physicians add to are TI-RADS ones",
+        "V2R_TEMPLATES_DIR holds TI-RADS templates",
         {"app.forms.tirads"},
     ),
     "services/reports/derivation.py": (VOICE, {"app.domain.tirads.dictation.lexicon"}),

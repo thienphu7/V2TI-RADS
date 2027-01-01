@@ -94,3 +94,20 @@ test("leaving the case while offline still delivers the reading", async ({ signe
   net.mend();
   await expect.poll(api.lines).toEqual(text(ALPHA));
 });
+
+test("a microphone slow to start: nothing said after \"Đang nghe\" is lost", async ({ signedIn: page }) => {
+  await page.addInitScript(() => {
+    window.AudioContext = class extends AudioContext {
+      constructor(...args) {
+        super(...args);
+        this.suspend();
+        setTimeout(() => { if (this.state !== "closed") this.resume(); }, 1500);
+      }
+    };
+  });
+  const api = await openCase(page);
+  await startDictation(page);
+  await say(page, ALPHA, BRAVO);
+  await endDictation(page);
+  await expect.poll(api.lines).toEqual(text(ALPHA, BRAVO));
+});

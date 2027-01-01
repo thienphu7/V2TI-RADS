@@ -20,6 +20,7 @@ Python comes from `.venv`, or `E2E_PYTHON`.
 | `two-screens` | The same case changed on another screen while it is read, edited, signed or printed |
 | `editor` | The section editor: its tools and keys, lists, paste, Vietnamese typing, nothing saved unasked |
 | `formatting` | A section formatted in the editor, then signed, printed, opened again and seen in the history |
+| `sections` | Sections rewritten by hand, and back to the generated text |
 | `dictation` | Dropped network, restarted server: every line once |
 | `access` | WCAG A/AA rules (axe), keyboard alone, nothing wider than the window |
 | `pictures` | The look of each screen in both themes |
