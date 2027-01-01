@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
 import { radsOf, rowLevel } from "../rads/index.js";
+import ReportLines from "../report/ReportLines.jsx";
 import { fmtOrderTime, printStatus, toast } from "../util.js";
 import { Drawer, Icon } from "./common.jsx";
 import { useFocusTrap } from "./focusTrap.js";
@@ -38,9 +39,7 @@ function StudyPopup({ id, onClose }) {
           {report?.report.sections.map((sec) => (
             <section key={sec.key} className="st-sec">
               <h4>{sec.title}:</h4>
-              {sec.lines.map((l, i) => (
-                <div key={i} className={`line i${l.indent}`}>{l.spans.map((s) => s.text).join("")}</div>
-              ))}
+              <ReportLines lines={sec.lines} />
             </section>
           ))}
           {report && (report.doctor_name || report.typist_name) && (

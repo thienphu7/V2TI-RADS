@@ -62,6 +62,21 @@ test("text typed over a section that changed meanwhile is kept for a decision", 
   await expect(conclusion).toContainText("Kết luận của tôi");
 });
 
+test("formatting set on another screen is not lost under an older text", async ({ signedIn: page }) => {
+  const api = await readCase(page);
+  await api.section("conclusion", "Nhân giáp");
+  await page.reload();
+  const conclusion = page.locator(".sec-conclusion");
+  await conclusion.getByRole("button", { name: "Sửa" }).click();
+  await api.section("conclusion", "", [{ spans: [{ text: "Nhân giáp", marks: ["bold"] }] }]);
+  await page.getByRole("button", { name: "Lưu", exact: true }).click();
+
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator("strong")).toHaveText("Nhân giáp");
+  await dialog.getByRole("button", { name: "Dùng nội dung mới" }).click();
+  await expect(conclusion.locator("strong")).toHaveText("Nhân giáp");
+});
+
 test("a name typed just before Hoàn tất is part of what is signed", async ({ signedIn: page }) => {
   const api = await readCase(page);
   await page.getByLabel("Bác sĩ", { exact: true }).fill("BS. Lan");

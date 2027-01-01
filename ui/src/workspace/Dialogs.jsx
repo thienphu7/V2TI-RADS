@@ -1,6 +1,7 @@
 // Finalize confirmation, blocking errors, and the template editor.
 import { useState } from "react";
 import { Icon, Modal, Spinner } from "../components/common.jsx";
+import ReportLines from "../report/ReportLines.jsx";
 
 export function FinalizeDialog({ report, onClose }) {
   const warnings = report.issues.filter((i) => i.severity === "warning");
@@ -76,8 +77,8 @@ export function SectionConflictDialog({ title, mine, theirs, onClose }) {
         <button className="btn primary" value="ok">Ghi bản tôi vừa sửa</button></>}>
       <div>Lời đọc, AI hoặc một màn hình khác đã đổi phần này sau khi mở để sửa. Bản vừa sửa chưa được lưu.</div>
       <div className="conflict">
-        <div><b>Nội dung mới</b><pre>{theirs}</pre></div>
-        <div><b>Bản vừa sửa</b><pre>{mine}</pre></div>
+        <div><b>Nội dung mới</b><div className="conflict-text"><ReportLines lines={theirs} /></div></div>
+        <div><b>Bản vừa sửa</b><div className="conflict-text">{mine}</div></div>
       </div>
     </Modal>
   );

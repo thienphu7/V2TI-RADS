@@ -7,6 +7,7 @@ import LoadFailed from "../components/LoadFailed.jsx";
 import RadsChip from "../components/RadsChip.jsx";
 import { fmtDate, fmtOrderTime, genderLabel, toast } from "../util.js";
 import { contactLine } from "../report/header.js";
+import ReportLines from "../report/ReportLines.jsx";
 
 export default function Preview({ id, fromHistory }) {
   const [data, setData] = useState(null);
@@ -115,9 +116,7 @@ export default function Preview({ id, fromHistory }) {
           {r.report.sections.map((s) => (
             <div className="pv-sec" key={s.key}>
               <h4>{s.title}:</h4>
-              {s.lines.map((l, i) => (
-                <div key={i} className={`line i${l.indent}`}>{l.spans.map((sp) => sp.text).join("")}</div>
-              ))}
+              <ReportLines lines={s.lines} />
             </div>
           ))}
           <div className="signs">

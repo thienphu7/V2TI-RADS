@@ -65,6 +65,14 @@ test("a screen that already moved on since the change began sends nothing", asyn
   assert.deepEqual(s.sent, []);
 });
 
+test("formatting changed elsewhere is not overwritten", async () => {
+  const other = view(5);
+  other.report.sections[0].lines[0].spans[0].marks = ["bold"];
+  const { s, done } = save(view(3), other, rests.section("conclusion"));
+  await assert.rejects(done, StaleEditError);
+  assert.deepEqual(s.sent, [3]);
+});
+
 test("accepting suggestions covers only those that were shown", async () => {
   const more = view(4);
   more.fields["nodules.1.shape"] = { path: "nodules.1.shape", value: "taller", status: "suggested" };

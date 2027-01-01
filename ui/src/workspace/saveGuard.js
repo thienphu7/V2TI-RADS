@@ -1,6 +1,7 @@
 // A change is saved only on what the physician was looking at. The version of the case moves with
 // every dictated line and AI answer, so a newer version alone is no reason to stop: the change is
 // sent again when the part it rests on is still the same, and refused when that part differs.
+import { sectionContent } from "../report/lines.js";
 import { sameValue } from "../util.js";
 
 /** The part of the case a change rests on now differs from what was on the screen. */
@@ -31,11 +32,6 @@ export async function saveOnSeen({ current, reload, read, was, send, tries = 4 }
   }
 }
 
-/** Text of a report section, as shown and as its editor opens it. */
-export function sectionText(sec) {
-  return sec.lines.map((l) => "  ".repeat(l.indent) + l.spans.map((s) => s.text).join("")).join("\n");
-}
-
 const nodulePrefix = (path) => /^nodules\.\d+\./.exec(path)?.[0] ?? null;
 
 /** What each kind of change rests on, as `read` functions. */
@@ -51,7 +47,7 @@ export const rests = {
     Object.entries(r.fields).filter(([p]) => p.startsWith(`nodules.${nid}.`)).map(([p, f]) => [p, f.value])],
   suggestions: (r) => [r.status, Object.values(r.fields).filter((f) => f.status === "suggested").map((f) => [f.path, f.value])],
   defaults: (r) => [r.status, r.report.defaults_in_use],
-  section: (key) => (r) => [r.status, sectionText(r.report.sections.find((s) => s.key === key))],
+  section: (key) => (r) => [r.status, sectionContent(r.report.sections.find((s) => s.key === key))],
   history: (r) => [r.status, r.patient.history],
   template: (r) => [r.status, r.template_id],
   signatory: (key) => (r) => [r.status, r[key]],

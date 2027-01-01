@@ -4,7 +4,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Dropdown from "../components/Dropdown.jsx";
 import { age, fmtDate, fmtOrderTime, genderLabel, isCommitEnter } from "../util.js";
-import { sectionText } from "./saveGuard.js";
+import { sectionContent, sectionText } from "../report/lines.js";
+import ReportLines, { SpanText } from "../report/ReportLines.jsx";
 
 const QUICK_SECTIONS = ["diagnosis", "technique"];
 
@@ -43,10 +44,10 @@ function AutoTextarea({ value, onChange, onKeyDown, className = "", minRows = 3,
 }
 
 function Span({ sp, onFieldClick }) {
-  if (["text", "record", "edited", "default_confirmed"].includes(sp.status) && !sp.field) return sp.text;
+  if (["text", "record", "edited", "default_confirmed"].includes(sp.status) && !sp.field) return <SpanText sp={sp} />;
   return (
     <span className={`s-${sp.status}`} data-field={sp.field || undefined} data-default={sp.default_key || undefined}
-      title={SPAN_TITLES[sp.status]} onClick={sp.field ? () => onFieldClick(sp.field) : undefined}>{sp.text}</span>
+      title={SPAN_TITLES[sp.status]} onClick={sp.field ? () => onFieldClick(sp.field) : undefined}><SpanText sp={sp} /></span>
   );
 }
 
@@ -113,7 +114,7 @@ function QuickSectionEdit({ title, initial, shown, onSave, onClose }) {
 
 function SectionEditor({ sec, initial, onSave, onCancel, full, focusLine = null }) {
   const [text, setText] = useState(initial);
-  const [base] = useState(() => sectionText(sec)); // what this edit replaces; dictation may move on meanwhile
+  const [base] = useState(() => sectionContent(sec)); // what this edit replaces; dictation may move on meanwhile
   const keys = (e) => {
     if (e.key === "Escape") onCancel();
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) onSave(text, base);
@@ -200,13 +201,7 @@ export default function ReportPanel({
             </div>
           )}
         </div>
-        <div className="lines">
-          {sec.lines.map((l, i) => (
-            <div key={i} className={`line i${l.indent}`} data-line={i}>
-              {l.spans.map((sp, j) => <Span key={j} sp={sp} onFieldClick={onFieldClick} />)}
-            </div>
-          ))}
-        </div>
+        <div className="lines"><ReportLines lines={sec.lines} Span={Span} onFieldClick={onFieldClick} /></div>
       </div>
     );
   };
@@ -247,7 +242,7 @@ export default function ReportPanel({
         <ContextEditor menu={menu} onClose={closeMenu}>
           {menu.field ? editField(menu.field, closeMenu) : (
             <QuickSectionEdit title={sections[menu.section]?.title} initial={initialText(sections[menu.section])}
-              shown={sectionText(sections[menu.section])} onSave={(t, base) => onSaveSection(menu.section, t, base)} onClose={closeMenu} />
+              shown={sectionContent(sections[menu.section])} onSave={(t, base) => onSaveSection(menu.section, t, base)} onClose={closeMenu} />
           )}
         </ContextEditor>
       )}

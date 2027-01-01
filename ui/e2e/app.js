@@ -143,7 +143,7 @@ export async function openCase(page, { template = "nodule", form = "tirads-acr-2
     view: () => call(request, "GET", `/reports/${id}`),
     type: (n) => call(request, "POST", `/reports/${id}/transcript-segments`, { text: LINES[n] }),
     set: (field, value) => call(request, "PUT", `/reports/${id}/overrides/${field}`, { value }),
-    section: (key, text) => call(request, "PUT", `/reports/${id}/section-edits/${key}`, { text }),
+    section: (key, text, lines) => call(request, "PUT", `/reports/${id}/section-edits/${key}`, { text, lines }),
     /** Waits until the AI has read the whole dictation. */
     read: async () => {
       let view;
