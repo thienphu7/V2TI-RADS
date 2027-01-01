@@ -1,6 +1,6 @@
 # PI-RADS, O-RADS, LI-RADS and BI-RADS on one shared report kit — design
 
-Date: 2027-01-01. Status: **draft, waiting for the owner's approval**. The owner has already chosen the four
+Date: 2027-01-01. Status: **approved by the owner on 2027-01-01**, decisions D1–D3 as proposed. The owner chose the four
 systems and "shared kit first" (2027-01-01). Clinical content is a draft until physicians confirm it.
 
 ## Intent
