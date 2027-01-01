@@ -6,7 +6,7 @@ from pathlib import Path
 import jsonschema
 import pytest
 
-from app.domain.lungrads.extraction import AnswerSegment, lung_extraction_result
+from app.domain.common.llm_answer import AnswerSegment, read_answer
 from app.forms.extraction import NOT_ASKED, asked_fields, form_extraction_request
 from app.schemas.lungrads import LungExtraction
 from app.services.rads.lungrads import LungRadsSystem
@@ -23,7 +23,7 @@ def lung() -> LungRadsSystem:
 def read(lung: LungRadsSystem, answer: dict, *texts: str):
     segments = [AnswerSegment(id=f"s{i}", text=t, at=None) for i, t in enumerate(texts, 1)]
     parsed = LungExtraction.model_validate(answer)
-    return lung_extraction_result(parsed, segments, lung.registry, lung.label, "fake", "abc123")
+    return read_answer(parsed, segments, lung.registry, lung.label, "fake", "abc123")
 
 
 def test_the_prompt_and_schema_name_every_field_and_the_inference_hints(lung) -> None:

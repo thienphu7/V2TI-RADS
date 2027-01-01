@@ -9,7 +9,7 @@ import itertools
 import pytest
 
 from app.domain.common.extraction_result import SegmentInput
-from app.domain.lungrads.negation import _NORMAL, denied, denied_part
+from app.domain.lungrads.negation import NORMAL, lung_denials
 from app.domain.tirads.dictation.denial import denied_words, refuted
 from app.domain.tirads.dictation.extraction import extract
 from app.forms import pack_ontology
@@ -138,10 +138,10 @@ STATED = [
 CASES = [
     (form, key, value, words)
     for form in ("lungrads-2022", "lungrads-2026")
-    for key in _NORMAL
+    for key in NORMAL
     if key in pack_ontology("data/forms", form)[0].fields
     for value, option in pack_ontology("data/forms", form)[0].values_of(key).items()
-    if value not in _NORMAL[key]
+    if value not in NORMAL[key]
     for words in option.say
 ]
 
@@ -150,23 +150,25 @@ def test_every_lung_finding_is_denied_by_a_denial_and_only_by_one() -> None:
     assert len(CASES) > 80
     for form, key, value, words in CASES:
         onto = pack_ontology("data/forms", form)[0]
+        check = lung_denials(onto)
         found = [value] if onto.fields[key].kind == "multi" else value
         for denial in [*DENIALS, "{}: không có", "loại trừ {}"]:
             quote = denial.format(words)
-            assert denied(onto, key, found, quote), (key, quote)
-            assert denied_part(onto, key, found, quote) == found, (key, quote)
+            assert check.denied(key, found, quote), (key, quote)
+            assert check.denied_part(key, found, quote) == found, (key, quote)
         for statement in STATED:
             quote = statement.format(words)
-            assert not denied(onto, key, found, quote), (key, quote)
-            assert denied_part(onto, key, found, quote) is None, (key, quote)
+            assert not check.denied(key, found, quote), (key, quote)
+            assert check.denied_part(key, found, quote) is None, (key, quote)
 
 
 def test_of_two_lung_findings_only_the_denied_one_goes() -> None:
     onto = pack_ontology("data/forms", "lungrads-2022")[0]
+    check = lung_denials(onto)
     key = "lungs.other_findings"
     say = {v: o.say[0] for v, o in onto.values_of(key).items() if o.say}
     for (a, a_words), (b, b_words) in itertools.permutations(say.items(), 2):
         if a_words in b_words or b_words in a_words:
             continue
         for quote in (f"có {a_words}, không {b_words}", f"không có {b_words}, có {a_words}"):
-            assert denied_part(onto, key, [a, b], quote) == [b], quote
+            assert check.denied_part(key, [a, b], quote) == [b], quote
