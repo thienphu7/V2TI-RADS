@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 
 from app.schemas.assessment import ReportLine, ReportSpan, SpanStatus
-from app.schemas.formatting import FormattedLine, ListKind
+from app.schemas.formatting import MAX_TEXT, FormattedLine, ListKind, SpanMark
 
 BULLET = "•"
 
@@ -31,13 +31,13 @@ def _markers(lines: Sequence[FormattedLine]) -> list[str | None]:
     return markers
 
 
-def _printed(lines: Sequence[FormattedLine]) -> list[ReportLine]:
+def _printed(
+    lines: Sequence[FormattedLine], status: SpanStatus = SpanStatus.EDITED
+) -> list[ReportLine]:
     return [
         ReportLine(
-            spans=[
-                ReportSpan(text=s.text, status=SpanStatus.EDITED, marks=s.marks) for s in line.spans
-            ]
-            or [ReportSpan(text="", status=SpanStatus.EDITED)],
+            spans=[ReportSpan(text=s.text, status=status, marks=s.marks) for s in line.spans]
+            or [ReportSpan(text="", status=status)],
             indent=line.indent,
             list_kind=line.list_kind,
             marker=marker,
@@ -62,3 +62,35 @@ def edited_lines(text: str, formatted: Sequence[FormattedLine] | None) -> list[R
     return [
         ReportLine(spans=[ReportSpan(text=t, status=SpanStatus.EDITED)]) for t in text.splitlines()
     ]
+
+
+def text_and_format(text: str, formatted: list[FormattedLine]) -> tuple[str, list[FormattedLine]]:
+    """What a template keeps of a formatted text: its words, and its formatting if it has any."""
+    if not formatted:
+        return text, []
+    words = plain_text(formatted)
+    if len(words) > MAX_TEXT:
+        raise ValueError(f"the text is longer than {MAX_TEXT} characters")
+    return words, [] if is_plain(formatted) else formatted
+
+
+def template_lines(text: str, formatted: Sequence[FormattedLine]) -> list[ReportLine]:
+    """Printed lines of a template's own text; at least one."""
+    if formatted:
+        return _printed(formatted, SpanStatus.TEXT)
+    return [ReportLine(spans=[ReportSpan(text=t)]) for t in text.splitlines() or [""]]
+
+
+def mark_heading(
+    lines: list[ReportLine], heading: str, marks: tuple[SpanMark, ...]
+) -> list[ReportLine]:
+    """Set the heading that starts a block ("- Thùy phải:"), and nothing after it."""
+    if not marks or not lines:
+        return lines
+    first, *rest = lines[0].spans
+    before, found, after = first.text.partition(heading)
+    if not found or before not in ("", "- "):
+        return lines  # a block that prints no heading
+    parts = [(before, ()), (found, marks), (after, ())]
+    spans = [first.model_copy(update={"text": t, "marks": m}) for t, m in parts if t]
+    return [lines[0].model_copy(update={"spans": [*spans, *rest]}), *lines[1:]]

@@ -36,4 +36,6 @@ to one library).
 
 - Going back to a version without formatting keeps every word, list numbers included; only the look is lost.
 - A formatted section is a hand-edited one: it stops following the dictation, as before.
+- Templates use the same lines beside their plain text (technique line, free-text blocks) and marks on block
+  headings. This is the look of generated text, so a section printed from such a template stays automatic.
 - Fonts, sizes, colours, tables and images need a new decision, not a new mark.
