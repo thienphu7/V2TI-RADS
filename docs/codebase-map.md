@@ -21,6 +21,7 @@ Where to make a change. Paths under `app/` are in `backend/`.
 | The printed header | `data/templates/report_header.json` | |
 | Text the physician reads from the server | `app/messages/vi.py` (shared), `<system>.py`, `consent.py` | |
 | Text or layout of a screen | `ui/src/views/`, `ui/src/workspace/` | `npm --prefix ui test` |
+| How report lines look on screen, in print and in the history | `ui/src/report/` | Check all three: `npm --prefix ui run test:e2e -- formatting` |
 | How one system looks on screen | `ui/src/rads/<system>/` | |
 | An endpoint | `app/api/v1/`, model in `app/schemas/` | [api.md](api.md) |
 | What a case does (signing, overrides, LLM answers) | `app/services/reports/` | |

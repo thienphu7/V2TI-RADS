@@ -15,13 +15,14 @@ import PidChip from "../components/PidChip.jsx";
 import RadsChip from "../components/RadsChip.jsx";
 import { readPref, writePref } from "../prefs.js";
 import { lesionLevel, radsOf, templatesEditable, versionOf } from "../rads/index.js";
+import { sameContent, sectionContent } from "../report/lines.js";
 import { capitalize, fmtNum, sameValue, toast } from "../util.js";
 import DictationControl from "../workspace/DictationControl.jsx";
 import { BlockedDialog, DeleteNoduleDialog, FinalizeDialog, SectionConflictDialog, TemplateEditor, WaitSlmDialog } from "../workspace/Dialogs.jsx";
 import FindingsPanel, { FieldEditor, findingTabs, tabFor } from "../workspace/FindingsPanel.jsx";
 import { stepNoduleTab } from "../workspace/noduleStep.js";
 import ReportPanel from "../workspace/ReportPanel.jsx";
-import { rests, saveOnSeen, sectionText } from "../workspace/saveGuard.js";
+import { rests, saveOnSeen } from "../workspace/saveGuard.js";
 import { slmBadge } from "../workspace/slmBadge.js";
 import { RemindersPanel } from "../workspace/SidePanels.jsx";
 import "../workspace/workspace.css";
@@ -503,8 +504,8 @@ export default function Workspace({ id }) {
       } catch (err) {
         if (err.code !== "STALE_EDIT" || err.latest.status !== "draft") throw err;
         const sec = err.latest.report.sections.find((s) => s.key === key);
-        const theirs = sectionText(sec);
-        if (theirs !== text) setDialog({ kind: "sectionConflict", key, title: sec.title, text, theirs });
+        const theirs = sectionContent(sec);
+        if (!sameContent(theirs, { text, formatting: null })) setDialog({ kind: "sectionConflict", key, title: sec.title, text, theirs, lines: sec.lines });
         return err.latest;
       }
     });
@@ -663,7 +664,7 @@ export default function Workspace({ id }) {
         }} />
       )}
       {dialog?.kind === "sectionConflict" && (
-        <SectionConflictDialog title={dialog.title} mine={dialog.text} theirs={dialog.theirs} onClose={(v) => {
+        <SectionConflictDialog title={dialog.title} mine={dialog.text} theirs={dialog.lines} onClose={(v) => {
           setDialog(null);
           if (v === "ok") saveSection(dialog.key, dialog.text, dialog.theirs);
         }} />
