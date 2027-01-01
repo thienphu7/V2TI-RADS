@@ -132,7 +132,7 @@ async def put_section_edit(
     report_id: str, section_key: str, body: SectionEditWrite, service: Service, seen: Seen
 ) -> ReportRead:
     """Replace a section with the physician's text."""
-    return service.set_section_edit(report_id, section_key, body.text, seen)
+    return service.set_section_edit(report_id, section_key, body.text, seen, body.lines)
 
 
 @router.delete("/{report_id}/section-edits/{section_key}")

@@ -934,6 +934,66 @@
     "title": "FormSummary",
     "type": "object"
    },
+   "FormattedLine": {
+    "additionalProperties": false,
+    "description": "One line the physician formatted.",
+    "properties": {
+     "indent": {
+      "default": 0,
+      "maximum": 4.0,
+      "minimum": 0.0,
+      "title": "Indent",
+      "type": "integer"
+     },
+     "list_kind": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ListKind"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "spans": {
+      "items": {
+       "$ref": "#/components/schemas/FormattedSpan"
+      },
+      "maxItems": 500,
+      "title": "Spans",
+      "type": "array"
+     }
+    },
+    "required": [
+     "spans"
+    ],
+    "title": "FormattedLine",
+    "type": "object"
+   },
+   "FormattedSpan": {
+    "additionalProperties": false,
+    "description": "Text set in one way.",
+    "properties": {
+     "marks": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/SpanMark"
+      },
+      "title": "Marks",
+      "type": "array"
+     },
+     "text": {
+      "maxLength": 10000,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "FormattedSpan",
+    "type": "object"
+   },
    "Gender": {
     "description": "Patient gender as printed on the report.",
     "enum": [
@@ -1087,6 +1147,15 @@
     ],
     "title": "Issue",
     "type": "object"
+   },
+   "ListKind": {
+    "description": "What a line of a list starts with.",
+    "enum": [
+     "bullet",
+     "number"
+    ],
+    "title": "ListKind",
+    "type": "string"
    },
    "LobeSize": {
     "additionalProperties": false,
@@ -2814,6 +2883,27 @@
       "title": "Indent",
       "type": "integer"
      },
+     "list_kind": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ListKind"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "marker": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Marker"
+     },
      "spans": {
       "items": {
        "$ref": "#/components/schemas/ReportSpan"
@@ -3068,6 +3158,14 @@
        }
       ],
       "title": "Field"
+     },
+     "marks": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/SpanMark"
+      },
+      "title": "Marks",
+      "type": "array"
      },
      "status": {
       "$ref": "#/components/schemas/SpanStatus",
@@ -3327,6 +3425,21 @@
    "SectionEditWrite": {
     "description": "Free-text replacement of a report section.",
     "properties": {
+     "lines": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/FormattedLine"
+        },
+        "maxItems": 1000,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lines"
+     },
      "text": {
       "maxLength": 10000,
       "title": "Text",
@@ -3569,6 +3682,16 @@
     },
     "title": "SlmStatus",
     "type": "object"
+   },
+   "SpanMark": {
+    "description": "How a piece of text is set.",
+    "enum": [
+     "bold",
+     "italic",
+     "underline"
+    ],
+    "title": "SpanMark",
+    "type": "string"
    },
    "SpanStatus": {
     "description": "Provenance of a piece of report text.",

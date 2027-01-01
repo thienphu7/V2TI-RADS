@@ -23,6 +23,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 
+from app.domain.common.formatting import edited_lines
 from app.domain.common.text import format_number
 from app.domain.lungrads.dates import printed_date
 from app.domain.lungrads.template import (
@@ -39,6 +40,7 @@ from app.schemas.assessment import (
     SpanStatus,
 )
 from app.schemas.findings import FieldState, FieldStatus, FieldValue
+from app.schemas.formatting import FormattedLine
 from app.schemas.reports import Order
 
 # Default sentences: fragments without the final period, written after the block's label
@@ -358,6 +360,7 @@ class LungReportContext:
     # mean diameters the category was computed with (v2026 reads whole millimetres)
     means: Mapping[int, float] = field(default_factory=dict)
     section_edits: Mapping[str, str] = field(default_factory=dict)
+    section_formats: Mapping[str, Sequence[FormattedLine]] = field(default_factory=dict)
     confirmed_defaults: Collection[str] = ()
 
 
@@ -1260,10 +1263,7 @@ class _Builder:
     def section(self, key: str, lines: list[ReportLine]) -> ReportSection:
         edited = self.ctx.section_edits.get(key)
         if edited is not None:
-            lines = [
-                ReportLine(spans=[ReportSpan(text=t, status=SpanStatus.EDITED)])
-                for t in edited.splitlines()
-            ]
+            lines = edited_lines(edited, self.ctx.section_formats.get(key))
         return ReportSection(
             key=key, title=SECTION_TITLES[key], lines=lines, edited=edited is not None
         )

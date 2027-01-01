@@ -27,12 +27,14 @@ from app.core.errors import (
     VoiceProfileNotFoundError,
 )
 from app.domain.common.fields import is_valid_value, manual_anchor, nodule_path_parts
+from app.domain.common.formatting import is_plain
 from app.domain.common.issues import nodule_label
 from app.domain.tirads.rules import TiradsRules
 from app.forms import FormPack, FormRegistry, builtin_forms, load_form_packs
 from app.messages.vi import AUDIT, SECTION_TITLES
 from app.schemas.assessment import Severity, TrStatus
 from app.schemas.findings import FieldStatus, Override
+from app.schemas.formatting import FormattedLine
 from app.schemas.forms import FormStandard, FormSummary
 from app.schemas.reports import (
     ConfirmationKind,
@@ -635,9 +637,17 @@ class ReportService:
 
     @again_if_changed
     def set_section_edit(
-        self, report_id: str, key: str, text: str, seen: int | None = None
+        self,
+        report_id: str,
+        key: str,
+        text: str,
+        seen: int | None = None,
+        lines: Sequence[FormattedLine] | None = None,
     ) -> ReportRead:
-        """Replace a section with the physician's own text (stops auto-update)."""
+        """Replace a section with the physician's own text (stops auto-update).
+
+        ``lines`` is the same text with its formatting; without it the section has none.
+        """
         report = self._load_draft(report_id, seen)
         if key == "diagnosis":
             report.order.clinical_diagnosis = text.strip()
@@ -645,6 +655,9 @@ class ReportService:
         if key not in EDITABLE_SECTIONS:
             raise InvalidFieldError(f"Unknown section {key}", {"section": key})
         report.state.section_edits[key] = text
+        report.state.section_formats.pop(key, None)
+        if lines and not is_plain(lines):
+            report.state.section_formats[key] = list(lines)
         report.state.section_edited_rev[key] = report.state.data_revision
         summary = AUDIT["section_edited"].format(section=SECTION_TITLES[key])
         return self._save(report, "section_edited", summary)
@@ -654,6 +667,7 @@ class ReportService:
         """Return a section to the generated text."""
         report = self._load_draft(report_id, seen)
         report.state.section_edits.pop(key, None)
+        report.state.section_formats.pop(key, None)
         report.state.section_edited_rev.pop(key, None)
         summary = AUDIT["section_restored"].format(section=SECTION_TITLES.get(key, key))
         return self._save(report, "section_restored", summary)

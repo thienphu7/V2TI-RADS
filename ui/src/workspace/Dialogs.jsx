@@ -83,6 +83,18 @@ export function SectionConflictDialog({ title, mine, theirs, onClose }) {
   );
 }
 
+/** Before a hand-edited section follows the findings again: the edit is not kept anywhere. */
+export function RestoreSectionDialog({ title, onClose }) {
+  return (
+    <Modal title={`Đưa ${title} về nội dung tự động?`} onClose={onClose}
+      footer={<><button className="btn" value="cancel">Giữ bản sửa</button>
+        <button className="btn danger-solid" value="ok">Bỏ bản sửa tay</button></>}>
+      <div>Nội dung đã sửa tay của mục này sẽ mất và không lấy lại được. Mục sẽ hiển thị nội dung tạo từ
+        lời đọc và các thông tin của ca, và tiếp tục cập nhật theo lời đọc.</div>
+    </Modal>
+  );
+}
+
 export function BlockedDialog({ errors, onClose }) {
   return (
     <Modal title="Chưa thể hoàn tất báo cáo" onClose={onClose}

@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict
 from app.domain.common.assessment import not_scored
 from app.domain.common.extraction_result import ExtractionResult
 from app.domain.common.fields import manual_anchor
+from app.domain.common.formatting import edited_lines
 from app.domain.common.issues import report_issues
 from app.domain.common.registry import FieldRegistry, registry_from_pack
 from app.forms import pack_folder, pack_ontology
@@ -159,12 +160,14 @@ class FakeSystem:
             "description": "; ".join(seen) or "nothing to report",
             "conclusion": f"FAKE-RADS {category}",
         }
-        edits = report.state.section_edits
+        edits, formats = report.state.section_edits, report.state.section_formats
         sections = [
             ReportSection(
                 key=key,
                 title=TITLES[key],
-                lines=[ReportLine(spans=[ReportSpan(text=edits.get(key, line))])],
+                lines=edited_lines(edits[key], formats.get(key))
+                if key in edits
+                else [ReportLine(spans=[ReportSpan(text=line)])],
                 edited=key in edits,
             )
             for key, line in text.items()
