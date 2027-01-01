@@ -207,6 +207,7 @@ class TiradsSystem:
                 nodule_ids=ids,
                 assessments=assessments,
                 section_edits=state.section_edits,
+                section_formats=state.section_formats,
                 confirmed_defaults=state.confirmed_defaults,
                 computed_volumes=report.status is ReportStatus.FINALIZED
                 and not state.volumes_dictated,
