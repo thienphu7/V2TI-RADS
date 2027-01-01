@@ -34,6 +34,9 @@ const paths = {
   id: "M4 5h16v14H4zM8 10h.01M12 10h4M8 14h8",
   chevron: "M6 9l6 6 6-6",
   stop: "M7 7h10v10H7z",
+  undo: "M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3",
+  redo: "M16 5l4 4-4 4m4-4H10a6 6 0 0 0 0 12h3",
+  eraser: "M8 20h12M5.5 16.5l9-10a2 2 0 0 1 2.8-.2l2.4 2.2a2 2 0 0 1 .1 2.8L11.5 20H8.6l-3-2.7a.6.6 0 0 1-.1-.8ZM10 11.5l5.2 4.6",
 };
 
 export function Icon({ name, size = 18, strokeWidth = 2, className = "" }) {

@@ -15,7 +15,7 @@ import PidChip from "../components/PidChip.jsx";
 import RadsChip from "../components/RadsChip.jsx";
 import { readPref, writePref } from "../prefs.js";
 import { lesionLevel, radsOf, templatesEditable, versionOf } from "../rads/index.js";
-import { sameContent, sectionContent } from "../report/lines.js";
+import { plainLines, sameContent, sectionContent, sectionText, withMarkers } from "../report/lines.js";
 import { capitalize, fmtNum, sameValue, toast } from "../util.js";
 import DictationControl from "../workspace/DictationControl.jsx";
 import { BlockedDialog, DeleteNoduleDialog, FinalizeDialog, SectionConflictDialog, TemplateEditor, WaitSlmDialog } from "../workspace/Dialogs.jsx";
@@ -493,19 +493,23 @@ export default function Workspace({ id }) {
     else openFinalize(current);
   }
 
-  // `base` is the section as it was when its editor opened; text typed on an older one is not lost
-  const saveSection = (key, text, base) => {
+  // `base` is the section as it was when its editor opened; what was typed on an older one is not lost.
+  // The server makes the text from formatted lines; the text sent with them is for one that cannot.
+  const saveSection = (key, { text, lines }, base) => {
+    const mineLines = lines ? withMarkers(lines) : plainLines(text);
     const mine = act(async () => {
       try {
         return await saveOnSeen({
           current: () => reportRef.current, reload: () => api.report(id),
-          read: rests.section(key), was: ["draft", base], send: (v) => api.editSection(id, key, text, v),
+          read: rests.section(key), was: ["draft", base], send: (v) => api.editSection(id, key, lines ? { text: sectionText({ lines: mineLines }), lines } : { text }, v),
         });
       } catch (err) {
         if (err.code !== "STALE_EDIT" || err.latest.status !== "draft") throw err;
         const sec = err.latest.report.sections.find((s) => s.key === key);
         const theirs = sectionContent(sec);
-        if (!sameContent(theirs, { text, formatting: null })) setDialog({ kind: "sectionConflict", key, title: sec.title, text, theirs, lines: sec.lines });
+        if (!sameContent(theirs, sectionContent({ lines: mineLines }))) {
+          setDialog({ kind: "sectionConflict", key, title: sec.title, edit: { text, lines }, theirs, mineLines, theirLines: sec.lines });
+        }
         return err.latest;
       }
     });
@@ -664,9 +668,9 @@ export default function Workspace({ id }) {
         }} />
       )}
       {dialog?.kind === "sectionConflict" && (
-        <SectionConflictDialog title={dialog.title} mine={dialog.text} theirs={dialog.lines} onClose={(v) => {
+        <SectionConflictDialog title={dialog.title} mine={dialog.mineLines} theirs={dialog.theirLines} onClose={(v) => {
           setDialog(null);
-          if (v === "ok") saveSection(dialog.key, dialog.text, dialog.theirs);
+          if (v === "ok") saveSection(dialog.key, dialog.edit, dialog.theirs);
         }} />
       )}
       {dialog?.kind === "waitSlm" && (

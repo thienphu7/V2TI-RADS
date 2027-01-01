@@ -1,0 +1,13 @@
+[
+  {"why": "a nested list does not stop the one around it, and starts again under the next item",
+   "lines": [["number", 0], ["number", 1], ["number", 1], ["number", 0], ["number", 1]],
+   "markers": ["1.", "1.", "2.", "2.", "1."]},
+  {"why": "a line outside the list ends it",
+   "lines": [["number", 0], [null, 0], ["number", 0]], "markers": ["1.", null, "1."]},
+  {"why": "a bullet list at the same indent ends it",
+   "lines": [["number", 0], ["bullet", 0], ["number", 0]], "markers": ["1.", "•", "1."]},
+  {"why": "a nested bullet list does not",
+   "lines": [["number", 0], ["bullet", 1], ["number", 0]], "markers": ["1.", "•", "2."]},
+  {"why": "a line further out ends the lists inside it",
+   "lines": [["number", 1], [null, 0], ["number", 1]], "markers": ["1.", null, "1."]}
+]

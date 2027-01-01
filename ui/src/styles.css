@@ -392,12 +392,25 @@ dialog::backdrop { background: rgba(15, 20, 30, .4); }
 .line .marker { flex: none; min-width: 1.4em; }
 .section.editing textarea { width: 100%; border: 1.5px solid var(--accent); border-radius: var(--radius); padding: 9px 12px;
   background: var(--panel); line-height: 1.6; resize: vertical; overflow: hidden; margin-top: 6px; color: var(--ink); }
+/* text editor with formatting (components/RichText.jsx) */
+.rt { border: 1.5px solid var(--accent); border-radius: var(--radius); background: var(--panel); margin-top: 6px; }
+.rt-tools { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 1;
+  background: var(--panel); border-radius: var(--radius) var(--radius) 0 0; }
+.focus-editor .rt { max-width: 1040px; }
+.focus-editor .rt-tools { top: 46px; }
+.rt-tools button { min-width: 32px; height: 32px; padding: 0 8px; display: inline-grid; place-items: center; border: 1px solid transparent; border-radius: 6px;
+  background: none; color: var(--ink); font-size: 15px; cursor: pointer; }
+.rt-tools button:hover:not(:disabled) { background: var(--bg); border-color: var(--line); }
+.rt-tools button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.rt-tools button:disabled { opacity: .4; cursor: default; }
+.rt-text { padding: 9px 12px; line-height: 1.6; color: var(--ink); outline: none; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 3.2em; }
+.rt-text.big { padding: 16px 20px; font: 16px/1.75 var(--font); min-height: calc(100dvh - 240px); }
+.rt-text p { margin: 0; padding-left: calc(var(--indent, 0) * 22px); }
+.rt-text p[data-marker] { position: relative; padding-left: calc(var(--indent, 0) * 22px + 1.6em); }
+.rt-text p[data-marker]::before { content: attr(data-marker); position: absolute; left: calc(var(--indent, 0) * 22px); }
 .focus-editor { display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 12px 22px 16px; overflow: auto; }
 .focus-editor .section-head { position: sticky; top: 0; background: var(--bg); padding: 6px 0; z-index: 1; }
 .focus-editor h3 { font-size: 16px; }
-.focus-editor textarea.big { width: 100%; max-width: 1040px; flex: 1 0 auto; min-height: calc(100dvh - 190px);
-  border: 1.5px solid var(--accent); border-radius: 10px; padding: 16px 20px; background: var(--panel); color: var(--ink);
-  font: 16px/1.75 var(--font); resize: none; overflow: hidden; }
 .s-suggested { background: var(--accent-soft); border-bottom: 2px dotted var(--accent); border-radius: 2px; }
 .s-default { color: var(--muted); font-style: italic; border-bottom: 1px dashed var(--faint); }
 .s-missing { background: var(--warn-soft); color: var(--warn); border-radius: 3px; padding: 0 3px; font-weight: 600; }

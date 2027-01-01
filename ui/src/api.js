@@ -64,7 +64,8 @@ export const api = {
     request("DELETE", `/reports/${id}/overrides/${enc(path)}${noduleAnchor ? `?nodule_anchor=${enc(noduleAnchor)}` : ""}`, undefined, { seen }),
   addNodule: (id) => request("POST", `/reports/${id}/nodules`),
   confirm: (id, kind, seen) => request("POST", `/reports/${id}/confirmations`, { kind }, { seen }),
-  editSection: (id, key, text, seen) => request("PUT", `/reports/${id}/section-edits/${key}`, { text }, { seen }),
+  // edit: { text } or, with formatting, { text, lines }
+  editSection: (id, key, edit, seen) => request("PUT", `/reports/${id}/section-edits/${key}`, edit, { seen }),
   restoreSection: (id, key) => request("DELETE", `/reports/${id}/section-edits/${key}`),
   // `seen` is required: a case is signed as it was read, never as it became since
   finalize: (id, seen) => request("POST", `/reports/${id}/finalization`, undefined, { seen }),

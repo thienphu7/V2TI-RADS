@@ -1,10 +1,19 @@
 """Formatted lines: the numbers they print and the plain text that stands for them."""
 
+import json
+from pathlib import Path
+from typing import Any
+
 import pytest
 from pydantic import ValidationError
 
 from app.domain.common.formatting import edited_lines, is_plain, plain_text
 from app.schemas.formatting import MAX_INDENT, FormattedLine, ListKind, SpanMark
+
+# the editor counts in the same way while one types (ui/src/report/lines.test.js reads this too)
+CASES = json.loads(
+    (Path(__file__).parents[2] / "fixtures" / "list_markers.json").read_text(encoding="utf-8")
+)
 
 
 def line(text: str, kind: str | None = None, indent: int = 0, *marks: str) -> FormattedLine:
@@ -17,24 +26,11 @@ def test_a_numbered_list_keeps_its_numbers_as_plain_text() -> None:
     assert plain_text(lines) == "Kết luận:\n1. Nhân giáp\n2. Hạch viêm"
 
 
-@pytest.mark.parametrize(
-    ("lines", "markers"),
-    [
-        # a nested list does not stop the one around it, and starts again under the next item
-        (
-            [("number", 0), ("number", 1), ("number", 1), ("number", 0), ("number", 1)],
-            ["1.", "1.", "2.", "2.", "1."],
-        ),
-        ([("number", 0), (None, 0), ("number", 0)], ["1.", None, "1."]),
-        ([("number", 0), ("bullet", 0), ("number", 0)], ["1.", "•", "1."]),
-        ([("number", 0), ("bullet", 1), ("number", 0)], ["1.", "•", "2."]),
-    ],
-)
-def test_numbers_follow_the_lists(
-    lines: list[tuple[str | None, int]], markers: list[str | None]
-) -> None:
-    formatted = [line("x", kind, indent) for kind, indent in lines]
-    assert [x.marker for x in edited_lines(plain_text(formatted), formatted)] == markers
+@pytest.mark.parametrize("case", CASES, ids=lambda c: c["why"])
+def test_numbers_follow_the_lists(case: dict[str, Any]) -> None:
+    formatted = [line("x", kind, indent) for kind, indent in case["lines"]]
+    printed = edited_lines(plain_text(formatted), formatted)
+    assert [x.marker for x in printed] == case["markers"]
 
 
 def test_plain_text_keeps_the_indent_as_spaces() -> None:
