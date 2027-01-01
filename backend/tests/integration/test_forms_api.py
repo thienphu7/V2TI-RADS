@@ -1,5 +1,7 @@
 """The enabled forms over HTTP, and a report opened with a form that is not enabled."""
 
+import pytest
+
 from tests.helpers import API
 
 
@@ -165,3 +167,10 @@ def test_tirads_field_definitions_carry_no_lung_keys(client) -> None:
     body = client.get(f"{API}/field-definitions").json()
     assert "lungrads" not in body
     assert all("axes" not in f for f in body["fields"].values())
+
+
+@pytest.mark.parametrize("body", [[1], [], "x", 1, {"form_id": ["lungrads-2022"]}, {}])
+def test_a_template_of_another_shape_is_refused(client, body: object) -> None:
+    for method, path in (("POST", "/templates"), ("PUT", "/templates/any")):
+        res = client.request(method, f"{API}{path}", json=body)
+        assert res.status_code == 422, f"{method}: {res.text}"
