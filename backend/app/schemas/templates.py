@@ -147,8 +147,11 @@ class LungTemplateWrite(BaseModel):
 
 
 def _shape(value: Any) -> str:
-    """Which of the two template shapes a stored or sent template has: its form says."""
-    form_id = value.get("form_id") if isinstance(value, dict) else value.form_id
+    """Which of the two template shapes a stored or sent template has: its form says.
+
+    A body that is no object has no form; validation then refuses it.
+    """
+    form_id = value.get("form_id") if isinstance(value, dict) else getattr(value, "form_id", None)
     return "lung" if form_id in (LUNGRADS_FORM_ID, LUNGRADS_2026_FORM_ID) else "blocks"
 
 
