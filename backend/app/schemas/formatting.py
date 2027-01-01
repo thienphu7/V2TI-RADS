@@ -34,6 +34,10 @@ def _each_once(marks: tuple[SpanMark, ...]) -> tuple[SpanMark, ...]:
 Marks = Annotated[tuple[SpanMark, ...], AfterValidator(_each_once)]
 
 
+# formatting beside a plain text: left out when there is none
+OwnMarks = Annotated[Marks, Field(exclude_if=lambda v: not v)]
+
+
 class FormattedSpan(BaseModel):
     """Text set in one way."""
 
@@ -67,3 +71,8 @@ class FormattedLine(BaseModel):
             FormattedSpan(text="".join(s.text for s in group), marks=marks)
             for marks, group in groupby(full, key=lambda s: s.marks)
         ]
+
+
+FormattedText = Annotated[
+    list[FormattedLine], Field(max_length=MAX_LINES, exclude_if=lambda v: not v)
+]

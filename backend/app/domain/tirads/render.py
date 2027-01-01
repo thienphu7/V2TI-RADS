@@ -10,7 +10,7 @@ import re
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 
-from app.domain.common.formatting import edited_lines
+from app.domain.common.formatting import edited_lines, mark_heading, template_lines
 from app.domain.common.text import clean_text, format_number
 from app.forms.tirads import get_ontology
 from app.messages.tirads import OPTION_LABELS
@@ -26,7 +26,7 @@ from app.schemas.assessment import (
     TrStatus,
 )
 from app.schemas.findings import FieldState, FieldStatus, FieldValue
-from app.schemas.formatting import FormattedLine
+from app.schemas.formatting import MAX_INDENT, FormattedLine
 from app.schemas.reports import Order, Patient
 from app.schemas.templates import BlockType, ReportTemplate, TemplateBlock
 
@@ -205,7 +205,9 @@ class _Builder:
         lines: list[ReportLine] = []
         for block in self.ctx.template.blocks:
             if block.enabled:
-                lines.extend(self.block(block))
+                lines.extend(
+                    mark_heading(self.block(block), f"{block.title}:", block.heading_marks)
+                )
         return lines
 
     def block(self, block: TemplateBlock) -> list[ReportLine]:
@@ -581,9 +583,16 @@ class _Builder:
 
     def custom(self, block: TemplateBlock) -> list[ReportLine]:
         lines = [ReportLine(spans=[self.text(f"- {block.title}:")])]
-        for raw in (block.text or "").splitlines():
-            if raw.strip():
-                lines.append(ReportLine(spans=[self.text(f"o {raw.strip()}")], indent=1))
+        if not block.text_format:
+            for raw in (block.text or "").splitlines():
+                if raw.strip():
+                    lines.append(ReportLine(spans=[self.text(f"o {raw.strip()}")], indent=1))
+            return lines
+        for line in template_lines(block.text or "", block.text_format):
+            if line.text.strip():
+                spans = line.spans if line.marker else [self.text("o "), *line.spans]
+                indent = min(line.indent + 1, MAX_INDENT)
+                lines.append(line.model_copy(update={"spans": spans, "indent": indent}))
         return lines
 
     def organ_section(self, block: TemplateBlock) -> list[ReportLine]:
@@ -808,7 +817,8 @@ class _Builder:
                 ]
             )
         ]
-        technique = [ReportLine(spans=[self.text(self.ctx.template.technique)])]
+        tpl = self.ctx.template
+        technique = template_lines(tpl.technique, tpl.technique_format)
         sections = [
             self.section("diagnosis", diagnosis),
             self.section("technique", technique),

@@ -23,7 +23,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 
-from app.domain.common.formatting import edited_lines
+from app.domain.common.formatting import edited_lines, mark_heading, template_lines
 from app.domain.common.text import format_number
 from app.domain.lungrads.dates import printed_date
 from app.domain.lungrads.template import (
@@ -536,7 +536,9 @@ class _Builder:
         lines: list[ReportLine] = []
         for block in self.ctx.template.blocks:
             if block.enabled or self.dictated(block.type):
-                lines.extend(self.block(block))
+                lines.extend(
+                    mark_heading(self.block(block), f"{block.label}:", block.heading_marks)
+                )
         return lines
 
     def dictated(self, block: LungBlockType) -> bool:
@@ -567,8 +569,8 @@ class _Builder:
                 return []
             return [self.line(block, [self.span("upper_abdomen.description", desc.rstrip("."))])]
         if t is LungBlockType.CUSTOM and block.text:
-            rows = (row.rstrip() for row in block.text.splitlines())
-            return [ReportLine(spans=[self.text(row)]) for row in rows if row]
+            lines = template_lines(block.text, block.text_format)
+            return [line for line in lines if line.text.strip()]
         return []
 
     def follow_up_line(self) -> list[ReportLine]:
@@ -1249,7 +1251,8 @@ class _Builder:
 
     # -- sections --------------------------------------------------------------
     def technique(self) -> list[ReportLine]:
-        lines = [ReportLine(spans=[self.text(self.ctx.template.technique)])]
+        tpl = self.ctx.template
+        lines = template_lines(tpl.technique, tpl.technique_format)
         path = "exam.dlp_mgy_cm"
         dlp = _number(self.value(path))
         dose = (

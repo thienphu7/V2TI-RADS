@@ -266,6 +266,11 @@ or `missed`.
 - In `report.sections[].lines`, a formatted line has `list_kind` and the `marker` to print before it ("•", "2."),
   and a span has `marks`. These keys are absent when there is no formatting.
 
+Templates take the same lines, for every system: `technique_format` beside `technique`, and in a block
+`text_format` beside `text` and `heading_marks` for its `title` or `label`. With a `*_format`, the server makes
+the text from it. All three are absent when there is no formatting. A report prints them, and its sections stay
+automatic.
+
 ## Two screens on one case
 
 `ReportRead.version` grows with every change of the case. A client sends the version it shows as

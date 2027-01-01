@@ -13,11 +13,13 @@ from pydantic import (
     model_validator,
 )
 
+from app.domain.common.formatting import text_and_format
 from app.domain.lungrads.template import (
     LungReportTemplate,
     LungTemplateBlock,
     LungTemplateKind,
 )
+from app.schemas.formatting import FormattedText, OwnMarks
 from app.schemas.forms import LUNGRADS_2026_FORM_ID, LUNGRADS_FORM_ID, TIRADS_FORM_ID
 
 
@@ -61,6 +63,17 @@ class TemplateBlock(BaseModel):
     id: str | None = Field(default=None, pattern=r"^[a-z0-9_]+$")
     default_phrase: str | None = None
     fields: tuple[str, ...] = ()
+    heading_marks: OwnMarks = ()
+    text_format: FormattedText = []
+
+    @model_validator(mode="after")
+    def _text_of_format(self) -> "TemplateBlock":
+        """The text is made from its formatting, so the two cannot differ."""
+        if self.text_format:
+            text, kept = text_and_format(self.text or "", self.text_format)
+            object.__setattr__(self, "text", text)
+            object.__setattr__(self, "text_format", kept)
+        return self
 
     @model_validator(mode="after")
     def _section_has_id(self) -> "TemplateBlock":
@@ -80,8 +93,17 @@ class ReportTemplate(BaseModel):
     builtin: bool = False
     form_id: str = TIRADS_FORM_ID  # the form (RADS system) it reports; older templates are TI-RADS
     technique: str
+    technique_format: FormattedText = []
     blocks: list[TemplateBlock]
     phrases: dict[str, str] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _technique_of_format(self) -> "ReportTemplate":
+        """The text is made from its formatting, so the two cannot differ."""
+        technique, kept = text_and_format(self.technique, self.technique_format)
+        object.__setattr__(self, "technique", technique)
+        object.__setattr__(self, "technique_format", kept)
+        return self
 
 
 class TemplateWrite(BaseModel):
@@ -91,8 +113,17 @@ class TemplateWrite(BaseModel):
     kind: TemplateKind = TemplateKind.CUSTOM
     form_id: str = TIRADS_FORM_ID
     technique: str
+    technique_format: FormattedText = []
     blocks: list[TemplateBlock]
     phrases: dict[str, str] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _technique_of_format(self) -> "TemplateWrite":
+        """The text is made from its formatting, so the two cannot differ."""
+        technique, kept = text_and_format(self.technique, self.technique_format)
+        object.__setattr__(self, "technique", technique)
+        object.__setattr__(self, "technique_format", kept)
+        return self
 
 
 class LungTemplateWrite(BaseModel):
@@ -102,8 +133,17 @@ class LungTemplateWrite(BaseModel):
     kind: LungTemplateKind = LungTemplateKind.CUSTOM
     form_id: str
     technique: str
+    technique_format: FormattedText = []
     blocks: list[LungTemplateBlock]
     phrases: dict[str, str] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _technique_of_format(self) -> "LungTemplateWrite":
+        """The text is made from its formatting, so the two cannot differ."""
+        technique, kept = text_and_format(self.technique, self.technique_format)
+        object.__setattr__(self, "technique", technique)
+        object.__setattr__(self, "technique_format", kept)
+        return self
 
 
 def _shape(value: Any) -> str:

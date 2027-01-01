@@ -1558,6 +1558,15 @@
      "technique": {
       "title": "Technique",
       "type": "string"
+     },
+     "technique_format": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/FormattedLine"
+      },
+      "maxItems": 1000,
+      "title": "Technique Format",
+      "type": "array"
      }
     },
     "required": [
@@ -1577,6 +1586,14 @@
       "default": true,
       "title": "Enabled",
       "type": "boolean"
+     },
+     "heading_marks": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/SpanMark"
+      },
+      "title": "Heading Marks",
+      "type": "array"
      },
      "label": {
       "anyOf": [
@@ -1599,6 +1616,15 @@
        }
       ],
       "title": "Text"
+     },
+     "text_format": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/FormattedLine"
+      },
+      "maxItems": 1000,
+      "title": "Text Format",
+      "type": "array"
      },
      "type": {
       "$ref": "#/components/schemas/LungBlockType"
@@ -1654,6 +1680,15 @@
      "technique": {
       "title": "Technique",
       "type": "string"
+     },
+     "technique_format": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/FormattedLine"
+      },
+      "maxItems": 1000,
+      "title": "Technique Format",
+      "type": "array"
      }
     },
     "required": [
@@ -3350,6 +3385,15 @@
      "technique": {
       "title": "Technique",
       "type": "string"
+     },
+     "technique_format": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/FormattedLine"
+      },
+      "maxItems": 1000,
+      "title": "Technique Format",
+      "type": "array"
      }
     },
     "required": [
@@ -3735,6 +3779,14 @@
       "title": "Fields",
       "type": "array"
      },
+     "heading_marks": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/SpanMark"
+      },
+      "title": "Heading Marks",
+      "type": "array"
+     },
      "id": {
       "anyOf": [
        {
@@ -3768,6 +3820,15 @@
        }
       ],
       "title": "Text"
+     },
+     "text_format": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/FormattedLine"
+      },
+      "maxItems": 1000,
+      "title": "Text Format",
+      "type": "array"
      },
      "title": {
       "title": "Title",
@@ -3856,6 +3917,15 @@
      "technique": {
       "title": "Technique",
       "type": "string"
+     },
+     "technique_format": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/FormattedLine"
+      },
+      "maxItems": 1000,
+      "title": "Technique Format",
+      "type": "array"
      }
     },
     "required": [

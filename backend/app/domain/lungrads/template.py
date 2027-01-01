@@ -15,6 +15,9 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.domain.common.formatting import text_and_format
+from app.schemas.formatting import FormattedText, OwnMarks
+
 LUNGRADS_FORM_ID = "lungrads-2022"
 
 
@@ -61,6 +64,17 @@ class LungTemplateBlock(BaseModel):
     enabled: bool = True
     label: str | None = None
     text: str | None = None
+    heading_marks: OwnMarks = ()
+    text_format: FormattedText = []
+
+    @model_validator(mode="after")
+    def _text_of_format(self) -> "LungTemplateBlock":
+        """The text is made from its formatting, so the two cannot differ."""
+        if self.text_format:
+            text, kept = text_and_format(self.text or "", self.text_format)
+            object.__setattr__(self, "text", text)
+            object.__setattr__(self, "text_format", kept)
+        return self
 
     @model_validator(mode="after")
     def _custom_has_text(self) -> "LungTemplateBlock":
@@ -80,8 +94,17 @@ class LungReportTemplate(BaseModel):
     kind: LungTemplateKind
     builtin: bool = False
     technique: str
+    technique_format: FormattedText = []
     blocks: list[LungTemplateBlock]
     phrases: dict[str, str] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _technique_of_format(self) -> "LungReportTemplate":
+        """The text is made from its formatting, so the two cannot differ."""
+        technique, kept = text_and_format(self.technique, self.technique_format)
+        object.__setattr__(self, "technique", technique)
+        object.__setattr__(self, "technique_format", kept)
+        return self
 
     @model_validator(mode="after")
     def _blocks_once(self) -> "LungReportTemplate":

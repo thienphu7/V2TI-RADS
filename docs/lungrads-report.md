@@ -57,7 +57,8 @@ Each block (`LungTemplateBlock`) has:
 - a `type`;
 - `enabled`;
 - an optional `label`, printed before the sentence ("Màng phổi: …");
-- `text`, only for `custom` blocks.
+- `text`, only for `custom` blocks;
+- `heading_marks` and `text_format`, the formatting of the two ([ADR 0016](adr/0016-formatting-stored-as-data.md)).
 
 A type may appear only once, except `custom`.
 
