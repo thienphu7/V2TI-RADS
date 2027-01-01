@@ -14,7 +14,9 @@ import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { useRef } from "react";
 import { docToLines, linesToDoc } from "../report/editorDoc.js";
 import { withMarkers } from "../report/lines.js";
+import { MAX_INDENT } from "../report/paste.js";
 import { Icon } from "./common.jsx";
+import { LineEditing, canIndent, inList } from "./lineEditing.js";
 
 /** A report line: a paragraph with an indent and, in a list, its kind. */
 const Line = Paragraph.extend({
@@ -22,12 +24,12 @@ const Line = Paragraph.extend({
     return {
       indent: {
         default: 0,
-        parseHTML: (el) => Number(el.dataset.indent) || 0,
+        parseHTML: (el) => Math.min(Math.max(Math.trunc(Number(el.dataset.indent)) || 0, 0), MAX_INDENT),
         renderHTML: ({ indent }) => (indent ? { "data-indent": indent, style: `--indent: ${indent}` } : {}),
       },
       list: {
         default: null,
-        parseHTML: (el) => el.dataset.list || null,
+        parseHTML: (el) => (["bullet", "number"].includes(el.dataset.list) ? el.dataset.list : null),
         renderHTML: ({ list }) => (list ? { "data-list": list } : {}),
       },
     };
@@ -60,13 +62,18 @@ const Markers = Extension.create({
   },
 });
 
-const EXTENSIONS = [Document, Line, Text, Bold, Italic, Underline, UndoRedo, Markers];
+const EXTENSIONS = [Document, Line, Text, Bold, Italic, Underline, UndoRedo, Markers, LineEditing];
 
 const mark = (name) => ({ run: (c) => c.toggleMark(name), active: (e) => e.isActive(name) });
+const list = (kind) => ({ run: (c) => c.toggleList(kind), active: (e) => inList(e, kind) });
 const TOOLS = [
   { label: "Đậm", keys: "Ctrl+B", face: <b>B</b>, ...mark("bold") },
   { label: "Nghiêng", keys: "Ctrl+I", face: <i>I</i>, ...mark("italic") },
   { label: "Gạch chân", keys: "Ctrl+U", face: <u>U</u>, ...mark("underline") },
+  { label: "Danh sách dấu chấm", keys: "Ctrl+Shift+8", icon: "bullets", ...list("bullet") },
+  { label: "Danh sách số", keys: "Ctrl+Shift+7", icon: "numbers", ...list("number") },
+  { label: "Giảm thụt lề", keys: "Shift+Tab trong danh sách", icon: "outdent", run: (c) => c.outdentLines(), able: (e) => canIndent(e, -1) },
+  { label: "Tăng thụt lề", keys: "Tab trong danh sách", icon: "indent", run: (c) => c.indentLines(), able: (e) => canIndent(e, 1) },
   { label: "Xóa định dạng", icon: "eraser", run: (c) => c.unsetAllMarks() },
   { label: "Hoàn tác", keys: "Ctrl+Z", icon: "undo", run: (c) => c.undo(), able: (e) => e.can().undo() },
   { label: "Làm lại", keys: "Ctrl+Y", icon: "redo", run: (c) => c.redo(), able: (e) => e.can().redo() },

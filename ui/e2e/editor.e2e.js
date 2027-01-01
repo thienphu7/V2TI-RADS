@@ -15,6 +15,7 @@ async function edit(page, text) {
   await page.reload();
   await page.locator(".sec-conclusion").getByRole("button", { name: "Sửa" }).click();
   await expect(box(page)).toBeFocused();
+  await page.waitForTimeout(250); // for 200 ms after the focus, ProseMirror undoes a jump to the start of the text
   return api;
 }
 const save = async (page) => { await box(page).press("Control+Enter"); await expect(box(page)).toHaveCount(0); };
@@ -182,4 +183,127 @@ test("the editor can be tried again when it did not load", async ({ signedIn: pa
   broken = false;
   await page.getByRole("button", { name: "Thử lại" }).click();
   await expect(box(page)).toBeFocused();
+});
+
+const lines = async (api) => section(await api.view()).lines.map((l) => [l.indent, l.marker ?? "", l.spans.map((s) => s.text).join("")]);
+
+test("lists typed with the keyboard: levels, a way out, and numbers that follow", async ({ signedIn: page }) => {
+  const api = await edit(page, "");
+  await tool(page, "Danh sách số").click();
+  await expect(tool(page, "Danh sách số")).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.type("Một");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await tool(page, "Danh sách dấu chấm").click();
+  await page.keyboard.type("chi tiết");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Control+Shift+7");
+  await page.keyboard.type("Hai");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter"); // an empty item ends the list
+  await page.keyboard.type("Hết");
+  await expect(box(page).locator("p").nth(2)).toHaveAttribute("data-marker", "2.");
+  await save(page);
+  await expect.poll(() => lines(api)).toEqual([[0, "1.", "Một"], [1, "•", "chi tiết"], [0, "2.", "Hai"], [0, "", "Hết"]]);
+});
+
+test("bold stays on through the list button, Tab and Enter", async ({ signedIn: page }) => {
+  const api = await edit(page, "");
+  await page.keyboard.press("Control+b");
+  await tool(page, "Danh sách dấu chấm").click();
+  await unikey(page, TELEX);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await unikey(page, TELEX);
+  await save(page);
+  await saved(api, [[["đậm", "bold"]], [["đậm", "bold"]]]);
+  expect((await lines(api)).map(([indent, marker]) => [indent, marker])).toEqual([[0, "•"], [1, "•"]]);
+});
+
+test("Vietnamese composed at the start of a list line goes into that line", async ({ signedIn: page }) => {
+  const api = await edit(page, "");
+  await tool(page, "Danh sách số").click();
+  const cdp = await page.context().newCDPSession(page);
+  for (const word of ["đặc", "nhân"]) {
+    for (let i = 1; i <= word.length; i += 1) await cdp.send("Input.imeSetComposition", { text: word.slice(0, i), selectionStart: i, selectionEnd: i });
+    await cdp.send("Input.insertText", { text: word });
+    if (word === "đặc") await page.keyboard.press("Enter");
+  }
+  await save(page);
+  await expect.poll(() => lines(api)).toEqual([[0, "1.", "đặc"], [0, "2.", "nhân"]]);
+});
+
+test("several lines become a list and back; indent stops at its limits; Backspace takes the marker first", async ({ signedIn: page }) => {
+  const api = await edit(page, "Một\nHai");
+  await expect(tool(page, "Giảm thụt lề")).toBeDisabled();
+  await page.keyboard.press("Control+a");
+  await tool(page, "Danh sách số").click();
+  await expect(box(page).locator("[data-list=number]")).toHaveCount(2);
+  await tool(page, "Danh sách số").click();
+  await expect(box(page).locator("[data-list]")).toHaveCount(0);
+  await tool(page, "Danh sách dấu chấm").click();
+  for (let i = 0; i < 4; i += 1) await tool(page, "Tăng thụt lề").click();
+  await expect(tool(page, "Tăng thụt lề")).toBeDisabled();
+  await page.keyboard.press("Control+Home");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await save(page);
+  await expect.poll(() => lines(api)).toEqual([[3, "", "Một"], [4, "•", "Hai"]]);
+});
+
+test("Tab outside a list moves on to the next control", async ({ signedIn: page }) => {
+  await edit(page, "Nhân giáp");
+  await page.keyboard.press("Tab");
+  await expect(box(page)).not.toBeFocused();
+});
+
+/** Pastes into the editor as the browser would, and returns what the editor then holds. */
+const paste = (page, data) => box(page).evaluate((el, types) => {
+  const clipboardData = new DataTransfer();
+  Object.entries(types).forEach(([type, text]) => clipboardData.setData(type, text));
+  el.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+}, data);
+
+test("pasted from Word or a page: only the formatting this editor has", async ({ signedIn: page }) => {
+  const api = await edit(page, "");
+  await paste(page, { "text/plain": "x", "text/html": `<h1 style="color:red">Kết quả</h1><ol><li><b>Một</b></li><li>Hai</li></ol><table><tr><td>Eo</td><td>3 mm</td></tr></table><img src="x" onerror="window.hacked=1">` });
+  await expect(box(page).locator("h1, table, img, [style*=color]")).toHaveCount(0);
+  await save(page);
+  await saved(api, [[["Kết quả"]], [["Một", "bold"]], [["Hai"]], [["Eo 3 mm"]]]);
+  expect((await lines(api)).map(([, marker]) => marker)).toEqual(["", "1.", "2.", ""]);
+  expect(await page.evaluate(() => window.hacked)).toBeUndefined();
+});
+
+test("a list pasted into an empty line is a list from its first line", async ({ signedIn: page }) => {
+  const api = await edit(page, "");
+  await paste(page, { "text/html": "<ul><li>Một</li><li>Hai</li></ul>" });
+  await save(page);
+  await expect.poll(() => lines(api)).toEqual([[0, "•", "Một"], [0, "•", "Hai"]]);
+});
+
+test("pasted into a sentence, and as plain text with empty lines", async ({ signedIn: page }) => {
+  const api = await edit(page, "Nhân giáp");
+  await page.keyboard.press("End");
+  await paste(page, { "text/html": "<p> <i>thùy phải</i></p>" });
+  await page.keyboard.press("Enter");
+  await paste(page, { "text/plain": "a\n\n  b" });
+  await save(page);
+  await expect.poll(async () => (await lines(api)).map(([, , text]) => text)).toEqual(["Nhân giápthùy phải", "a", "", "  b"]);
+});
+
+test("copied lines carry their numbers", async ({ signedIn: page }) => {
+  await edit(page, "Một\nHai\nBa");
+  await page.keyboard.press("Control+a");
+  await tool(page, "Danh sách số").click();
+  await page.keyboard.press("Control+Home");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Control+Shift+End");
+  const copied = await box(page).evaluate((el) => {
+    const clipboardData = new DataTransfer();
+    el.dispatchEvent(new ClipboardEvent("copy", { clipboardData, bubbles: true, cancelable: true }));
+    return clipboardData.getData("text/plain");
+  });
+  expect(copied).toBe("2. Hai\n3. Ba");
 });
