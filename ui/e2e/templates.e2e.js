@@ -27,10 +27,10 @@ for (const [system, { options, first, change, printed }] of Object.entries(SYSTE
     await open(page);
     await expect(dialog(page).getByRole("button", { name: "Xóa mẫu" })).toHaveCount(0); // a built-in one
     await dialog(page).getByLabel("Tên mẫu").fill("Mẫu kiểm thử");
-    await dialog(page).getByLabel("Kỹ thuật").fill("Kỹ thuật của khoa.");
+    await dialog(page).getByRole("textbox", { name: "Kỹ thuật" }).fill("Kỹ thuật của khoa.");
     await change(dialog(page));
     await dialog(page).getByRole("button", { name: "+ Thêm mục văn bản tự do" }).click();
-    await dialog(page).getByPlaceholder("Nội dung, mỗi dòng một ý").fill("Đã hội chẩn.");
+    await dialog(page).getByRole("textbox", { name: /^Nội dung mục/ }).fill("Đã hội chẩn.");
     await dialog(page).getByRole("button", { name: "Lưu thành mẫu mới" }).click();
 
     await expect(page.locator(".sec-technique")).toContainText("Kỹ thuật của khoa.");
@@ -41,7 +41,7 @@ for (const [system, { options, first, change, printed }] of Object.entries(SYSTE
 
     await page.reload();
     await open(page);
-    await dialog(page).getByLabel("Kỹ thuật").fill("Kỹ thuật mới.");
+    await dialog(page).getByRole("textbox", { name: "Kỹ thuật" }).fill("Kỹ thuật mới.");
     await dialog(page).getByRole("button", { name: "Lưu mẫu này" }).click();
     await expect(page.locator(".sec-technique")).toContainText("Kỹ thuật mới.");
     expect((await api.view()).template_id).toBe(own);
@@ -79,4 +79,60 @@ test("Lung-RADS: a finding of a block that is off is still printed", async ({ si
   await api.set("pleura.findings", ["effusion"]);
   await page.reload();
   await expect(page.locator(".sec-description")).toContainText("Màng phổi: tràn dịch màng phổi.");
+});
+
+for (const [system, { options, heading }] of Object.entries({
+  "TI-RADS": { ...SYSTEMS["TI-RADS"], heading: "Thùy phải" },
+  "Lung-RADS": { ...SYSTEMS["Lung-RADS"], heading: "Màng phổi" },
+})) {
+  test(`${system}: formatting of a template is printed, and its sections stay automatic`, async ({ signedIn: page }) => {
+    const api = await openCase(page, options);
+    await open(page);
+    const d = dialog(page);
+    await d.getByLabel("Tên mẫu").fill("Mẫu định dạng");
+    await d.getByRole("button", { name: `Đậm: ${heading}` }).click();
+    await expect(d.getByRole("button", { name: `Đậm: ${heading}` })).toHaveAttribute("aria-pressed", "true");
+    const technique = d.getByRole("textbox", { name: "Kỹ thuật" });
+    await technique.press("Control+a");
+    await technique.press("Control+i");
+    await d.getByRole("button", { name: "+ Thêm mục văn bản tự do" }).click();
+    const note = d.getByRole("textbox", { name: /^Nội dung mục/ });
+    await note.click();
+    await d.getByRole("toolbar").last().getByRole("button", { name: "Danh sách số" }).click();
+    await page.keyboard.type("Một");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Hai");
+    await d.getByRole("button", { name: "Lưu thành mẫu mới" }).click();
+
+    const description = page.locator(".sec-description");
+    await expect(page.locator(".sec-technique em")).toHaveText(/^(Siêu âm|Chụp CLVT)/);
+    await expect(description.locator("strong")).toHaveText([`${heading}:`]);
+    await expect(description.locator(".line.item")).toHaveText(["1. Một", "2. Hai"]);
+    const { report } = await api.view();
+    expect(report.sections.map((s) => s.edited)).toEqual([false, false, false, false]);
+
+    await page.reload(); // the editor opens with what was saved, and saving it again changes nothing
+    const before = (await api.view()).report;
+    await open(page);
+    await expect(dialog(page).getByRole("textbox", { name: "Kỹ thuật" }).locator("em")).toHaveText(/^(Siêu âm|Chụp CLVT)/);
+    await dialog(page).getByRole("button", { name: "Lưu mẫu này" }).click();
+    await expect(page.getByText("Đã lưu mẫu")).toBeVisible();
+    expect((await api.view()).report).toEqual(before);
+
+    // a section opened and saved unchanged is no hand edit, formatted template or not
+    await page.locator(".sec-technique").getByRole("button", { name: "Sửa" }).click();
+    await page.getByRole("textbox", { name: "Nội dung KỸ THUẬT" }).press("Control+Enter");
+    await page.waitForTimeout(300);
+    expect((await api.view()).report.sections[1].edited).toBe(false);
+  });
+}
+
+test("Esc in a template's text closes nothing but the dialog, and saves nothing", async ({ signedIn: page }) => {
+  const api = await openCase(page);
+  const { version } = await api.view();
+  await open(page);
+  await dialog(page).getByRole("textbox", { name: "Kỹ thuật" }).fill("bỏ");
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveCount(0);
+  expect((await api.view()).version).toBe(version);
 });

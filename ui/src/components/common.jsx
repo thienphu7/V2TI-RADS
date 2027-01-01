@@ -119,6 +119,23 @@ export function ThemeToggle() {
 
 /** A modal on the native <dialog>; onClose receives the value of the button that closed it. Without a title the
  *  body starts at the top (alerts lay out their own heading). */
+const MARKS = [["bold", "Đậm", "b"], ["italic", "Nghiêng", "i"], ["underline", "Gạch chân", "u"]];
+
+/** Bold, italic and underline of a text that is formatted as a whole. */
+export function MarkButtons({ of, marks, disabled, onChange }) {
+  return (
+    <span className="mark-buttons" role="group" aria-label={`Định dạng ${of || "tiêu đề"}`}>
+      {MARKS.map(([mark, label, Tag]) => {
+        const on = marks.includes(mark);
+        return (
+          <button key={mark} type="button" aria-label={`${label}: ${of || "tiêu đề"}`} title={label} aria-pressed={on} disabled={disabled}
+            onClick={() => onChange(on ? marks.filter((m) => m !== mark) : [...marks, mark])}><Tag>{Tag.toUpperCase()}</Tag></button>
+        );
+      })}
+    </span>
+  );
+}
+
 export function Modal({ title, children, footer, onClose, preventCancel = false, wide = false, className = "" }) {
   const ref = useRef(null);
   const closeRef = useRef(onClose);

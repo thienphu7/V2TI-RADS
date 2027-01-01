@@ -40,6 +40,13 @@ export function sectionContent(sec) {
   return { text: sectionText(sec), formatting: lines.some(Boolean) ? lines : null };
 }
 
+/** Edited lines as a template keeps them: their text, and the lines themselves when they have formatting. */
+export function splitFormat(edited) {
+  const lines = withMarkers(edited);
+  const formatted = lines.some((l) => lineFormatting(l) || l.indent);
+  return { text: sectionText({ lines }), format: formatted ? edited : [] };
+}
+
 /** A section that a plain text box would flatten. */
 export const isFormatted = (sec) => Boolean(sectionContent(sec).formatting) || (sec.edited && sec.lines.some((l) => l.indent));
 

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { docToLines, linesToDoc } from "./editorDoc.js";
-import { sameContent, sectionContent, sectionText, withMarkers } from "./lines.js";
+import { sameContent, sectionContent, sectionText, splitFormat, withMarkers } from "./lines.js";
 
 const sec = (...lines) => ({ lines: lines.map((l) => ({ indent: 0, spans: [], ...l })) });
 const span = (text, ...marks) => (marks.length ? { text, marks } : { text });
@@ -53,6 +53,13 @@ for (const { why, lines, markers } of CASES) {
     assert.deepEqual(counted.map((l) => l.marker ?? null), markers);
   });
 }
+
+test("formatting kept beside a text: none when there is nothing to keep", () => {
+  assert.deepEqual(splitFormat([{ spans: [{ text: "Nhân " }, { text: "giáp", marks: ["bold"] }] }]),
+    { text: "Nhân giáp", format: [{ spans: [{ text: "Nhân " }, { text: "giáp", marks: ["bold"] }] }] });
+  assert.deepEqual(splitFormat([{ spans: [{ text: "a" }] }, { spans: [] }, { spans: [{ text: "b" }] }]), { text: "a\n\nb", format: [] });
+  assert.equal(splitFormat([{ spans: [{ text: "a" }], list_kind: "number" }]).text, "1. a");
+});
 
 test("a section goes through the editor unchanged", () => {
   const all = sec(

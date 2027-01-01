@@ -517,10 +517,17 @@ dialog::backdrop { background: rgba(15, 20, 30, .4); }
 
 /* template editor */
 .blocks { display: grid; gap: 6px; }
-.block-row { display: grid; grid-template-columns: auto 1fr auto auto auto; gap: 6px; align-items: center; }
-.block-row.named { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.4fr) auto auto auto; }
+.block-row { display: grid; grid-template-columns: auto 1fr auto auto auto auto; gap: 6px; align-items: center; }
+.block-row.named { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.4fr) auto auto auto auto; }
 .block-row input[type=text] { border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 9px; background: var(--panel); min-width: 0; }
-.block-row textarea { grid-column: 2 / -1; border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 9px; min-height: 52px; background: var(--panel); }
+.block-text { grid-column: 2 / -1; }
+.block-text .rt, .field > .rt { margin-top: 0; border-width: 1px; border-color: var(--line); }
+.block-text .rt:focus-within, .field > .rt:focus-within { border-color: var(--accent); }
+.mark-buttons { display: inline-flex; gap: 1px; }
+.mark-buttons button { width: 26px; height: 28px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--ink); cursor: pointer; }
+.mark-buttons button:hover:not(:disabled) { border-color: var(--line); }
+.mark-buttons button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.mark-buttons button:disabled { opacity: .35; cursor: default; }
 
 /* ---------- online demo (V2R_DEMO_MODE) ---------- */
 .demo-banner { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap;
@@ -610,6 +617,12 @@ dialog::backdrop { background: rgba(15, 20, 30, .4); }
   .paper { padding: 14px 14px; }
   .pinfo { grid-template-columns: 1fr; }
   .sec-row { grid-template-columns: 1fr; gap: 0; }
+  .block-row { display: flex; flex-wrap: wrap; }
+  .block-row > span:empty { display: none; }
+  .block-row > input[type=checkbox] { flex: none; width: auto; }
+  .block-row > input[type=text], .block-row.named > span:not(.mark-buttons) { flex: 1 1 calc(100% - 40px); }
+  .block-row.named > input[type=text], .block-text { flex: 1 1 100%; }
+  .block-row > .mark-buttons { margin-right: auto; }
   .lines, .st-sec { --indent-step: 14px; }
   .focus-editor { padding: 10px; }
   .grid2 { grid-template-columns: 1fr; }

@@ -6,7 +6,8 @@ import Dropdown from "../components/Dropdown.jsx";
 import { age, fmtDate, fmtOrderTime, genderLabel, isCommitEnter } from "../util.js";
 import { isFormatted, sectionContent, sectionText } from "../report/lines.js";
 import ReportLines, { SpanText } from "../report/ReportLines.jsx";
-import SectionEditor, { loadEditor } from "./SectionEditor.jsx";
+import { loadEditor } from "../components/FormattedText.jsx";
+import SectionEditor from "./SectionEditor.jsx";
 
 const QUICK_SECTIONS = ["diagnosis", "technique"];
 

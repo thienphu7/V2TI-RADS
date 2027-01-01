@@ -1,20 +1,7 @@
 // One section of the report rewritten by hand: with formatting, or as plain text (the diagnosis).
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Spinner } from "../components/common.jsx";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import FormattedText from "../components/FormattedText.jsx";
 import { sameContent, sectionContent, withMarkers } from "../report/lines.js";
-
-/** The formatting editor is a file of its own: pages that only show reports do not load it. */
-export const loadEditor = () => import("../components/RichText.jsx").then((m) => m.default);
-
-function useEditorComponent() {
-  const [state, setState] = useState({});
-  const load = useCallback(() => {
-    setState({});
-    loadEditor().then((RichText) => setState({ RichText }), () => setState({ failed: true }));
-  }, []);
-  useEffect(load, [load]);
-  return [state, load];
-}
 
 function AutoTextarea({ value, onChange, onKeyDown, className = "", minRows = 3, autoFocus, selectLine = null }) {
   const ref = useRef(null);
@@ -41,16 +28,6 @@ function AutoTextarea({ value, onChange, onKeyDown, className = "", minRows = 3,
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return <textarea ref={ref} className={className} value={value} rows={minRows} autoFocus={autoFocus}
     onChange={(e) => onChange(e.target.value)} onKeyDown={onKeyDown} spellCheck={false} />;
-}
-
-function FormattedText(props) {
-  const [{ RichText, failed }, retry] = useEditorComponent();
-  if (RichText) return <RichText {...props} />;
-  if (!failed) return <div className="muted small"><Spinner /> Đang mở trình soạn thảo…</div>;
-  return (
-    <div role="alert">Không tải được trình soạn thảo. Kiểm tra kết nối rồi thử lại.{" "}
-      <button className="link" onClick={retry}>Thử lại</button></div>
-  );
 }
 
 /** onSave({ text } or { lines }, what the edit replaces); a section saved unchanged is left alone. */
