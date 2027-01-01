@@ -564,7 +564,8 @@ class _Builder:
                 return []
             return [self.line(block, [self.span("upper_abdomen.description", desc.rstrip("."))])]
         if t is LungBlockType.CUSTOM and block.text:
-            return [ReportLine(spans=[self.text(block.text)])]
+            rows = (row.rstrip() for row in block.text.splitlines())
+            return [ReportLine(spans=[self.text(row)]) for row in rows if row]
         return []
 
     def follow_up_line(self) -> list[ReportLine]:
