@@ -86,6 +86,13 @@ class TemplateReadOnlyError(AppError):
     http_status = 409
 
 
+class TemplateInvalidError(AppError):
+    """A template its form cannot print, or one that changes wording the form fixes."""
+
+    code = "TEMPLATE_INVALID"
+    http_status = 422
+
+
 class ReportTemplateMissingError(AppError):
     """A report finalized before template copies were kept lost its template.
 

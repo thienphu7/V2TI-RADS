@@ -1518,7 +1518,6 @@
     "type": "object"
    },
    "LungReportTemplate": {
-    "additionalProperties": false,
     "description": "Report structure and phrase overrides of a lung screening template.",
     "properties": {
      "blocks": {
@@ -1572,7 +1571,6 @@
     "type": "object"
    },
    "LungTemplateBlock": {
-    "additionalProperties": false,
     "description": "One block of the description.\n\n``label`` is printed before the block's sentence (\"Màng phổi: ...\"); blocks whose sample\nsentence carries no label (\"Không thấy hạch bất thường ...\") leave it out. ``text`` is the\nfixed sentence of a custom block.",
     "properties": {
      "enabled": {
@@ -1621,6 +1619,51 @@
     ],
     "title": "LungTemplateKind",
     "type": "string"
+   },
+   "LungTemplateWrite": {
+    "description": "Create or update a custom Lung-RADS template.",
+    "properties": {
+     "blocks": {
+      "items": {
+       "$ref": "#/components/schemas/LungTemplateBlock"
+      },
+      "title": "Blocks",
+      "type": "array"
+     },
+     "form_id": {
+      "title": "Form Id",
+      "type": "string"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/LungTemplateKind",
+      "default": "custom"
+     },
+     "name": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "phrases": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Phrases",
+      "type": "object"
+     },
+     "technique": {
+      "title": "Technique",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "form_id",
+     "technique",
+     "blocks"
+    ],
+    "title": "LungTemplateWrite",
+    "type": "object"
    },
    "LymphNodes": {
     "additionalProperties": false,
@@ -6089,7 +6132,7 @@
   },
   "/api/v1/templates": {
    "get": {
-    "description": "Built-in and custom report templates; only those of ``form`` when named.\n\nLung-RADS templates are the pack's (``LungReportTemplate``): read-only, other blocks.",
+    "description": "Built-in and custom report templates; only those of ``form`` when named.\n\nLung-RADS templates are ``LungReportTemplate``: other blocks, a label instead of a title.",
     "operationId": "list_templates_api_v1_templates_get",
     "parameters": [
      {
@@ -6156,7 +6199,15 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/TemplateWrite"
+        "oneOf": [
+         {
+          "$ref": "#/components/schemas/TemplateWrite"
+         },
+         {
+          "$ref": "#/components/schemas/LungTemplateWrite"
+         }
+        ],
+        "title": "Body"
        }
       }
      },
@@ -6167,7 +6218,15 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/ReportTemplate"
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/ReportTemplate"
+          },
+          {
+           "$ref": "#/components/schemas/LungReportTemplate"
+          }
+         ],
+         "title": "Response Create Template Api V1 Templates Post"
         }
        }
       },
@@ -6243,7 +6302,15 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/TemplateWrite"
+        "oneOf": [
+         {
+          "$ref": "#/components/schemas/TemplateWrite"
+         },
+         {
+          "$ref": "#/components/schemas/LungTemplateWrite"
+         }
+        ],
+        "title": "Body"
        }
       }
      },
@@ -6254,7 +6321,15 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/ReportTemplate"
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/ReportTemplate"
+          },
+          {
+           "$ref": "#/components/schemas/LungReportTemplate"
+          }
+         ],
+         "title": "Response Update Template Api V1 Templates  Template Id  Put"
         }
        }
       },

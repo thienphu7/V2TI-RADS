@@ -235,6 +235,40 @@ def test_the_form_is_offered_with_its_own_templates(client: TestClient, form_id:
 
 
 @every_system
+def test_a_physicians_template_from_first_to_last(client: TestClient, form_id: str) -> None:
+    """Made from a built-in one, used, changed, deleted: a signed report stays as it was."""
+    sample = SAMPLES[form_id]
+    url, form = f"{API}/templates", {"form": form_id}
+    source = next(
+        t for t in client.get(url, params=form).json() if t["id"] == sample.nodule_template
+    )
+    body = {**source, "name": "Mẫu của khoa", "technique": "Kỹ thuật A.", "phrases": {}}
+    made = client.post(url, json=body)
+    if form_id == FAKE_FORM_ID:  # its templates are the pack's alone
+        assert made.json()["error"]["code"] == "TEMPLATE_READ_ONLY"
+        return
+    assert made.status_code == 201, made.text
+    tpl = made.json()
+    assert (tpl["builtin"], tpl["form_id"], tpl["blocks"]) == (False, form_id, source["blocks"])
+    assert tpl in client.get(url, params=form).json()
+
+    def technique(case: Case) -> str:
+        view = client.get(f"{API}/reports/{case.id}").json()
+        section = next(s for s in view["report"]["sections"] if s["key"] == "technique")
+        return str(section["lines"][0]["spans"][0]["text"])
+
+    signed, draft = (open_case(client, form_id, tpl["id"]) for _ in range(2))
+    seen = {"If-Match": f'"{signed.view()["version"]}"'}
+    done = client.post(f"{API}/reports/{signed.id}/finalization", headers=seen)
+    assert done.status_code == 200, done.text
+    changed = client.put(f"{url}/{tpl['id']}", json={**body, "technique": "Kỹ thuật B."})
+    assert changed.status_code == 200, changed.text
+    assert (technique(signed), technique(draft)) == ("Kỹ thuật A.", "Kỹ thuật B.")
+    assert client.delete(f"{url}/{tpl['id']}").status_code == 204
+    assert (technique(signed), technique(draft)) == ("Kỹ thuật A.", "Kỹ thuật B.")
+
+
+@every_system
 def test_a_case_from_dictation_to_signing(client: TestClient, form_id: str) -> None:
     sample = SAMPLES[form_id]
     case = open_case(client, form_id, sample.normal_template)
