@@ -10,6 +10,8 @@ async function audit(page) {
   return violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(" ")} ${n.any[0]?.message ?? ""}`));
 }
 
+const softly = expect.configure({ soft: true });
+
 /** What makes the page wider than its window, if anything does. */
 const overflow = (page) => page.evaluate(() => {
   const width = document.documentElement.clientWidth;
@@ -41,7 +43,8 @@ for (const [name, open] of [...Object.entries(PUBLIC), ...Object.entries(SIGNED_
     await open(page);
     for (const [width, height] of [[1440, 900], [1024, 768], [390, 844]]) {
       await page.setViewportSize({ width, height });
-      expect.soft(await overflow(page), `${width} px`).toEqual([]);
+      // some screens fit themselves in a resize handler, which runs after the size has changed
+      await softly.poll(() => overflow(page), { message: `${width} px` }).toEqual([]);
     }
   });
 }
