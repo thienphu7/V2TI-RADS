@@ -15,6 +15,7 @@ async function edit(page, text) {
   await page.reload();
   await page.locator(".sec-conclusion").getByRole("button", { name: "Sửa" }).click();
   await expect(box(page)).toBeFocused();
+  await page.waitForTimeout(250); // for 200 ms after the focus, ProseMirror undoes a jump to the start of the text
   return api;
 }
 const save = async (page) => { await box(page).press("Control+Enter"); await expect(box(page)).toHaveCount(0); };
