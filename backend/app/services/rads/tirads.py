@@ -50,7 +50,13 @@ from app.schemas.assessment import Issue
 from app.schemas.extraction import TiradsExtraction
 from app.schemas.findings import FieldState, FieldValue
 from app.schemas.reports import NoduleView, Patient, ReportStatus, StoredReport
-from app.schemas.templates import AnyTemplate, ReportTemplate, TemplateKind
+from app.schemas.templates import (
+    AnyTemplate,
+    AnyTemplateWrite,
+    ReportTemplate,
+    TemplateKind,
+    TemplateWrite,
+)
 from app.services.interfaces import Extractor
 from app.services.rads.base import (
     TRANSCRIPT_EVENTS,
@@ -115,6 +121,11 @@ class TiradsSystem:
         return replace(self, extractor=_nothing_read)
 
     # -- templates
+    def custom_template(self, template_id: str, body: AnyTemplateWrite) -> ReportTemplate:
+        """The template as it was sent."""
+        assert isinstance(body, TemplateWrite)
+        return ReportTemplate(id=template_id, builtin=False, **body.model_dump())
+
     def default_labels(self, template: AnyTemplate) -> Mapping[str, str]:
         """Names of the default phrases, with the template's own organ sections."""
         assert isinstance(template, ReportTemplate)

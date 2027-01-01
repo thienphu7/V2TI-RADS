@@ -109,6 +109,13 @@ DEFAULT_LABELS: dict[str, str] = {
     "conclusion_other": "bất thường khác",
     "recommendation": "khuyến nghị",
 }
+# The sentences for a normal finding, by phrase key, with their names: what a physician's template
+# may reword. The wording of findings, reference values, categories and the version stay the pack's.
+EDITABLE_PHRASES: dict[str, str] = {
+    "comparison_none": DEFAULT_LABELS["comparison"],
+    "lungs_normal": DEFAULT_LABELS["lungs"],
+    **{key: label for key, label in DEFAULT_LABELS.items() if key in DEFAULT_PHRASES},
+}
 
 # Normal-type values print the template's default phrase, "other" values need the dictated
 # description (`[mô tả?]` until it is given), a baseline nodule has no evolution phrase; every other
