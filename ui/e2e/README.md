@@ -18,8 +18,8 @@ Python comes from `.venv`, or `E2E_PYTHON`.
 |---|---|
 | `workflow` | One case from sign-up to print, TI-RADS and Lung-RADS, both speech modes |
 | `two-screens` | The same case changed on another screen while it is read, edited, signed or printed |
-| `editor` | The section editor: its tools and keys, Vietnamese typing, nothing saved unasked |
-| `formatting` | Formatting of a section: the same on the screen, in print and in the history |
+| `editor` | The section editor: its tools and keys, lists, paste, Vietnamese typing, nothing saved unasked |
+| `formatting` | A section formatted in the editor, then signed, printed, opened again and seen in the history |
 | `dictation` | Dropped network, restarted server: every line once |
 | `access` | WCAG A/AA rules (axe), keyboard alone, nothing wider than the window |
 | `pictures` | The look of each screen in both themes |
