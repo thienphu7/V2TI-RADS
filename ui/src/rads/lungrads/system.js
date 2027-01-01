@@ -27,10 +27,10 @@ export default {
     hint: "Mục đã tắt vẫn được in khi có dấu hiệu được đọc hoặc nhập.",
     blockName: (block) => BLOCKS[block.type] ?? block.type,
     phraseLabels: (defs) => Object.fromEntries(Object.entries(defs.default_labels).map(([key, label]) => [key, capitalize(label)])),
-    /** Empty labels are none, and only the sentences that were reworded are sent. */
+    /** Empty labels and free-text blocks are none, and only the sentences that were reworded are sent. */
     toSave: (body, defs) => ({
       ...body,
-      blocks: body.blocks.map((b) => ({ ...b, label: b.label?.trim() || null })),
+      blocks: body.blocks.filter((b) => b.type !== "custom" || b.text?.trim()).map((b) => ({ ...b, label: b.label?.trim() || null })),
       phrases: Object.fromEntries(Object.entries(body.phrases).filter(([key, text]) => (
         key in defs.default_phrases && text.trim() && text.trim() !== defs.default_phrases[key]))),
     }),

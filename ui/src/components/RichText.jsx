@@ -1,5 +1,5 @@
 // A small text editor with basic formatting, on Tiptap. It reads and gives report lines (report/editorDoc.js),
-// never HTML. Loaded only when something is edited (workspace/SectionEditor.jsx).
+// never HTML. Loaded only when something is edited (FormattedText.jsx).
 import { Extension } from "@tiptap/core";
 import { Bold } from "@tiptap/extension-bold";
 import { Document } from "@tiptap/extension-document";
@@ -110,7 +110,7 @@ function selectLine(editor, index) {
   editor.view.dom.children[n]?.scrollIntoView({ block: "center" });
 }
 
-export default function RichText({ lines, label, onChange, onSave, onCancel, focusLine = null, big = false }) {
+export default function RichText({ lines, label, onChange, onSave, onCancel, autoFocus = true, focusLine = null, big = false }) {
   const on = useRef({});
   on.current = { onChange, onSave, onCancel };
   const editor = useEditor({
@@ -120,6 +120,8 @@ export default function RichText({ lines, label, onChange, onSave, onCancel, foc
     enablePasteRules: false,
     editorProps: {
       attributes: { role: "textbox", "aria-multiline": "true", "aria-label": label, spellcheck: "false", class: big ? "rt-text big" : "rt-text" },
+      // with nothing of its own to cancel, Esc is for the dialog around the editor
+      handleDOMEvents: { keydown: (_, e) => e.key === "Escape" && !on.current.onCancel },
       handleKeyDown: (_, e) => {
         if (e.isComposing || e.keyCode === 229) return false; // the key belongs to the input method
         if (e.key === "Escape" && on.current.onCancel) { on.current.onCancel(); return true; }
@@ -127,7 +129,10 @@ export default function RichText({ lines, label, onChange, onSave, onCancel, foc
         return false;
       },
     },
-    onCreate: ({ editor: e }) => (focusLine === null ? e.commands.focus("start") : selectLine(e, focusLine)),
+    onCreate: ({ editor: e }) => {
+      if (focusLine !== null) selectLine(e, focusLine);
+      else if (autoFocus) e.commands.focus("start");
+    },
     onUpdate: ({ editor: e }) => on.current.onChange(docToLines(e.getJSON())),
   });
   return <div className="rt"><Toolbar editor={editor} /><EditorContent editor={editor} /></div>;
