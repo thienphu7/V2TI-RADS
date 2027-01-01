@@ -167,10 +167,21 @@ test("the template sent is one of the chosen system's templates", () => {
   assert.equal(switchSystem({ rads: "tirads", template: "gone", order_name: "" }, "tirads", templates).template, "nodule");
 });
 
-test("only TI-RADS templates are edited in the app; a Lung-RADS case uses its pack's templates", () => {
+test("templates of every system with reports can be edited in the app", () => {
   assert.equal(templatesEditable({ form_id: "tirads-acr-2017" }), true);
   assert.equal(templatesEditable({}), true); // a report from before forms is TI-RADS
-  assert.equal(templatesEditable({ form_id: "lungrads-2022" }), false);
+  assert.equal(templatesEditable({ form_id: "lungrads-2022" }), true);
+  assert.equal(templatesEditable({ form_id: "lungrads-2026" }), true);
+});
+
+test("a Lung-RADS template is saved with the reworded sentences only, never the pack's own wording", () => {
+  const defs = { default_phrases: { heart: "trong giới hạn bình thường", bones: "trong giới hạn bình thường" } };
+  const body = radsOf("lungrads").template.toSave({
+    form_id: "lungrads-2026", blocks: [{ type: "heart", label: " " }, { type: "bones", label: "Xương" }],
+    phrases: { heart: "bóng tim không to", bones: " ", category_version: "dựa trên Lung-RADS phiên bản 2026" },
+  }, defs);
+  assert.deepEqual(body.phrases, { heart: "bóng tim không to" });
+  assert.deepEqual(body.blocks.map((b) => b.label), [null, "Xương"]);
 });
 
 test("the new-case dialog leaves its system alone until the server has said which systems are live", () => {

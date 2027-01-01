@@ -21,6 +21,7 @@ Python comes from `.venv`, or `E2E_PYTHON`.
 | `formatting` | Formatting of a section: the same on the screen, in print and in the history |
 | `sections` | Sections rewritten by hand, and back to the generated text |
 | `dictation` | Dropped network, restarted server: every line once |
+| `templates` | A physician's own template, for TI-RADS and Lung-RADS |
 | `access` | WCAG A/AA rules (axe), keyboard alone, nothing wider than the window |
 | `pictures` | The look of each screen in both themes |
 

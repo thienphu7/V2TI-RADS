@@ -35,8 +35,7 @@ export function templatesOf(templates, system) {
   return templates.filter((t) => system.forms.includes(t.form_id || DEFAULT_FORM));
 }
 
-/** Whether the physician can make and edit templates for this report's system in the app. Lung-RADS
- *  templates are the form pack's (read-only on the server), so a Lung-RADS case only picks one. */
+/** Whether the physician can make and edit templates for this report's system in the app. */
 export function templatesEditable(report) {
   return radsOf(report).customTemplates === true;
 }
