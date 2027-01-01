@@ -2,6 +2,7 @@
 // that plays tones, and the steps a physician takes.
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,6 +17,19 @@ function python() {
   if (process.env.E2E_PYTHON) return process.env.E2E_PYTHON;
   const local = path.join(ROOT, ".venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
   return existsSync(local) ? local : "python";
+}
+
+/** A port nobody uses: with fixed ones, a run in another checkout answers for this one's server.
+ *  Below the range systems give to outgoing connections, where waiting for the server can connect to itself. */
+async function freePort() {
+  for (;;) {
+    const port = 20_000 + Math.floor(Math.random() * 10_000);
+    const free = await new Promise((resolve) => {
+      const probe = createServer().once("error", () => resolve(false));
+      probe.listen(port, "127.0.0.1", () => probe.close(() => resolve(true)));
+    });
+    if (free) return port;
+  }
 }
 
 class Server {
@@ -34,7 +48,7 @@ class Server {
     child.stderr.on("data", (d) => { log += d; });
     for (let i = 0; i < 300; i += 1) {
       if (child.exitCode !== null) throw new Error(`the server stopped:\n${log}`);
-      const ok = await fetch(`${this.url}/api/v1/health`).then((r) => r.ok, () => false);
+      const ok = await fetch(`${this.url}/api/v1/health`, { signal: AbortSignal.timeout(2000) }).then((r) => r.ok, () => false);
       if (ok) return;
       await new Promise((r) => { setTimeout(r, 100); });
     }
@@ -83,8 +97,8 @@ function toneMicrophone() {
 
 export const test = base.extend({
   // eslint-disable-next-line no-empty-pattern
-  server: [async ({}, use, info) => {
-    const server = new Server(8100 + info.parallelIndex);
+  server: [async ({}, use) => {
+    const server = new Server(await freePort());
     await server.start();
     await use(server);
     await server.kill();

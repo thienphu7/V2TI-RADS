@@ -3,6 +3,8 @@ import { dictationUrl } from "../api.js";
 import { DictationLink } from "./link.js";
 import { MIC_HINT, getMic, micConstraints } from "./micPrefs.js";
 
+const NO_AUDIO_MS = 10_000; // a headset may need seconds to start; longer means it gives nothing
+
 const MIC_ERRORS = {
   NotAllowedError: "Trình duyệt chưa cho phép dùng micro.",
   SecurityError: "Trình duyệt chặn micro (cần mở qua localhost).",
@@ -72,11 +74,27 @@ export class Dictation {
       },
     });
     this.link = link;
+    this.hearing = false; // audio has arrived from the microphone
+    this.greeted = false; // the server takes the dictation
+    this.silent = setTimeout(() => {
+      this.h.onError?.(`Micro không gửi âm thanh. ${MIC_HINT}`);
+      this.stop();
+    }, NO_AUDIO_MS);
     this.node.port.onmessage = (e) => {
+      if (!this.hearing) {
+        this.hearing = true;
+        clearTimeout(this.silent);
+        this.listen();
+      }
       this.h.onLevel?.(e.data.level);
       if (this.state === "listening" || this.state === "muted") link.push(e.data.pcm);
     };
     link.open();
+  }
+
+  /** "listening" tells the physician to speak: only once both the microphone and the server are there. */
+  listen() {
+    if (this.state === "starting" && this.hearing && this.greeted) this.setState("listening");
   }
 
   onMessage(msg) {
@@ -86,7 +104,8 @@ export class Dictation {
       else if (msg.state === "stopped") this.h.onPhase?.(null);
       else if (this.state === "starting") {
         this.h.onCommands?.(msg.commands || "off", msg.wake_word || "");
-        this.setState("listening");
+        this.greeted = true;
+        this.listen();
       } else if (this.state === "listening" || this.state === "muted") this.setState(msg.state); // a voice command
     } else if (msg.type === "partial") this.h.onPartial?.(msg.text);
     else if (msg.type === "final") this.h.onFinal?.(msg.segment);
@@ -136,6 +155,7 @@ export class Dictation {
 
   async end() {
     this.setState("off");
+    clearTimeout(this.silent);
     this.stream?.getTracks().forEach((t) => t.stop());
     this.stream = null;
     if (this.node) this.node.port.onmessage = null;
