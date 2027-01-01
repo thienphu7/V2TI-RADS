@@ -50,7 +50,7 @@ test("text typed over a section that changed meanwhile is kept for a decision", 
   const conclusion = page.locator(".sec-conclusion");
   await conclusion.hover();
   await conclusion.getByRole("button", { name: "Sửa" }).click();
-  const box = page.locator(".section.editing textarea");
+  const box = page.getByRole("textbox", { name: "Nội dung KẾT LUẬN" });
   await box.fill("Kết luận của tôi");
   await api.section("conclusion", "Kết luận từ màn hình khác");
   await page.getByRole("button", { name: "Lưu", exact: true }).click();
@@ -69,12 +69,30 @@ test("formatting set on another screen is not lost under an older text", async (
   const conclusion = page.locator(".sec-conclusion");
   await conclusion.getByRole("button", { name: "Sửa" }).click();
   await api.section("conclusion", "", [{ spans: [{ text: "Nhân giáp", marks: ["bold"] }] }]);
+  await page.getByRole("textbox", { name: "Nội dung KẾT LUẬN" }).pressSequentially("Một ");
   await page.getByRole("button", { name: "Lưu", exact: true }).click();
 
   const dialog = page.getByRole("dialog");
   await expect(dialog.locator("strong")).toHaveText("Nhân giáp");
   await dialog.getByRole("button", { name: "Dùng nội dung mới" }).click();
   await expect(conclusion.locator("strong")).toHaveText("Nhân giáp");
+});
+
+test("formatting typed over a changed section is kept with the text", async ({ signedIn: page }) => {
+  const api = await readCase(page);
+  const conclusion = page.locator(".sec-conclusion");
+  await conclusion.getByRole("button", { name: "Sửa" }).click();
+  const box = page.getByRole("textbox", { name: "Nội dung KẾT LUẬN" });
+  await box.press("Control+a");
+  await box.press("Control+b");
+  await box.pressSequentially("Kết luận của tôi");
+  await api.section("conclusion", "Kết luận từ màn hình khác");
+  await box.press("Control+Enter");
+
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator("strong")).toHaveText("Kết luận của tôi");
+  await dialog.getByRole("button", { name: "Ghi bản tôi vừa sửa" }).click();
+  await expect(conclusion.locator("strong")).toHaveText("Kết luận của tôi");
 });
 
 test("a name typed just before Hoàn tất is part of what is signed", async ({ signedIn: page }) => {

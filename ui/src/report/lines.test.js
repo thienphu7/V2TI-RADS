@@ -1,7 +1,9 @@
 // Report lines as text and as what two screens compare.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { sameContent, sectionContent, sectionText } from "./lines.js";
+import { docToLines, linesToDoc } from "./editorDoc.js";
+import { sameContent, sectionContent, sectionText, withMarkers } from "./lines.js";
 
 const sec = (...lines) => ({ lines: lines.map((l) => ({ indent: 0, spans: [], ...l })) });
 const span = (text, ...marks) => (marks.length ? { text, marks } : { text });
@@ -41,4 +43,30 @@ test("how the text is cut into spans, and where a value came from, is no differe
 test("text typed in a plain box equals the same section without formatting", () => {
   const shown = sec({ spans: [span("- Thùy phải:")] }, { spans: [span("o Nhu mô đều.")], indent: 1 });
   assert.ok(sameContent(sectionContent(shown), { text: "- Thùy phải:\n  o Nhu mô đều.", formatting: null }));
+});
+
+// the server counts in the same way (backend/tests/unit/domain/test_formatting.py reads this too)
+const CASES = JSON.parse(readFileSync(new URL("../../../backend/tests/fixtures/list_markers.json", import.meta.url), "utf8"));
+for (const { why, lines, markers } of CASES) {
+  test(`list numbers: ${why}`, () => {
+    const counted = withMarkers(lines.map(([kind, indent]) => ({ indent, spans: [], ...(kind && { list_kind: kind }) })));
+    assert.deepEqual(counted.map((l) => l.marker ?? null), markers);
+  });
+}
+
+test("a section goes through the editor unchanged", () => {
+  const all = sec(
+    { spans: [span("  hai dấu cách  ở đầu")] },
+    { spans: [] },
+    { spans: [span("Nhân "), span("giáp", "bold", "underline"), span(" phải", "italic")], list_kind: "number", marker: "1." },
+    { spans: [span("o Nhu mô đều.")], indent: 1 },
+  );
+  const back = { lines: withMarkers(docToLines(linesToDoc(all.lines))) };
+  assert.ok(sameContent(sectionContent(back), sectionContent(all)));
+  assert.deepEqual(docToLines(linesToDoc([])), [{ spans: [] }]);
+});
+
+test("the editor sends marks in the order the server keeps them", () => {
+  const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "a", marks: [{ type: "underline" }, { type: "bold" }] }] }] };
+  assert.deepEqual(docToLines(doc), [{ spans: [{ text: "a", marks: ["bold", "underline"] }] }]);
 });

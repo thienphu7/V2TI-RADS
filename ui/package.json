@@ -11,6 +11,16 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@tiptap/core": "3.35.4",
+    "@tiptap/extension-bold": "3.35.4",
+    "@tiptap/extension-document": "3.35.4",
+    "@tiptap/extension-italic": "3.35.4",
+    "@tiptap/extension-paragraph": "3.35.4",
+    "@tiptap/extension-text": "3.35.4",
+    "@tiptap/extension-underline": "3.35.4",
+    "@tiptap/extensions": "3.35.4",
+    "@tiptap/pm": "3.35.4",
+    "@tiptap/react": "3.35.4",
     "react": "18.3.1",
     "react-dom": "18.3.1"
   },

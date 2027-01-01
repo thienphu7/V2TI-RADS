@@ -78,7 +78,7 @@ export function SectionConflictDialog({ title, mine, theirs, onClose }) {
       <div>Lời đọc, AI hoặc một màn hình khác đã đổi phần này sau khi mở để sửa. Bản vừa sửa chưa được lưu.</div>
       <div className="conflict">
         <div><b>Nội dung mới</b><div className="conflict-text"><ReportLines lines={theirs} /></div></div>
-        <div><b>Bản vừa sửa</b><div className="conflict-text">{mine}</div></div>
+        <div><b>Bản vừa sửa</b><div className="conflict-text"><ReportLines lines={mine} /></div></div>
       </div>
     </Modal>
   );
