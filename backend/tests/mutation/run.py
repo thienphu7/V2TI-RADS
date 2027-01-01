@@ -60,7 +60,7 @@ TARGETS: dict[str, tuple[str, list[str]]] = {
         [f"{UNIT}/test_denied_findings.py", f"{UNIT}/test_negation_properties.py"],
     ),
     "negation": (
-        "app.domain.lungrads.negation",
+        "app.domain.common.negation",
         [f"{UNIT}/lungrads/test_negated_quotes.py", f"{UNIT}/test_negation_properties.py"],
     ),
     "assess": ("app.domain.lungrads.assess", LUNG),

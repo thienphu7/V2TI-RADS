@@ -11,6 +11,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from app.schemas.form_answer import FormAnswer
+
 
 class LungFollowUp(BaseModel):
     """When the next low-dose CT is due, counted from the exam date (ACR note 2)."""
@@ -70,37 +72,9 @@ class LungRadsView(BaseModel):
 # -- the LLM's answer (ADR 0013) ---------------------------------------------------------------
 
 LUNG_EXTRACTION_SCHEMA_VERSION = "0.1"
-LungAnswerValue = bool | float | str | list[str] | dict[str, float]
 
 
-class LungAnswerField(BaseModel):
-    """One value the LLM read, with the shortest dictated phrase that says it."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    value: LungAnswerValue
-    quote: str | None = None
-
-
-class LungAnswerNodule(BaseModel):
-    """One lung nodule the LLM read: the phrase that introduced it and its values."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    quote: str | None = None
-    fields: dict[str, LungAnswerField] = {}
-
-
-class LungExtraction(BaseModel):
-    """The LLM's answer for a Lung-RADS transcript (owner decision 1, 2026-12-09).
-
-    ``fields`` are keyed by exam paths (``exam.comparison``), a nodule's by its key without the
-    ``nodule.`` prefix (``attenuation``). Keys or values the form does not know are dropped when
-    the answer is read (``domain/lungrads/extraction.py``), never stored as findings.
-    """
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
+class LungExtraction(FormAnswer):
+    """The LLM's answer for a Lung-RADS transcript (owner decision 1, 2026-12-09)."""
 
     schema_version: Literal["0.1"]
-    fields: dict[str, LungAnswerField] = {}
-    nodules: list[LungAnswerNodule] = []

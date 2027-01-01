@@ -30,8 +30,8 @@ if str(ROOT / "backend") not in sys.path:
 
 from app.adapters.storage import migrations  # noqa: E402
 from app.adapters.storage.sql import SqlStore  # noqa: E402
-from app.domain.lungrads.extraction import AnswerSegment, lung_extraction_result  # noqa: E402
-from app.domain.lungrads.negation import withhold_denied  # noqa: E402
+from app.domain.common.llm_answer import AnswerSegment, read_answer  # noqa: E402
+from app.domain.lungrads.negation import lung_denials  # noqa: E402
 from app.domain.lungrads.template import LungTemplateKind  # noqa: E402
 from app.forms import load_form_packs  # noqa: E402
 from app.schemas.lungrads import LungExtraction  # noqa: E402
@@ -320,7 +320,7 @@ class AppReading:
         fields: Values = {}
         nodules: list[Values] = []
         if answer is not None:
-            result = lung_extraction_result(
+            result = read_answer(
                 answer,
                 [AnswerSegment(id=s.id, text=s.text) for s in report.state.transcript],
                 self.system.registry,
@@ -328,7 +328,7 @@ class AppReading:
                 "eval",
                 digest,
             )
-            result = withhold_denied(result, self.system.ontology)
+            result = lung_denials(self.system.ontology).withhold(result)
             nodules = [{} for _ in result.nodule_ids]
             for path, suggestion in result.suggestions.items():
                 parts = path.split(".")
