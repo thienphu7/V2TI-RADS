@@ -7,7 +7,9 @@ the pack's schemas/tirads_assessment.schema.json from it, so the file cannot dri
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.schemas.formatting import ListKind, Marks
 
 
 class Severity(StrEnum):
@@ -123,6 +125,7 @@ class ReportSpan(BaseModel):
     status: SpanStatus = SpanStatus.TEXT
     field: str | None = None
     default_key: str | None = None
+    marks: Marks = Field(default=(), exclude_if=lambda v: not v)
 
 
 class ReportLine(BaseModel):
@@ -132,11 +135,16 @@ class ReportLine(BaseModel):
 
     spans: list[ReportSpan]
     indent: int = 0
+    # a line of a list, and what it starts with ("•", "2."): counted once, here, so that the
+    # screen, the print and the plain text show the same number
+    list_kind: ListKind | None = Field(default=None, exclude_if=lambda v: v is None)
+    marker: str | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @property
     def text(self) -> str:
-        """Plain text of the line."""
-        return "".join(s.text for s in self.spans)
+        """Plain text of the line, with its list marker."""
+        text = "".join(s.text for s in self.spans)
+        return f"{self.marker} {text}" if self.marker else text
 
 
 class ReportSection(BaseModel):

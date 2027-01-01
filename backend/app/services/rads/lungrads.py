@@ -271,6 +271,7 @@ class LungRadsSystem:
                 if view.mean_diameter_mm is not None
             },
             section_edits=state.section_edits,
+            section_formats=state.section_formats,
             confirmed_defaults=state.confirmed_defaults,
         )
         doc = render_lung_report(context)

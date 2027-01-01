@@ -70,7 +70,8 @@ to score.
 
 ## What is stored, what is computed
 
-Stored: transcript, LLM answer, the physician's values, edited sections, confirmed defaults, order.
+Stored: transcript, LLM answer, the physician's values, edited sections with their
+formatting, confirmed defaults, order.
 Everything else is computed on each read, so a fixed rule corrects every open draft.
 
 Signing freezes a copy of the template, the extraction, and the whole view (fields, levels, text,

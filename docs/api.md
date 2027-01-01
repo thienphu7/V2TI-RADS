@@ -59,7 +59,7 @@ one at startup, built with the rules of that day (event `view_frozen`).
 | `PUT` / `DELETE` | `/reports/{report_id}/overrides/{field_path}` | Physician value `{value}` or `{unknown: true}` / follow dictation again (422 `INVALID_FIELD` for a nodule id that does not exist, 409 `NODULE_MOVED` when `nodule_anchor` no longer matches) |
 | `POST` | `/reports/{report_id}/nodules` | Add a nodule by hand (201); the server allocates its id |
 | `POST` | `/reports/{report_id}/confirmations` | `{kind: "suggestions" \| "defaults"}` accept all |
-| `PUT` / `DELETE` | `/reports/{report_id}/section-edits/{section_key}` | Free-text section (`diagnosis`, `technique`, `description`, `conclusion`) / restore |
+| `PUT` / `DELETE` | `/reports/{report_id}/section-edits/{section_key}` | Free-text section (`diagnosis`, `technique`, `description`, `conclusion`) `{text, lines?}` / restore; `lines` carries formatting (see "Formatted sections") |
 | `POST` | `/reports/{report_id}/validation` | Re-run checks, returns issues |
 | `POST` / `DELETE` | `/reports/{report_id}/finalization` | Complete (409 `FINALIZATION_BLOCKED` while errors remain) / reopen (clears the print mark) |
 | `POST` | `/reports/{report_id}/prints` | Record a print of the completed report (409 `REPORT_NOT_FINALIZED` otherwise) |
@@ -246,6 +246,25 @@ kept in memory for the request only. Each phrase gets a `status`: `heard`, `know
 the shared rules already read it right), `proposed` (a variant `heard` → `value` would fix it;
 turn it on with `POST /voice-profiles/{id}/variants`), `refused` (`problem` as for variants)
 or `missed`.
+
+## Formatted sections
+
+`PUT /reports/{id}/section-edits/{key}` takes `lines` beside `text` ([ADR 0016](adr/0016-formatting-stored-as-data.md)):
+
+```json
+{"text": "", "lines": [
+  {"spans": [{"text": "Nhân giáp ", "marks": ["bold"]}, {"text": "thùy phải"}]},
+  {"spans": [{"text": "Theo dõi sau 6 tháng"}], "list_kind": "number", "indent": 0}
+]}
+```
+
+- `marks`: `bold`, `italic`, `underline`. `list_kind`: `bullet`, `number`. `indent`: 0 to 4. Other keys or values
+  are 422, as are more than 1000 lines, 500 spans in a line or 10 000 characters of text.
+- With `lines`, the server makes the text from them (two spaces per indent, list markers written out) and ignores
+  `text`. With `text` alone, earlier formatting of the section is dropped.
+- The diagnosis is always plain: only the text of its lines is kept.
+- In `report.sections[].lines`, a formatted line has `list_kind` and the `marker` to print before it ("•", "2."),
+  and a span has `marks`. These keys are absent when there is no formatting.
 
 ## Two screens on one case
 

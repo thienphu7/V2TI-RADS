@@ -10,6 +10,7 @@ import re
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 
+from app.domain.common.formatting import edited_lines
 from app.domain.common.text import clean_text, format_number
 from app.forms.tirads import get_ontology
 from app.messages.tirads import OPTION_LABELS
@@ -25,6 +26,7 @@ from app.schemas.assessment import (
     TrStatus,
 )
 from app.schemas.findings import FieldState, FieldStatus, FieldValue
+from app.schemas.formatting import FormattedLine
 from app.schemas.reports import Order, Patient
 from app.schemas.templates import BlockType, ReportTemplate, TemplateBlock
 
@@ -125,6 +127,7 @@ class ReportContext:
     nodule_ids: Sequence[int]
     assessments: Mapping[int, NoduleAssessment]
     section_edits: Mapping[str, str] = field(default_factory=dict)
+    section_formats: Mapping[str, Sequence[FormattedLine]] = field(default_factory=dict)
     confirmed_defaults: Collection[str] = ()
     # a report signed before volumes were dictated prints the volume the app computed then
     computed_volumes: bool = False
@@ -789,10 +792,7 @@ class _Builder:
     def section(self, key: str, lines: list[ReportLine]) -> ReportSection:
         edited = self.ctx.section_edits.get(key)
         if edited is not None:
-            lines = [
-                ReportLine(spans=[ReportSpan(text=t, status=SpanStatus.EDITED)])
-                for t in edited.splitlines()
-            ]
+            lines = edited_lines(edited, self.ctx.section_formats.get(key))
         return ReportSection(
             key=key, title=SECTION_TITLES[key], lines=lines, edited=edited is not None
         )

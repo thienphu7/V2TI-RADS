@@ -260,6 +260,10 @@ def test_a_case_from_dictation_to_signing(client: TestClient, form_id: str) -> N
     view = case.call("PUT", "/section-edits/conclusion", text="typed by hand")
     section = next(s for s in view["report"]["sections"] if s["key"] == "conclusion")
     assert section["edited"] and section["lines"][0]["spans"][0]["text"] == "typed by hand"
+    bold = {"spans": [{"text": "bold", "marks": ["bold"]}], "list_kind": "number"}
+    view = case.call("PUT", "/section-edits/conclusion", text="", lines=[bold])
+    (line,) = next(s for s in view["report"]["sections"] if s["key"] == "conclusion")["lines"]
+    assert (line["marker"], line["spans"][0]["marks"]) == ("1.", ["bold"])
     case.call("DELETE", "/section-edits/conclusion")
     case.call("POST", "/confirmations", kind="suggestions")
     case.call("POST", "/confirmations", kind="defaults")

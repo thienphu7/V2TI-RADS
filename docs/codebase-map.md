@@ -16,6 +16,7 @@ Where to make a change. Paths under `app/` are in `backend/`.
 | How a level or category is computed | `app/domain/tirads/scoring.py`; `app/domain/lungrads/table_2022.py`, `table_2026.py` (one version), `lesion.py`, `assess.py` (both) | Cite the source; [ADR 0015](adr/0015-two-lung-rads-versions-side-by-side.md) |
 | A check or reminder | `app/domain/<system>/validation.py` or `checks.py`; shared ones in `domain/common/issues.py` | Text goes in `app/messages/` |
 | Sentences of the report | `app/domain/<system>/render.py` | Golden files |
+| Formatting of edited sections | `app/schemas/formatting.py`, `app/domain/common/formatting.py` | [ADR 0016](adr/0016-formatting-stored-as-data.md) |
 | A built-in template | `data/forms/<form_id>/templates/` | |
 | The printed header | `data/templates/report_header.json` | |
 | Text the physician reads from the server | `app/messages/vi.py` (shared), `<system>.py`, `consent.py` | |

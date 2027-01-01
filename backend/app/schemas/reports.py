@@ -6,10 +6,12 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.domain.common.formatting import plain_text
 from app.domain.lungrads.template import LungReportTemplate
 from app.schemas.assessment import Issue, NoduleAssessment, ReportDocument
 from app.schemas.extraction import TiradsExtraction
 from app.schemas.findings import Evidence, FieldState, FieldValue, Override, Suggestion
+from app.schemas.formatting import MAX_LINES, MAX_TEXT, FormattedLine
 from app.schemas.forms import TIRADS_FORM_ID, TIRADS_FORM_VERSION
 from app.schemas.lungrads import LungExtraction, LungRadsView, NoduleLungRads
 from app.schemas.templates import ReportTemplate
@@ -213,6 +215,10 @@ class ReportState(BaseModel):
     transcript: list[TranscriptSegment] = []
     overrides: dict[str, Override] = {}
     section_edits: dict[str, str] = {}
+    # formatting of a hand-edited section whose text alone is in section_edits (ADR 0016)
+    section_formats: dict[str, list[FormattedLine]] = Field(
+        default_factory=dict, exclude_if=lambda v: not v
+    )
     # data_revision counts changes to transcript and findings; a hand-edited section is stale
     # once the revision moves past the one it was edited at
     data_revision: int = 0
@@ -336,7 +342,17 @@ class OverrideWrite(BaseModel):
 class SectionEditWrite(BaseModel):
     """Free-text replacement of a report section."""
 
-    text: str = Field(max_length=10000)
+    text: str = Field(max_length=MAX_TEXT)
+    # the same section with its formatting; when given, the text is taken from it
+    lines: list[FormattedLine] | None = Field(default=None, max_length=MAX_LINES)
+
+    @model_validator(mode="after")
+    def _text_of_lines(self) -> "SectionEditWrite":
+        if self.lines is not None:
+            self.text = plain_text(self.lines)
+            if len(self.text) > MAX_TEXT:
+                raise ValueError(f"the section is longer than {MAX_TEXT} characters")
+        return self
 
 
 class ConfirmationKind(StrEnum):
