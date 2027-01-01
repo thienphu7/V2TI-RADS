@@ -118,7 +118,7 @@ class Assessed:
     Attributes:
         nodules: Nodule id -> assessment; ``not_scored`` where TI-RADS levels do not apply.
         result: The system's own result by ``FinalizedView`` key, kept when the report is signed.
-            New systems use the key ``result`` (plain JSON, not shown by the API).
+            New systems use the key ``result`` with an ``ExamResult``.
         detail: Anything the system's ``build_view`` needs again; shared code never looks at it.
     """
 

@@ -303,6 +303,11 @@ def test_a_case_from_dictation_to_signing(client: TestClient, form_id: str) -> N
     case.call("POST", "/confirmations", kind="defaults")
 
     draft = case.view()
+    if form_id == FAKE_FORM_ID:  # every system added after Lung-RADS answers with `result`
+        assert draft["result"]["category"] == sample.category
+        assert [n["result"]["category"] for n in draft["nodules"]] == [sample.category]
+    else:
+        assert "result" not in draft and "result" not in draft["nodules"][0]
     assert [f for f in draft["fields"].values() if f["status"] == "suggested"] == []
     signed = sign(client, case.id).json()
     assert signed["status"] == "finalized"
@@ -317,6 +322,7 @@ def test_a_case_from_dictation_to_signing(client: TestClient, form_id: str) -> N
     studies = client.get(f"{API}/patients/p-demo-01/reports").json()
     study = next(s for s in studies if s["id"] == case.id)
     assert study["category"] == sample.category and study["conclusion"]
+    assert study["form_id"] == form_id
 
 
 @every_system

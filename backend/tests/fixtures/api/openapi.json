@@ -692,6 +692,121 @@
     "title": "Evidence",
     "type": "object"
    },
+   "ExamResult": {
+    "description": "The result of the exam.",
+    "properties": {
+     "applicable": {
+      "default": true,
+      "title": "Applicable",
+      "type": "boolean"
+     },
+     "awaiting_review": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Awaiting Review",
+      "type": "array"
+     },
+     "category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category"
+     },
+     "category_source": {
+      "anyOf": [
+       {
+        "enum": [
+         "computed",
+         "physician"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category Source"
+     },
+     "complete": {
+      "default": false,
+      "title": "Complete",
+      "type": "boolean"
+     },
+     "computed_category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Computed Category"
+     },
+     "label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label"
+     },
+     "management": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Management"
+     },
+     "missing": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Missing",
+      "type": "array"
+     },
+     "notices": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Notices",
+      "type": "array"
+     },
+     "rules": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Rules",
+      "type": "array"
+     },
+     "rules_version": {
+      "title": "Rules Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "rules_version"
+    ],
+    "title": "ExamResult",
+    "type": "object"
+   },
    "FieldState": {
     "description": "Effective value of one field with its provenance.",
     "properties": {
@@ -1146,6 +1261,53 @@
      "message"
     ],
     "title": "Issue",
+    "type": "object"
+   },
+   "LesionResult": {
+    "description": "The result of one lesion.",
+    "properties": {
+     "category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category"
+     },
+     "complete": {
+      "default": false,
+      "title": "Complete",
+      "type": "boolean"
+     },
+     "measures": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "default": {},
+      "title": "Measures",
+      "type": "object"
+     },
+     "missing": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Missing",
+      "type": "array"
+     },
+     "rules": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Rules",
+      "type": "array"
+     }
+    },
+    "title": "LesionResult",
     "type": "object"
    },
    "ListKind": {
@@ -2133,6 +2295,16 @@
       "default": false,
       "title": "Non Mass",
       "type": "boolean"
+     },
+     "result": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/LesionResult"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "required": [
@@ -2496,6 +2668,10 @@
       ],
       "title": "Finalized At"
      },
+     "form_id": {
+      "title": "Form Id",
+      "type": "string"
+     },
      "highest_tr": {
       "anyOf": [
        {
@@ -2563,6 +2739,7 @@
      "printed_at",
      "order_name",
      "template_name",
+     "form_id",
      "nodule_count",
      "highest_tr",
      "conclusion"
@@ -3050,6 +3227,16 @@
      },
      "report": {
       "$ref": "#/components/schemas/ReportDocument"
+     },
+     "result": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ExamResult"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "rules_version": {
       "title": "Rules Version",

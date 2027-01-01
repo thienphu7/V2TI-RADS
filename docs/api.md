@@ -76,7 +76,7 @@ one at startup, built with the rules of that day (event `view_frozen`).
 | `POST` | `/patients/lookup` | `{pid}` → the patient with this PID; 404 `PATIENT_NOT_FOUND` (the PID is not echoed). The PID is in the body so it stays out of URLs and access logs; every lookup is written to `patient_access_log` |
 | `POST` | `/patients` | Register `{pid, full_name, gender, date_of_birth}` (201); 409 `PATIENT_EXISTS`, 403 `PATIENT_REGISTRATION_DISABLED` when `V2R_PATIENT_REGISTRATION=false` |
 | `GET` | `/patients`, `/patients/{patient_id}` | All patients, for PID suggestions (404 when the directory cannot be listed) / one patient |
-| `GET` | `/patients/{patient_id}/reports` | The patient's ultrasound history (newest first, with conclusion lines; `category` and `s` as in the case list) |
+| `GET` | `/patients/{patient_id}/reports` | The patient's ultrasound history (newest first, with conclusion lines; `category` and `s` as in the case list; `form_id` says which system the category belongs to) |
 | `GET` / `POST` | `/templates` | Built-in + custom templates / save custom; `?form=<form_id>` keeps one form's templates, also of a form no longer offered; without it, templates of forms not in `V2R_FORMS` are left out. Every template names its `form_id` (templates made before forms are `tirads-acr-2017`). A block of type `section` (`{type: "section", id, title, default_phrase?, fields: [path…]}`) prints the dictated text of its fields, else its default phrase (span `default`, key `section.<id>`, confirmable like the others; `phrases["section.<id>"]` rewords it); with neither, a missing span. With a Lung-RADS `form_id`, the body and the answer are a `LungReportTemplate` instead (`docs/lungrads-report.md`, "Templates physicians make"); 422 `TEMPLATE_INVALID` when a block is missing or a phrase is not a template's to change |
 | `PUT` / `DELETE` | `/templates/{template_id}` | Update / delete custom (built-ins: 409 `TEMPLATE_READ_ONLY`). A template stays with its form (another `form_id`: 422 `TEMPLATE_INVALID`). A finalized report keeps the template version it was finalized with; drafts follow the current version and keep their last copy if the template is deleted. Reports finalized before copies were kept get the current template once, at startup (event `template_frozen`); one whose template is already gone stays in `GET /reports` and the patient history, but `GET /reports/{id}` returns 409 `REPORT_TEMPLATE_MISSING` |
 | `GET` | `/field-definitions` | One form's fields and findings layout: `?form=<form_id>`, the default form when absent; `form_id` and `form_version` say which. A form with an implementation answers even when it is no longer offered, so its reports can still be opened; any other form not offered is 422 `FORM_NOT_ENABLED`; a form offered whose fields and layout are not built yet is 422 `FORM_NOT_READY`. Lung-RADS (`?form=lungrads-2022`): see "Lung-RADS reports" below. Labels, options, ACR terms and points, thresholds, constraints, `ontology_version` and the department FNA rules in force, `department_rules` (empty when `V2R_DEPARTMENT_RULES=off`; all generated from `data/forms/tirads-acr-2017/ontology.yaml`); each field's `unit` (`mm`, `ml` or `null`); `layout`, the findings column the UI draws: `sections` in order (`id`, `tab`, `short`, `title`, `prefixes`, `rows` of `{path, show_if?}`; the lesion section has `repeat: "nodules"`, `def_prefix` and a `non_mass` variant; `show_if` holds `has_value`, `template_kind` or `equals` conditions, any of which shows the row) and `score_categories` (see `backend/app/domain/tirads/layout.py`) |
@@ -206,6 +206,22 @@ so their responses are unchanged.
   `diagnostic_workup_multidisciplinary`. `mean_diameter_mm` is in whole millimetres.
 - **Draft pack:** while the pack version ends in `draft` (`0.1-draft`), Hoàn tất is blocked by
   `FORM_DRAFT` unless `V2R_ENV=dev` or `V2R_DEMO_MODE=true`.
+
+### Reports of later systems
+
+No such system is offered yet. Every one added after Lung-RADS returns its result in one shape, so a client
+needs no new keys per system. TI-RADS and Lung-RADS reports never carry these keys.
+
+- **`result` of the case** (`ExamResult`): `applicable` (false when the standard does not cover the exam),
+  `category` (printed: the physician's when set, else the computed one), `computed_category` (null when the
+  standard has no decision table), `category_source` (`computed` / `physician`), `complete`, `label`,
+  `management` (null when the standard gives none), `missing` (field paths), `notices`, `rules`,
+  `awaiting_review` and `rules_version`.
+- **`nodules[i].result`** (`LesionResult`): `category`, `complete`, `missing`, `rules`, and `measures` (values
+  computed from the findings, by name).
+
+`notices`, `rules` and `awaiting_review` are stable codes; their Vietnamese texts come with
+`GET /field-definitions`.
 
 ### Voice profiles
 

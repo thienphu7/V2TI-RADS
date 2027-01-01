@@ -56,7 +56,8 @@ method by method). For a new system:
 
 - `answer = AnswerSlot(YourModel)`: the default key `answer` stores any JSON;
 - `template_copy_key = "template_snapshot"`, with `ReportTemplate` templates;
-- `assess` returns its result under the key `result`;
+- `assess` returns an `ExamResult` (`schemas/rads_result.py`) under the key `result`, and `build_view` gives each
+  `NoduleView` its `LesionResult`;
 - `keyterms` returns `pack_keyterms(self.ontology)`, the words the cloud speech engine is told to expect;
 - `LlmReader(...)` keeps `level_shorthand=False`, so "T4" reaches the LLM as said, and `years=True`, so "ba mươi năm"
   is 30 years, not 35.
@@ -92,11 +93,8 @@ to match the new one: saved reports are read with it.
 
 Fields, options and sections need no UI code: they come from `GET /field-definitions`.
 
-**Known gap.** `GET /reports/{id}` does not return the `result` of a new system: only TI-RADS levels
-and the `lungrads` object are in the `v1` contract. The case list does show the category. A bar like
-the Lung-RADS one needs an optional `result` field in `ReportRead`, set in
-`services/reports/derivation.py`. That is an additive change; make it with the first system that
-needs it, and describe it in [api.md](api.md).
+The category bar reads `result` of `GET /reports/{id}` and `nodules[i].result`
+([api.md](api.md#reports-of-later-systems)).
 
 ## 6. Tests
 
