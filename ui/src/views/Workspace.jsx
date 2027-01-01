@@ -13,6 +13,7 @@ import PatientHistory from "../components/PatientHistory.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import PidChip from "../components/PidChip.jsx";
 import RadsChip from "../components/RadsChip.jsx";
+import { loadError } from "../loadError.js";
 import { readPref, writePref } from "../prefs.js";
 import { lesionLevel, radsOf, templatesEditable, versionOf } from "../rads/index.js";
 import { capitalize, fmtNum, sameValue, toast } from "../util.js";
@@ -364,6 +365,15 @@ export default function Workspace({ id }) {
 
   async function switchMode(mode) {
     if (mode === engines.active) return;
+    try {
+      await loadMode(mode);
+    } catch (err) {
+      resumeAfterLoad.current = false; // a microphone stopped for the change stays off, as its button shows
+      toast(`Chưa đổi được chế độ nhận diện. ${loadError(err)}`);
+    }
+  }
+
+  async function loadMode(mode) {
     setMicError("");
     const target = engines.engines.find((e) => e.mode === mode);
     // an "accurate" session sends its pass whole at the end (ADR 0011): close it, then reopen in the new mode

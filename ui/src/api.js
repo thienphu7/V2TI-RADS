@@ -10,6 +10,12 @@ export class ApiError extends Error {
   }
 }
 
+// A 2xx whose body was cut off (server died, network dropped): the change may or may not be stored.
+// Status 0, as for a request that got no answer.
+const unreadable = () => new ApiError(0, { error: {
+  code: "ANSWER_UNREADABLE", message: "Mất kết nối khi đang nhận trả lời từ máy chủ. Hãy kiểm tra lại rồi thử lại.",
+} });
+
 export const SIGNED_OUT_EVENT = "v2r:signed-out";
 
 /**
@@ -27,7 +33,10 @@ async function request(method, path, body, { binary = false, seen } = {}) {
     body: body === undefined || binary ? body : JSON.stringify(body),
   });
   if (res.status === 204) return null;
-  const data = await res.json().catch(() => null);
+  const data = await res.json().catch(() => {
+    if (res.ok) throw unreadable();
+    return null;
+  });
   // a 401 anywhere but the session check itself means the session ended: back to sign-in
   if (res.status === 401 && data?.error?.code === "NOT_AUTHENTICATED" && path !== "/auth/session") {
     window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
