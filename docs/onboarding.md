@@ -19,8 +19,8 @@ No GPU, model or API key is needed to run the app: you type the dictation instea
 - [ ] Get the code and your settings file:
 
   ```bash
-  git clone https://github.com/thienphu7/V2TI-RADS.git
-  cd V2TI-RADS
+  git clone https://github.com/thienphu7/Voice2RADS.git
+  cd Voice2RADS
   cp .env.example .env
   ```
 

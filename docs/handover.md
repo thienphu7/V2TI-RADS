@@ -66,6 +66,7 @@ Limits of the product, rather than faults, are in the [README](../README.md#know
 | Name | Is |
 | --- | --- |
 | Voice2TI-RADS, `V2T_*`, `v2t-*` | The project before 2026-12-09 |
+| `V2TI-RADS` | This GitHub repository before 2027-01-01; old links redirect |
 | `slm` | Any language model, also a large one behind an API |
 | `lungrads`, `lungrads_extraction`, `lung_template_snapshot` | Keys inside saved reports: keep them |
 | `cloud` speech mode | Now `accurate` |
