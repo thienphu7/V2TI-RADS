@@ -341,7 +341,7 @@ Done by the core work (branch `feat/lungrads-form`):
 - **Service, API and UI.** The report service prints Lung-RADS cases with this renderer and
   these templates, keeps a copy of the template on signing, and moves a normal case to the
   nodule template once it has a nodule. `GET /templates?form=lungrads-2022` lists them with
-  the ones physicians made; the UI has no editor for them yet.
+  the ones physicians made; "Tùy chỉnh mẫu" in a case edits them (`ui/src/workspace/TemplateEditor.jsx`).
 
 The phrases added with the rules of 2026-12-24 (features behind 4X, changes of a solid component or
 a cyst, reasons of a category 0) are ours, not the department's: they wait for a physician's review.

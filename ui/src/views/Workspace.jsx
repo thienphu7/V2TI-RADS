@@ -17,7 +17,8 @@ import { readPref, writePref } from "../prefs.js";
 import { lesionLevel, radsOf, templatesEditable, versionOf } from "../rads/index.js";
 import { capitalize, fmtNum, sameValue, toast } from "../util.js";
 import DictationControl from "../workspace/DictationControl.jsx";
-import { BlockedDialog, DeleteNoduleDialog, FinalizeDialog, SectionConflictDialog, TemplateEditor, WaitSlmDialog } from "../workspace/Dialogs.jsx";
+import { BlockedDialog, DeleteNoduleDialog, FinalizeDialog, SectionConflictDialog, WaitSlmDialog } from "../workspace/Dialogs.jsx";
+import TemplateEditor from "../workspace/TemplateEditor.jsx";
 import FindingsPanel, { FieldEditor, findingTabs, tabFor } from "../workspace/FindingsPanel.jsx";
 import { stepNoduleTab } from "../workspace/noduleStep.js";
 import ReportPanel from "../workspace/ReportPanel.jsx";
@@ -519,8 +520,9 @@ export default function Workspace({ id }) {
     try {
       if (choice === "delete") {
         if (!window.confirm(`Xóa mẫu “${tpl.name}”?`)) return;
-        // the report moves to another template of its own form (the system's default, else any other)
-        const fallback = radsOf(report).defaultTemplate ?? ref.templates.find((t) => t.id !== tpl.id)?.id;
+        // the report moves to another template of its own form: the system's default, else a built-in one of its kind
+        const builtin = ref.templates.filter((t) => t.builtin);
+        const fallback = radsOf(report).defaultTemplate ?? (builtin.find((t) => t.kind === tpl.kind) ?? builtin[0])?.id;
         await api.updateReport(id, { template_id: fallback });
         await api.deleteTemplate(tpl.id);
       } else if (choice === "new" || choice === "update") {
@@ -684,7 +686,7 @@ export default function Workspace({ id }) {
         <BlockedDialog errors={dialog.errors} onClose={() => { setDialog(null); focusField(dialog.errors[0]?.field); }} />
       )}
       {dialog?.kind === "template" && (
-        <TemplateEditor template={template} defaultPhrases={ref.defs.default_phrases} onClose={closeTemplateEditor} />
+        <TemplateEditor template={template} defs={ref.defs} onClose={closeTemplateEditor} />
       )}
       {dialog?.kind === "history" && <PatientHistory patient={report.patient} currentId={report.id} onClose={() => setDialog(null)} />}
       {(frame || dictState === "muted") && (
