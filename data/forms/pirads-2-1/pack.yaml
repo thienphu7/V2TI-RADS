@@ -1,0 +1,12 @@
+# PI-RADS v2.1 form pack (ADR 0012, ADR 0017). Draft: no default setting, deployment or demo lists it.
+id: pirads-2-1
+version: "0.1-draft"
+title: Cộng hưởng từ tuyến tiền liệt (PI-RADS v2.1)
+classification: PI-RADS
+standard:
+  name: ACR-ESUR PI-RADS
+  version: v2.1
+  release: "2019"
+  reference: https://www.acr.org/Clinical-Resources/Clinical-Tools-and-Reference/Reporting-and-Data-Systems/PI-RADS
+modality: MRI
+locale: vi-VN
