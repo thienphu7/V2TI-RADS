@@ -14,6 +14,7 @@ from app.schemas.templates import ReportTemplate
 from app.services.interfaces import Extractor
 from app.services.rads.base import RadsSystem
 from app.services.rads.lungrads import LungRadsSystem
+from app.services.rads.pirads import PiRadsSystem
 from app.services.rads.tirads import TiradsSystem
 
 
@@ -43,6 +44,7 @@ FACTORIES: dict[str, Callable[[RadsContext], RadsSystem]] = {
     TIRADS_FORM_ID: _tirads,
     LUNGRADS_FORM_ID: lambda c: LungRadsSystem.load(c.forms_root),
     LUNGRADS_2026_FORM_ID: lambda c: LungRadsSystem.load(c.forms_root, LUNGRADS_2026_FORM_ID),
+    "pirads-2-1": lambda c: PiRadsSystem(c.forms_root, "pirads-2-1"),
 }
 # active whatever V2R_FORMS lists: reports saved before forms existed are TI-RADS ones
 _ALWAYS_ACTIVE = (TIRADS_FORM_ID,)

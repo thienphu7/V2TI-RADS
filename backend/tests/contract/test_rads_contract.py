@@ -119,6 +119,32 @@ SAMPLES = {
         ("margin", "square"),
         "4A",
     ),
+    "pirads-2-1": Sample(
+        "vùng ngoại vi bên phải có ổ 9 x 7 mm, T2 4 điểm, khuếch tán 3 điểm",
+        {
+            "schema_version": "0.1",
+            "fields": _said(**{"exam.protocol": "mpmri"}),
+            "nodules": [
+                {
+                    "quote": None,
+                    "fields": _said(
+                        zone="peripheral",
+                        side="right",
+                        size={"long_mm": 9, "short_mm": 7},
+                        t2w="4",
+                        dwi="3",
+                    ),
+                }
+            ],
+        },
+        "pirads-normal",
+        "pirads-lesion",
+        ("exam.image_quality", "adequate"),
+        ("dwi", "4"),
+        ("dwi", "6"),
+        "4",
+        "4",
+    ),
     FAKE_FORM_ID: Sample(
         "one worrying nodule",
         {
