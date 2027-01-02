@@ -217,7 +217,7 @@ needs no new keys per system. TI-RADS and Lung-RADS reports never carry these ke
   standard has no decision table), `category_source` (`computed` / `physician`), `complete`, `label`,
   `management` (null when the standard gives none), `missing` (field paths), `notices`, `rules`,
   `awaiting_review` and `rules_version`.
-- **`nodules[i].result`** (`LesionResult`): `category`, `complete`, `missing`, `rules`, and `measures` (values
+- **`nodules[i].result`** (`LesionResult`): `category`, `complete`, `missing`, `rules`, `notices`, and `measures` (values
   computed from the findings, by name).
 
 `notices`, `rules` and `awaiting_review` are stable codes; their Vietnamese texts come with

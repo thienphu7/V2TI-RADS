@@ -1298,6 +1298,14 @@
       "title": "Missing",
       "type": "array"
      },
+     "notices": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Notices",
+      "type": "array"
+     },
      "rules": {
       "default": [],
       "items": {

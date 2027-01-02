@@ -151,7 +151,7 @@ fields:
       none: {label: Không tăng, report: không ngấm thuốc mạnh thì động mạch, say: [không ngấm thuốc mạnh thì động mạch]}
       nonrim: {label: 'Tăng, không dạng viền', report: ngấm thuốc mạnh thì động mạch không dạng viền, say: [ngấm thuốc mạnh thì động mạch, tăng quang thì động mạch], acr: Nonrim APHE}
       rim: {label: 'Tăng, dạng viền', report: ngấm thuốc dạng viền thì động mạch, say: [ngấm thuốc dạng viền thì động mạch], acr: Rim APHE}
-      unclear: &unclear {label: Không chắc chắn, report: không chắc chắn, say: [không chắc chắn]}
+      unclear: &unclear {label: Không chắc chắn, say: [không chắc chắn]}
   nodule.washout:
     label: Thải thuốc
     kind: choice
@@ -378,7 +378,7 @@ assessment:
 
   # Then the table (p. 8). `additional` counts the major features below; `size` limits the largest
   # diameter: min (>=) and lt (<), each a named threshold. "unclear" counts as absent (p. 8); a feature
-  # that is not mentioned is missing, and the category waits for it.
+  # that is not mentioned is missing, and the category waits for it when it could still change.
   additional_features:
     - {nodule.washout: [nonperipheral]}
     - {nodule.capsule: [enhancing]}
@@ -469,7 +469,11 @@ report:
     - [nodule.targetoid, nodule.lrm_other]
     - [nodule.af_malignant, nodule.af_benign, nodule.ancillary_choice]
     - [nodule.judgement, nodule.benign_entity, nodule.treatment, nodule.other_description]
+  technique: [exam.technique]
   conclusion:
+    statement: liver.observation  # the field that says there is no observation
+    lesion: [nodule.segment, nodule.size]
+    exam: false                   # LI-RADS has no category of the exam: each observation has its own
     none: Không thấy tổn thương gan khu trú cần xếp loại LI-RADS.
 
 open_questions:

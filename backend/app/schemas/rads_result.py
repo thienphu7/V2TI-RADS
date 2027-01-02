@@ -19,6 +19,7 @@ class LesionResult(BaseModel):
     complete: bool = False  # every input its rule reads is present
     missing: list[str] = []  # field paths (nodules.<id>.<key>) still needed
     rules: list[str] = []
+    notices: list[str] = []  # of this lesion alone
     measures: dict[str, float] = {}  # values code computed from the findings, by name
 
 
