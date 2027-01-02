@@ -139,7 +139,6 @@
 .c-system small { margin-top: 6px; font: 13px var(--font); color: var(--soft-ink); }
 .c-system.live { border-color: color-mix(in srgb, var(--blue) 45%, transparent); }
 .c-system:not(.live) { opacity: .92; }
-.c-system.planned { border-style: dashed; }
 .c-status { justify-self: start; padding: 3px 12px; border-radius: 999px; font: 600 12px var(--font);
   background: var(--pink-50); color: var(--pink-text); }
 .c-status.live { background: var(--blue-50); color: var(--blue-text); }
@@ -153,7 +152,6 @@
 .c-grid .c-system h3 { font-size: 19px; margin: 0; }
 .c-grid .c-status { grid-column: 2; grid-row: 1; align-self: center; padding: 2px 9px; }
 .c-grid .c-system .c-system-exam { grid-column: 1 / -1; margin: 0; font-weight: 400; font-size: 14px; color: var(--soft-ink); }
-.c-status.planned { background: transparent; color: var(--soft-ink); border: 1px dashed var(--hair); }
 
 /* dictation vs click calculators: two columns, the Voice2RADS side carries the check marks */
 .c-compare { max-width: 880px; margin: 0 auto; border-radius: 24px; overflow: hidden; background: var(--glass);
@@ -227,7 +225,6 @@
 :root[data-theme="dark"] .c-tag.unprinted { color: #f07dbd !important; }
 :root[data-theme="dark"] .c-status { color: #f07dbd; }
 :root[data-theme="dark"] .c-status.live { color: #5cc3f2; }
-:root[data-theme="dark"] .c-status.planned { color: var(--soft-ink); }
 :root[data-theme="dark"] .c-compare-head span + span, :root[data-theme="dark"] .c-compare-row span + span .icon { color: #5cc3f2; }
 :root[data-theme="dark"] .c-links a:hover { color: #f07dbd; }
 

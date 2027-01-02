@@ -7,7 +7,7 @@ import { useSession } from "../auth.js";
 import { Icon, Logo, ThemeToggle, Wordmark } from "../components/common.jsx";
 import NewCaseDialog from "../components/NewCaseDialog.jsx";
 import { useDeployment } from "../deployment.js";
-import { PLANNED_SYSTEMS, liveSystems } from "../rads/index.js";
+import { liveSystems } from "../rads/index.js";
 import { filmLabel, systemNames } from "../landing/film.js";
 // written by video/render.mjs with the film: its length and where each chapter starts
 import film from "../../public/media/voice2rads-intro.chapters.json";
@@ -27,7 +27,7 @@ const DEMO_DATA_FEATURE = ["lock", "Bản thử nghiệm trực tuyến",
   + "Bản triển khai tại bệnh viện chạy hoàn toàn nội bộ."];
 
 const MARQUEE_MAX = 8; // cards the looping strip can show in under a minute
-const STATUS = (s) => (s.live ? ["live", "Đang dùng"] : s.planned ? ["planned", "Dự kiến"] : ["dev", "Đang phát triển"]);
+const STATUS = (s) => (s.live ? ["live", "Đang dùng"] : ["dev", "Đang phát triển"]);
 
 // what dictating changes against click-through score calculators
 const COMPARE = [
@@ -58,11 +58,9 @@ function useRotation(count, ms) {
  *  seam. The second copy is hidden from assistive tech and the keyboard. The strip stops while pointed at or
  *  focused; on phones and with reduced motion it becomes a row to swipe (landing.css). */
 function SystemMarquee({ systems }) {
-  // every system as a card: in use, in development, then planned
-  const cards = [...systems, ...PLANNED_SYSTEMS.filter((p) => !systems.some((s) => s.name === p.name))];
   // a loop is only readable while it comes round quickly; past that every system is laid out at once
-  if (cards.length > MARQUEE_MAX) {
-    const order = [...cards.filter((s) => s.live), ...cards.filter((s) => !s.live)];
+  if (systems.length > MARQUEE_MAX) {
+    const order = [...systems.filter((s) => s.live), ...systems.filter((s) => !s.live)];
     return (
       <ul className="c-grid" aria-label="Các hệ RADS">
         {order.map((s) => {
@@ -79,9 +77,9 @@ function SystemMarquee({ systems }) {
     );
   }
   return (
-    <div className="c-marquee" style={{ "--n": cards.length }}>
+    <div className="c-marquee" style={{ "--n": systems.length }}>
       <ul className="c-marquee-track" aria-label="Các hệ RADS">
-        {[0, 1].map((copy) => cards.map((s) => {
+        {[0, 1].map((copy) => systems.map((s) => {
           const [cls, label] = STATUS(s);
           return (
             <li key={`${copy}-${s.id}`} className={`c-card c-system ${cls}`}

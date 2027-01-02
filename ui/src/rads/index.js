@@ -6,14 +6,16 @@
 // "in development" and no case can be opened for it. `forms` lists the backend form packs of a system
 // (data/forms/<form_id>, ADR 0012: one id per standard version); a report's form_id is one of them. Reports
 // made before forms existed carry none and are TI-RADS.
+import birads from "./birads/system.js";
+import lirads from "./lirads/system.js";
 import lungrads from "./lungrads/system.js";
-import { PIRADS, PLANNED_SYSTEMS } from "./planned.js";
+import orads from "./orads/system.js";
+import pirads from "./pirads/system.js";
 import tirads from "./tirads/system.js";
 
-export { PLANNED_SYSTEMS };
-
-/** In the order they are offered. */
-export const RADS_SYSTEMS = [tirads, PIRADS, lungrads];
+/** In the order they are offered. Lung-RADS stays the first with a category of the exam: a history row of an
+ *  older server names no form, and only Lung-RADS had such a category then (rowLevel, TONES). */
+export const RADS_SYSTEMS = [tirads, lungrads, pirads, birads, lirads, orads];
 
 export const DEFAULT_RADS = tirads.id;
 const DEFAULT_FORM = tirads.forms[0];
@@ -66,7 +68,7 @@ export function liveSystems(forms) {
   });
 }
 
-const TONES = Object.assign({}, ...RADS_SYSTEMS.map((s) => s.tones));
+const TONES = Object.assign({}, ...RADS_SYSTEMS.map((s) => s.tones).reverse()); // the first system wins
 
 /** Colour step ("0"–"5") of a level: from the tones of its system, else its number ("TR4"). `system` is
  *  needed only where two systems use the same code. */

@@ -10,8 +10,8 @@ this page when an item is settled; move the reason to an ADR if it binds others.
 | TI-RADS (`tirads-acr-2017`) | Complete; the form the online demo offers by default |
 | Lung-RADS (`lungrads-2022`) | Works end to end; its pack is `0.1-draft`, with questions open for the physicians |
 | Lung-RADS v2026 (`lungrads-2026`) | Provisional draft, offered nowhere. Table, report and UI are built; the LLM has not been measured with it and no physician has seen it ([ADR 0015](adr/0015-two-lung-rads-versions-side-by-side.md)) |
-| PI-RADS | Next. Waits for the department's complete report template ([ADR 0012](adr/0012-rads-form-packs-llm-only.md)); only its name is listed in the UI |
-| BI-RADS, LI-RADS, O-RADS | Listed on the landing page, not started |
+| PI-RADS v2.1, O-RADS US v2022, LI-RADS CT/MRI v2018 | Drafts that no setting offers. Built from dictation to print with a standard template; not measured with a real LLM, and no physician has reviewed them |
+| BI-RADS v2025, ultrasound and mammography | As above, and not to be offered, demo included, before the ACR has answered about its use |
 | Hospital use | Not started. See the lists in [operations](operations.md#deploying) and [security and privacy](security-and-privacy.md#before-real-patients) |
 | HIS, RIS, PACS | Not connected; patients come from the app's own database ([ADR 0008](adr/0008-patient-directory-by-pid.md)) |
 

@@ -12,7 +12,7 @@ form pack's `ontology.yaml`; this page only explains.
 | TI-RADS | For thyroid nodules on ultrasound. Points for five features give a level TR1–TR5 | `tirads` |
 | Lung-RADS | For lung-cancer screening with low-dose CT. One category per exam, 0–4X | `lungrads` |
 | S (Lung-RADS) | Added when there is a significant finding other than lung cancer | `s` |
-| PI-RADS, BI-RADS, LI-RADS, O-RADS | Prostate, breast, liver, ovary and adnexa. Not implemented | `ui/src/rads/planned.js` |
+| PI-RADS, BI-RADS, LI-RADS, O-RADS | Prostate, breast, liver, ovary and adnexa. Drafts, offered nowhere | `pirads`, `birads`, `lirads`, `orads` |
 | Nốt, nhân | Nodule; physicians say both | `nodule` |
 | Thùy, eo | Lobe, isthmus of the thyroid | `lobe`, `gland.*` |
 | Thành phần | Composition: cystic, spongiform, mixed, solid | `composition` |
