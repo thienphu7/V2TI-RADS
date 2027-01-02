@@ -1,0 +1,503 @@
+# BI-RADS v2025 mammography form pack: mammography, read by ASR + LLM only (ADR 0012, ADR 0017).
+#
+# STATUS: DRAFT, written from the standard; no department template has been seen and no physician has
+# reviewed it. The Vietnamese wording is ours. What is open is in `open_questions`.
+#
+# Sources, both public on the ACR site (November 2025); "p." is the page number printed in the manual:
+#   SF = Mammography Lexicon Summary Form (p. 173-176), WN = What's New in v2025 (its own page number).
+# The manual itself has not been read. All are rights reserved: this file holds term names, limits and our
+# own wording, no quotation.
+#
+# BI-RADS HAS NO DECISION TABLE: the physician chooses the category and code computes none, so there are no
+# `rules`. A lesion has no category of its own here; each breast has one, and so has the exam.
+#
+# Words of the 2013 edition that v2025 dropped are in the prompt notes of the field that replaces them: the
+# prompt maps them, and the physician's own words stay in the quote.
+#
+# Conventions as in lungrads-2022. `benign: true` marks a value that says "nothing abnormal"; a field with
+# such a value is checked for denied findings.
+
+ontology_version: "0.1-draft"
+extraction_schema_version: "0.1"
+
+standard:
+  rules_version: ACR-BIRADS-v2025-MG
+  source: ACR BI-RADS v2025 Manual, Mammography (November 2025)
+  reference: American College of Radiology. BI-RADS v2025 Manual, November 2025.
+  modality: MG
+  technique_default: Chụp nhũ ảnh kỹ thuật số, tư thế thẳng (CC) và chếch trong ngoài (MLO).
+
+fields:
+  # ---- exam ---------------------------------------------------------------------------------
+  exam.clinical_diagnosis:
+    label: Chẩn đoán lâm sàng
+    kind: text
+  exam.purpose:
+    label: Mục đích chụp
+    kind: choice
+    values:
+      screening: {label: Tầm soát, report: chụp tầm soát, say: [nhũ ảnh tầm soát, chụp tầm soát]}
+      diagnostic: {label: Chẩn đoán, report: chụp chẩn đoán, say: [nhũ ảnh chẩn đoán]}
+      follow_up: {label: Theo dõi, report: chụp theo dõi, say: [nhũ ảnh theo dõi]}
+  exam.side:
+    label: Bên chụp
+    kind: choice
+    values:
+      both: {label: Hai bên, report: chụp hai bên, say: [nhũ ảnh hai bên]}
+      right: {label: Phải, report: chụp bên phải, say: [nhũ ảnh bên phải]}
+      left: {label: Trái, report: chụp bên trái, say: [nhũ ảnh bên trái]}
+  exam.views:
+    label: Kỹ thuật và tư thế chụp thêm
+    kind: multi
+    values:
+      tomosynthesis: {label: Chụp cắt lớp vú (DBT), report: chụp cắt lớp tuyến vú, say: [chụp cắt lớp tuyến vú, tomosynthesis], acr: Digital breast tomosynthesis}
+      spot: {label: Ép khu trú, report: tư thế ép khu trú, say: [ép khu trú], acr: Spot compression}
+      magnification: {label: Phóng đại, report: tư thế phóng đại, say: [phim phóng đại, chụp phóng đại], acr: Magnification}
+      lateral: {label: Nghiêng 90 độ, report: tư thế nghiêng 90 độ, say: [phim nghiêng, tư thế nghiêng], acr: 90-degree lateral}
+  exam.history:
+    label: Tiền sử tuyến vú
+    kind: text
+  exam.comparison:
+    label: Phim trước
+    kind: text
+  exam.augmentation:
+    label: Túi độn, chất làm đầy
+    kind: choice
+    values:
+      none: {label: Không có, report: không có túi độn ngực, say: [không có túi độn], benign: true}
+      saline: {label: Túi nước muối, report: có túi độn nước muối, say: [túi nước muối], acr: Saline}
+      silicone: {label: Túi silicone, report: có túi độn silicone, say: [túi silicone], acr: Silicone}
+      other_form: {label: Chất làm đầy khác, report: có chất làm đầy tuyến vú, say: [chất làm đầy, tiêm silicone lỏng], acr: Other forms of augmentation}
+  exam.gynecomastia:
+    label: Nữ hóa tuyến vú
+    kind: flag
+
+  # ---- tissue -------------------------------------------------------------------------------
+  tissue.density:
+    label: Mật độ tuyến vú
+    kind: choice
+    eval: critical
+    prompt:    # SF p. 173
+      title: Mật độ tuyến vú
+      target: fields.tissue.density
+      notes:
+        - >-
+          Bốn mức A-D. Đây là mật độ của cả tuyến vú, không phải phân loại BI-RADS.
+    values:
+      A: {label: A - hầu như toàn mỡ, report: mật độ A (tuyến vú hầu như toàn mỡ), say: [mật độ a, tuyến vú hầu như toàn mỡ], acr: Almost entirely fatty}
+      B: {label: B - mô sợi tuyến rải rác, report: mật độ B (mô sợi tuyến rải rác), say: [mật độ b, mô sợi tuyến rải rác], acr: Scattered areas of fibroglandular density}
+      C: {label: C - đặc không đồng nhất, report: 'mật độ C (đặc không đồng nhất, có thể che lấp khối nhỏ)', say: [mật độ c, đặc không đồng nhất], acr: Heterogeneously dense}
+      D: {label: D - rất đặc, report: 'mật độ D (rất đặc, làm giảm độ nhạy của nhũ ảnh)', say: [mật độ d, tuyến vú rất đặc], acr: Extremely dense}
+
+  # ---- each breast --------------------------------------------------------------------------
+  breast_right.status:
+    label: Vú phải
+    kind: choice
+    prompt:
+      title: Vú phải
+      target: fields.breast_right.status
+      notes:
+        - >-
+          Câu nói chung "hai vú không thấy bất thường" ghi cho cả hai bên.
+    values: &breast
+      normal: {label: Không thấy bất thường, report: không thấy bất thường, say: [vú không thấy bất thường, tuyến vú bình thường], benign: true}
+      lesion: {label: Có tổn thương, report: có tổn thương, say: [có tổn thương, có nhân, có khối]}
+      absent: {label: Đã cắt tuyến vú, report: đã cắt tuyến vú, say: [đã cắt tuyến vú, đã đoạn nhũ]}
+      other: {label: Khác}
+  breast_right.category:
+    label: BI-RADS vú phải
+    kind: choice
+    eval: critical
+    prompt:
+      title: BI-RADS vú phải
+      target: fields.breast_right.category
+      notes:
+        - >-
+          Mức bác sĩ nói riêng cho bên này. Mức nói chung cho cả lần khám ghi ở
+          impression.category.
+    values: &breast_category    # the codes of assessment.categories, so that the report says "BI-RADS 4A"
+      '0': {label: '0', report: BI-RADS 0, say: [BI-RADS không]}
+      '1': {label: '1', report: BI-RADS 1, say: [BI-RADS một]}
+      '2': {label: '2', report: BI-RADS 2, say: [BI-RADS hai]}
+      '3': {label: '3', report: BI-RADS 3, say: [BI-RADS ba]}
+      '4': {label: '4', report: BI-RADS 4, say: [BI-RADS bốn]}
+      4A: {label: 4A, report: BI-RADS 4A, say: [BI-RADS bốn a]}
+      4B: {label: 4B, report: BI-RADS 4B, say: [BI-RADS bốn b]}
+      4C: {label: 4C, report: BI-RADS 4C, say: [BI-RADS bốn c]}
+      '5': {label: '5', report: BI-RADS 5, say: [BI-RADS năm]}
+      '6': {label: '6', report: BI-RADS 6, say: [BI-RADS sáu]}
+  breast_right.description:
+    label: Mô tả vú phải
+    kind: text
+  breast_left.status:
+    label: Vú trái
+    kind: choice
+    prompt:
+      title: Vú trái
+      target: fields.breast_left.status
+      notes:
+        - >-
+          Câu nói chung "hai vú không thấy bất thường" ghi cho cả hai bên.
+    values: *breast
+  breast_left.category:
+    label: BI-RADS vú trái
+    kind: choice
+    eval: critical
+    prompt:
+      title: BI-RADS vú trái
+      target: fields.breast_left.category
+      notes:
+        - >-
+          Mức bác sĩ nói riêng cho bên này. Mức nói chung cho cả lần khám ghi ở
+          impression.category.
+    values: *breast_category
+  breast_left.description:
+    label: Mô tả vú trái
+    kind: text
+  breast.lesion:
+    label: Tổn thương tuyến vú
+    kind: choice
+    prompt:
+      title: Tổn thương tuyến vú
+      target: fields.breast.lesion
+      notes:
+        - >-
+          Chỉ ghi "none" khi bác sĩ nói rõ là không có; không nhắc tới thì để trống.
+    values:
+      none: {label: Không có, report: không thấy tổn thương tuyến vú, say: [không thấy khối tuyến vú, không thấy tổn thương], benign: true}
+      present: {label: Có, report: có tổn thương tuyến vú, say: [có tổn thương tuyến vú]}
+
+  # ---- lesion: one per lesion ---------------------------------------------------------------
+  nodule.side:
+    label: Bên
+    kind: choice
+    eval: critical
+    values:
+      right: {label: Phải, report: vú phải, say: [vú phải, tuyến vú phải]}
+      left: {label: Trái, report: vú trái, say: [vú trái, tuyến vú trái]}
+      bilateral: {label: Hai bên, report: hai bên, say: [hai bên vú]}
+  nodule.clock:
+    label: Vị trí theo mặt đồng hồ (giờ)
+    kind: choice
+    prompt:    # SF p. 176
+      title: Vị trí theo mặt đồng hồ (giờ)
+      target: nodules[].fields.clock
+      notes:
+        - >-
+          "vị trí mười giờ", "hướng 10h" -> "10" (nên dùng hơn góc phần tư).
+    values:
+      '1': {label: 1 giờ, report: vị trí 1 giờ, say: [vị trí một giờ]}
+      '2': {label: 2 giờ, report: vị trí 2 giờ, say: [vị trí hai giờ]}
+      '3': {label: 3 giờ, report: vị trí 3 giờ, say: [vị trí ba giờ]}
+      '4': {label: 4 giờ, report: vị trí 4 giờ, say: [vị trí bốn giờ]}
+      '5': {label: 5 giờ, report: vị trí 5 giờ, say: [vị trí năm giờ]}
+      '6': {label: 6 giờ, report: vị trí 6 giờ, say: [vị trí sáu giờ]}
+      '7': {label: 7 giờ, report: vị trí 7 giờ, say: [vị trí bảy giờ]}
+      '8': {label: 8 giờ, report: vị trí 8 giờ, say: [vị trí tám giờ]}
+      '9': {label: 9 giờ, report: vị trí 9 giờ, say: [vị trí chín giờ]}
+      '10': {label: 10 giờ, report: vị trí 10 giờ, say: [vị trí mười giờ]}
+      '11': {label: 11 giờ, report: vị trí 11 giờ, say: [vị trí mười một giờ]}
+      '12': {label: 12 giờ, report: vị trí 12 giờ, say: [vị trí mười hai giờ]}
+  nodule.quadrant:
+    label: Góc phần tư, vùng
+    kind: choice
+    values:
+      upper_outer: {label: Trên ngoài, report: góc phần tư trên ngoài, say: [trên ngoài, một phần tư trên ngoài]}
+      upper_inner: {label: Trên trong, report: góc phần tư trên trong, say: [trên trong, một phần tư trên trong]}
+      lower_outer: {label: Dưới ngoài, report: góc phần tư dưới ngoài, say: [dưới ngoài, một phần tư dưới ngoài]}
+      lower_inner: {label: Dưới trong, report: góc phần tư dưới trong, say: [dưới trong, một phần tư dưới trong]}
+      retroareolar: {label: Sau quầng vú, report: vùng sau quầng vú, say: [sau quầng vú, sau núm vú]}
+      central: {label: Trung tâm, report: vùng trung tâm, say: [vùng trung tâm vú]}
+      axillary_tail: {label: Đuôi nách, report: vùng đuôi nách, say: [đuôi nách]}
+  nodule.depth:
+    label: Độ sâu
+    kind: choice
+    values:
+      anterior: {label: 1/3 trước, report: một phần ba trước, say: [một phần ba trước], acr: Anterior}
+      middle: {label: 1/3 giữa, report: một phần ba giữa, say: [một phần ba giữa], acr: Middle}
+      posterior: {label: 1/3 sau, report: một phần ba sau, say: [một phần ba sau], acr: Posterior}
+  nodule.nipple_distance_mm:
+    label: Cách núm vú (mm)
+    kind: number
+    prompt:    # SF p. 176
+      title: Cách núm vú (mm)
+      target: nodules[].fields.nipple_distance_mm
+      notes:
+        - >-
+          Từ chân núm vú tới giữa tổn thương, đổi ra mm; "cách núm vú 3 cm" -> 30.
+  nodule.type:
+    label: Loại tổn thương
+    kind: choice
+    eval: critical
+    prompt:    # SF p. 175, WN p. 3
+      title: Loại tổn thương
+      target: nodules[].fields.type
+      notes:
+        - >-
+          Bất đối xứng (asymmetry) chỉ thấy trên một tư thế; bất đối xứng khu trú thấy trên từ hai
+          tư thế, dưới một góc phần tư; toàn thể là từ một góc phần tư. "Bất đối xứng tiến triển"
+          của bản 2013 không còn -> focal_asymmetry, phần thay đổi ghi ở change.
+    values:
+      mass: {label: Khối, report: khối, say: [khối, nốt mờ], acr: Mass}
+      calcifications: {label: Vôi hóa, report: vôi hóa, say: [đám vôi hóa, cụm vôi hóa], acr: Calcifications}
+      distortion: {label: Biến dạng cấu trúc, report: biến dạng cấu trúc, say: [biến dạng cấu trúc, xáo trộn cấu trúc], acr: Architectural distortion}
+      asymmetry: {label: Bất đối xứng, report: bất đối xứng, say: [bất đối xứng trên một tư thế], acr: Asymmetry}
+      focal_asymmetry: {label: Bất đối xứng khu trú, report: bất đối xứng khu trú, say: [bất đối xứng khu trú], acr: Focal asymmetry}
+      global_asymmetry: {label: Bất đối xứng toàn thể, report: bất đối xứng toàn thể, say: [bất đối xứng toàn thể], acr: Global asymmetry}
+      solitary_duct: {label: Giãn một ống tuyến, report: giãn một ống tuyến đơn độc, say: [giãn ống tuyến đơn độc], acr: Solitary dilated duct}
+      multiple_ducts: {label: Giãn nhiều ống tuyến, report: giãn nhiều ống tuyến, say: [giãn nhiều ống tuyến], acr: Multiple dilated ducts}
+      node_normal: {label: Hạch trong vú bình thường, report: hạch trong tuyến vú hình thái bình thường, say: [hạch trong tuyến vú], acr: 'Intramammary lymph node, normal'}
+      node_abnormal: {label: Hạch trong vú bất thường, report: hạch trong tuyến vú bất thường, say: [hạch trong tuyến vú bất thường], acr: 'Intramammary lymph node, abnormal'}
+      skin_lesion: {label: Tổn thương da, report: tổn thương ở da, say: [tổn thương da, nốt ruồi], acr: Skin lesion}
+      other: {label: Khác}
+  nodule.size:
+    label: Kích thước
+    kind: dims
+    eval: critical
+    prompt:
+      title: Kích thước
+      target: nodules[].fields.size
+      notes:
+        - >-
+          Của khối, hoặc của vùng vôi hóa hay bất đối xứng; đổi ra mm.
+  nodule.shape:
+    label: Hình dạng khối
+    kind: choice
+    eval: critical
+    values:
+      oval: {label: Bầu dục, report: hình bầu dục, say: [hình bầu dục, hình oval], acr: Oval}
+      lobulated: {label: Múi, report: hình múi, say: [hình múi, dạng thùy múi], acr: Lobulated}
+      round: {label: Tròn, report: hình tròn, say: [hình tròn], acr: Round}
+      irregular: {label: Không đều, report: hình dạng không đều, say: [hình dạng không đều], acr: Irregular}
+  nodule.margin:
+    label: Bờ khối
+    kind: choice
+    eval: critical
+    prompt:    # SF p. 173, WN p. 2
+      title: Bờ khối
+      target: nodules[].fields.margin
+      notes:
+        - >-
+          Giới hạn rõ là từ 75 % bờ rõ nét; bị che khuất là từ 25 % bờ bị mô tuyến che. "Bờ đa
+          cung nhỏ" của bản 2013 không còn -> indistinct.
+    values:
+      circumscribed: {label: Giới hạn rõ, report: 'bờ đều, giới hạn rõ', say: [giới hạn rõ, bờ đều rõ], acr: Circumscribed}
+      obscured: {label: Bị che khuất, report: bờ bị che khuất, say: [bờ bị che khuất, bờ bị che lấp], acr: Obscured}
+      indistinct: {label: Mờ, report: bờ mờ, say: [bờ mờ, bờ không rõ nét], acr: Indistinct}
+      spiculated: {label: Tua gai, report: bờ tua gai, say: [bờ tua gai, bờ có gai], acr: Spiculated}
+  nodule.density:
+    label: Đậm độ khối
+    kind: choice
+    prompt:    # SF p. 173
+      title: Đậm độ khối
+      target: nodules[].fields.density
+      notes:
+        - >-
+          So với cùng thể tích mô sợi tuyến. Khác mật độ tuyến vú A-D.
+    values:
+      fat: {label: Có mỡ, report: có chứa mỡ, say: [khối chứa mỡ], acr: Fat-containing}
+      low: {label: Thấp, report: đậm độ thấp, say: [đậm độ thấp], acr: Low density}
+      equal: {label: Tương đương, report: đậm độ tương đương mô tuyến, say: [đậm độ tương đương], acr: Equal density}
+      high: {label: Cao, report: đậm độ cao, say: [đậm độ cao, tăng đậm độ], acr: High density}
+  nodule.calcification_benign:
+    label: Vôi hóa điển hình lành tính
+    kind: multi
+    prompt:    # WN p. 2-3
+      title: Vôi hóa điển hình lành tính
+      target: nodules[].fields.calcification_benign
+      notes:
+        - >-
+          Từ của bản 2013: "bỏng ngô", "loạn dưỡng" -> coarse; "chấm" -> round; "sữa canxi" ->
+          layering.
+    values:
+      skin: {label: Ở da, report: vôi hóa ở da, say: [vôi hóa ở da, vôi hóa da], acr: Skin}
+      vascular: {label: Mạch máu, report: vôi hóa mạch máu, say: [vôi hóa mạch máu, vôi hóa thành mạch], acr: Vascular}
+      coarse: {label: Thô, report: vôi hóa thô, say: [vôi hóa thô, vôi hóa lớn], acr: Coarse}
+      rod: {label: Hình que lớn, report: vôi hóa hình que lớn, say: [vôi hóa hình que], acr: Large rod-like}
+      round: {label: Tròn, report: vôi hóa tròn, say: [vôi hóa tròn], acr: Round}
+      rim: {label: Viền, report: vôi hóa dạng viền, say: [vôi hóa dạng viền, vôi hóa vỏ trứng], acr: Rim}
+      layering: {label: Lắng đọng, report: vôi hóa lắng đọng thành lớp, say: [vôi hóa lắng đọng], acr: Layering}
+      suture: {label: Chỉ khâu, report: vôi hóa chỉ khâu, say: [vôi hóa chỉ khâu], acr: Suture}
+  nodule.calcification_suspicious:
+    label: Vôi hóa hình thái nghi ngờ
+    kind: choice
+    eval: critical
+    values:
+      amorphous: {label: Vô định hình, report: vôi hóa vô định hình, say: [vôi hóa vô định hình], acr: Amorphous}
+      coarse_heterogeneous: {label: Thô không đồng nhất, report: vôi hóa thô không đồng nhất, say: [vôi hóa thô không đồng nhất], acr: Coarse heterogeneous}
+      fine_pleomorphic: {label: Mịn đa hình, report: vôi hóa mịn đa hình, say: [vôi hóa mịn đa hình, vi vôi hóa đa hình], acr: Fine pleomorphic}
+      fine_linear: {label: 'Mịn dạng đường, phân nhánh', report: vôi hóa mịn dạng đường hoặc phân nhánh, say: [vôi hóa dạng đường mảnh, vôi hóa phân nhánh], acr: Fine linear or fine linear-branching}
+  nodule.distribution:
+    label: Phân bố vôi hóa
+    kind: choice
+    eval: critical
+    values:
+      diffuse: {label: Lan tỏa, report: phân bố lan tỏa, say: [phân bố lan tỏa, rải rác], acr: Diffuse}
+      regional: {label: Vùng, report: phân bố theo vùng, say: [phân bố theo vùng], acr: Regional}
+      grouped: {label: Cụm, report: phân bố thành cụm, say: [phân bố thành cụm, tụ thành đám], acr: Grouped}
+      linear: {label: Đường, report: phân bố theo đường, say: [phân bố theo đường], acr: Linear}
+      segmental: {label: Phân thùy, report: phân bố theo phân thùy, say: [phân bố theo phân thùy], acr: Segmental}
+  nodule.associated:
+    label: Dấu hiệu đi kèm
+    kind: multi
+    prompt:    # SF p. 175, WN p. 3
+      title: Dấu hiệu đi kèm
+      target: nodules[].fields.associated
+      notes:
+        - >-
+          Chỉ ghi dấu hiệu bác sĩ nói là có. Co kéo núm vú khác tụt núm vú bẩm sinh. Dày da là
+          trên 2 mm. Biến dạng cấu trúc và vôi hóa kèm khối là dấu hiệu thứ phát từ v2025, ghi
+          chung ở đây.
+    values:
+      skin_retraction: {label: Co kéo da, report: co kéo da, say: [co kéo da, co rút da], acr: Skin retraction}
+      nipple_retraction: {label: Co kéo núm vú, report: co kéo núm vú, say: [co kéo núm vú, tụt núm vú], acr: Nipple retraction}
+      skin_thickening: {label: Dày da, report: dày da, say: [dày da], acr: Skin thickening}
+      trabecular_thickening: {label: Dày bè, report: dày các bè mô vú, say: [dày bè, dày vách xơ], acr: Trabecular thickening}
+      distortion: {label: Biến dạng cấu trúc kèm theo, report: kèm biến dạng cấu trúc, say: [kèm biến dạng cấu trúc], acr: 'Architectural distortion, secondary finding'}
+      calcifications: {label: Vôi hóa kèm theo, report: kèm vôi hóa, say: [kèm vôi hóa], acr: 'Calcifications, secondary finding'}
+  nodule.change:
+    label: So với phim trước
+    kind: text
+  nodule.other_description:
+    label: Mô tả khác
+    kind: text
+
+  # ---- lymph nodes --------------------------------------------------------------------------
+  axilla_right.status:
+    label: Hạch nách phải
+    kind: choice
+    prompt:
+      title: Hạch nách phải
+      target: fields.axilla_right.status
+      notes:
+        - >-
+          Câu nói chung "hai hố nách không có hạch bất thường" ghi cho cả hai bên.
+    values:
+      normal: {label: Không có hạch bất thường, report: không thấy hạch nách phải bất thường, say: [hố nách phải không có hạch, hạch nách phải bình thường], benign: true}
+      abnormal: {label: Hạch bất thường, report: có hạch nách phải bất thường, say: [hạch nách phải bất thường, hạch nách phải nghi ngờ]}
+  axilla_left.status:
+    label: Hạch nách trái
+    kind: choice
+    prompt:
+      title: Hạch nách trái
+      target: fields.axilla_left.status
+      notes:
+        - >-
+          Câu nói chung "hai hố nách không có hạch bất thường" ghi cho cả hai bên.
+    values:
+      normal: {label: Không có hạch bất thường, report: không thấy hạch nách trái bất thường, say: [hố nách trái không có hạch, hạch nách trái bình thường], benign: true}
+      abnormal: {label: Hạch bất thường, report: có hạch nách trái bất thường, say: [hạch nách trái bất thường, hạch nách trái nghi ngờ]}
+  lymph.description:
+    label: Mô tả hạch
+    kind: text
+
+  # ---- impression ---------------------------------------------------------------------------
+  impression.category:
+    label: Phân loại BI-RADS (cả lần khám)
+    kind: choice
+    eval: critical
+    values_from: assessment.categories
+    prompt:
+      title: Phân loại BI-RADS (cả lần khám)
+      target: fields.impression.category
+      notes:
+        - >-
+          Mức bác sĩ nói cho cả lần khám; hệ thống không tính và không suy từ mức của từng bên.
+          "BI-RADS 4" không kèm chữ thì ghi "4", không tự chọn 4A, 4B hay 4C.
+  impression.other:
+    label: Kết luận khác
+    kind: text
+
+assessment:
+  # Chosen by the physician, never computed. Labels and likelihoods: SF p. 176.
+  # Category 0 has two texts in the standard; one sentence covers both.
+  categories:
+    - {code: "0", rank: 0, name: Incomplete, label: Chưa đánh giá đầy đủ, management: Cần chụp thêm hoặc cần so sánh với phim cũ.}
+    - {code: "1", rank: 1, name: Negative, label: Không thấy bất thường, management: Chụp nhũ ảnh tầm soát định kỳ.}
+    - {code: "2", rank: 2, name: Benign, label: Lành tính, management: Chụp nhũ ảnh tầm soát định kỳ.}
+    - {code: "3", rank: 3, name: Probably benign, label: Nhiều khả năng lành tính (trên 0 đến 2 %), management: 'Theo dõi ngắn hạn sau 6 tháng, hoặc tiếp tục theo dõi bằng nhũ ảnh.'}
+    - {code: "4", rank: 4, name: Suspicious, label: Nghi ngờ (trên 2 đến dưới 95 %), management: Chẩn đoán mô bệnh học.}
+    - {code: 4A, rank: 5, name: Low suspicion, label: Nghi ngờ thấp (trên 2 đến 10 %), management: Chẩn đoán mô bệnh học.}
+    - {code: 4B, rank: 6, name: Moderate suspicion, label: Nghi ngờ trung bình (trên 10 đến 50 %), management: Chẩn đoán mô bệnh học.}
+    - {code: 4C, rank: 7, name: High suspicion, label: Nghi ngờ cao (trên 50 đến dưới 95 %), management: Chẩn đoán mô bệnh học.}
+    - {code: "5", rank: 8, name: Highly suggestive of malignancy, label: Rất nghi ngờ ác tính (từ 95 %), management: Chẩn đoán mô bệnh học.}
+    - {code: "6", rank: 9, name: Known biopsy-proven malignancy, label: Đã có mô bệnh học ác tính, management: 'Theo dõi lâm sàng với bác sĩ phẫu thuật hoặc ung bướu; điều trị tại chỗ khi phù hợp.'}
+
+constraints:
+  - id: MASS_TERMS_WITHOUT_MASS
+    source: SF p. 173 - shape, margin and density are terms of a mass
+    severity: warning
+    if: {nodule.type: [calcifications, distortion, asymmetry, focal_asymmetry, global_asymmetry]}
+    forbid: {nodule.shape: {not: []}, nodule.margin: {not: []}, nodule.density: {not: []}}
+    message: '{nodule}: không ghi là khối nhưng có hình dạng, bờ hoặc đậm độ của khối ({features}); kiểm tra lại.'
+  - id: DISTRIBUTION_WITHOUT_CALCIFICATION
+    source: SF p. 174 - distribution is a term of calcifications
+    severity: warning
+    if: {nodule.type: [distortion, asymmetry, focal_asymmetry, global_asymmetry, solitary_duct, multiple_ducts]}
+    forbid: {nodule.distribution: {not: []}}
+    unless:    # WN p. 3 - calcifications may accompany an asymmetry, as a secondary finding
+      nodule.associated: [calcifications]
+      nodule.calcification_suspicious: {not: []}
+      nodule.calcification_benign: {not: []}
+    message: '{nodule}: có phân bố của vôi hóa ({features}) nhưng không ghi là vôi hóa; kiểm tra lại.'
+
+# What the printed report looks like (ADR 0017): wording and order, never a condition on a category.
+report:
+  lesion_name: Tổn thương
+  technique: [exam.side, exam.views]    # the default technique does not say which side
+  sections:
+    tissue:
+      title: Mật độ tuyến vú
+      fields: [tissue.density]
+    breast_right:
+      title: Vú phải
+      normal: Tuyến vú phải không thấy khối hay tổn thương bất thường.
+      fields: [breast_right.status, breast_right.description, breast_right.category]
+    breast_left:
+      title: Vú trái
+      normal: Tuyến vú trái không thấy khối hay tổn thương bất thường.
+      fields: [breast_left.status, breast_left.description, breast_left.category]
+    lymph_nodes:
+      title: Hạch nách
+      normal: Không thấy hạch nách bất thường.
+      fields: [axilla_right.status, axilla_left.status, lymph.description]
+  lesion_lines:
+    - [nodule.side, nodule.quadrant, nodule.clock, nodule.depth, nodule.nipple_distance_mm]
+    - [nodule.type, nodule.size]
+    - [nodule.shape, nodule.margin, nodule.density]
+    - [nodule.calcification_suspicious, nodule.calcification_benign, nodule.distribution]
+    - [nodule.associated]
+    - [nodule.change, nodule.other_description]
+  conclusion:
+    statement: breast.lesion      # the field that says there is no lesion
+    lesion: [nodule.type, nodule.side]
+    none: Không thấy tổn thương tuyến vú.
+
+open_questions:
+  - id: Q1
+    topic: Mẫu báo cáo
+    question: Xin mẫu báo cáo nhũ ảnh của khoa (đã xóa thông tin người bệnh) để sửa câu chữ và thứ tự các mục.
+    blocks: [report]
+  - id: Q2
+    topic: Phiên bản
+    question: Khoa đang dùng BI-RADS 2013 hay v2025? Siêu âm vú và nhũ ảnh báo cáo chung hay riêng?
+    blocks: [standard]
+  - id: Q3
+    topic: Nhắc khi không khớp
+    question: Những kết hợp nào cần nhắc (ví dụ vôi hóa mịn phân nhánh mà chọn mức 2)?
+    blocks: [constraints]
+  - id: Q4
+    topic: Từ của bản 2013
+    question: >-
+      Bác sĩ còn đọc "bỏng ngô", "loạn dưỡng", "sữa canxi", "bờ đa cung nhỏ", "bất đối xứng tiến triển" không? Hệ
+      thống đổi sang từ của v2025 và giữ nguyên lời đọc để đối chiếu. Đồng ý?
+    blocks: [nodule.calcification_benign, nodule.margin, nodule.type]
+  - id: Q5
+    topic: Mức chung
+    question: Một bên mức 0 hoặc 6, bên kia mức khác thì mức chung của lần khám ghi thế nào?
+    blocks: [impression.category]
+  - id: Q6
+    topic: Từ tiếng Việt
+    question: >-
+      Khoa gọi thế nào cho "asymmetry", "focal asymmetry", "global asymmetry", "obscured", "amorphous" và "layering"?
+    blocks: [nodule.type, nodule.margin, nodule.calcification_suspicious, nodule.calcification_benign]

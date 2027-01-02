@@ -6,11 +6,13 @@ from typing import Any
 import pytest
 
 from app.core.config import Settings
+from app.domain.common.constraints import constraint_issues
 from app.forms import load_form_packs, pack_ontology
 from app.forms.extraction import system_prompt
 from app.forms.fields import FieldKind
 from app.forms.keyterms import pack_keyterms
 from app.forms.ontology import PackOntology
+from app.schemas.findings import FieldState, FieldStatus
 
 FORMS = sorted(p.name for p in Path("data/forms").glob("birads-*"))
 CODES = ["0", "1", "2", "3", "4", "4A", "4B", "4C", "5", "6"]
@@ -92,10 +94,50 @@ def test_ultrasound_has_the_terms_of_v2025() -> None:
     assert {"Echogenic pseudocapsule", "Echogenic rind"} <= set(terms("nodule.associated"))
 
 
+def test_mammography_has_no_term_that_v2025_dropped() -> None:
+    onto, _ = pack_ontology("data/forms", "birads-mg-2025")
+    dropped = ("popcorn", "dystrophic", "punctate", "milk", "microlobulated", "developing")
+    for key in onto.fields:
+        for value, v in onto.values_of(key).items():
+            assert not [w for w in dropped if w in f"{value} {v.acr}".lower()], f"{key}={value}"
+
+    # the prompt still knows where a physician's old word belongs
+    def notes(key: str) -> str:
+        prompt = onto.fields[key].prompt
+        return " ".join(prompt.notes) if prompt else ""
+
+    margin, benign = notes("nodule.margin"), notes("nodule.calcification_benign")
+    assert "indistinct" in margin
+    assert all(f"-> {value}" in benign for value in ("coarse", "round", "layering"))
+    assert list(onto.values_of("tissue.density")) == ["A", "B", "C", "D"]
+
+
 def test_the_technique_does_not_say_which_breasts_were_examined(pack: Pack) -> None:
     onto, raw = pack
     assert "hai bên" not in str(onto.standard.technique_default)
     assert "exam.side" in raw["report"]["technique"]
+
+
+@pytest.mark.parametrize(
+    "calcified",
+    [
+        {"nodules.1.associated": ["calcifications"]},
+        {"nodules.1.calcification_suspicious": "amorphous"},
+        {"nodules.1.calcification_benign": ["round"]},
+    ],
+)
+def test_calcifications_of_an_asymmetry_have_a_distribution(calcified: dict[str, Any]) -> None:
+    onto, _ = pack_ontology("data/forms", "birads-mg-2025")
+
+    def codes(values: dict[str, Any]) -> list[str]:
+        fields = {
+            p: FieldState(path=p, value=v, status=FieldStatus.CONFIRMED) for p, v in values.items()
+        }
+        return [i.code for i in constraint_issues(onto, fields, {1: "Tổn thương 1"})]
+
+    grouped = {"nodules.1.type": "focal_asymmetry", "nodules.1.distribution": "grouped"}
+    assert codes(grouped) == ["DISTRIBUTION_WITHOUT_CALCIFICATION"]
+    assert codes({**grouped, **calcified}) == []
 
 
 def test_what_the_reader_must_know_is_in_the_prompt(pack: Pack) -> None:
