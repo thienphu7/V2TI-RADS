@@ -30,6 +30,7 @@ def test_two_scores_are_not_a_category(read: Read) -> None:  # noqa: F811
 def test_without_contrast_dce_is_not_asked_for(read: Read) -> None:  # noqa: F811
     case = read({"exam__protocol": "bpmri"}, {**PZ, "t2w": "3", "dwi": "3"})
     assert case.view()["result"]["category"] == "3"
+    assert case.text("technique").count("tiêm thuốc") == 1  # not "sau tiêm thuốc" as well
     assert "không tiêm thuốc" in case.text("technique")
 
 

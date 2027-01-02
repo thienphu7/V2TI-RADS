@@ -66,10 +66,12 @@ guarantees, by test over every pack:
 
 - a category the physician read that differs from the computed one, or has none to compare with, blocks signing until
   it is confirmed; the confirmed one is printed;
-- a lesion takes away the normal sentence of its place, and a place said to be normal with a lesion in it blocks
-  signing;
+- a lesion takes away the normal sentence of its place, and a place said to be normal with a lesion in it is a
+  reminder; an organ the exam left out or that was removed (`not_examined`) gets no normal sentence;
 - an abnormal value never comes with the normal sentence of its section, and a value the report does not say is a
   reminder;
+- a dictated technique that contradicts `technique_default` (`technique_instead`) is printed in its place; a technique
+  the department wrote is kept;
 - a physician's template must keep every section and the lesions.
 
 Do not add new keys like `lungrads` to `schemas/reports.py`; those exist for reports saved before this structure.

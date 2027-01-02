@@ -29,8 +29,7 @@ PACK_MSG: dict[str, str] = {
         "xác nhận trước khi ký."
     ),
     "NORMAL_WITH_LESION": (
-        "{section}: ghi là bình thường nhưng có {lesions} ở đó; sửa phần này hoặc vị trí tổn "
-        "thương."
+        "{section}: ghi là bình thường nhưng có {lesions} ở đó; kiểm tra lại nếu không đúng ý."
     ),
     "CATEGORY_INCOMPLETE": "{where}chưa có {features}; chưa xếp mức {name} được.",
     "NEGATED_QUOTE": (
