@@ -3,7 +3,7 @@
   "form_id": "birads-mg-2025",
   "name": "Nhũ ảnh có tổn thương",
   "kind": "nodule",
-  "technique": "Chụp nhũ ảnh kỹ thuật số hai bên, tư thế thẳng (CC) và chếch trong ngoài (MLO).",
+  "technique": "Chụp nhũ ảnh kỹ thuật số, tư thế thẳng (CC) và chếch trong ngoài (MLO).",
   "blocks": [
     {
       "type": "section",

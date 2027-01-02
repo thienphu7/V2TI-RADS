@@ -50,3 +50,38 @@ def test_a_colour_score_is_not_a_category(read: Read) -> None:  # noqa: F811
     solid = {"type": "solid", "contour": "smooth", "shadowing": "absent", "color_score": "2"}
     result = read({}, {**CYST, **solid}).view()["nodules"][0]["result"]
     assert result["category"] == "4"
+
+
+@pytest.mark.parametrize(
+    ("route", "said"),
+    [
+        (["transabdominal"], "Siêu âm phụ khoa đường bụng."),
+        (["transvaginal"], "Siêu âm phụ khoa đầu dò âm đạo."),
+        (["transvaginal", "transabdominal"], "Siêu âm phụ khoa đầu dò âm đạo, đường bụng."),
+    ],
+)
+def test_the_dictated_route_replaces_the_default_one(
+    read: Read,  # noqa: F811
+    route: list[str],
+    said: str,
+) -> None:
+    assert read({"exam__route": route}).text("technique") == said
+
+
+def test_the_default_technique_is_printed_when_no_route_was_said(read: Read) -> None:  # noqa: F811
+    assert "phối hợp đường bụng" in read({}).text("technique")
+
+
+def test_nothing_is_said_of_the_endometrium_after_hysterectomy(read: Read) -> None:  # noqa: F811
+    case = read({"uterus__status": "absent"}, CYST)
+    assert "Đã cắt tử cung" in case.text("description")
+    assert "ội mạc" not in case.text("description")
+    told = read({"uterus__status": "absent", "endometrium__thickness_mm": 4})
+    assert "4" in told.text("description").split("Nội mạc tử cung")[1]  # a dictated value stays
+    assert "Nội mạc tử cung đều" in read({"uterus__status": "fibroid"}).text("description")
+
+
+def test_a_normal_ovary_beside_a_lesion_of_uncertain_origin(read: Read) -> None:  # noqa: F811
+    exam = {"ovary_right__status": "normal"}
+    assert "NORMAL_WITH_LESION" not in read(exam, {**CYST, "origin": "uncertain"}).codes()
+    assert "NORMAL_WITH_LESION" in read(exam, CYST).codes()

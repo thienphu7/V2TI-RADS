@@ -3,7 +3,7 @@
   "form_id": "birads-us-2025",
   "name": "Siêu âm tuyến vú có tổn thương",
   "kind": "nodule",
-  "technique": "Siêu âm tuyến vú và hố nách hai bên bằng đầu dò phẳng tần số cao, có Doppler màu.",
+  "technique": "Siêu âm tuyến vú và hố nách bằng đầu dò phẳng tần số cao, có Doppler màu.",
   "blocks": [
     {
       "type": "section",
