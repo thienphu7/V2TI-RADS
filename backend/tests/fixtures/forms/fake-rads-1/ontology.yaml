@@ -5,12 +5,31 @@ standard:
   rules_version: fake-rads-1
   source: test data
 fields:
+  exam.clinical_diagnosis:
+    label: Clinical diagnosis
+    kind: text
   exam.quality:
     label: Quality
     kind: choice
     values:
       good: { label: good, say: [clear] }
       poor: { label: poor, say: [blurred] }
+  organ.lesion:
+    label: Lesion in the organ
+    kind: choice
+    values:
+      none: { label: none, report: no lesion, say: [no lesion], benign: true }
+      present: { label: present, report: a lesion, say: [lesion] }
+  organ.status:
+    label: Organ
+    kind: choice
+    values:
+      normal: { label: normal, report: normal organ, say: [normal organ], benign: true }
+      swollen: { label: swollen, report: swollen organ, say: [swollen] }
+  impression.category:
+    label: FAKE-RADS
+    kind: choice
+    values_from: assessment.categories
   nodule.size:
     label: Size
     kind: dims
@@ -20,3 +39,24 @@ fields:
     values:
       low: { label: low, say: [harmless] }
       high: { label: high, say: [worrying] }
+  nodule.physician_category:
+    label: FAKE-RADS of the nodule
+    kind: choice
+    values_from: assessment.categories
+assessment:
+  categories:
+    - { code: "1", rank: 1, name: Low, label: Low, management: nothing }
+    - { code: "2", rank: 2, name: High, label: High, management: look again }
+report:
+  lesion_name: Lesion
+  sections:
+    organ:
+      title: Organ
+      normal: The organ is normal.
+      fields: [organ.status]
+  lesion_lines:
+    - [nodule.size, nodule.risk]
+  conclusion:
+    none: No lesion.
+    statement: organ.lesion
+    lesion: [nodule.size]

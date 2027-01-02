@@ -10,13 +10,13 @@ import { radsOf } from "../rads/index.js";
 const linesOf = (text, format) => (format?.length ? format : plainLines(text || ""));
 
 export default function TemplateEditor({ template, defs, onClose }) {
-  const { heading, hint, blockName, newBlock, phraseLabels, toSave } = radsOf(template).template;
+  const { heading, hint, blockName, newBlock, phraseLabels, phrasesOf, toSave } = radsOf(template).template;
   const [name, setName] = useState(template.builtin ? `${template.name} – của tôi` : template.name);
   const [technique, setTechnique] = useState({ text: template.technique, format: template.technique_format ?? [] });
   const nextKey = useRef(0);
   const keyed = (b) => ({ ...b, key: nextKey.current++ }); // a block keeps its text editor when it moves
   const [blocks, setBlocks] = useState(() => template.blocks.map(keyed));
-  const [phrases, setPhrases] = useState({ ...defs.default_phrases, ...template.phrases });
+  const [phrases, setPhrases] = useState(() => phrasesOf?.(template, defs) ?? { ...defs.default_phrases, ...template.phrases });
   const patchBlock = (key, patch) => setBlocks((all) => all.map((b) => (b.key === key ? { ...b, ...patch } : b)));
   const update = (i, patch) => setBlocks(blocks.map((b, j) => (j === i ? { ...b, ...patch } : b)));
   const move = (i, d) => {

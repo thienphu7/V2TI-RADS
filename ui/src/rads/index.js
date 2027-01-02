@@ -40,6 +40,9 @@ export function templatesEditable(report) {
   return radsOf(report).customTemplates === true;
 }
 
+/** What a lesion of this report is called in a sentence. */
+export const lesionNoun = (report) => radsOf(report).lesion ?? "nốt";
+
 /** The system of a report (by its form_id; TI-RADS when it has none), or of a system id. */
 export function radsOf(reportOrId) {
   const found = typeof reportOrId === "string"
@@ -75,7 +78,7 @@ export function levelTone(level, system) {
 /** The level a case-list or history row shows: the exam category (with " S"), else the highest TI-RADS level. */
 export function rowLevel(row) {
   if (row?.category) {
-    // a history row has no form_id: its category is from the first system that gives one to the exam
+    // a history row of an older server has no form_id: the first system that gives the exam a category
     const own = radsOf(row);
     const system = own.examCategory ? own : RADS_SYSTEMS.find((s) => s.examCategory);
     return { text: `${row.category}${row.s ? " S" : ""}`, system: system.id, tone: levelTone(row.category, system) };
@@ -83,13 +86,29 @@ export function rowLevel(row) {
   return row?.highest_tr ? { text: row.highest_tr, system: DEFAULT_RADS, tone: levelTone(row.highest_tr) } : null;
 }
 
-/** The level of one lesion ({ tr, provisional, label }), from the system that scored it. */
-export function lesionLevel(lesion) {
+/** The level of one lesion ({ tr, provisional, label }), from the system of its report; without the report,
+ *  from the first system that knows the lesion's result. */
+export function lesionLevel(lesion, report = null) {
+  const own = report?.form_id && radsOf(report).lesionLevel?.(lesion);
+  if (own) return own;
   for (const s of RADS_SYSTEMS) {
     const level = s.id === DEFAULT_RADS ? null : s.lesionLevel?.(lesion);
     if (level) return level;
   }
   return tirads.lesionLevel(lesion);
+}
+
+/** The order name of a new case: that of its template's form, where the forms of a system differ. */
+export function orderOf(system, template = null) {
+  return system?.orders?.[formOf(system, template)] ?? system?.order ?? "";
+}
+
+/** The new-case form with another template: the order name follows unless the physician typed another. */
+export function switchTemplate(form, id, templates) {
+  const system = radsOf(form.rads);
+  const find = (x) => templates.find((t) => t.id === x) ?? null;
+  const typed = form.order_name && form.order_name !== orderOf(system, find(form.template));
+  return { ...form, template: id, order_name: typed ? form.order_name : orderOf(system, find(id)) };
 }
 
 /** The new-case form after choosing a system (or re-checking the current one): the template stays when it
@@ -100,8 +119,9 @@ export function switchSystem(form, systemId, templates) {
   const next = radsOf(systemId);
   const own = templatesOf(templates, next);
   const template = own.some((t) => t.id === form.template) ? form.template : own[0]?.id ?? null;
-  const typed = form.order_name && form.order_name !== prev.order;
-  return { ...form, rads: next.id, template, order_name: typed ? form.order_name : next.order ?? "" };
+  const find = (x) => templates.find((t) => t.id === x) ?? null;
+  const typed = form.order_name && form.order_name !== orderOf(prev, find(form.template));
+  return { ...form, rads: next.id, template, order_name: typed ? form.order_name : orderOf(next, find(template)) };
 }
 
 /** Where a new-case form must move once the server has said which systems are live (`systems`, from
