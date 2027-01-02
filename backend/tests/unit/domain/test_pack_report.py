@@ -21,6 +21,7 @@ from app.schemas.findings import FieldState, FieldStatus
 from app.schemas.rads_result import ExamResult, LesionResult
 from app.schemas.reports import Order
 from app.schemas.templates import ReportTemplate
+from app.services.rads.pirads import PiRadsSystem
 from tests.unit.forms.test_pack_report_block import FORMS
 
 PI = "pirads-2-1"
@@ -332,6 +333,42 @@ def test_a_lesion_takes_away_the_normal_sentence_of_its_place(form: str, key: st
         assert normal.rstrip(".") not in text(doc)
 
 
+@pytest.mark.parametrize(
+    ("values", "sections"),
+    [
+        ({"origin": "uncertain", "side": "right"}, ["ovary_right"]),
+        ({"origin": "ovarian", "side": "midline"}, ["ovary_right", "ovary_left"]),
+        ({"origin": "ovarian"}, ["ovary_right", "ovary_left"]),
+    ],
+)
+def test_a_lesion_that_may_lie_there_takes_the_normal_sentence_too(
+    values: dict[str, str], sections: list[str]
+) -> None:
+    doc, _ = render("orads-us-2022", {f"nodules.1.{k}": v for k, v in values.items()})
+    ovaries = {"section.ovary_right", "section.ovary_left"}
+    assert ovaries & set(doc.defaults_in_use) == ovaries - {f"section.{s}" for s in sections}
+    assert text(doc).count("Xem tổn thương 1.") == len(sections)
+
+
+@pytest.mark.parametrize("form", ["birads-us-2025", "birads-mg-2025"])
+@pytest.mark.parametrize(("side", "other"), [("right", "left"), ("left", "right")])
+def test_nothing_is_said_of_a_breast_that_was_not_examined(
+    form: str, side: str, other: str
+) -> None:
+    title = {"left": "Vú trái", "right": "Vú phải"}[other]
+    doc, _ = render(form, {"exam.side": side})
+    assert f"section.breast_{side}" in doc.defaults_in_use
+    assert f"- {title}:" not in text(doc) and "hai bên" not in text(doc)
+    assert ("phải" if side == "right" else "trái") in text(doc, "technique")
+    # what the physician says of it, or a lesion there, is never left out
+    doc, lost = render(form, {"exam.side": side, f"breast_{other}.status": "absent"})
+    assert f"- {title}: Đã cắt tuyến vú." in text(doc) and lost == []
+    doc, _ = render(form, {"exam.side": side, "nodules.1.side": other})
+    assert f"- {title}: Xem tổn thương 1." in text(doc)
+    both, _ = render(form, {"exam.side": "both"})
+    assert {"section.breast_left", "section.breast_right"} <= set(both.defaults_in_use)
+
+
 def test_a_lesion_elsewhere_leaves_the_normal_sentence() -> None:
     doc, _ = render("birads-us-2025", {"nodules.1.side": "right"})
     assert "section.breast_left" in doc.defaults_in_use
@@ -339,3 +376,21 @@ def test_a_lesion_elsewhere_leaves_the_normal_sentence() -> None:
     assert not {"section.breast_left", "section.breast_right"} & set(both.defaults_in_use)
     outside = {"nodules.1.side": "right", "nodules.1.origin": "extraovarian"}
     assert "section.ovary_right" in render("orads-us-2022", outside)[0].defaults_in_use
+
+
+def test_an_exam_without_contrast_is_not_said_to_have_contrast() -> None:
+    (built_in,) = {t.technique for t in PiRadsSystem("data/forms", PI).templates.values()}
+    use = template(PI, technique=built_in)
+    default, _ = render(PI, use=use)
+    assert text(default, "technique") == built_in and "sau tiêm thuốc" in built_in
+    multi, _ = render(PI, {"exam.protocol": "mpmri"}, use=use)
+    assert text(multi, "technique") == f"{built_in}\nCộng hưởng từ đa tham số."
+    without, lost = render(PI, {"exam.protocol": "bpmri"}, use=use, status=FieldStatus.SUGGESTED)
+    assert text(without, "technique") == (
+        "Chụp cộng hưởng từ hai tham số, không tiêm thuốc đối quang từ."
+    )
+    assert lost == []
+    spans = next(s for s in without.sections if s.key == "technique").lines[0].spans
+    assert [s.status for s in spans if s.field == "exam.protocol"] == [SpanStatus.SUGGESTED]
+    own, _ = render(PI, {"exam.protocol": "bpmri"}, use=template(PI, technique="Máy 3T."))
+    assert text(own, "technique").startswith("Máy 3T.\nCộng hưởng từ hai tham số")
