@@ -425,10 +425,12 @@ report:
       title: Vùng ngoại vi
       normal: Vùng ngoại vi tín hiệu cao đồng nhất trên T2W.
       fields: [peripheral_zone.status, peripheral_zone.description]
+      lesions: {nodule.zone: [peripheral]}
     transition_zone:
       title: Vùng chuyển tiếp
       normal: Vùng chuyển tiếp không thấy bất thường.
       fields: [transition_zone.status, transition_zone.description]
+      lesions: {nodule.zone: [transition]}
     neurovascular:
       title: Bó mạch thần kinh
       normal: Bó mạch thần kinh hai bên không bị xâm lấn.

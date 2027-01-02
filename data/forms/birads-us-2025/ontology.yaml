@@ -496,10 +496,14 @@ report:
       title: Vú phải
       normal: Tuyến vú phải không thấy khối hay tổn thương bất thường.
       fields: [breast_right.status, breast_right.description, breast_right.category]
+      lesions: {nodule.side: [right]}
+      not_examined: {exam.side: [left]}
     breast_left:
       title: Vú trái
       normal: Tuyến vú trái không thấy khối hay tổn thương bất thường.
       fields: [breast_left.status, breast_left.description, breast_left.category]
+      lesions: {nodule.side: [left]}
+      not_examined: {exam.side: [right]}
     lymph_nodes:
       title: Hạch nách và hạch vùng
       normal: Không thấy hạch nách bất thường.

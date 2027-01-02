@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient
 
 from app.adapters.slm.fake import FakeSlmClient
 from app.core.config import Settings
+from app.forms import LUNGRADS_2026_FORM_ID, LUNGRADS_FORM_ID, TIRADS_FORM_ID
 from app.main import create_app
 from app.schemas.extraction import Location, Nodule, NoduleSize, TiradsExtraction
 from app.services.rads import registry
@@ -43,6 +44,7 @@ class Sample:
     nodule_field: tuple[str, Any]
     invalid: tuple[str, Any]
     category: str | None  # of the case-list row once those two values are set
+    lesion_category: str | None = None  # of the nodule, for a system that answers with `result`
 
 
 def _said(**values: Any) -> dict[str, Any]:
@@ -130,6 +132,7 @@ SAMPLES = {
         ("risk", "high"),
         ("risk", "unheard"),
         "2",
+        "2",
     ),
 }
 
@@ -207,6 +210,8 @@ def test_every_registered_system_is_tested() -> None:
     assert set(SAMPLES) == set(registry.FACTORIES)
 
 
+# these two answer with fields of their own; every later one with `result`
+BEFORE_RESULT = {TIRADS_FORM_ID, LUNGRADS_FORM_ID, LUNGRADS_2026_FORM_ID}
 every_system = pytest.mark.parametrize("form_id", SAMPLES)
 
 
@@ -302,9 +307,9 @@ def test_a_case_from_dictation_to_signing(client: TestClient, form_id: str) -> N
     case.call("POST", "/confirmations", kind="defaults")
 
     draft = case.view()
-    if form_id == FAKE_FORM_ID:  # every system added after Lung-RADS answers with `result`
+    if form_id not in BEFORE_RESULT:  # every system added after Lung-RADS answers with `result`
         assert draft["result"]["category"] == sample.category
-        assert [n["result"]["category"] for n in draft["nodules"]] == [sample.category]
+        assert [n["result"]["category"] for n in draft["nodules"]] == [sample.lesion_category]
     else:
         assert "result" not in draft and "result" not in draft["nodules"][0]
     assert [f for f in draft["fields"].values() if f["status"] == "suggested"] == []

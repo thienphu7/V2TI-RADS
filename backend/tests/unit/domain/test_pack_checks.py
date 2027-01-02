@@ -65,8 +65,52 @@ def test_a_category_that_differs_blocks_signing_until_the_physician_confirms_it(
     assert issues({CATEGORY: "4"}, **heard) == []
 
 
-def test_without_a_computed_category_nothing_differs() -> None:
-    assert codes(issues({CATEGORY: "5"}, status=FieldStatus.SUGGESTED)) == []
+@pytest.mark.parametrize("path", [CATEGORY, "impression.category"])
+def test_a_dictated_category_with_none_computed_waits_for_the_physician(path: str) -> None:
+    one = {1: LesionResult()}
+    (found,) = issues({path: "5"}, lesions=one, status=FieldStatus.SUGGESTED)
+    assert (found.code, found.severity, found.field) == (
+        "CATEGORY_NOT_CONFIRMED", Severity.ERROR, path,
+    )  # fmt: skip
+    assert "PI-RADS 5" in found.message
+    assert issues({path: "5"}, lesions=one) == []
+
+
+@pytest.mark.parametrize("status", [FieldStatus.SUGGESTED, FieldStatus.CONFIRMED])
+def test_a_place_said_to_be_normal_with_a_lesion_in_it_only_reminds(status: FieldStatus) -> None:
+    values = {"peripheral_zone.status": "normal", "nodules.1.zone": "peripheral"}
+    (found,) = issues(values, status=status)
+    assert (found.code, found.severity, found.field) == (
+        "NORMAL_WITH_LESION", Severity.WARNING, "peripheral_zone.status",
+    )  # fmt: skip
+    assert found.message.startswith("Vùng ngoại vi: ghi là bình thường nhưng có tổn thương 1 ở đó")
+    assert issues({**values, "nodules.1.zone": "transition"}, status=status) == []
+    assert issues({**values, "peripheral_zone.status": "focal"}, status=status) == []
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        # a hydrosalpinx whose origin was not said, and an ovarian lesion without a side
+        {"nodules.1.type": "hydrosalpinx", "nodules.1.side": "right"},
+        {"nodules.1.origin": "ovarian"},
+        {"nodules.1.origin": "uncertain", "nodules.1.side": "right"},
+    ],
+)
+def test_a_lesion_that_may_lie_elsewhere_gives_no_reminder(values: dict[str, Any]) -> None:
+    ctx = context("orads-us-2022", {**values, "ovary_right.status": "normal"})
+    found = pack_issues(ctx, NAMES, LIMITS, {}, (), {})
+    assert "NORMAL_WITH_LESION" not in codes(found)
+
+
+def test_one_dictated_category_of_exam_and_lesion_is_confirmed_once() -> None:
+    both = {"impression.category": "4", CATEGORY: "4"}
+    one = {1: LesionResult()}
+    (found,) = issues(both, lesions=one, status=FieldStatus.SUGGESTED)
+    assert (found.code, found.field) == ("CATEGORY_NOT_CONFIRMED", CATEGORY)
+    # another category of the exam is a question of its own
+    other = issues({**both, "impression.category": "5"}, lesions=one, status=FieldStatus.SUGGESTED)
+    assert codes(other) == ["CATEGORY_NOT_CONFIRMED"] * 2
 
 
 def test_what_is_missing_is_said_once_per_lesion_and_once_for_the_exam() -> None:

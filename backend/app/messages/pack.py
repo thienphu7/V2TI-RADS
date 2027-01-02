@@ -9,6 +9,7 @@ PACK_TEXT: dict[str, str] = {
     "category": "Phân loại",
     "management": "Khuyến nghị",
     "not_categorized": "không xếp mức {name}",
+    "see_lesions": "xem {lesions}",
     "not_applicable": "Không áp dụng {name} cho trường hợp này.",
 }
 # names of the default sentences, for reminders and the audit trail
@@ -22,6 +23,13 @@ PACK_MSG: dict[str, str] = {
     ),
     "CATEGORY_BY_PHYSICIAN": (
         "{where}báo cáo dùng {name} bác sĩ xác nhận ({stated}); theo dữ liệu là {computed}."
+    ),
+    "CATEGORY_NOT_CONFIRMED": (
+        "{where}{name} {stated} là mức bác sĩ đọc, không có mức tính theo dữ liệu để đối chiếu; "
+        "xác nhận trước khi ký."
+    ),
+    "NORMAL_WITH_LESION": (
+        "{section}: ghi là bình thường nhưng có {lesions} ở đó; kiểm tra lại nếu không đúng ý."
     ),
     "CATEGORY_INCOMPLETE": "{where}chưa có {features}; chưa xếp mức {name} được.",
     "NEGATED_QUOTE": (

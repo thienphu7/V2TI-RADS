@@ -1,8 +1,9 @@
 """The report of any form pack, from its ``report`` block, the template and the results (ADR 0017).
 
-What holds for every pack, by test: an abnormal value never comes with the normal sentence of its
-section; a value is printed or returned as not printed, also when its section is switched off; the
-normal conclusion needs the physician's statement, no lesion and a complete exam.
+What holds for every pack, by test: neither an abnormal value nor a lesion in its place comes with
+the normal sentence of a section; a value is printed or returned as not printed, also when its
+section is switched off; the normal conclusion needs the physician's
+statement, no lesion and a complete exam.
 """
 
 from collections.abc import Collection, Iterator, Mapping, Sequence
@@ -40,6 +41,11 @@ _STATUS = {
     FieldStatus.MISSING: SpanStatus.MISSING,
     FieldStatus.UNKNOWN: SpanStatus.MISSING,
 }
+
+
+def has_lesion_category(onto: PackOntology) -> bool:
+    """Whether the standard gives each lesion a category (BI-RADS gives one to the breast)."""
+    return LESION_PREFIX + LESION_CATEGORY in onto.fields
 
 
 @dataclass(frozen=True)
@@ -100,6 +106,15 @@ def _text(text: str) -> ReportSpan:
 def _joined(parts: Sequence[Sequence[ReportSpan]], between: str) -> list[ReportSpan]:
     """Groups of spans with a text between them."""
     return list(chain(*([*([_text(between)] if i else []), *p] for i, p in enumerate(parts))))
+
+
+@dataclass(frozen=True)
+class _Lesions:
+    """Ids of the lesions of a place."""
+
+    inside: list[int] = field(default_factory=list)
+    near: list[int] = field(default_factory=list)  # it fits what is known, the rest is open
+    unplaced: list[int] = field(default_factory=list)  # nothing says where: it may be there
 
 
 class _Builder:
@@ -187,6 +202,36 @@ class _Builder:
         """Whether a field that can be normal is said not to be."""
         return any(not v.benign for f in self.checked(section) for v in self.chosen(f))
 
+    def holds(self, path: str, wanted: Collection[str]) -> bool:
+        """Whether a field has one of these values."""
+        value = self.value(path)
+        return any(v in wanted for v in (value if isinstance(value, list) else [value]))
+
+    def lesions_in(self, section: PackSection) -> _Lesions:
+        """The lesions in the place of a section, by what its fields say of where they are."""
+        found = _Lesions()
+        for nid in self.ctx.nodule_ids if section.lesions else ():
+            fits: list[bool | None] = []  # None: not said, or left open
+            for key, wanted in section.lesions.items():
+                (path,) = self.lesion_paths(nid, [key])
+                unsure = self.value(path) is None or self.holds(
+                    path, section.lesions_unsure.get(key, ())
+                )
+                fits.append(None if unsure else self.holds(path, wanted))
+            if False in fits:
+                continue  # it is elsewhere
+            (found.inside if all(fits) else found.near if any(fits) else found.unplaced).append(nid)
+        return found
+
+    def examined(self, section: PackSection) -> bool:
+        """Whether the exam covered the organ of a section ("siêu âm vú phải" leaves one out)."""
+        return not any(self.holds(path, v) for path, v in section.not_examined.items())
+
+    def lesion_names(self, ids: Sequence[int]) -> str:
+        """Lesions by number: "tổn thương 1, 3"."""
+        numbers = [str(i) for i, nid in enumerate(self.ctx.nodule_ids, start=1) if nid in ids]
+        return f"{_lower(self.lesion_name)} {', '.join(numbers)}"
+
     def section_spans(self, section: PackSection, normal: str | None) -> list[ReportSpan]:
         """What was said of a section, one sentence per field."""
         onto, checked = self.ctx.onto, self.checked(section)
@@ -222,8 +267,15 @@ class _Builder:
         if not block.enabled and not self.worth_printing(section):
             return []
         normal = block.default_phrase or section.normal
-        spans = self.section_spans(section, normal)
-        if not spans and normal:
+        lesions = self.lesions_in(section)
+        here = sorted([*lesions.inside, *lesions.near], key=self.ctx.nodule_ids.index)
+        spans = self.section_spans(section, None if here else normal)
+        if not spans and here:
+            text = PACK_TEXT["see_lesions"].format(lesions=self.lesion_names(here))
+            spans = [_text(f"{_sentence(text)}.")]
+        if not spans and not self.examined(section):
+            return []
+        if not spans and normal and not lesions.unplaced:
             spans = [self.default(default_key(key), f"{_sentence(normal)}.")]
         if not spans:
             ask = PACK_TEXT["ask"].format(label=_lower(block.title))
@@ -333,7 +385,7 @@ class _Builder:
         spans = _joined([[_text(f"{self.lesion_name} {index}")], *which], ", ")
         path = f"nodules.{nid}.{LESION_CATEGORY}"
         code, status = self.lesion_category(nid)
-        if not self.ctx.exam.applicable:
+        if not self.ctx.exam.applicable or not has_lesion_category(self.ctx.onto):
             return ReportLine(spans=[*spans, _text(".")])
         if code is None and result and result.complete:
             none = PACK_TEXT["not_categorized"].format(name=self.ctx.name)
@@ -383,12 +435,15 @@ class _Builder:
             return [ReportLine(spans=[_text(text)])]
         lines: list[ReportLine] = []
         if end.exam:
-            if exam.category is None:
+            said = self.value(EXAM_CATEGORY)
+            # nothing computed: the dictated one, as a suggestion until it is confirmed
+            code = exam.category or (said if isinstance(said, str) else None)
+            if code is None:
                 ask = PACK_TEXT["ask"].format(label=self.ctx.name)
                 found = self.asked(EXAM_CATEGORY, ask)
             else:
-                label = self.category(exam.category)
-                text = self.category_text(exam.category)
+                label = self.category(code)
+                text = self.category_text(code)
                 text += f" - {_lower(label[0])}." if label else "."
                 mine = exam.category_source == "physician"
                 status = SpanStatus.CONFIRMED if mine else SpanStatus.SUGGESTED
@@ -458,6 +513,17 @@ class _Builder:
         return ReportDocument(
             sections=sections, defaults_in_use=[k for k in self.defaults_in_use if k in used]
         )
+
+
+def normal_with_lesion(ctx: PackReportContext) -> list[tuple[str, str, str]]:
+    """(field, title, lesions) of every section said to be normal although a lesion lies in it."""
+    builder, found = _Builder(ctx), []
+    for section in ctx.layout.sections.values():
+        here = builder.lesions_in(section).inside
+        if here and not builder.abnormal(section):
+            said = [f for f in builder.checked(section) if builder.chosen(f)]
+            found += [(f, section.title, builder.lesion_names(here)) for f in said[:1]]
+    return found
 
 
 def render_pack_report(ctx: PackReportContext) -> tuple[ReportDocument, list[str]]:

@@ -6,7 +6,12 @@ from typing import Any
 import pytest
 
 from app.domain.common.fields import spec_for
-from app.domain.common.pack_report import PackReportContext, default_labels, render_pack_report
+from app.domain.common.pack_report import (
+    EXAM_CATEGORY,
+    PackReportContext,
+    default_labels,
+    render_pack_report,
+)
 from app.domain.common.registry import registry_from_pack
 from app.forms import pack_ontology
 from app.forms.fields import FieldKind
@@ -263,3 +268,110 @@ def test_described_lesions_say_that_there_are_some_but_not_that_there_are_none()
     said = "prostate.suspicious_lesion"
     assert render(values={said: "present", **lesion(1)})[1] == []
     assert render(values={said: "none", **lesion(1)})[1] == [said]
+
+
+def test_a_dictated_category_prints_as_a_suggestion_when_nothing_is_computed() -> None:
+    said = {EXAM_CATEGORY: "4"}
+    doc, lost = render(values=said, status=FieldStatus.SUGGESTED)
+    found = next(s for s in spans(doc) if s.field == EXAM_CATEGORY)
+    assert found.text.startswith("PI-RADS 4 - ") and found.status is SpanStatus.SUGGESTED
+    assert lost == []
+    unsure, _ = render(values={EXAM_CATEGORY: None}, status=FieldStatus.UNKNOWN)
+    assert "Phân loại: [PI-RADS?]" in text(unsure)
+
+
+def test_a_form_without_a_category_per_lesion_says_nothing_of_it() -> None:
+    values = {"nodules.1.side": "right", "nodules.1.type": "mass"}
+    doc, _ = render("birads-us-2025", values, lesions={1: LesionResult(complete=True)})
+    assert "Tổn thương 1, khối, vú phải.\n" in text(doc, "conclusion")
+
+
+def place_of(form: str, key: str) -> dict[str, Any]:
+    """Values of lesion 1 that put it in a section."""
+    section = pack_report(pack_ontology("data/forms", form)[0]).sections[key]
+    return {
+        f"nodules.1.{where.removeprefix('nodule.')}": values[0]
+        for where, values in section.lesions.items()
+    }
+
+
+PLACES = [
+    (form, key)
+    for form in FORMS
+    for key, section in pack_report(pack_ontology("data/forms", form)[0]).sections.items()
+    if section.lesions
+]
+
+
+def test_every_paired_organ_says_which_lesions_lie_in_it() -> None:
+    assert {form for form, _ in PLACES} == {
+        "birads-mg-2025", "birads-us-2025", "orads-us-2022", PI,
+    }  # fmt: skip
+
+
+@pytest.mark.parametrize(("form", "key"), PLACES)
+def test_a_lesion_takes_away_the_normal_sentence_of_its_place(form: str, key: str) -> None:
+    layout = pack_report(pack_ontology("data/forms", form)[0])
+    section = layout.sections[key]
+    base = template(form)
+    own = "Câu riêng của bác sĩ"
+    blocks = [
+        b.model_copy(update={"default_phrase": own}) if b.id == key else b for b in base.blocks
+    ]
+    for use, normal in (
+        (base, str(section.normal)),
+        (base.model_copy(update={"blocks": blocks}), own),
+    ):
+        assert normal.rstrip(".") in text(render(form, use=use)[0])
+        doc, _ = render(form, place_of(form, key), use=use)
+        assert normal.rstrip(".") not in text(doc)
+        assert f"- {section.title}: Xem tổn thương 1." in text(doc)
+        assert f"section.{key}" not in doc.defaults_in_use
+        # not said where: neither side can be called normal
+        doc, _ = render(form, {"nodules.1.size": {"length_mm": 9, "long_mm": 9}}, use=use)
+        assert normal.rstrip(".") not in text(doc)
+
+
+@pytest.mark.parametrize(
+    ("values", "sections"),
+    [
+        ({"origin": "uncertain", "side": "right"}, ["ovary_right"]),
+        ({"origin": "ovarian", "side": "midline"}, ["ovary_right", "ovary_left"]),
+        ({"origin": "ovarian"}, ["ovary_right", "ovary_left"]),
+    ],
+)
+def test_a_lesion_that_may_lie_there_takes_the_normal_sentence_too(
+    values: dict[str, str], sections: list[str]
+) -> None:
+    doc, _ = render("orads-us-2022", {f"nodules.1.{k}": v for k, v in values.items()})
+    ovaries = {"section.ovary_right", "section.ovary_left"}
+    assert ovaries & set(doc.defaults_in_use) == ovaries - {f"section.{s}" for s in sections}
+    assert text(doc).count("Xem tổn thương 1.") == len(sections)
+
+
+@pytest.mark.parametrize("form", ["birads-us-2025", "birads-mg-2025"])
+@pytest.mark.parametrize(("side", "other"), [("right", "left"), ("left", "right")])
+def test_nothing_is_said_of_a_breast_that_was_not_examined(
+    form: str, side: str, other: str
+) -> None:
+    title = {"left": "Vú trái", "right": "Vú phải"}[other]
+    doc, _ = render(form, {"exam.side": side})
+    assert f"section.breast_{side}" in doc.defaults_in_use
+    assert f"- {title}:" not in text(doc) and "hai bên" not in text(doc)
+    assert ("phải" if side == "right" else "trái") in text(doc, "technique")
+    # what the physician says of it, or a lesion there, is never left out
+    doc, lost = render(form, {"exam.side": side, f"breast_{other}.status": "absent"})
+    assert f"- {title}: Đã cắt tuyến vú." in text(doc) and lost == []
+    doc, _ = render(form, {"exam.side": side, "nodules.1.side": other})
+    assert f"- {title}: Xem tổn thương 1." in text(doc)
+    both, _ = render(form, {"exam.side": "both"})
+    assert {"section.breast_left", "section.breast_right"} <= set(both.defaults_in_use)
+
+
+def test_a_lesion_elsewhere_leaves_the_normal_sentence() -> None:
+    doc, _ = render("birads-us-2025", {"nodules.1.side": "right"})
+    assert "section.breast_left" in doc.defaults_in_use
+    both, _ = render("birads-mg-2025", {"nodules.1.side": "bilateral"})
+    assert not {"section.breast_left", "section.breast_right"} & set(both.defaults_in_use)
+    outside = {"nodules.1.side": "right", "nodules.1.origin": "extraovarian"}
+    assert "section.ovary_right" in render("orads-us-2022", outside)[0].defaults_in_use

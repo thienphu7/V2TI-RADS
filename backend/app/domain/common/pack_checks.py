@@ -1,7 +1,9 @@
-"""The reminders of a form pack's report, and the one thing that blocks signing.
+"""The reminders of a form pack's report, and what blocks signing.
 
-Signing is blocked only by a category the physician read that differs from the computed one,
-until it is confirmed (owner decision 4 of 2026-12-09, for Lung-RADS). Everything else reminds.
+Signing is blocked only by a category the physician read that differs from the computed one, or has
+none to compare with, until it is confirmed (owner decision 4 of 2026-12-09, for Lung-RADS).
+Everything else reminds, also a place said to be normal with a lesion in it: a follicle or a normal
+lymph node may lie in a normal organ (owner, 2027-01-02).
 """
 
 import re
@@ -9,7 +11,12 @@ from collections.abc import Mapping, Sequence
 
 from app.domain.common.constraints import constraint_issues
 from app.domain.common.negation import DenialCheck, pack_normal
-from app.domain.common.pack_report import EXAM_CATEGORY, LESION_CATEGORY, PackReportContext
+from app.domain.common.pack_report import (
+    EXAM_CATEGORY,
+    LESION_CATEGORY,
+    PackReportContext,
+    normal_with_lesion,
+)
 from app.domain.common.registry import field_key
 from app.domain.common.text import with_digits
 from app.messages.pack import PACK_MSG
@@ -58,20 +65,39 @@ class _Checks:
         return f"{self.names[nid]}: {label}" if nid in self.names else label
 
     def mismatch(self, path: str, computed: str | None, where: str) -> list[Issue]:
-        """The physician's category against the one computed from complete data."""
+        """The physician's category against the computed one, or unconfirmed without one."""
         st = self.ctx.fields.get(path)
-        if st is None or not isinstance(st.value, str) or computed in (None, st.value):
+        if st is None or not isinstance(st.value, str) or computed == st.value:
             return []
         confirmed = st.status is FieldStatus.CONFIRMED
+        if computed is None:
+            words = {"stated": st.value, "where": where}
+            unsure = self.issue("CATEGORY_NOT_CONFIRMED", Severity.ERROR, path, **words)
+            return [] if confirmed else [unsure]
         code = "CATEGORY_BY_PHYSICIAN" if confirmed else "CATEGORY_MISMATCH"
         severity = Severity.WARNING if confirmed else Severity.ERROR
-        words = {"stated": st.value, "computed": str(computed), "where": where}
+        words = {"stated": st.value, "computed": computed, "where": where}
         return [self.issue(code, severity, path, **words)]
 
     def decided(self, path: str) -> bool:
         """Whether the physician confirmed a category: it then waits for no input."""
         st = self.ctx.fields.get(path)
         return st is not None and st.status is FieldStatus.CONFIRMED and bool(st.value)
+
+    def waits_in_a_lesion(self) -> bool:
+        """Whether the dictated category of the exam is that of a lesion still to be confirmed.
+
+        Confirming the lesion gives the exam its category, so the exam does not ask as well.
+        """
+        ctx, said = self.ctx, self.ctx.fields.get(EXAM_CATEGORY)
+        if said is None or not said.value or ctx.exam.computed_category is not None:
+            return False
+        for nid, result in ctx.lesions.items():
+            own = ctx.fields.get(f"nodules.{nid}.{LESION_CATEGORY}")
+            waits = own is not None and own.status is not FieldStatus.CONFIRMED
+            if own and waits and own.value == said.value and result.category is None:
+                return True
+        return False
 
     def incomplete(self, missing: Sequence[str], where: str) -> list[Issue]:
         if not missing:
@@ -90,7 +116,8 @@ class _Checks:
             for code in exam.notices
         ]
         if exam.applicable:
-            issues += self.mismatch(EXAM_CATEGORY, exam.computed_category, "")
+            if not self.waits_in_a_lesion():
+                issues += self.mismatch(EXAM_CATEGORY, exam.computed_category, "")
             if not self.decided(EXAM_CATEGORY):
                 issues += self.incomplete([p for p in exam.missing if field_key(p) == p], "")
         for nid in ctx.nodule_ids:
@@ -112,6 +139,13 @@ class _Checks:
                 for code in result.notices
             ]
         return issues
+
+    def places(self) -> list[Issue]:
+        """A breast, ovary or zone said to be normal with a lesion in it."""
+        return [
+            self.issue("NORMAL_WITH_LESION", Severity.WARNING, path, section=title, lesions=names)
+            for path, title, names in normal_with_lesion(self.ctx)
+        ]
 
     def values(self) -> list[Issue]:
         """Sizes that may still be in centimetres."""
@@ -161,6 +195,7 @@ def pack_issues(
     text = PACK_MSG["NEGATED_QUOTE"]
     found = [
         *checks.categories(notices),
+        *checks.places(),
         *check.issues(denied, ctx.fields, names, "NEGATED_QUOTE", text),
         *constraint_issues(ctx.onto, ctx.fields, names, limits),
         *checks.values(),
