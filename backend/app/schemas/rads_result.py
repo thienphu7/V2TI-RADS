@@ -37,5 +37,7 @@ class ExamResult(BaseModel):
     missing: list[str] = []
     notices: list[str] = []
     rules: list[str] = []
+    # values code computed for the exam, by the path of the (empty) field each stands in for
+    measures: dict[str, float] = {}
     awaiting_review: list[str] = []  # rules the result rests on that no physician has approved yet
     rules_version: str
