@@ -124,3 +124,22 @@ def test_an_organ_is_left_out_by_the_exam_never_by_one_lesion() -> None:
     report = {**raw["report"], "sections": {**sections, "endometrium": organ}}
     with pytest.raises(PackOntologyError, match="unknown exam"):
         pack_report(parse_pack_ontology({**raw, "report": report}))
+
+
+@pytest.mark.parametrize(
+    "against",
+    [
+        {"exam.nothing": ["cirrhosis"]},
+        {"exam.risk": ["cirrhose"]},
+        {"exam.risk": []},
+        {"nodule.size": ["large"]},
+    ],
+)
+def test_what_rules_a_default_out_is_a_value_of_the_pack(against: dict[str, list[str]]) -> None:
+    """A wrong name would let the sentence be printed, and nobody would notice."""
+    _, raw = pack_ontology("data/forms", "lirads-ctmr-2018")
+    sections = raw["report"]["sections"]
+    organ = {**sections["liver"], "no_default": against}
+    report = {**raw["report"], "sections": {**sections, "liver": organ}}
+    with pytest.raises(PackOntologyError, match="unknown value against the default"):
+        pack_report(parse_pack_ontology({**raw, "report": report}))

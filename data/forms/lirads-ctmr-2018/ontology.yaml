@@ -540,10 +540,12 @@ report:
       title: Gan
       normal: 'Gan kích thước bình thường, bờ đều.'   # says nothing of the parenchyma: a lesion may be in it
       fields: [liver.morphology, liver.description]
+      no_default: {exam.risk: [cirrhosis]}
     vessels:
       title: Tĩnh mạch cửa và tĩnh mạch gan
       normal: Tĩnh mạch cửa và các tĩnh mạch gan thông.
       fields: [vessels.status, vessels.description]
+      no_default: {nodule.judgement: [tumor_in_vein]}
     biliary:
       title: Đường mật, túi mật
       normal: Đường mật trong và ngoài gan không giãn, túi mật không thấy sỏi.

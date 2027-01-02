@@ -227,6 +227,15 @@ class _Builder:
         """Whether the exam covered the organ of a section ("siêu âm vú phải" leaves one out)."""
         return not any(self.holds(path, v) for path, v in section.not_examined.items())
 
+    def spoken_against(self, section: PackSection) -> bool:
+        """Whether something said elsewhere would make the normal sentence wrong."""
+        for key, values in section.no_default.items():
+            of_lesion = key.startswith(LESION_PREFIX)
+            paths = [self.lesion_paths(n, [key])[0] for n in self.ctx.nodule_ids]
+            if any(self.holds(path, values) for path in (paths if of_lesion else [key])):
+                return True
+        return False
+
     def lesion_names(self, ids: Sequence[int]) -> str:
         """Lesions by number: "tổn thương 1, 3"."""
         numbers = [str(i) for i, nid in enumerate(self.ctx.nodule_ids, start=1) if nid in ids]
@@ -275,7 +284,7 @@ class _Builder:
             spans = [_text(f"{_sentence(text)}.")]
         if not spans and not self.examined(section):
             return []
-        if not spans and normal and not lesions.unplaced:
+        if not spans and normal and not lesions.unplaced and not self.spoken_against(section):
             spans = [self.default(default_key(key), f"{_sentence(normal)}.")]
         if not spans:
             ask = PACK_TEXT["ask"].format(label=_lower(block.title))

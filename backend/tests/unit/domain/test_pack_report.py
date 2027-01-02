@@ -394,3 +394,48 @@ def test_an_exam_without_contrast_is_not_said_to_have_contrast() -> None:
     assert [s.status for s in spans if s.field == "exam.protocol"] == [SpanStatus.SUGGESTED]
     own, _ = render(PI, {"exam.protocol": "bpmri"}, use=template(PI, technique="Máy 3T."))
     assert text(own, "technique").startswith("Máy 3T.\nCộng hưởng từ hai tham số")
+
+
+# (form, section, what was said elsewhere, the field that says the section is normal)
+AGAINST = [
+    ("lirads-ctmr-2018", "vessels", {"nodules.1.judgement": "tumor_in_vein"}, "vessels.status"),
+    ("lirads-ctmr-2018", "liver", {"exam.risk": ["hbv", "cirrhosis"]}, "liver.morphology"),
+    (PI, "neurovascular", {"nodules.1.epe": "definite"}, "neurovascular.status"),
+    (PI, "neurovascular", {"nodules.1.epe": "indeterminate"}, "neurovascular.status"),
+]
+
+
+@pytest.mark.parametrize(("form", "key", "said", "status"), AGAINST)
+def test_no_default_sentence_stands_against_what_was_said_elsewhere(
+    form: str, key: str, said: dict[str, Any], status: str
+) -> None:
+    section = pack_report(pack_ontology("data/forms", form)[0]).sections[key]
+    assert section.normal and section.normal in text(render(form)[0])
+    doc, _ = render(form, said)
+    assert section.normal not in text(doc) and f"section.{key}" not in doc.defaults_in_use
+    assert f"- {section.title}: [" in text(doc)  # the physician is asked
+    # a default confirmed before it was said does not come back
+    doc, _ = render(form, said, confirmed_defaults={f"section.{key}"})
+    assert section.normal not in text(doc)
+    # the physician's own word for it is printed
+    doc, _ = render(form, {**said, status: "normal"})
+    assert section.normal in text(doc)
+
+
+def test_a_default_the_department_wrote_is_held_back_too() -> None:
+    use = template("lirads-ctmr-2018")
+    blocks = [
+        b.model_copy(update={"default_phrase": "Gan mềm mại."}) if b.id == "liver" else b
+        for b in use.blocks
+    ]
+    use = use.model_copy(update={"blocks": blocks})
+    assert "Gan mềm mại." in text(render("lirads-ctmr-2018", use=use)[0])
+    doc, _ = render("lirads-ctmr-2018", {"exam.risk": ["cirrhosis"]}, use=use)
+    assert "Gan mềm mại." not in text(doc)
+
+
+def test_another_answer_of_the_same_field_leaves_the_default() -> None:
+    other = {"exam.risk": ["hbv"], "nodules.1.judgement": "definitely_benign"}
+    doc, _ = render("lirads-ctmr-2018", other)
+    assert {"section.liver", "section.vessels"} <= set(doc.defaults_in_use)
+    assert "section.neurovascular" in render(PI, {"nodules.1.epe": "abuts"})[0].defaults_in_use

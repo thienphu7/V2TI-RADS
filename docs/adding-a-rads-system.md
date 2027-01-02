@@ -69,6 +69,8 @@ guarantees, by test over every pack:
   it is confirmed; the confirmed one is printed;
 - a lesion takes away the normal sentence of its place, and a place said to be normal with a lesion in it is a
   reminder; an organ the exam left out or that was removed (`not_examined`) gets no normal sentence;
+- a default sentence gives way to a question where something said elsewhere speaks against it (`no_default`: a tumour in
+  vein and "the portal vein is patent");
 - an abnormal value never comes with the normal sentence of its section, and a value the report does not say is a
   reminder;
 - a dictated technique that contradicts `technique_default` (`technique_instead`) is printed in its place; a technique

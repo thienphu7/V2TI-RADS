@@ -29,6 +29,9 @@ class PackSection(_Strict):
     # exam values that leave this organ out (``exam.side: [left]``, ``uterus.status: [absent]``):
     # no normal sentence, no question
     not_examined: dict[str, tuple[str, ...]] = {}
+    # values said elsewhere, of the exam or of any lesion, that the normal sentence would speak
+    # against (``nodule.judgement: [tumor_in_vein]``): the report asks instead of printing it
+    no_default: dict[str, tuple[str, ...]] = {}
 
 
 class PackTechnique(_Strict):
@@ -93,6 +96,12 @@ def pack_report(onto: PackOntology) -> PackReport:
                 fits = where.startswith(LESION_PREFIX) is of_lesion
                 if not fits or not values or set(values) - set(known):
                     raise PackOntologyError(f"Section {key}: unknown {what}: {where}")
+        for where, values in section.no_default.items():
+            known = onto.values_of(where) if where in onto.fields else {}
+            if not values or set(values) - set(known):
+                raise PackOntologyError(
+                    f"Section {key}: unknown value against the default: {where}"
+                )
         if extra := set(section.lesions_unsure) - set(section.lesions):
             raise PackOntologyError(f"Section {key}: unknown place of a lesion: {sorted(extra)}")
     for where, instead in report.technique_instead.items():

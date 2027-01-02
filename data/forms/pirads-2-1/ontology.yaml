@@ -488,6 +488,7 @@ report:
       title: Bó mạch thần kinh
       normal: Bó mạch thần kinh hai bên không bị xâm lấn.
       fields: [neurovascular.status, neurovascular.description]
+      no_default: {nodule.epe: [definite, indeterminate]}
     seminal_vesicles:
       title: Túi tinh
       normal: Hai túi tinh không thấy bất thường.
