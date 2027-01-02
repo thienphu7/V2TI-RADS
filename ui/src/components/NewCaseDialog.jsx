@@ -12,7 +12,7 @@ import { loadError } from "../loadError.js";
 import { readPref, writePref } from "../prefs.js";
 import { Modal, Spinner } from "./common.jsx";
 import Dropdown from "./Dropdown.jsx";
-import { DEFAULT_RADS, formOf, liveSystems, radsOf, switchSystem, systemToMoveTo, templatesOf } from "../rads/index.js";
+import { DEFAULT_RADS, formOf, liveSystems, radsOf, switchSystem, switchTemplate, systemToMoveTo, templatesOf } from "../rads/index.js";
 import { recentKey, recentSystems, remember, startSystem, systemPicks } from "../rads/pick.js";
 import { age, fmtDate, genderLabel, toast } from "../util.js";
 
@@ -217,7 +217,7 @@ export default function NewCaseDialog({ templates, onDone, initialRads = null, s
         <Dropdown label="Hệ RADS" value={form.rads} options={systemPicks(systems, recent)}
           onChange={(id) => setForm(switchSystem(form, id, templates))} /></div>
       <div className="field"><span>Mẫu báo cáo</span>
-        <Dropdown label="Mẫu báo cáo" value={templateId ?? ""} onChange={(id) => setForm({ ...form, template: id })}
+        <Dropdown label="Mẫu báo cáo" value={templateId ?? ""} onChange={(id) => setForm(switchTemplate(form, id, templates))}
           options={ownTemplates.map((t) => ({ value: t.id, label: t.name }))} /></div>
       <label className="field"><span>Chẩn đoán lâm sàng (mục CHẨN ĐOÁN)</span>
         <input value={form.diagnosis} onChange={set("diagnosis")} placeholder={system.diagnosis} /></label>

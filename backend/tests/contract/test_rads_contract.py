@@ -140,7 +140,9 @@ def forms_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     root = tmp_path / "forms"
     shutil.copytree(DATA_FORMS, root)
     shutil.copytree(FAKE_PACK, root / FAKE_FORM_ID)
-    monkeypatch.setitem(registry.FACTORIES, FAKE_FORM_ID, lambda c: FakeSystem.load(c.forms_root))
+    monkeypatch.setitem(
+        registry.FACTORIES, FAKE_FORM_ID, lambda c: FakeSystem(c.forms_root, FAKE_FORM_ID)
+    )
     return root
 
 
@@ -244,9 +246,6 @@ def test_a_physicians_template_from_first_to_last(client: TestClient, form_id: s
     )
     body = {**source, "name": "Mẫu của khoa", "technique": "Kỹ thuật A.", "phrases": {}}
     made = client.post(url, json=body)
-    if form_id == FAKE_FORM_ID:  # its templates are the pack's alone
-        assert made.json()["error"]["code"] == "TEMPLATE_READ_ONLY"
-        return
     assert made.status_code == 201, made.text
     tpl = made.json()
     assert (tpl["builtin"], tpl["form_id"], tpl["blocks"]) == (False, form_id, source["blocks"])

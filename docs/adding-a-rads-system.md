@@ -1,8 +1,9 @@
 # Adding a RADS system
 
 A system is a form pack, a domain package, one class and a UI folder. The rules behind this:
-[ADR 0012](adr/0012-rads-form-packs-llm-only.md) and
-[ADR 0014](adr/0014-rads-systems-behind-one-interface.md).
+[ADR 0012](adr/0012-rads-form-packs-llm-only.md),
+[ADR 0014](adr/0014-rads-systems-behind-one-interface.md) and
+[ADR 0017](adr/0017-one-shared-kit-for-new-rads-systems.md).
 
 - **Read by ASR and LLM only.** No dictation grammar and no regex rules.
 - **The LLM extracts, code decides.** Category and recommendation come from deterministic code.
@@ -15,7 +16,8 @@ use PI-RADS v2.1 as the name only; nothing of it exists yet.
 
 ## Before writing code
 
-- [ ] The department's report template and at least a few sample reports
+- [ ] The department's report template and sample reports, if there are any. Without them the `report` block of the
+  pack follows the standard, and is the one place to change later
 - [ ] The published standard, its version, and who reviews the medical content
 - [ ] One category per exam or a level per lesion?
 - [ ] Synthetic dictations with their expected values, for the tests and the evaluation
@@ -29,6 +31,7 @@ digits and hyphens, one id per version of the standard, **never renamed**.
 | --- | --- |
 | `pack.yaml` | Id, version, title, classification, standard, modality. A `-draft` version can be signed only with `V2R_ENV=dev` or in the online demo |
 | `ontology.yaml` | Fields, values, Vietnamese labels, thresholds, categories, rule rows with their source, `open_questions` |
+| `ontology.yaml`, block `report` | The printed report: organ sections with their normal sentence, lesion lines, technique, conclusion. Every field needs a place, or the start stops |
 | `prompts/extraction/v1/system.template.md` | The prompt; `{{exam_fields}}`, `{{nodule_fields}}` and the others are filled from the ontology |
 | `prompts/extraction/v1/few_shots.jsonl` | Synthetic examples `{"input", "gold"}` |
 | `templates/*.json` | At least one normal template and one with a lesion |
@@ -38,39 +41,43 @@ answer schema. Neither needs a change.
 
 ## 2. Domain
 
-`backend/app/domain/pirads/`, pure Python, no I/O, no import from another system:
+`backend/app/domain/pirads/`, pure Python, no I/O, no import from another system: one function that reads the
+effective values and returns a `LesionResult` for each lesion and an `ExamResult` (`schemas/rads_result.py`). It
+says what is missing instead of guessing, and reads its numbers from the pack.
 
-- scoring that reads its numbers from the pack;
-- checks that return an `Issue` with a stable code;
-- the report text.
-
-Text for the physician goes in `backend/app/messages/pirads.py`. A renderer that composes Vietnamese
-sentences is added to `ALLOWED` in `backend/tests/unit/test_messages_location.py`.
-
-Test every size boundary on both sides, and check that each rule row of the pack is implemented.
+Texts of its `notices` go in `backend/app/messages/pirads.py`. Test every size boundary on both sides, and check
+that each rule row of the pack is implemented.
 
 ## 3. The class
 
-`backend/app/services/rads/pirads.py` implements `RadsSystem` (`services/rads/base.py`, documented
-method by method). For a new system:
+`backend/app/services/rads/pirads.py`, a subclass of `PackSystem` (`services/rads/pack_system.py`):
 
-- `answer = AnswerSlot(YourModel)`: the default key `answer` stores any JSON;
-- `template_copy_key = "template_snapshot"`, with `ReportTemplate` templates;
-- `assess` returns an `ExamResult` (`schemas/rads_result.py`) under the key `result`, and `build_view` gives each
-  `NoduleView` its `LesionResult`;
-- `keyterms` returns `pack_keyterms(self.ontology)`, the words the cloud speech engine is told to expect;
-- `LlmReader(...)` keeps `level_shorthand=False`, so "T4" reaches the LLM as said, and `years=True`, so "ba mươi năm"
-  is 30 years, not 35.
+```python
+class PiRadsSystem(PackSystem):
+    name = "PI-RADS"
+    notice_texts = NOTICE_TEXTS
 
-These need no schema change and no migration. Do not add new keys like `lungrads` to
-`schemas/reports.py`; those exist for reports saved before this structure.
+    def score(self, case: ScoreInput) -> tuple[dict[int, LesionResult], ExamResult]:
+        """The category of each lesion and of the exam."""
+```
+
+`PackSystem` brings the rest from the pack: AI reading, report, reminders, templates and the findings column. What it
+guarantees, by test over every pack:
+
+- a category the physician read that differs from the computed one blocks signing until it is confirmed; the
+  confirmed one is printed;
+- an abnormal value never comes with the normal sentence of its section, and a value the report does not say is a
+  reminder;
+- a physician's template must keep every section and the lesions.
+
+Do not add new keys like `lungrads` to `schemas/reports.py`; those exist for reports saved before this structure.
 
 ## 4. Register it
 
 One line in `FACTORIES` of `backend/app/services/rads/registry.py`:
 
 ```python
-"pirads-2-1": lambda c: PiRadsSystem.load(c.forms_root),
+"pirads-2-1": lambda c: PiRadsSystem(c.forms_root, "pirads-2-1"),
 ```
 
 This is the only shared file of the backend that changes. The form is offered once `V2R_FORMS`
@@ -109,7 +116,7 @@ The category bar reads `result` of `GET /reports/{id}` and `nodules[i].result`
 
 - [ ] Every `open_questions` entry that blocks a field or rule is answered
 - [ ] An evaluation on synthetic dictation, with its result in `eval/results/`.
-  `eval/slm` scores TI-RADS and `eval/lungrads` Lung-RADS, so a scorer for the new form is part of the work
+  [`eval/packs`](../eval/packs/README.md) scores every form made from a pack: the new form needs cases, no scorer
 - [ ] Speech recognition of the new words. The cloud engine gets the form's own (`keyterms`); the local
   engines (Nhanh) still get the TI-RADS ones for every form (`adapters/asr/biasing.py`)
 - [ ] The pack version is no longer a draft

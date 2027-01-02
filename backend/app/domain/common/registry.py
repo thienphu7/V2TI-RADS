@@ -15,6 +15,14 @@ LESION_PREFIX = "nodule."
 LONG_SHORT_AXES = ("long_mm", "short_mm")
 
 
+def field_key(path: str) -> str:
+    """Ontology key of a concrete path (``nodules.3.size`` -> ``nodule.size``)."""
+    parts = path.split(".")
+    if parts[0] == "nodules" and len(parts) == 3:
+        return LESION_PREFIX + parts[2]
+    return path
+
+
 @dataclass(frozen=True)
 class FieldSpec:
     """Shape of one field; kind, ACR category and options come from the ontology."""
@@ -23,6 +31,7 @@ class FieldSpec:
     kind: FieldKind
     acr_category: str | None = None
     options: tuple[str, ...] = ()  # allowed values of a choice or multi field
+    axes: tuple[str, ...] | None = None  # of a dims field; None: the registry's ``dim_keys``
 
 
 @dataclass(frozen=True)
@@ -47,7 +56,7 @@ class FieldRegistry:
         form_id: The form these fields belong to.
         report: Concrete path -> spec of the fields that occur once per report.
         lesion: Key -> spec of the fields of each lesion (``nodules.<id>.<key>``).
-        dim_keys: Axes a ``dims`` value may carry.
+        dim_keys: Axes a ``dims`` value may carry, unless its field names its own.
         numbers: Allowed range of numbers and dims axes.
     """
 
@@ -61,7 +70,7 @@ class FieldRegistry:
 def _pack_spec(onto: PackOntology, key: str) -> FieldSpec:
     spec = onto.field(key)
     values = tuple(onto.values_of(key)) if spec.kind in (FieldKind.CHOICE, FieldKind.MULTI) else ()
-    return FieldSpec(key, spec.kind, None, values)
+    return FieldSpec(key, spec.kind, None, values, spec.axes)
 
 
 def registry_from_pack(onto: PackOntology, form_id: str) -> FieldRegistry:

@@ -4,7 +4,8 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { categoryClick, followUpText, lungBar, sClick } from "./bar.js";
+import { categoryClick } from "../exam.js";
+import { followUpText, lungBar, sClick } from "./bar.js";
 
 const recorded = (name) => readFileSync(new URL(`../../../../backend/tests/fixtures/${name}`, import.meta.url), "utf8");
 const API_DEFS = JSON.parse(recorded("api/field_definitions.lungrads-2022.json"));

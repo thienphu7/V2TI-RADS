@@ -13,7 +13,8 @@ from datetime import date
 from enum import StrEnum
 from typing import TypeGuard, TypeVar
 
-from app.domain.lungrads.dates import follow_up_kind, parse_date
+from app.domain.common.dates import parse_date
+from app.domain.lungrads.dates import follow_up_kind
 from app.domain.lungrads.models import (
     AirwayNodule,
     Attenuation,

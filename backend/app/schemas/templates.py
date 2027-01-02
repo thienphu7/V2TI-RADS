@@ -36,6 +36,8 @@ class BlockType(StrEnum):
     CUSTOM = "custom"
     # an organ section: a default phrase that the dictated fields replace (any form)
     SECTION = "section"
+    # every lesion, one after the other (form packs with a `report` block)
+    LESIONS = "lesions"
 
 
 class TemplateKind(StrEnum):

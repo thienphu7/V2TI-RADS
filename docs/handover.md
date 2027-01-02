@@ -53,7 +53,6 @@ Found and left as they are, because fixing them changes results and needs a deci
 | TI-RADS reads "năm" (year) as 5: "sau 1 năm" becomes "sau 1 5"; every form reads "25/9/2026" as "25 phần 9 2026" | Kept for TI-RADS because its prompt and rules were measured with it; other forms tell the year from the 5 ([result](../eval/results/2026-12-25-lungrads-years.md)). The Lung-RADS prompt explains the dates | `domain/common/text.py`, `LlmReader.years` |
 | "không giãn phế nang, không xơ hóa" can be read as both findings | The field is left empty and a reminder shows; the prompt is not fixed ([result](../eval/results/2026-12-26-denied-findings.md)) | `data/forms/lungrads-<version>/prompts/` |
 | Nhanh mode expects the thyroid words in every form; the lung words of the cloud mode are not measured | Lung terms get no help in Nhanh, and may be pulled towards thyroid words | `adapters/asr/biasing.py`, `forms/keyterms.py` |
-| The result of a new system is not in `GET /reports/{id}` | Its UI cannot show an exam category yet | [adding a RADS system](adding-a-rads-system.md#5-ui) |
 | A case opened through the API without `order` gets the thyroid order name | The UI always sends one | `schemas/reports.py` |
 | The active S button is dark on dark while the pointer is on it | Cosmetic | `workspace.css` |
 | `V2R_ASR_ENGINE` and `V2R_ASR_MODEL` only fill `/version` | The model named there is not the one in use | `core/config.py` |

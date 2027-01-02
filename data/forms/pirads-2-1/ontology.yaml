@@ -192,6 +192,7 @@ fields:
   nodule.t2w:
     label: Điểm T2W
     kind: choice
+    report_label: T2W
     rule_input: true
     eval: critical
     description: Điểm do bác sĩ đọc (p. 18). Không suy điểm từ lời mô tả tín hiệu.
@@ -213,6 +214,7 @@ fields:
   nodule.dwi:
     label: Điểm DWI
     kind: choice
+    report_label: DWI
     rule_input: true
     eval: critical
     description: Điểm do bác sĩ đọc (p. 20). Không suy điểm từ lời mô tả tín hiệu.
@@ -228,6 +230,7 @@ fields:
   nodule.dce:
     label: Ngấm thuốc động học (DCE)
     kind: choice
+    report_label: DCE
     rule_input: true
     eval: critical
     values:
@@ -452,7 +455,10 @@ report:
     - [nodule.dwi, nodule.dwi_description]
     - [nodule.dce]
     - [nodule.epe, nodule.change, nodule.other_description]
+  technique: [exam.protocol]
   conclusion:
+    statement: prostate.suspicious_lesion   # the field that says there is no lesion
+    lesion: [nodule.zone, nodule.side]
     none: Không thấy tổn thương nghi ngờ ung thư tiền liệt tuyến có ý nghĩa lâm sàng.
 
 open_questions:

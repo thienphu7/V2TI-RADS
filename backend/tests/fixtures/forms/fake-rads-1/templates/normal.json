@@ -4,5 +4,8 @@
   "name": "Fake normal",
   "kind": "normal",
   "technique": "Fake technique",
-  "blocks": [{ "type": "section", "id": "organ", "title": "Organ", "default_phrase": "nothing to report" }]
+  "blocks": [
+    { "type": "section", "id": "organ", "title": "Organ", "default_phrase": "nothing to report" },
+    { "type": "lesions", "title": "Lesion" }
+  ]
 }
