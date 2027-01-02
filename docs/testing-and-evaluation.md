@@ -52,7 +52,7 @@ Not covered by any automatic test: a real microphone, the paper that leaves the 
 | --- | --- | --- |
 | Which LLM reads best? | [`eval/slm`](../eval/slm/README.md): `make bench-check`, `make bench`, `make bench-score` | 180 synthetic TI-RADS dictations |
 | How well does the LLM read Lung-RADS? | [`eval/lungrads`](../eval/lungrads/README.md); costs money, capped | 120 synthetic dictations, text only |
-| How well does the LLM read a form made from a pack? | [`eval/packs`](../eval/packs/README.md): checks the cases, scores recorded answers; calls no model | No cases yet: they come with each form |
+| How well does the LLM read a form made from a pack? | [`eval/packs`](../eval/packs/README.md): checks the cases, scores recorded answers; calls no model | 30 synthetic cases each for PI-RADS, O-RADS and LI-RADS, 15 for each BI-RADS form; not read by a physician, no model measured |
 | Which speech model? | [`eval/asr`](../eval/asr/README.md) | Recordings of synthetic scripts, not in the repository |
 | Edit rate, latency, cost of the whole pipeline | `eval/e2e/run_e2e.py`; needs API keys and costs money | 38 recorded test cases |
 | Does a rule change help on physicians' dictation? | `eval/real/check.py` | Simulated cases read by a physician, encrypted; the key is outside git |
