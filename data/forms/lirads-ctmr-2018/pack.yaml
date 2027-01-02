@@ -1,0 +1,13 @@
+# LI-RADS CT/MRI v2018 form pack (ADR 0012, ADR 0017). Draft: no default setting, deployment or demo lists
+# it. CEUS, surveillance ultrasound and treatment response are other documents and would be other forms.
+id: lirads-ctmr-2018
+version: "0.1-draft"
+title: CLVT / cộng hưởng từ gan (LI-RADS v2018)
+classification: LI-RADS
+standard:
+  name: ACR LI-RADS CT/MRI
+  version: v2018
+  release: "2018"
+  reference: https://www.acr.org/Clinical-Resources/Clinical-Tools-and-Reference/Reporting-and-Data-Systems/LI-RADS
+modality: CT/MRI
+locale: vi-VN

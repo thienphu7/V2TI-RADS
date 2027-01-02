@@ -234,7 +234,7 @@ five; code never infers "benign".
 | Two or more | LR-4 | LR-4 | LR-4 | LR-5 | LR-5 |
 
 - APHE = arterial phase hyperenhancement. Washout counts only when nonperipheral. Rim APHE is an LR-M sign.
-- Threshold growth: ≥ 50 % in ≤ 6 months (p. 4). Computed from two sizes and dates when present, else as dictated.
+- Threshold growth: ≥ 50 % in ≤ 6 months (p. 4). As dictated; computed from two sizes and dates only when the physician says nothing of it. A difference is reminded (owner decision, 2027-01-02).
 - Ancillary features are optional for the radiologist (p. 9). Code shows the possible change; it is applied only when the physician accepts it: one step, never up to LR-5, none when both kinds are present.
 - A size between 19 and 20 mm reads as < 20; `awaiting_review`.
 - A feature not mentioned is missing, with a reminder. ACR's "if unsure, absent" applies when the physician says it is unclear.
