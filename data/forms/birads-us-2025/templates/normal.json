@@ -1,0 +1,33 @@
+{
+  "id": "birads-us-normal",
+  "form_id": "birads-us-2025",
+  "name": "Siêu âm tuyến vú, không có tổn thương",
+  "kind": "normal",
+  "technique": "Siêu âm tuyến vú và hố nách bằng đầu dò phẳng tần số cao, có Doppler màu.",
+  "blocks": [
+    {
+      "type": "section",
+      "id": "tissue",
+      "title": "Mô tuyến vú"
+    },
+    {
+      "type": "section",
+      "id": "breast_right",
+      "title": "Vú phải"
+    },
+    {
+      "type": "section",
+      "id": "breast_left",
+      "title": "Vú trái"
+    },
+    {
+      "type": "lesions",
+      "title": "Tổn thương"
+    },
+    {
+      "type": "section",
+      "id": "lymph_nodes",
+      "title": "Hạch nách và hạch vùng"
+    }
+  ]
+}

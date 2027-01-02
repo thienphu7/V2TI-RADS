@@ -28,10 +28,14 @@ def _usable(term: str) -> bool:
 
 
 def pack_keyterms(onto: PackOntology) -> list[str]:
-    """The pack's usable phrases in lower case, each once, in the order of the ontology."""
+    """The pack's usable phrases in lower case, each once, in the order of the ontology.
+
+    ``speech_first`` of a pack with more phrases than fit names the fields that must not be cut.
+    """
+    first = (onto.model_extra or {}).get("speech_first") or []
     said = (
         " ".join(unicodedata.normalize("NFC", phrase).lower().split())
-        for key in onto.fields
+        for key in dict.fromkeys([*first, *onto.fields])
         for value in onto.values_of(key).values()
         for phrase in value.say
     )

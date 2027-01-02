@@ -18,6 +18,7 @@ SYSTEMS = {
     "tirads-acr-2017": ("nodule", "title", "Thùy phải", "- "),
     "lungrads-2022": ("lungrads-nodule", "label", "Màng phổi", ""),
     "lungrads-2026": ("lungrads-2026-nodule", "label", "Màng phổi", ""),
+    "birads-us-2025": ("birads-us-lesion", "title", "Vú phải", "- "),
     "lirads-ctmr-2018": ("lirads-lesion", "title", "Gan", "- "),
     "orads-us-2022": ("orads-lesion", "title", "Tử cung", "- "),
     "pirads-2-1": ("pirads-lesion", "title", "Túi tinh", "- "),

@@ -32,7 +32,7 @@ from app.domain.common.registry import field_key, registry_from_pack
 from app.domain.common.text import format_number
 from app.forms import pack_folder, pack_ontology
 from app.forms.extraction import form_extraction_request
-from app.forms.keyterms import pack_keyterms
+from app.forms.keyterms import MAX_TERMS, pack_keyterms
 from app.forms.report import pack_report
 from app.messages.vi import AUDIT, SECTION_TITLES
 from app.schemas.findings import FieldState, FieldValue
@@ -161,8 +161,8 @@ class PackSystem(ABC):
 
     # -- reading
     def keyterms(self) -> Sequence[str]:
-        """The phrases of the pack."""
-        return pack_keyterms(self.ontology)
+        """The name of the system, which is always dictated, then the phrases of the pack."""
+        return [self.name, *pack_keyterms(self.ontology)][:MAX_TERMS]
 
     def reader(self) -> LlmReader:
         """The LLM request of the pack."""

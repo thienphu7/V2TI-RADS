@@ -24,6 +24,11 @@ standard:
   modality: US
   technique_default: Siêu âm tuyến vú và hố nách bằng đầu dò phẳng tần số cao, có Doppler màu.
 
+# The speech engine takes 100 phrases and this pack has more: these fields come first.
+speech_first: [nodule.type, nodule.special, nodule.shape, nodule.orientation, nodule.margin, nodule.echo, nodule.posterior,
+               nodule.associated, nodule.calcifications, nodule.vascularity, nodule.elasticity, nodule.distribution,
+               nodule.quadrant, lymph.other, tissue.pattern, tissue.gland, impression.category, breast_right.category]
+
 fields:
   # ---- exam ---------------------------------------------------------------------------------
   exam.clinical_diagnosis:
