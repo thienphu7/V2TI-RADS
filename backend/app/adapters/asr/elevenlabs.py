@@ -100,9 +100,15 @@ class ElevenLabsAsrEngine:
     def unload(self) -> None:
         """Nothing to release."""
 
-    async def transcribe(self, audio: bytes, sample_rate_hz: int, context: str = "") -> str:
+    async def transcribe(
+        self,
+        audio: bytes,
+        sample_rate_hz: int,
+        context: str = "",
+        terms: Sequence[str] | None = None,
+    ) -> str:
         """The whole text of the audio (``context`` is not used)."""
-        return " ".join(x.text for x in await self.transcribe_lines(audio, sample_rate_hz))
+        return " ".join(x.text for x in await self.transcribe_lines(audio, sample_rate_hz, terms))
 
     async def transcribe_lines(
         self, audio: bytes, sample_rate_hz: int, terms: Sequence[str] | None = None

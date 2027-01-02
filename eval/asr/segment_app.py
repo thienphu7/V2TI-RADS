@@ -82,8 +82,10 @@ async def _utterances(
     closed_at: dict[int, float] = {}
 
     class Capture:
-        # same signature as the app's engines: the session passes the previous line as context
-        async def transcribe(self, audio: bytes, sample_rate_hz: int, context: str = "") -> str:
+        # same signature as the app's engines: the session passes the previous line and the words
+        async def transcribe(
+            self, audio: bytes, sample_rate_hz: int, context: str = "", terms: object = None
+        ) -> str:
             key = str(len(store))
             store[key] = (audio, 0.0)
             return key

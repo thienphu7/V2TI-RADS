@@ -1,6 +1,7 @@
 import array
 import asyncio
 import math
+from collections.abc import Sequence
 
 import pytest
 
@@ -98,11 +99,37 @@ class CountingEngine(FakeAsrEngine):
         super().__init__(text)
         self.calls = 0
         self.contexts: list[str] = []
+        self.terms: list[Sequence[str] | None] = []
 
-    async def transcribe(self, audio: bytes, sample_rate_hz: int, context: str = "") -> str:
+    async def transcribe(
+        self,
+        audio: bytes,
+        sample_rate_hz: int,
+        context: str = "",
+        terms: Sequence[str] | None = None,
+    ) -> str:
         self.calls += 1
+        self.terms.append(terms)
         self.contexts.append(context)
         return await super().transcribe(audio, sample_rate_hz)
+
+
+def test_every_decoding_gets_the_words_of_the_form() -> None:
+    async def scenario() -> list[Sequence[str] | None]:
+        async def noop(*_):
+            return None
+
+        engine = CountingEngine("xơ gan")
+        session = DictationSession(
+            lambda: engine, noop, noop, noop, partial_interval_s=0.5, keyterms=["xơ gan"]
+        )
+        for _ in range(2):  # long enough for partial texts
+            await session.feed(tone(2.0) + silence(1.0))
+        await session.close()
+        return engine.terms
+
+    terms = asyncio.run(scenario())
+    assert len(terms) >= 2 and all(t == ["xơ gan"] for t in terms)
 
 
 def run_with_check(check) -> tuple[list[str], list[str], int, int]:

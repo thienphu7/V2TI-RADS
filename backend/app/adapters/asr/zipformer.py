@@ -7,10 +7,11 @@ transducer folder with encoder/decoder/joiner .onnx files, tokens and bpe.model 
 
 import asyncio
 import tempfile
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from app.adapters.asr.biasing import HOTWORDS_SCORE, write_bpe_vocab, write_hotwords
+from app.adapters.asr.biasing import HOTWORDS_SCORE, stream_hotwords, write_bpe_vocab
 from app.core.errors import ModelNotReadyError
 
 
@@ -30,8 +31,9 @@ class ZipformerAsrEngine:
     def __init__(self, model_dir: str, num_threads: int = 4, hotwords: bool = True) -> None:
         """Point the engine at the folder with encoder/decoder/joiner ONNX files.
 
-        ``hotwords`` biases the beam search toward the TI-RADS terms (adapters/asr/biasing.py);
-        it needs the model's bpe.model and is skipped without it.
+        ``hotwords`` biases the beam search toward the words of the form dictated, which come with
+        each utterance (adapters/asr/biasing.py); it needs the model's bpe.model and is skipped
+        without it.
         """
         self._dir = Path(model_dir)
         self._threads = num_threads
@@ -51,7 +53,6 @@ class ZipformerAsrEngine:
         if self._hotwords and bpe_model.is_file():
             work = Path(tempfile.mkdtemp(prefix="v2r-hotwords-"))  # the model folder is read-only
             biasing = {
-                "hotwords_file": str(write_hotwords(work)),
                 "hotwords_score": HOTWORDS_SCORE,
                 "modeling_unit": "bpe",
                 "bpe_vocab": str(write_bpe_vocab(bpe_model, work)),
@@ -74,20 +75,28 @@ class ZipformerAsrEngine:
         """Drop the recognizer."""
         self._recognizer = None
 
-    def decode(self, audio: bytes) -> str:
-        """Transcribe 16 kHz mono PCM16 audio (blocking)."""
+    def decode(self, audio: bytes, terms: Sequence[str] | None = None) -> str:
+        """Transcribe 16 kHz mono PCM16 audio (blocking); ``terms``: see ``transcribe``."""
         import numpy as np
 
         if self._recognizer is None:
             raise ModelNotReadyError("Zipformer is not loaded")
         samples = np.frombuffer(audio, dtype=np.int16).astype(np.float32) / 32768.0
-        stream = self._recognizer.create_stream()
+        stream = self._recognizer.create_stream(
+            stream_hotwords(terms) if self.hotwords_active else None
+        )
         stream.accept_waveform(16000, samples)
         self._recognizer.decode_stream(stream)
         return str(stream.result.text).strip().lower()
 
-    async def transcribe(self, audio: bytes, sample_rate_hz: int, context: str = "") -> str:
-        """Transcribe in a worker thread."""
+    async def transcribe(
+        self,
+        audio: bytes,
+        sample_rate_hz: int,
+        context: str = "",
+        terms: Sequence[str] | None = None,
+    ) -> str:
+        """Transcribe in a worker thread; ``terms``: words to expect (None: the thyroid ones)."""
         if sample_rate_hz != 16000:
             raise ValueError("Zipformer expects 16 kHz audio")
-        return await asyncio.to_thread(self.decode, audio)
+        return await asyncio.to_thread(self.decode, audio, terms)

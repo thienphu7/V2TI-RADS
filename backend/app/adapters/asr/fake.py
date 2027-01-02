@@ -1,5 +1,7 @@
 """Deterministic ASR adapter for tests and CI."""
 
+from collections.abc import Sequence
+
 
 class FakeAsrEngine:
     """Return a fixed transcript regardless of input."""
@@ -19,6 +21,12 @@ class FakeAsrEngine:
         """Pretend to unload."""
         self.loaded = False
 
-    async def transcribe(self, audio: bytes, sample_rate_hz: int, context: str = "") -> str:
+    async def transcribe(
+        self,
+        audio: bytes,
+        sample_rate_hz: int,
+        context: str = "",
+        terms: Sequence[str] | None = None,
+    ) -> str:
         """Return the configured transcript."""
         return self._transcript

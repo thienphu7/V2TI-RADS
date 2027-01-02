@@ -26,7 +26,7 @@ Where to make a change. Paths under `app/` are in `backend/`.
 | An endpoint | `app/api/v1/`, model in `app/schemas/` | [api.md](api.md) |
 | What a case does (signing, overrides, LLM answers) | `app/services/reports/` | |
 | A speech engine | `app/adapters/asr/`, `app/services/asr_engines.py` | ASR benchmark |
-| Words speech recognition listens for | `app/adapters/asr/biasing.py` (from the TI-RADS ontology) | ASR benchmark |
+| Words speech recognition listens for | `app/adapters/asr/biasing.py` (TI-RADS), `app/forms/keyterms.py` (the `say` phrases of every other pack) | ASR benchmark |
 | Voice commands | `app/domain/common/commands.py` | |
 | Where patients come from | `app/adapters/patients/`, interface in `services/interfaces.py` | [ADR 0008](adr/0008-patient-directory-by-pid.md) |
 | The database | `app/adapters/storage/tables.py` and a new revision in `backend/migrations/` | [operations](operations.md#database) |

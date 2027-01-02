@@ -62,10 +62,10 @@ def cloud_client(store, cloud: FakeCloud, local: FakeAsrEngine | None) -> Iterat
         yield c
 
 
-def dictate(client: TestClient, rid: str) -> list[dict]:
+def dictate(client: TestClient, rid: str, commands: str = "off") -> list[dict]:
     with client.websocket_connect(f"{API}/reports/{rid}/dictation") as ws:
         first = ws.receive_json()
-        assert first["state"] == "listening" and first["commands"] == "off"
+        assert first["state"] == "listening" and first["commands"] == commands
         ws.send_bytes(utterance(1.2))
         ws.send_text('{"type": "stop"}')
         messages = []
@@ -131,3 +131,37 @@ def test_the_engine_is_told_the_words_of_the_form_dictated(store) -> None:
         lung = {"template_id": "lungrads-nodule", "form_id": "lungrads-2022"}
         dictate(client, new_case(client, **lung))
         assert "nốt kính mờ" in cloud.terms and "tirads" not in cloud.terms
+
+
+class ListeningLocal(FakeAsrEngine):
+    """Keeps the words it was told to expect."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.terms: Sequence[str] | None = None
+
+    async def transcribe(
+        self,
+        audio: bytes,
+        sample_rate_hz: int,
+        context: str = "",
+        terms: Sequence[str] | None = None,
+    ) -> str:
+        self.terms = terms
+        return await super().transcribe(audio, sample_rate_hz)
+
+
+@pytest.mark.filterwarnings("ignore::DeprecationWarning")
+@pytest.mark.parametrize("fast", [True, False], ids=["fast mode", "stands in for the API"])
+def test_the_local_engine_is_told_the_words_of_the_form_dictated(store, fast: bool) -> None:
+    local = ListeningLocal()
+    with cloud_client(store, FakeCloud(fail=True), local) as client:
+        client.put(f"{API}/asr/active-engine", json={"mode": "fast"})  # loads the local engine
+        if not fast:
+            client.put(f"{API}/asr/active-engine", json={"mode": "accurate"})
+        commands = "on" if fast else "off"
+        dictate(client, new_case(client), commands)
+        assert local.terms is not None and "tirads" in local.terms
+        lung = {"template_id": "lungrads-nodule", "form_id": "lungrads-2022"}
+        dictate(client, new_case(client, **lung), commands)
+        assert "nốt kính mờ" in local.terms and "tirads" not in local.terms

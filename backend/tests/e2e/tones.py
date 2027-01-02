@@ -51,7 +51,13 @@ class ToneAsr(FakeAsrEngine):
 
     name = "e2e-local"
 
-    async def transcribe(self, audio: bytes, sample_rate_hz: int, context: str = "") -> str:
+    async def transcribe(
+        self,
+        audio: bytes,
+        sample_rate_hz: int,
+        context: str = "",
+        terms: Sequence[str] | None = None,
+    ) -> str:
         lines = await asyncio.to_thread(heard, audio)
         return " ".join(line.text for line in lines)
 
