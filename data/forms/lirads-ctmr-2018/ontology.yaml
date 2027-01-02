@@ -439,7 +439,7 @@ report:
   sections:
     liver:
       title: Gan
-      normal: 'Gan kích thước bình thường, bờ đều, nhu mô đồng nhất.'
+      normal: 'Gan kích thước bình thường, bờ đều.'   # says nothing of the parenchyma: a lesion may be in it
       fields: [liver.morphology, liver.description]
     vessels:
       title: Tĩnh mạch cửa và tĩnh mạch gan

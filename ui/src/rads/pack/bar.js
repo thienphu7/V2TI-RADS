@@ -23,13 +23,14 @@ export function packBar(report, defs) {
     heard: stated?.status === "suggested" && stated.value === c.code,
   })) : []; // the standard gives a category to each lesion only
   const printed = cells.find((c) => c.printed) ?? null;
+  const heard = printed ? null : cells.find((c) => c.heard); // nothing computed: the dictated one waits
   const review = (view.awaiting_review ?? []).map((id) => spec.texts?.awaiting_review?.[id]).filter(Boolean);
   return {
     name, applicable: true, banner: null, cells, printed, stated,
     categoryPath: spec.category_path,
     source: view.category_source ?? null,
     computedCode: view.computed_category ?? null,
-    title: !perExam ? null : printed ? `${name} ${printed.code}` : `${name} chưa đủ dữ liệu`,
+    title: !perExam ? null : printed ? `${name} ${printed.code}` : heard ? `${name} ${heard.code}, chờ xác nhận` : `${name} chưa đủ dữ liệu`,
     management: view.management ?? null,
     awaitingReview: review.length > 0,
     notes: [
@@ -41,11 +42,12 @@ export function packBar(report, defs) {
   };
 }
 
-/** What is said of one lesion above its rows, or null when it was not scored by such a system. */
+/** What is said of one lesion above its rows, or null when it was not scored by such a system,
+ * or when the standard gives a lesion no category of its own (BI-RADS). */
 export function packLesion(lesion, report, defs) {
   const own = lesion?.result;
   const spec = defs?.result;
-  if (!own || !spec || report?.result?.applicable === false) return null;
+  if (!own || !spec || !defs.fields?.["nodule.physician_category"] || report?.result?.applicable === false) return null;
   const mine = report.fields?.[`nodules.${lesion.id}.physician_category`];
   const said = mine?.status === "confirmed" && mine.value ? mine.value : null;
   const code = said ?? own.category ?? null;

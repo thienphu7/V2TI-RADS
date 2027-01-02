@@ -31,8 +31,8 @@ digits and hyphens, one id per version of the standard, **never renamed**.
 | --- | --- |
 | `pack.yaml` | Id, version, title, classification, standard, modality. A `-draft` version can be signed only with `V2R_ENV=dev` or in the online demo |
 | `ontology.yaml` | Fields, values, Vietnamese labels, thresholds, categories, rule rows with their source, `open_questions` |
-| `ontology.yaml`, block `report` | The printed report: organ sections with their normal sentence, lesion lines, technique, conclusion. Every field needs a place, or the start stops |
-| `prompts/extraction/v1/system.template.md` | The prompt; `{{exam_fields}}`, `{{nodule_fields}}` and the others are filled from the ontology |
+| `ontology.yaml`, block `report` | The printed report: organ sections with their normal sentence, lesion lines, technique, conclusion. Every field needs a place, or the start stops. A section about one side or zone says which lesions lie in it (`lesions: {nodule.side: [right]}`) |
+| `prompts/extraction/v1/system.template.md` | The prompt; `{{exam_fields}}`, `{{nodule_fields}}` and the others are filled from the ontology: values, `say` and `prompt.notes`. A `description` is for people and never reaches the model |
 | `prompts/extraction/v1/few_shots.jsonl` | Synthetic examples `{"input", "gold"}` |
 | `templates/*.json` | At least one normal template and one with a lesion |
 
@@ -64,8 +64,10 @@ class PiRadsSystem(PackSystem):
 `PackSystem` brings the rest from the pack: AI reading, report, reminders, templates and the findings column. What it
 guarantees, by test over every pack:
 
-- a category the physician read that differs from the computed one blocks signing until it is confirmed; the
-  confirmed one is printed;
+- a category the physician read that differs from the computed one, or has none to compare with, blocks signing until
+  it is confirmed; the confirmed one is printed;
+- a lesion takes away the normal sentence of its place, and a place said to be normal with a lesion in it blocks
+  signing;
 - an abnormal value never comes with the normal sentence of its section, and a value the report does not say is a
   reminder;
 - a physician's template must keep every section and the lesions.

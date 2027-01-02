@@ -25,9 +25,10 @@ Lung-RADS golden files, prompts and responses unchanged; packs are `0.1-draft`; 
 
 ## Start
 
-Tasks 2 and 3 (BI-RADS packs) start from `develop` today. **Everything else starts when wave 2 (PRs 148–159) is in
-`develop`.** A form needs the system class, the tables, the screens and the scorer, which are on separate branches
-now. Stacking on all of them would put their changes into every diff of this wave.
+Tasks 2 and 3 (BI-RADS packs) start from `develop`. Everything else needs the system class, the tables, the screens
+and the scorer, which were on separate branches when the owner asked not to wait (2027-01-02). They are merged in the
+branch `stack/rads-wave-2`, the base of task 1, so that each diff shows its own change only. Once wave 2 is in
+`develop`, the base of task 1 becomes `develop` and the helper branch goes.
 
 ## Pull requests
 
@@ -113,7 +114,8 @@ Files: `domain/common/{pack_report,pack_checks,pack_result}.py`, `messages/pack.
   `lesions: {nodule.side: [right]}`. While a lesion matches, the section prints what was said of it and otherwise "Xem tổn
   thương 1.", never its normal sentence, whether that is a default, reworded or switched off. If the physician said
   "normal" there, the error `NORMAL_WITH_LESION` asks which is right. A lesion without a side or zone takes the default
-  sentence from every section that could hold it. The packs of BI-RADS, O-RADS, PI-RADS and LI-RADS get the key where it applies.
+  sentence from every section that could hold it. The packs of BI-RADS, O-RADS and PI-RADS get the key. LI-RADS does not: a liver of normal shape may hold
+  an observation, so its normal sentence no longer speaks of the parenchyma.
 - [ ] `test_no_deployment_offers_a_draft`: every pack whose version ends in `-draft`, except `lungrads-2022`, is in no
   tracked `V2R_FORMS` and not in the default settings.
 - [ ] Contract: `Sample` gets `lesion_category`; the check on `result` runs for every form that is not TI-RADS or Lung-RADS.

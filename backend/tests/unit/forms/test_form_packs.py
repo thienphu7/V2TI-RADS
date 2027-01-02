@@ -72,9 +72,16 @@ def test_both_lung_rads_packs_are_drafts_of_their_own_version() -> None:
     assert len({p.title for p in packs}) == 2
 
 
-def test_no_setting_offers_lung_rads_2026_before_a_physician_confirms_it() -> None:
-    """ADR 0015: neither the default, a deployment file nor the demo turns the draft on."""
-    assert "lungrads-2026" not in Settings(_env_file=None).forms
+def test_no_setting_offers_a_draft_before_a_physician_confirms_it() -> None:
+    """ADR 0015, 0017: neither the default, a deployment file nor the demo turns a draft on.
+
+    Lung-RADS v2022 is the one draft the owner offers.
+    """
+    ids = [p.parent.name for p in Path(FORMS_DIR).glob("*/pack.yaml")]
+    packs = load_form_packs(FORMS_DIR, ids).packs()
+    drafts = {p.id for p in packs if p.version.endswith("-draft")} - {"lungrads-2022"}
+    assert {"lungrads-2026", "pirads-2-1", "birads-us-2025"} <= drafts
+    offered = Settings(_env_file=None).forms
     root = Path(__file__).resolve().parents[4]
     tracked = subprocess.run(
         ["git", "grep", "-hE", r"V2R_FORMS[\"']?\s*[:=]", "--", ".", ":!backend/tests"],
@@ -85,7 +92,7 @@ def test_no_setting_offers_lung_rads_2026_before_a_physician_confirms_it() -> No
         check=True,
     ).stdout.splitlines()
     assert tracked  # the example settings name the variable
-    assert not [line for line in tracked if "lungrads-2026" in line]
+    assert not [(d, line) for d in drafts for line in [offered, *tracked] if d in line]
 
 
 def test_an_unknown_key_in_a_pack_is_refused(tmp_path: Path) -> None:

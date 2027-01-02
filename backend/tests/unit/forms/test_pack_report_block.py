@@ -83,6 +83,18 @@ def test_exam_fields_without_a_place_are_the_history() -> None:
         ({"technique": ["exam.nothing"]}, "unknown fields"),
         ({"conclusion": {"none": "n", "statement": "organ.nothing"}}, "unknown fields"),
         ({"surprise": 1}, "invalid"),
+        (
+            {
+                "sections": {
+                    "organ": {
+                        "title": "Organ",
+                        "fields": ["organ.status"],
+                        "lesions": {"nodule.size": ["right"]},
+                    }
+                }
+            },
+            "unknown place",
+        ),
     ],
 )
 def test_a_report_that_would_lose_a_field_stops_the_start(

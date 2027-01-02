@@ -62,8 +62,27 @@ def test_a_category_that_differs_blocks_signing_until_the_physician_confirms_it(
     assert issues({CATEGORY: "4"}, **heard) == []
 
 
-def test_without_a_computed_category_nothing_differs() -> None:
-    assert codes(issues({CATEGORY: "5"}, status=FieldStatus.SUGGESTED)) == []
+@pytest.mark.parametrize("path", [CATEGORY, "impression.category"])
+def test_a_dictated_category_with_none_computed_waits_for_the_physician(path: str) -> None:
+    one = {1: LesionResult()}
+    (found,) = issues({path: "5"}, lesions=one, status=FieldStatus.SUGGESTED)
+    assert (found.code, found.severity, found.field) == (
+        "CATEGORY_NOT_CONFIRMED", Severity.ERROR, path,
+    )  # fmt: skip
+    assert "PI-RADS 5" in found.message
+    assert issues({path: "5"}, lesions=one) == []
+
+
+@pytest.mark.parametrize("status", [FieldStatus.SUGGESTED, FieldStatus.CONFIRMED])
+def test_a_place_cannot_be_normal_with_a_lesion_in_it(status: FieldStatus) -> None:
+    values = {"peripheral_zone.status": "normal", "nodules.1.zone": "peripheral"}
+    (found,) = issues(values, status=status)
+    assert (found.code, found.severity, found.field) == (
+        "NORMAL_WITH_LESION", Severity.ERROR, "peripheral_zone.status",
+    )  # fmt: skip
+    assert found.message.startswith("Vùng ngoại vi: ghi là bình thường nhưng có tổn thương 1 ở đó")
+    assert issues({**values, "nodules.1.zone": "transition"}, status=status) == []
+    assert issues({**values, "peripheral_zone.status": "focal"}, status=status) == []
 
 
 def test_what_is_missing_is_said_once_per_lesion_and_once_for_the_exam() -> None:

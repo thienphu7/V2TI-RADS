@@ -7,7 +7,7 @@ import { packSystem } from "./system.js";
 
 const CATEGORIES = ["1", "2", "3", "4", "5"].map((code) => ({ code, label: `Nhãn ${code}`, management: `Xử trí ${code}` }));
 const defs = {
-  fields: { "nodule.dwi": { label: "Điểm DWI" }, "exam.protocol": { label: "Kỹ thuật chụp" } },
+  fields: { "nodule.physician_category": { label: "X-RADS" }, "nodule.dwi": { label: "Điểm DWI" }, "exam.protocol": { label: "Kỹ thuật chụp" } },
   layout: { sections: [{ id: "lesion", repeat: "nodules", def_prefix: "nodule.", tab: "Tổn thương", rows: [] }] },
   result: {
     name: "X-RADS", exam_category: true, category_path: "impression.category", categories: CATEGORIES,
@@ -70,6 +70,17 @@ test("a lesion shows the physician's category once confirmed, beside the compute
   assert.deepEqual(said("suggested").notes, ["Đã điều trị."]);
   const empty = (complete) => packLesion({ id: 1, result: { category: null, complete } }, report(view()), defs).title;
   assert.deepEqual([empty(false), empty(true)], ["X-RADS: chưa đủ dữ liệu", "X-RADS: không xếp mức"]);
+});
+
+test("a dictated category with nothing computed is named, and waits to be confirmed", () => {
+  const none = view({ category: null, computed_category: null, category_source: null });
+  const bar = packBar(report(none, { "impression.category": { value: "4", status: "suggested" } }), defs);
+  assert.deepEqual([bar.title, bar.printed], ["X-RADS 4, chờ xác nhận", null]);
+});
+
+test("nothing is said of a lesion's category when the standard gives it none", () => {
+  const { "nodule.physician_category": _, ...fields } = defs.fields;
+  assert.equal(packLesion({ id: 1, result: { category: null, complete: true } }, report(view()), { ...defs, fields }), null);
 });
 
 const system = packSystem({ id: "x", name: "X-RADS", forms: ["x-us", "x-mg"], order: "Siêu âm vú", orders: { "x-mg": "Nhũ ảnh" } });

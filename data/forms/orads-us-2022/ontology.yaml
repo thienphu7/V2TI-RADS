@@ -417,10 +417,12 @@ report:
       title: Buồng trứng phải
       normal: Buồng trứng phải không thấy bất thường.
       fields: [ovary_right.status, ovary_right.size, ovary_right.description]
+      lesions: {nodule.side: [right], nodule.origin: [ovarian]}
     ovary_left:
       title: Buồng trứng trái
       normal: Buồng trứng trái không thấy bất thường.
       fields: [ovary_left.status, ovary_left.size, ovary_left.description]
+      lesions: {nodule.side: [left], nodule.origin: [ovarian]}
     peritoneum:
       title: Dịch ổ bụng, phúc mạc
       normal: 'Không có dịch ổ bụng, không thấy nốt phúc mạc.'

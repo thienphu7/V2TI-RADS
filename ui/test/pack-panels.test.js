@@ -21,7 +21,7 @@ const { createRoot } = await import("react-dom/client");
 const { ExamHead, LesionScore } = await vite.ssrLoadModule("/src/rads/pack/panels.jsx");
 
 const defs = {
-  fields: { "exam.protocol": { label: "Kỹ thuật chụp" } }, layout: { sections: [] },
+  fields: { "nodule.physician_category": { label: "X-RADS" }, "exam.protocol": { label: "Kỹ thuật chụp" } }, layout: { sections: [] },
   result: {
     name: "X-RADS", exam_category: true, category_path: "impression.category", texts: {},
     categories: ["1", "2", "3"].map((code) => ({ code, label: `Nhãn ${code}`, management: "" })),

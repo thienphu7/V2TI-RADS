@@ -22,6 +22,8 @@ class PackSection(_Strict):
     title: str
     normal: str | None = None
     fields: tuple[str, ...]
+    # which lesions lie here (``nodule.side: [right]``): with one, no normal sentence is printed
+    lesions: dict[str, tuple[str, ...]] = {}
 
 
 class PackConclusion(_Strict):
@@ -66,6 +68,11 @@ def pack_report(onto: PackOntology) -> PackReport:
     named = {CLINICAL_DIAGNOSIS, *placed, *end.lesion, *([end.statement] if end.statement else [])}
     if unknown := named - set(onto.fields):
         raise PackOntologyError(f"Report names unknown fields: {sorted(unknown)}")
+    for key, section in report.sections.items():
+        for where, values in section.lesions.items():
+            known = onto.values_of(where) if where in onto.fields else {}
+            if not where.startswith(LESION_PREFIX) or not values or set(values) - set(known):
+                raise PackOntologyError(f"Section {key}: unknown place of a lesion: {where}")
     own = {LESION_PREFIX + "physician_category", CLINICAL_DIAGNOSIS}
     rest = set(onto.fields) - named - set(report.history(onto)) - own
     if lost := {key for key in rest if not key.startswith("impression.")}:
