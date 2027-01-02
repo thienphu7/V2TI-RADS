@@ -7,6 +7,7 @@ import pytest
 
 from app.core.config import Settings
 from app.forms import load_form_packs, pack_ontology
+from app.forms.extraction import system_prompt
 from app.forms.fields import FieldKind
 from app.forms.keyterms import pack_keyterms
 from app.forms.ontology import PackOntology
@@ -89,3 +90,11 @@ def test_ultrasound_has_the_terms_of_v2025() -> None:
     assert terms("nodule.posterior") == ["No posterior features", "Enhancement", "Shadowing"]
     assert "Non-mass lesion" in terms("nodule.type")
     assert {"Echogenic pseudocapsule", "Echogenic rind"} <= set(terms("nodule.associated"))
+
+
+def test_what_the_reader_must_know_is_in_the_prompt(pack: Pack) -> None:
+    """A `description` is for people; only values, `say` and `prompt.notes` reach the model."""
+    onto, _ = pack
+    assert not [key for key, spec in onto.fields.items() if spec.description]
+    lines = system_prompt(onto, "{{exam_fields}}{{nodule_fields}}")
+    assert "không tự chọn 4A, 4B hay 4C" in lines
