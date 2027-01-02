@@ -231,6 +231,33 @@ def test_peritoneal_nodules_raise_any_lesion_and_are_no_category_alone() -> None
     assert alone.computed_category is None and alone.notices == [Notice.NODULES_WITHOUT_LESION]
 
 
+def test_a_lesion_still_incomplete_does_not_hold_back_category_5() -> None:
+    open_ = {"type": "solid"}  # its category waits for more
+    for lesions in ([open_], [CYST, open_], [open_, CYST]):
+        _, exam = pre(*lesions, peritoneum__nodules="present")
+        assert exam.computed_category == "5" and exam.rules == ["O5-PERITONEAL-NODULES"]
+        assert exam.management is None  # that of category 5
+        assert exam.missing  # what the lesion lacks is still asked
+    for lesions in ([SOLID_3, open_], [open_, SOLID_3]):
+        _, exam = pre(*lesions, peritoneum__ascites="moderate")
+        assert exam.computed_category == "5" and exam.rules == ["O5-ASCITES"]
+
+
+def test_an_incomplete_lesion_waits_where_nothing_makes_the_exam_a_5() -> None:
+    open_ = {"type": "solid"}
+    for more in (
+        {},
+        {"peritoneum__nodules": "none"},
+        {"peritoneum__nodules": "present", "peritoneum__other_cause": True},
+        {"peritoneum__ascites": "moderate"},  # beside a 2 the open lesion decides
+    ):
+        _, exam = pre(CYST, open_, **more)
+        assert exam.computed_category is None and not exam.complete and exam.notices == []
+    # the physician's "inadequate" stands while no lesion has a category
+    _, zero = pre(open_, peritoneum__nodules="present", exam__inadequate=True)
+    assert zero.computed_category == "0"
+
+
 def test_a_follicle_read_as_a_cyst_waits_for_review() -> None:
     small = {"type": "follicle", "size": {"length_mm": 20}}
     assert pre(small)[1].awaiting_review == []

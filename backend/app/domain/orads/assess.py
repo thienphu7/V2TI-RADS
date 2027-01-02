@@ -89,15 +89,21 @@ def _without_lesion(values: Values) -> tuple[str | None, list[str], list[Notice]
     return "1", [], []
 
 
-def _raised(values: Values, category: str | None) -> tuple[str | None, Notice | None]:
-    """The rule that makes the exam a 5, or the notice shown instead (AC, category 5)."""
-    if values.get("peritoneum.other_cause") is True or category is None:
+def _raised(
+    values: Values, known: Sequence[str], category: str | None
+) -> tuple[str | None, Notice | None]:
+    """The rule that makes the exam a 5, or the notice shown instead (AC, category 5).
+
+    ``known``: the categories of the lesions that have one. 5 is the highest, so a lesion still
+    without one (``category`` None) does not hold it back.
+    """
+    if values.get("peritoneum.other_cause") is True:
         return None, None
     if values.get("peritoneum.nodules") == "present":
         return "O5-PERITONEAL-NODULES", None
     if values.get("peritoneum.ascites") not in ("small", "moderate", "large"):
         return None, None
-    if category in ("3", "4"):
+    if {"3", "4"} & set(known):
         return "O5-ASCITES", None
     return None, Notice.ASCITES_LOW_RISK if category in ("1", "2") else None
 
@@ -176,7 +182,7 @@ def assess(
         else:
             category, missing, rules = "0", [], ["INADEQUATE"]
     plan_text = _exam_management(ids, lesions, category, management_texts) if category else None
-    rule, notice = _raised(values, category if ids and category != "0" else None)
+    rule, notice = _raised(values, known, category) if ids and category != "0" else (None, None)
     if notice:
         notices.append(notice)
         review.append(ASCITES_LOW_RISK)
