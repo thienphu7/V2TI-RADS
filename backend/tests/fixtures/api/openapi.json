@@ -77,7 +77,8 @@
      "comparison",
      "postop",
      "custom",
-     "section"
+     "section",
+     "lesions"
     ],
     "title": "BlockType",
     "type": "string"
@@ -771,6 +772,14 @@
        }
       ],
       "title": "Management"
+     },
+     "measures": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "default": {},
+      "title": "Measures",
+      "type": "object"
      },
      "missing": {
       "default": [],
