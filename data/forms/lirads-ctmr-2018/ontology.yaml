@@ -28,6 +28,13 @@ fields:
   exam.risk:
     label: Yếu tố nguy cơ HCC
     kind: multi
+    prompt:
+      title: Yếu tố nguy cơ HCC
+      target: fields.exam.risk
+      notes:
+        - >-
+          Ghi mọi yếu tố bác sĩ nói. Chỉ ghi ["none"] khi bác sĩ nói rõ là không có; không nhắc
+          tới thì để trống. Viêm gan C không kèm xơ gan không phải giá trị nào ở đây.
     rule_input: true
     eval: critical
     description: LI-RADS chỉ áp dụng khi có ít nhất một yếu tố (p. 6). Không nhắc tới thì để trống.
@@ -65,6 +72,13 @@ fields:
   exam.comparison_date:
     label: Ngày phim so sánh
     kind: text
+    prompt:
+      title: Ngày phim so sánh
+      target: fields.exam.comparison_date
+      notes:
+        - >-
+          Ngày của phim CLVT hoặc CHT trước, dạng YYYY-MM-DD; thiếu ngày hoặc tháng thì ghi đúng
+          như bác sĩ nói.
     rule_input: true
     description: Dạng YYYY-MM-DD; thiếu ngày hoặc tháng thì ghi đúng như bác sĩ nói.
 
@@ -82,6 +96,12 @@ fields:
   liver.observation:
     label: Tổn thương khu trú
     kind: choice
+    prompt:
+      title: Tổn thương khu trú
+      target: fields.liver.observation
+      notes:
+        - >-
+          Chỉ ghi "none" khi bác sĩ nói rõ là không có; không nhắc tới thì để trống.
     rule_input: true
     description: Chỉ ghi "none" khi bác sĩ nói rõ là không có; không nhắc tới thì để trống.
     values:
@@ -111,6 +131,12 @@ fields:
   nodule.size:
     label: Kích thước
     kind: dims
+    prompt:
+      title: Kích thước
+      target: nodules[].fields.size
+      notes:
+        - >-
+          Đường kính lớn nhất trước, đổi ra mm. Kích thước của phim trước ghi ở prior_size.
     axes: [long_mm, short_mm, height_mm]
     rule_input: true
     eval: critical
@@ -118,6 +144,12 @@ fields:
   nodule.status:
     label: Tình trạng tổn thương
     kind: choice
+    prompt:
+      title: Tình trạng tổn thương
+      target: nodules[].fields.status
+      notes:
+        - >-
+          Chỉ ghi khi bác sĩ nói về điều trị hoặc giải phẫu bệnh của chính tổn thương này.
     rule_input: true
     description: Chỉ tổn thương chưa điều trị và chưa có giải phẫu bệnh mới được xếp mức (p. 6, 8).
     values:
@@ -127,6 +159,13 @@ fields:
   nodule.judgement:
     label: Nhận định của bác sĩ
     kind: choice
+    prompt:
+      title: Nhận định của bác sĩ
+      target: nodules[].fields.judgement
+      notes:
+        - >-
+          Chỉ khi bác sĩ tự kết luận như vậy. Không suy "lành tính" từ hình ảnh, không suy
+          "huyết khối u" từ huyết khối.
     rule_input: true
     eval: critical
     description: >-
@@ -141,6 +180,12 @@ fields:
   nodule.benign_entity:
     label: Bản chất lành tính
     kind: text
+    prompt:
+      title: Bản chất lành tính
+      target: nodules[].fields.benign_entity
+      notes:
+        - >-
+          Ví dụ nang, u máu, giả tổn thương do tưới máu.
     description: Vd nang, u máu, giả tổn thương do tưới máu.
   nodule.aphe:
     label: Ngấm thuốc thì động mạch
@@ -175,6 +220,14 @@ fields:
   nodule.growth:
     label: Tăng kích thước
     kind: choice
+    prompt:
+      title: Tăng kích thước
+      target: nodules[].fields.growth
+      notes:
+        - >-
+          Chỉ theo lời bác sĩ về mức tăng. Bác sĩ chỉ đọc kích thước cũ thì ghi prior_size và để
+          trống trường này. "Tăng trên 50 % trong 6 tháng" -> threshold; "tăng nhẹ" ->
+          subthreshold; "không đổi" -> none.
     rule_input: true
     eval: critical
     description: >-
@@ -189,11 +242,24 @@ fields:
   nodule.prior_size:
     label: Kích thước trên phim trước
     kind: dims
+    prompt:
+      title: Kích thước trên phim trước
+      target: nodules[].fields.prior_size
+      notes:
+        - >-
+          Kích thước của chính tổn thương này trên phim trước ("lần trước", "phim cũ đo"), đổi
+          ra mm.
     axes: [long_mm, short_mm, height_mm]
     rule_input: true
   nodule.targetoid:
     label: Dấu hiệu dạng bia
     kind: multi
+    prompt:
+      title: Dấu hiệu dạng bia
+      target: nodules[].fields.targetoid
+      notes:
+        - >-
+          Viền thì động mạch ghi ở aphe, thải thuốc ngoại vi ghi ở washout, không ghi ở đây.
     rule_input: true
     description: Gợi ý LR-M (p. 22). Viền thì động mạch và thải thuốc ngoại vi ghi ở hai trường trên.
     values:
@@ -203,6 +269,12 @@ fields:
   nodule.lrm_other:
     label: Dấu hiệu LR-M khác
     kind: multi
+    prompt:
+      title: Dấu hiệu LR-M khác
+      target: nodules[].fields.lrm_other
+      notes:
+        - >-
+          Chỉ khi bác sĩ nói dấu hiệu đó có.
     rule_input: true
     description: Chỉ tính khi tổn thương chưa đủ tiêu chuẩn LR-5 (p. 22).
     values:
@@ -213,6 +285,13 @@ fields:
   nodule.af_malignant:
     label: Dấu hiệu phụ trợ nghiêng về ác tính
     kind: multi
+    prompt:
+      title: Dấu hiệu phụ trợ nghiêng về ác tính
+      target: nodules[].fields.af_malignant
+      notes:
+        - >-
+          Tăng dưới ngưỡng ghi ở growth, vỏ không ngấm thuốc ghi ở capsule. Hạn chế khuếch tán
+          "dạng bia" ghi ở targetoid, "rõ rệt" ghi ở lrm_other.
     rule_input: true
     description: p. 9. Dưới ngưỡng tăng kích thước và vỏ không ngấm thuốc ghi ở hai trường trên.
     values:
@@ -244,6 +323,12 @@ fields:
   nodule.ancillary_choice:
     label: Điều chỉnh theo dấu hiệu phụ trợ
     kind: choice
+    prompt:
+      title: Điều chỉnh theo dấu hiệu phụ trợ
+      target: nodules[].fields.ancillary_choice
+      notes:
+        - >-
+          Chỉ khi bác sĩ nói nâng, hạ hoặc không điều chỉnh mức.
     rule_input: true
     description: Tùy bác sĩ (p. 9). Hệ thống chỉ gợi ý; chỉ đổi mức khi bác sĩ chọn.
     values:
@@ -260,6 +345,13 @@ fields:
   nodule.physician_category:
     label: LI-RADS bác sĩ đọc
     kind: choice
+    prompt:
+      title: LI-RADS bác sĩ đọc
+      target: nodules[].fields.physician_category
+      notes:
+        - >-
+          Mức bác sĩ nói cho tổn thương này: "LI-RADS 5", "LR 5" -> "LR-5"; "LR M" -> "LR-M".
+          Khi chỉ có một tổn thương, mức đọc ở phần kết luận cũng là của nó.
     eval: critical
     values_from: assessment.categories
     description: Mức do chính bác sĩ nói cho tổn thương này; giữ để so với mức hệ thống tính.
@@ -328,6 +420,13 @@ fields:
   impression.category:
     label: Tổn thương đáng ngại nhất (LI-RADS)
     kind: choice
+    prompt:
+      title: Tổn thương đáng ngại nhất (LI-RADS)
+      target: fields.impression.category
+      notes:
+        - >-
+          LI-RADS không có mức chung cho cả lần chụp: KHÔNG ghi trường này; mức bác sĩ đọc ghi ở
+          physician_category của tổn thương.
     values_from: assessment.categories
     description: LI-RADS xếp mức từng tổn thương, không có mức chung; trường này chỉ để hiện trong danh sách ca.
   impression.other:
@@ -478,6 +577,7 @@ report:
     lesion: [nodule.segment, nodule.size]
     exam: false                   # LI-RADS has no category of the exam: each observation has its own
     none: Không thấy tổn thương gan khu trú cần xếp loại LI-RADS.
+    category: '{code}'            # "LR-5" names the system already
 
 open_questions:
   - id: Q1

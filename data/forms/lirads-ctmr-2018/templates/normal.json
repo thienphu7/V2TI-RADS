@@ -1,0 +1,48 @@
+{
+  "id": "lirads-normal",
+  "form_id": "lirads-ctmr-2018",
+  "name": "Chụp gan, không có tổn thương khu trú",
+  "kind": "normal",
+  "technique": "Chụp gan nhiều thì (trước tiêm, động mạch muộn, tĩnh mạch cửa, muộn) sau tiêm thuốc tương phản.",
+  "blocks": [
+    {
+      "type": "section",
+      "id": "liver",
+      "title": "Gan"
+    },
+    {
+      "type": "lesions",
+      "title": "Tổn thương"
+    },
+    {
+      "type": "section",
+      "id": "vessels",
+      "title": "Tĩnh mạch cửa và tĩnh mạch gan"
+    },
+    {
+      "type": "section",
+      "id": "biliary",
+      "title": "Đường mật, túi mật"
+    },
+    {
+      "type": "section",
+      "id": "portal_hypertension",
+      "title": "Lách, tăng áp lực tĩnh mạch cửa"
+    },
+    {
+      "type": "section",
+      "id": "ascites",
+      "title": "Dịch ổ bụng"
+    },
+    {
+      "type": "section",
+      "id": "lymph",
+      "title": "Hạch"
+    },
+    {
+      "type": "section",
+      "id": "other_organs",
+      "title": "Tạng khác"
+    }
+  ]
+}

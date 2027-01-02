@@ -81,12 +81,15 @@ class _Checks:
     def categories(self, notices: Mapping[str, str]) -> list[Issue]:
         """Of the exam, then of each lesion."""
         ctx, exam = self.ctx, self.ctx.exam
+        # of a lesion: information, unless the pack says that its data contradict each other
+        warnings = ctx.onto.assessment.get("warnings") or []
         issues = [
             Issue(code=code, severity=Severity.WARNING, field=None, message=notices[code])
             for code in exam.notices
         ]
         if exam.applicable:
-            issues += self.mismatch(EXAM_CATEGORY, exam.computed_category, "")
+            if ctx.layout.conclusion.exam:
+                issues += self.mismatch(EXAM_CATEGORY, exam.computed_category, "")
             issues += self.incomplete([p for p in exam.missing if field_key(p) == p], "")
         for nid in ctx.nodule_ids:
             result, where = ctx.lesions.get(nid), f"{self.names[nid]}: "
@@ -98,7 +101,7 @@ class _Checks:
             issues += [
                 Issue(
                     code=code,
-                    severity=Severity.INFO,
+                    severity=Severity.WARNING if code in warnings else Severity.INFO,
                     field=f"nodules.{nid}",
                     message=where + notices[code],
                 )

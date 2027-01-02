@@ -145,6 +145,31 @@ SAMPLES = {
         "4",
         "4",
     ),
+    "lirads-ctmr-2018": Sample(
+        "xơ gan, hạ phân thùy 7 có khối 28 mm ngấm thuốc mạnh thì động mạch, thải thuốc",
+        {
+            "schema_version": "0.1",
+            "fields": _said(**{"exam.risk": ["cirrhosis"]}),
+            "nodules": [
+                {
+                    "quote": None,
+                    "fields": _said(
+                        segment=["s7"],
+                        size={"long_mm": 28},
+                        aphe="nonrim",
+                        washout="nonperipheral",
+                    ),
+                }
+            ],
+        },
+        "lirads-normal",
+        "lirads-lesion",
+        ("exam.image_quality", "adequate"),
+        ("status", "untreated"),
+        ("status", "unheard"),
+        "LR-5",
+        "LR-5",
+    ),
     "orads-us-2022": Sample(
         "buồng trứng phải có nang một thùy thành nhẵn 40 x 30 x 30 mm",
         {
