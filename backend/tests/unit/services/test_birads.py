@@ -7,10 +7,10 @@ import pytest
 from app.services.rads.birads import BiRadsSystem
 from tests.pack_case import Read, read  # noqa: F401  (a fixture)
 
-MASS: dict[str, Any] = {"side": "right", "type": "mass", "size": {"length_mm": 14}}
+MASS: dict[str, Any] = {"side": "right", "type": "mass"}
 
 
-@pytest.fixture(params=["birads-us-2025"])
+@pytest.fixture(params=["birads-us-2025", "birads-mg-2025"])
 def form(request: pytest.FixtureRequest) -> str:
     return str(request.param)
 
@@ -49,3 +49,13 @@ def test_the_speech_engine_gets_the_words_of_the_findings(form: str) -> None:
     assert {"BI-RADS", "bờ tua gai", "hình bầu dục", "phân bố theo phân thùy", "co kéo da"} <= set(
         terms
     )
+
+
+def test_a_4_without_its_letter_is_a_reminder_in_mammography_only(
+    read: Read,  # noqa: F811
+    form: str,
+) -> None:
+    case = read({"impression__category": "4"}, MASS)
+    assert ("FOUR_WITHOUT_LETTER" in case.codes()) is (form == "birads-mg-2025")
+    case.put("impression.category", "4")
+    assert not case.codes("error")

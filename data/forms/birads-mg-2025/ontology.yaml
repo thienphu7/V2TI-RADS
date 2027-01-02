@@ -27,6 +27,11 @@ standard:
   modality: MG
   technique_default: Chụp nhũ ảnh kỹ thuật số, tư thế thẳng (CC) và chếch trong ngoài (MLO).
 
+# The speech engine takes 100 phrases and this pack has more: these fields come first.
+speech_first: [nodule.type, nodule.shape, nodule.margin, nodule.density, nodule.calcification_suspicious,
+               nodule.calcification_benign, nodule.distribution, nodule.associated, tissue.density, exam.views,
+               exam.augmentation, nodule.quadrant, nodule.depth, impression.category, breast_right.category]
+
 fields:
   # ---- exam ---------------------------------------------------------------------------------
   exam.clinical_diagnosis:
