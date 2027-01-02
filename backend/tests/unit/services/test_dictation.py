@@ -5,7 +5,13 @@ import math
 import pytest
 
 from app.adapters.asr.fake import FakeAsrEngine
-from app.services.dictation import BYTES_PER_S, DictationSession, VadConfig, frame_dbfs
+from app.services.dictation import (
+    BYTES_PER_S,
+    DictationSession,
+    LineNotStoredError,
+    VadConfig,
+    frame_dbfs,
+)
 
 
 def tone(seconds: float, amplitude: int = 6000) -> bytes:
@@ -374,6 +380,26 @@ def test_a_pass_decoded_locally_keeps_its_place_in_the_dictation() -> None:
         return starts
 
     assert asyncio.run(scenario()) == [0, BYTES_PER_S]
+
+
+def test_a_line_that_could_not_be_stored_is_never_passed_over() -> None:
+    async def scenario() -> tuple[int, int]:
+        async def on_final(utt, text, started, ended):
+            raise ConnectionError("bờ đều")
+
+        async def noop(*_):
+            return None
+
+        session = DictationSession(lambda: FakeAsrEngine("bờ đều"), noop, on_final, noop)
+        await session.feed(tone(1.0) + silence(1.0) + tone(1.0) + silence(1.0))
+        with pytest.raises(LineNotStoredError, match=r"^ConnectionError$"):  # not the words
+            await session.flush()
+        with pytest.raises(LineNotStoredError):
+            await session.feed(silence(0.1))
+        stored = session.stored
+        return stored, await session.abandon()
+
+    assert asyncio.run(scenario()) == (0, 0)
 
 
 def test_a_line_being_stored_is_finished_when_the_session_is_abandoned() -> None:

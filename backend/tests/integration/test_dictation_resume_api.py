@@ -12,6 +12,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import OperationalError
+from starlette.websockets import WebSocketDisconnect
 
 from app.adapters.asr.fake import FakeAsrEngine
 from app.core.config import Settings
@@ -135,6 +137,34 @@ def test_a_restarted_server_goes_on_where_the_report_ends(store, engine, cut_s) 
     with running(store, engine()) as client:
         reader.read(client)
         assert lines(client, reader.rid) == [LINES[A], LINES[B], LINES[C]]
+
+
+@ENGINES
+@pytest.mark.parametrize("failing", [1, 2, 3])
+def test_a_line_that_could_not_be_stored_is_sent_again(
+    store, engine, failing, monkeypatch, capfd
+) -> None:
+    """The database is lost for one save: never "stopped" without the line, never a line twice."""
+    with running(store, engine()) as client:
+        reader = Reader(create_report(client), speech(A, B, C))
+        save, saves = store.save_report, 0
+
+        def save_report(*args: Any) -> None:
+            nonlocal saves
+            saves += 1
+            if saves == failing:
+                raise OperationalError("UPDATE", {"body": LINES[A]}, Exception("lost"))
+            save(*args)
+
+        monkeypatch.setattr(store, "save_report", save_report)
+        with pytest.raises(WebSocketDisconnect):
+            reader.read(client)
+        assert "stopped" not in [m.get("state") for m in reader.messages]
+        reader.read(client)
+        assert lines(client, reader.rid) == [LINES[A], LINES[B], LINES[C]]
+    log = "".join(capfd.readouterr())
+    assert "broke off: OperationalError" in log
+    assert LINES[A] not in log  # logs hold no patient text
 
 
 def test_two_drops_in_one_dictation(store) -> None:
