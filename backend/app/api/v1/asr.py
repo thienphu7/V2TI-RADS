@@ -38,7 +38,13 @@ from app.messages.vi import ASR_ENGINE
 from app.schemas.asr import ActiveEngineWrite, AsrStatus, CommandMode, EngineMode
 from app.schemas.reports import SegmentSource
 from app.services.asr_engines import AsrEngineManager, DictationVad
-from app.services.dictation import BYTES_PER_S, CloudAsrEngine, DictationSession, PassSession
+from app.services.dictation import (
+    BYTES_PER_S,
+    CloudAsrEngine,
+    DictationSession,
+    LineNotStoredError,
+    PassSession,
+)
 from app.services.dictation_live import LiveDictation, LiveDictations
 from app.services.interfaces import LocalAsrEngine
 from app.services.reports import ReportService
@@ -49,6 +55,11 @@ Engines = Annotated[AsrEngineManager, Depends(get_engines)]
 PARTIAL_INTERVAL_S = {EngineMode.FAST: 0.6, EngineMode.ACCURATE: 1.5}
 FALLBACK_CHUNK = 3200  # 100 ms, the size the browser sends
 ACK_BYTES = 2 * BYTES_PER_S  # a named dictation hears from the server every 2 s of audio
+
+
+def _reason(err: Exception) -> str:
+    """What went wrong, without values that may hold patient text."""
+    return str(err) if isinstance(err, LineNotStoredError) else type(err).__name__
 
 
 @router.get("/asr/engines", dependencies=[Depends(require_user)])
@@ -329,12 +340,17 @@ async def dictation(
                 flags["paused"] = flags["muted"] = False
                 await send(listening_state())
             elif kind == "stop":
-                ended = True
                 await session.flush()
+                ended = True  # not before: what could not be stored is asked for again
                 await send({"type": "state", "state": "stopped", **stored_at(session.now())})
                 break
     except WebSocketDisconnect:
         pass
+    except Exception as err:
+        # a line could not be stored: closed without "stopped", so a browser that named its
+        # dictation connects again and sends it once more. No traceback: a database error
+        # repeats the line.
+        logger.error("Dictation of report %s broke off: %s", report_id, _reason(err))
     finally:
         if session_name is not None and not ended and not live.taken:
             live_dictations.hold(key, live)

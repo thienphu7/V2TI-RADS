@@ -99,8 +99,8 @@ class LiveDictations:
             return
         try:
             await live.close()
-        except Exception:
-            logger.exception("A dropped dictation could not be stored")
+        except Exception as err:  # no traceback: a database error repeats the line
+            logger.error("A dropped dictation could not be stored: %s", type(err).__name__)
         finally:
             self.remove(key, live)
 

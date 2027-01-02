@@ -48,6 +48,10 @@ def frame_dbfs(frame: bytes) -> float:
     return 20 * math.log10(rms / 32768 + 1e-9)
 
 
+class LineNotStoredError(Exception):
+    """A line could not be stored: the session is over, its audio is needed again."""
+
+
 @dataclass
 class VadConfig:
     """Utterance segmentation thresholds."""
@@ -160,9 +164,10 @@ class DictationSession:
         return self._processed - len(self._preroll) * FRAME_BYTES
 
     async def feed(self, pcm: bytes) -> None:
-        """Consume a chunk of audio."""
+        """Consume a chunk of audio; raises LineNotStoredError once a line could not be stored."""
         if self._abandoned:
             return
+        self._check_stored()
         data = self._pending + pcm
         usable = len(data) - len(data) % FRAME_BYTES
         self._pending = data[usable:]
@@ -263,10 +268,22 @@ class DictationSession:
         self._wake.set()
 
     async def flush(self) -> None:
-        """Close the open utterance (pause / stop) and wait until it is decoded."""
+        """Close the open utterance (pause / stop) and wait until it is stored."""
         self._close_utterance()
         while self._finals and not self._worker.done():
             await asyncio.sleep(0.02)
+        self._check_stored()
+
+    def _check_stored(self) -> None:
+        """Raise when the worker ended on a line it could not store.
+
+        Going on would report the line, and everything said after it, as dealt with.
+        """
+        if self._worker.done() and not self._worker.cancelled() and not self._abandoned:
+            err = self._worker.exception()
+            if err is not None:
+                # the name only: a database error repeats the values of its statement, patient text
+                raise LineNotStoredError(type(err).__name__) from None
 
     async def close(self) -> None:
         """Flush and stop the decoding worker."""
@@ -284,7 +301,8 @@ class DictationSession:
         self._utt = None
         if not self._delivering:
             self._worker.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
+        # a line that could not be stored is left to the next session, like the ones after it
+        with contextlib.suppress(asyncio.CancelledError, Exception):
             await self._worker
         self._finals.clear()
         self._partial = None
@@ -299,14 +317,14 @@ class DictationSession:
                     job = self._finals[0]
                     text = await self._decode(job) if await self._speech(job) else ""
                     # queued until its text is stored: ``stored`` and ``flush`` count on it
-                    try:
-                        if text:
-                            self._context = text
-                            self._delivering = True
+                    if text:
+                        self._context = text
+                        self._delivering = True
+                        try:
                             await self._on_final(job.utterance, text, job.started, job.ended)
-                    finally:
-                        self._delivering = False
-                        self._finals.popleft()
+                        finally:
+                            self._delivering = False
+                    self._finals.popleft()
                     continue
                 job = self._partial  # type: ignore[assignment]
                 self._partial = None

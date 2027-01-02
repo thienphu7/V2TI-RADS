@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "backend"))
 
 import uvicorn  # noqa: E402
+from sqlalchemy import event  # noqa: E402
 
 from app.adapters.slm.fake import FakeSlmClient  # noqa: E402
 from app.adapters.storage import migrations  # noqa: E402
@@ -111,6 +112,8 @@ def main() -> None:
         log_level="WARNING",
     )
     store = SqlStore.from_url(f"sqlite:///{Path(opts.db).resolve().as_posix()}")
+    # each save waits for the disk otherwise, which a busy CI machine can hold up for seconds
+    event.listen(store.engine, "connect", lambda db, _: db.execute("PRAGMA synchronous = OFF"))
     migrations.upgrade(store.engine)
     engines = AsrEngineManager(
         [
