@@ -1,0 +1,33 @@
+{
+  "id": "birads-mg-lesion",
+  "form_id": "birads-mg-2025",
+  "name": "Nhũ ảnh có tổn thương",
+  "kind": "nodule",
+  "technique": "Chụp nhũ ảnh kỹ thuật số hai bên, tư thế thẳng (CC) và chếch trong ngoài (MLO).",
+  "blocks": [
+    {
+      "type": "section",
+      "id": "tissue",
+      "title": "Mật độ tuyến vú"
+    },
+    {
+      "type": "section",
+      "id": "breast_right",
+      "title": "Vú phải"
+    },
+    {
+      "type": "section",
+      "id": "breast_left",
+      "title": "Vú trái"
+    },
+    {
+      "type": "lesions",
+      "title": "Tổn thương"
+    },
+    {
+      "type": "section",
+      "id": "lymph_nodes",
+      "title": "Hạch nách"
+    }
+  ]
+}

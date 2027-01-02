@@ -145,6 +145,25 @@ SAMPLES = {
         "4",
         "4",
     ),
+    "birads-mg-2025": Sample(
+        "mật độ C, vú phải có khối bờ tua gai 22 mm, BI-RADS 4",
+        {
+            "schema_version": "0.1",
+            "fields": _said(**{"tissue.density": "C", "impression.category": "4"}),
+            "nodules": [
+                {
+                    "quote": None,
+                    "fields": _said(side="right", type="mass", size={"long_mm": 22}),
+                }
+            ],
+        },
+        "birads-mg-normal",
+        "birads-mg-lesion",
+        ("impression.category", "4C"),
+        ("margin", "spiculated"),
+        ("margin", "square"),
+        "4C",
+    ),
     "birads-us-2025": Sample(
         "vú phải 10 giờ có khối giảm âm bờ tua gai 14 x 12 mm, BI-RADS 4",
         {
