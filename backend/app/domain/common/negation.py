@@ -16,7 +16,7 @@ from app.domain.common.fields import decided
 from app.domain.common.registry import field_key
 from app.domain.common.text import clean_text
 from app.forms.fields import FieldKind
-from app.forms.ontology import PackOntology
+from app.forms.ontology import PackOntology, PackValue
 from app.schemas.assessment import Issue, Severity
 from app.schemas.findings import FieldState, FieldValue, Suggestion
 
@@ -34,6 +34,11 @@ _DENIAL = re.compile(
 # words after a denial that name nothing: "tràn dịch: không có" denies what came before it
 _EMPTY = {"có", "thấy", "ghi", "nhận", "phát", "hiện", "rõ", "gì"}
 _WORD = re.compile(r"\w+")
+_CLAUSE = re.compile(r"[,;.]")
+# between a denial and the finding it denies: "không có dấu hiệu thải thuốc"
+_DENIED_NEXT = re.compile(
+    rf"(?:{_DENIAL.pattern})(?:\s+(?:dấu hiệu|hình ảnh|hiện tượng|tình trạng|vùng|ổ|rõ))*\s*$"
+)
 _SCOPE_CUE = re.compile(
     rf"(?P<denial>{_DENIAL.pattern})|(?P<affirmed>\b(?:có|kèm|thấy|ghi nhận|phát hiện|nhưng)\b)"
 )
@@ -62,26 +67,30 @@ def _stands(phrases: Sequence[str], after: str) -> bool:
     return False
 
 
+def _negative(texts: Sequence[str]) -> bool:
+    return any(_DENIAL.search(_read(text)) for text in texts)
+
+
+def _says(v: PackValue) -> list[str]:
+    """Every text the pack says a value with."""
+    return [v.label, v.report or "", *v.say]
+
+
 def pack_normal(onto: PackOntology) -> dict[str, frozenset[FieldValue]]:
     """The checked fields of a form pack, and the values a negation belongs to.
 
     Those are the benign values and every value the pack itself says with one ("không thải
     thuốc"). Checked: flags, lists, and choices with such a value; a side, a zone or a category
-    is not. A value the pack says with a negation is never withheld, even when misread.
+    is not. A finding that only has a negation in its name ("thải thuốc, không ở ngoại vi") is
+    still withheld when the finding itself is denied (``DenialCheck.denied``).
     """
-
-    def negative(texts: Sequence[str]) -> bool:
-        return any(_DENIAL.search(_read(text)) for text in texts)
-
     normal: dict[str, frozenset[FieldValue]] = {}
     for key, spec in onto.fields.items():
-        if spec.kind is FieldKind.FLAG and not negative([spec.label]):
+        if spec.kind is FieldKind.FLAG and not _negative([spec.label]):
             normal[key] = frozenset({False})
         elif spec.kind in (FieldKind.CHOICE, FieldKind.MULTI) and not spec.values_from:
             found = frozenset(
-                value
-                for value, v in onto.values_of(key).items()
-                if v.benign or negative([v.label, v.report or "", *v.say])
+                value for value, v in onto.values_of(key).items() if v.benign or _negative(_says(v))
             )
             if found or spec.kind is FieldKind.MULTI:
                 normal[key] = found
@@ -96,10 +105,38 @@ class DenialCheck:
         onto: The form's ontology: how each value is said.
         normal: The fields that are checked, each with its values that say "nothing abnormal"
             (a negation belongs in their quote). A field that is not listed is never checked.
+        all_normal: Every value of ``normal`` does say so, and is never withheld. Else, as in
+            ``pack_normal``, some are findings that only have a negation in their name.
     """
 
     onto: PackOntology
     normal: Mapping[str, frozenset[FieldValue]]
+    all_normal: bool = False
+
+    def _named_finding_denied(self, key: str, value: FieldValue, text: str) -> bool:
+        """Whether a finding with a negation in its own name is denied itself.
+
+        Only the word the finding starts with counts: "không thải thuốc" denies "thải thuốc, không
+        ở ngoại vi", "thải thuốc không ở ngoại vi" does not.
+        """
+        option = self.onto.values_of(key).get(value) if isinstance(value, str) else None
+        if option is None or option.benign or not _negative(_says(option)):
+            return False
+        phrases = [p for p in map(_read, option.say) if not _DENIAL.match(p)]
+        heads = {words[0] for p in phrases if (words := _WORD.findall(p))}
+        found = [m.start() for m in _WORD.finditer(text) if m.group() in heads]
+        if not found:
+            return False
+        if all(_DENIED_NEXT.search(text[:at]) for at in found):
+            return True
+        # "thải thuốc: không có"
+        last = _CLAUSE.split(text.rstrip(" .,;"))[-1]
+        hit = _DENIAL.search(last)
+        return (
+            hit is not None
+            and bool(heads & set(_WORD.findall(last[: hit.start()])))
+            and not set(_WORD.findall(last[hit.end() :])) - _EMPTY
+        )
 
     def denied(self, key: str, value: FieldValue, quote: str) -> bool:
         """Whether the quote of an abnormal value denies something.
@@ -113,9 +150,9 @@ class DenialCheck:
             return False
         if isinstance(value, list) and set(value) <= normal:
             return False
-        if not isinstance(value, list | dict) and value in normal:
-            return False
         text = _read(quote)
+        if not isinstance(value, list | dict) and value in normal:
+            return not self.all_normal and self._named_finding_denied(key, value, text)
         hit = _DENIAL.search(text)
         if hit is None:
             return False

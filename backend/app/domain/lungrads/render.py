@@ -23,9 +23,9 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 
+from app.domain.common.dates import printed_date
 from app.domain.common.formatting import edited_lines, mark_heading, template_lines
 from app.domain.common.text import format_number
-from app.domain.lungrads.dates import printed_date
 from app.domain.lungrads.template import (
     LungBlockType,
     LungReportTemplate,

@@ -11,9 +11,9 @@ from collections.abc import Collection, Mapping, Sequence
 from datetime import date
 
 from app.domain.common.constraints import constraint_issues
+from app.domain.common.dates import parse_date
 from app.domain.common.registry import field_key
 from app.domain.common.text import format_number
-from app.domain.lungrads.dates import parse_date
 from app.domain.lungrads.layout import CATEGORY_PATH, S_PATH
 from app.domain.lungrads.models import (
     ExamAssessment,

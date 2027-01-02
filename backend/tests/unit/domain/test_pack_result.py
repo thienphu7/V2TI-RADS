@@ -67,6 +67,22 @@ def test_a_lesion_the_physician_recategorized_moves_the_exam_with_it() -> None:
     assert run(None, None, said=first)[0] == "2"
 
 
+def test_what_raised_the_exam_stands_while_a_lesion_is_incomplete() -> None:
+    # peritoneal nodules: 5 whatever the lesion without a category turns out to be
+    first = {"nodules.1.physician_category": "4"}
+    assert run("5", "3", None, said=first, management="own")[::3] == ("5", "own")
+    assert run("5", None, None, said=first)[0] == "5"
+    # also when the physician categorized every lesion and code none
+    assert run("5", None, said=first)[0] == "5"
+
+
+def test_a_raised_exam_below_what_the_physician_said_waits_for_the_open_lesion() -> None:
+    first = {"nodules.1.physician_category": "5"}
+    assert run("4", "3", None, said=first)[0] is None
+    assert run("4", "3", "2", said=first)[0] == "5"
+    assert run("1", None, None, said=first)[0] is None
+
+
 def test_outside_the_standard_there_is_no_category() -> None:
     assert run(None, None, said={EXAM: "5"}, applicable=False)[0] is None
 
