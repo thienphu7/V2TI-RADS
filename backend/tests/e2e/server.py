@@ -26,6 +26,7 @@ from app.core.config import Settings  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.schemas.asr import EngineMode  # noqa: E402
 from app.services.asr_engines import AsrEngineManager, EngineSlot  # noqa: E402
+from tests.contract.test_rads_contract import SAMPLES  # noqa: E402
 from tests.e2e.tones import ToneAsr, ToneCloud  # noqa: E402
 
 
@@ -47,6 +48,16 @@ LUNG_ANSWER = {
             ),
         }
     ],
+}
+
+
+# the systems made from a form pack, by words of their line in SAMPLES; the first found answers
+PACKS = {
+    "vùng ngoại vi": "pirads-2-1",
+    "buồng trứng": "orads-us-2022",
+    "hạ phân thùy": "lirads-ctmr-2018",
+    "mật độ c": "birads-mg-2025",
+    "vú phải": "birads-us-2025",
 }
 
 
@@ -87,6 +98,9 @@ class ReadingSlm(FakeSlmClient):
     ) -> str:
         await asyncio.sleep(self._delay_s)
         text = messages[-1]["content"].lower()
+        for words, form in PACKS.items():
+            if words in text:
+                return json.dumps(SAMPLES[form].answer)
         return json.dumps(LUNG_ANSWER if "phổi" in text else tirads_answer(text))
 
 
@@ -102,7 +116,7 @@ def main() -> None:
         env="dev",
         slm_backend="off",
         slm_debounce_s=0.1,
-        forms="tirads-acr-2017,lungrads-2022",
+        forms=",".join(["tirads-acr-2017", "lungrads-2022", *PACKS.values()]),
         forms_dir=str(ROOT / "data" / "forms"),
         ontology_path=str(ROOT / "data/forms/tirads-acr-2017/ontology.yaml"),
         templates_dir=str(ROOT / "data" / "templates"),

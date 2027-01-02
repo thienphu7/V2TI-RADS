@@ -11,8 +11,8 @@ A system is a form pack, a domain package, one class and a UI folder. The rules 
   them. If you have no source, add it to `open_questions` of the pack and ask a physician.
 
 `backend/tests/contract/fake_rads.py` is the smallest complete system and
-`backend/tests/fixtures/forms/fake-rads-1/` its pack. Lung-RADS is the real example. The steps below
-use PI-RADS v2.1 as the name only; nothing of it exists yet.
+`backend/tests/fixtures/forms/fake-rads-1/` its pack. The steps below
+use PI-RADS v2.1, a complete system made from its pack, as the example.
 
 ## Before writing code
 
@@ -98,10 +98,11 @@ to match the new one: saved reports are read with it.
 
 ## 5. UI
 
-- `ui/src/rads/pirads/system.js`: names, `forms`, order name, level colours, `lesionLevel`;
-- `ui/src/rads/pirads/panels.jsx`: what it draws in the findings column (all parts optional);
-- one line in `RADS_SYSTEMS` of `ui/src/rads/index.js` (take the listing out of `planned.js`) and one
-  in `ui/src/rads/panels.jsx`.
+- `ui/src/rads/pirads/system.js`: `packSystem({...})` with names, `forms`, order name (`orders` where the
+  forms of a system differ) and a colour for every category;
+- one line in `RADS_SYSTEMS` of `ui/src/rads/index.js` and one in `ui/src/rads/panels.jsx`, which gives it
+  the panels of `ui/src/rads/pack`. The landing page shows it as "in development" until the server offers it;
+- a case in `ui/e2e/packs.e2e.js`, which takes it from dictation to the printed page.
 
 Fields, options and sections need no UI code: they come from `GET /field-definitions`.
 

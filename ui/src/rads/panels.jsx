@@ -5,9 +5,10 @@
 // Each is optional.
 import { radsOf } from "./index.js";
 import * as lungrads from "./lungrads/panels.jsx";
+import * as pack from "./pack/panels.jsx";
 import * as tirads from "./tirads/panels.jsx";
 
-const PANELS = { tirads, lungrads };
+const PANELS = { tirads, lungrads, pirads: pack, birads: pack, lirads: pack, orads: pack };
 
 /** The panels of the report's system. */
 export const panelsOf = (report) => PANELS[radsOf(report).id] ?? {};

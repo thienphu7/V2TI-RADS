@@ -4,7 +4,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
-  DEFAULT_RADS, PLANNED_SYSTEMS, RADS_SYSTEMS, formOf, lesionLevel, levelTone, liveSystems, radsOf, rowLevel, switchSystem, switchTemplate, systemToMoveTo, templatesEditable, templatesOf, versionOf,
+  DEFAULT_RADS, RADS_SYSTEMS, formOf, lesionLevel, levelTone, liveSystems, radsOf, rowLevel, switchSystem, switchTemplate, systemToMoveTo, templatesEditable, templatesOf, versionOf,
 } from "./index.js";
 
 test("without an answer from the server only TI-RADS can be used, and it is the default", () => {
@@ -41,22 +41,42 @@ test("every system says what it is", () => {
   }
 });
 
-test("planned systems are never live and never a report's system", () => {
-  for (const s of PLANNED_SYSTEMS) {
-    assert.ok(s.planned && !s.live, s.id);
-    for (const key of ["id", "name", "standard", "version", "modality", "exam", "scores"]) {
-      assert.ok(s[key], `${s.id} has ${key}`);
+test("every category of a pack has a colour, and every form of a system its pack", () => {
+  const forms = fileURLToPath(new URL("../../../data/forms/", import.meta.url));
+  for (const system of RADS_SYSTEMS.filter((s) => !["tirads", "lungrads"].includes(s.id))) {
+    for (const form of system.forms) {
+      const text = readFileSync(join(forms, form, "ontology.yaml"), "utf8");
+      const codes = [...text.slice(text.indexOf("\n  categories:")).matchAll(/code: "?([\w-]+)/g)].map((m) => m[1]);
+      assert.ok(codes.length >= 5, form);
+      for (const code of codes) assert.match(system.tones[code] ?? "", /^[0-5]$/, `${form} ${code}`);
     }
-    assert.equal(radsOf(s.id).id, DEFAULT_RADS);
   }
-  const ids = [...RADS_SYSTEMS, ...PLANNED_SYSTEMS].map((s) => s.id);
-  assert.equal(new Set(ids).size, ids.length);
+});
+
+test("a 4 of a history row is named and coloured by its own form", () => {
+  const of = (form_id, category = "4") => rowLevel({ form_id, category });
+  assert.deepEqual(of("pirads-2-1"), { text: "4", system: "pirads", tone: "4" });
+  assert.deepEqual(of("orads-us-2022"), { text: "4", system: "orads", tone: "4" });
+  assert.deepEqual(of("birads-mg-2025"), { text: "4", system: "birads", tone: "4" });
+  // 4B is the highest colour in Lung-RADS and not in BI-RADS
+  assert.equal(of("lungrads-2022", "4B").tone, "5");
+  assert.equal(of("birads-us-2025", "4B").tone, "4");
+  assert.deepEqual(of("lirads-ctmr-2018", "LR-M"), { text: "LR-M", system: "lirads", tone: "5" });
+  // a row of a server from before forms can only be Lung-RADS
+  assert.deepEqual(rowLevel({ category: "4B" }), { text: "4B", system: "lungrads", tone: "5" });
+});
+
+test("the order name of a breast case follows the template: ultrasound or mammography", () => {
+  const templates = [{ id: "us", form_id: "birads-us-2025" }, { id: "mg", form_id: "birads-mg-2025" }];
+  const form = switchSystem({ rads: "tirads", template: null, order_name: "" }, "birads", templates);
+  assert.deepEqual([form.template, form.order_name], ["us", "Siêu âm tuyến vú"]);
+  assert.equal(switchTemplate(form, "mg", templates).order_name, "Chụp nhũ ảnh");
 });
 
 test("a new case is opened with the system's form and only its templates", () => {
   const tirads = radsOf("tirads");
   assert.equal(formOf(tirads), "tirads-acr-2017");
-  assert.equal(formOf(radsOf("pirads")), undefined);
+  assert.equal(formOf(radsOf("pirads")), "pirads-2-1");
   const templates = [
     { id: "nodule", form_id: "tirads-acr-2017" },
     { id: "lung", form_id: "lungrads-2022" },
@@ -207,7 +227,7 @@ test("a code two systems share takes the colour of the system asked for", () => 
 
 test("only ui/src/rads names a system in code; shared screens ask it", () => {
   const src = fileURLToPath(new URL("..", import.meta.url));
-  const named = /\blungrads\b|["'`](tirads|lungrads|pirads)["'`]|-acr-2017|lungrads-20/;
+  const named = /\blungrads\b|["'`](tirads|lungrads|pirads|birads|lirads|orads)["'`]|-acr-2017|lungrads-20/;
   const files = readdirSync(src, { recursive: true }).map((f) => f.replaceAll("\\", "/"))
     .filter((f) => /\.jsx?$/.test(f) && !f.endsWith(".test.js") && !f.startsWith("rads/"));
   assert.ok(files.length > 20);
