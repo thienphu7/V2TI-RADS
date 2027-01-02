@@ -46,7 +46,7 @@ def is_valid_value(path: str, value: FieldValue, registry: FieldRegistry) -> boo
     if spec.kind is FieldKind.DIMS:
         return (
             isinstance(value, dict)
-            and set(value) <= set(registry.dim_keys)
+            and set(value) <= set(spec.axes or registry.dim_keys)
             and all(
                 v is None or (_is_number(v) and registry.numbers.contains(v))
                 for v in value.values()

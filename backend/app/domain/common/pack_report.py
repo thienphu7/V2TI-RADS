@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from itertools import chain
 
 from app.domain.common.formatting import edited_lines, mark_heading, template_lines
-from app.domain.common.registry import LESION_PREFIX
+from app.domain.common.registry import LESION_PREFIX, field_key
 from app.domain.common.text import format_number
 from app.forms.fields import FieldKind
 from app.forms.ontology import PackOntology, PackValue
@@ -125,21 +125,15 @@ class _Builder:
     def asked(path: str, text: str = PACK_TEXT["describe"]) -> ReportSpan:
         return ReportSpan(text=text, status=SpanStatus.MISSING, field=path)
 
-    @staticmethod
-    def key(path: str) -> str:
-        """``nodules.3.size`` -> ``nodule.size``."""
-        parts = path.split(".")
-        return LESION_PREFIX + parts[2] if parts[0] == "nodules" else path
-
     def chosen(self, path: str) -> list[PackValue]:
         """The values of a choice or multi field."""
-        value, options = self.value(path), self.ctx.onto.values_of(self.key(path))
+        value, options = self.value(path), self.ctx.onto.values_of(field_key(path))
         listed = value if isinstance(value, list) else [value]
         return [options[v] for v in listed if isinstance(v, str) and v in options]
 
     def phrase(self, path: str, labelled: bool = False) -> str | None:
         """A value as the report says it; None when there is none."""
-        value, spec = self.value(path), self.ctx.onto.fields[self.key(path)]
+        value, spec = self.value(path), self.ctx.onto.fields[field_key(path)]
         label = spec.report_label or _lower(spec.label)
         if value is None:
             return f"{label}: {PACK_TEXT['undetermined']}" if self.undetermined(path) else None

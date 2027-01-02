@@ -35,7 +35,7 @@ def template(form: str, **change: Any) -> ReportTemplate:
     return ReportTemplate.model_validate(body)
 
 
-def render(
+def context(
     form: str = PI,
     values: dict[str, Any] | None = None,
     *,
@@ -44,12 +44,12 @@ def render(
     use: ReportTemplate | None = None,
     status: FieldStatus = FieldStatus.CONFIRMED,
     **more: Any,
-) -> tuple[ReportDocument, list[str]]:
-    """The report of these values; ids of lesions are read from their paths."""
+) -> PackReportContext:
+    """A case with these values; ids of lesions are read from their paths."""
     onto, _ = pack_ontology("data/forms", form)
     fields = {p: FieldState(path=p, value=v, status=status) for p, v in (values or {}).items()}
     ids = {int(p.split(".")[1]) for p in fields if p.startswith("nodules.")}
-    context = PackReportContext(
+    return PackReportContext(
         name="PI-RADS",
         onto=onto,
         layout=pack_report(onto),
@@ -61,7 +61,11 @@ def render(
         exam=exam or ExamResult(rules_version="x"),
         **more,
     )
-    return render_pack_report(context)
+
+
+def render(*case: Any, **more: Any) -> tuple[ReportDocument, list[str]]:
+    """The report of a case, and the values it does not say."""
+    return render_pack_report(context(*case, **more))
 
 
 def spans(doc: ReportDocument) -> list[ReportSpan]:
