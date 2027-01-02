@@ -511,6 +511,8 @@ report:
     - [nodule.dce]
     - [nodule.epe, nodule.change, nodule.other_description]
   technique: [exam.protocol]
+  technique_instead:    # the default technique has contrast
+    exam.protocol: {values: [bpmri], lead: Chụp}
   conclusion:
     statement: prostate.suspicious_lesion   # the field that says there is no lesion
     lesion: [nodule.zone, nodule.side]
