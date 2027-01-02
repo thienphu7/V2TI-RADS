@@ -115,3 +115,12 @@ def test_a_report_that_would_lose_a_field_stops_the_start(
 ) -> None:
     with pytest.raises(PackOntologyError, match=message):
         pack_report(block(**change))
+
+
+def test_an_organ_is_left_out_by_the_exam_never_by_one_lesion() -> None:
+    _, raw = pack_ontology("data/forms", "orads-us-2022")
+    sections = raw["report"]["sections"]
+    organ = {**sections["endometrium"], "not_examined": {"nodule.side": ["right"]}}
+    report = {**raw["report"], "sections": {**sections, "endometrium": organ}}
+    with pytest.raises(PackOntologyError, match="unknown exam"):
+        pack_report(parse_pack_ontology({**raw, "report": report}))

@@ -1,0 +1,38 @@
+{
+  "id": "orads-lesion",
+  "form_id": "orads-us-2022",
+  "name": "Siêu âm phụ khoa có tổn thương phần phụ",
+  "kind": "nodule",
+  "technique": "Siêu âm phụ khoa đầu dò âm đạo, phối hợp đường bụng, có Doppler màu.",
+  "blocks": [
+    {
+      "type": "section",
+      "id": "uterus",
+      "title": "Tử cung"
+    },
+    {
+      "type": "section",
+      "id": "endometrium",
+      "title": "Nội mạc tử cung"
+    },
+    {
+      "type": "section",
+      "id": "ovary_right",
+      "title": "Buồng trứng phải"
+    },
+    {
+      "type": "section",
+      "id": "ovary_left",
+      "title": "Buồng trứng trái"
+    },
+    {
+      "type": "lesions",
+      "title": "Tổn thương"
+    },
+    {
+      "type": "section",
+      "id": "peritoneum",
+      "title": "Dịch ổ bụng, phúc mạc"
+    }
+  ]
+}

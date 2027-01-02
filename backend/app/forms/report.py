@@ -26,7 +26,8 @@ class PackSection(_Strict):
     lesions: dict[str, tuple[str, ...]] = {}
     # values of the same fields that leave it open ("midline", "uncertain")
     lesions_unsure: dict[str, tuple[str, ...]] = {}
-    # exams that leave this organ out (``exam.side: [left]``): no normal sentence, no question
+    # exam values that leave this organ out (``exam.side: [left]``, ``uterus.status: [absent]``):
+    # no normal sentence, no question
     not_examined: dict[str, tuple[str, ...]] = {}
 
 
@@ -82,14 +83,15 @@ def pack_report(onto: PackOntology) -> PackReport:
     if unknown := named - set(onto.fields):
         raise PackOntologyError(f"Report names unknown fields: {sorted(unknown)}")
     for key, section in report.sections.items():
-        for what, prefix, conditions in (
-            ("place of a lesion", LESION_PREFIX, section.lesions),
-            ("place of a lesion", LESION_PREFIX, section.lesions_unsure),
-            ("exam", "exam.", section.not_examined),
+        for what, of_lesion, conditions in (
+            ("place of a lesion", True, section.lesions),
+            ("place of a lesion", True, section.lesions_unsure),
+            ("exam", False, section.not_examined),
         ):
             for where, values in conditions.items():
                 known = onto.values_of(where) if where in onto.fields else {}
-                if not where.startswith(prefix) or not values or set(values) - set(known):
+                fits = where.startswith(LESION_PREFIX) is of_lesion
+                if not fits or not values or set(values) - set(known):
                     raise PackOntologyError(f"Section {key}: unknown {what}: {where}")
         if extra := set(section.lesions_unsure) - set(section.lesions):
             raise PackOntologyError(f"Section {key}: unknown place of a lesion: {sorted(extra)}")
