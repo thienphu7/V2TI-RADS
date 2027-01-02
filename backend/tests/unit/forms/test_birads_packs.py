@@ -7,6 +7,7 @@ import pytest
 
 from app.core.config import Settings
 from app.forms import load_form_packs, pack_ontology
+from app.forms.extraction import system_prompt
 from app.forms.fields import FieldKind
 from app.forms.keyterms import pack_keyterms
 from app.forms.ontology import PackOntology
@@ -97,9 +98,21 @@ def test_mammography_has_no_term_that_v2025_dropped() -> None:
     for key in onto.fields:
         for value, v in onto.values_of(key).items():
             assert not [w for w in dropped if w in f"{value} {v.acr}".lower()], f"{key}={value}"
+
     # the prompt still knows where a physician's old word belongs
-    margin = onto.fields["nodule.margin"].description or ""
-    benign = onto.fields["nodule.calcification_benign"].description or ""
+    def notes(key: str) -> str:
+        prompt = onto.fields[key].prompt
+        return " ".join(prompt.notes) if prompt else ""
+
+    margin, benign = notes("nodule.margin"), notes("nodule.calcification_benign")
     assert "indistinct" in margin
     assert all(f"-> {value}" in benign for value in ("coarse", "round", "layering"))
     assert list(onto.values_of("tissue.density")) == ["A", "B", "C", "D"]
+
+
+def test_what_the_reader_must_know_is_in_the_prompt(pack: Pack) -> None:
+    """A `description` is for people; only values, `say` and `prompt.notes` reach the model."""
+    onto, _ = pack
+    assert not [key for key, spec in onto.fields.items() if spec.description]
+    lines = system_prompt(onto, "{{exam_fields}}{{nodule_fields}}")
+    assert "không tự chọn 4A, 4B hay 4C" in lines
