@@ -1,8 +1,9 @@
 // The Lung-RADS part of the findings column: the bar of the whole exam and the category of a nodule.
 import { Icon } from "../../components/common.jsx";
 import { fmtNum } from "../../util.js";
+import { categoryClick } from "../exam.js";
 import { levelTone } from "../index.js";
-import { categoryClick, lungBar, sClick } from "./bar.js";
+import { lungBar, sClick } from "./bar.js";
 import system from "./system.js";
 
 const toneClass = (category) => `lv${levelTone(category, system)}`;

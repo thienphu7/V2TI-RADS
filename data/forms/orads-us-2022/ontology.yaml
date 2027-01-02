@@ -1,0 +1,467 @@
+# O-RADS Ultrasound v2022 form pack: pelvic ultrasound, read by ASR + LLM only (ADR 0012, ADR 0017).
+#
+# STATUS: DRAFT, written from the standard; no department template has been seen and no physician has
+# reviewed it. The Vietnamese wording is ours. What is open is in `open_questions`.
+#
+# Sources, ACR O-RADS US v2022 (November 2022):
+#   AC = Assessment Categories, CBL = Classic Benign Lesions, GC = Governing Concepts (with its number).
+# They are all rights reserved: this file holds term names, limits and our own wording, no quotation.
+#
+# Conventions as in lungrads-2022. `benign: true` marks a value that says "nothing abnormal"; a field with
+# such a value is checked for denied findings.
+
+ontology_version: "0.1-draft"
+extraction_schema_version: "0.1"
+
+standard:
+  rules_version: ACR-ORADS-US-v2022
+  source: ACR O-RADS Ultrasound v2022 (November 2022)
+  reference: American College of Radiology. O-RADS Ultrasound v2022, November 2022.
+  modality: US
+  technique_default: Siêu âm phụ khoa đầu dò âm đạo, phối hợp đường bụng, có Doppler màu.
+
+fields:
+  # ---- exam ---------------------------------------------------------------------------------
+  exam.clinical_diagnosis:
+    label: Chẩn đoán lâm sàng
+    kind: text
+  exam.menopause:
+    label: Tình trạng mãn kinh
+    kind: choice
+    rule_input: true
+    eval: critical
+    description: >-
+      Mãn kinh = mất kinh từ 1 năm; sớm là dưới 5 năm, muộn là từ 5 năm (GC 4). Không suy từ tuổi:
+      hệ thống chỉ dùng tuổi khi bác sĩ nói không rõ hoặc đã cắt tử cung.
+    values:
+      pre: {label: Chưa mãn kinh, report: chưa mãn kinh, say: [chưa mãn kinh, còn kinh nguyệt]}
+      post_early: {label: Mãn kinh dưới 5 năm, report: mãn kinh dưới 5 năm, say: [mãn kinh dưới năm năm]}
+      post_late: {label: Mãn kinh từ 5 năm, report: mãn kinh từ 5 năm trở lên, say: [mãn kinh trên năm năm]}
+      post: {label: Mãn kinh (không rõ số năm), report: đã mãn kinh, say: [đã mãn kinh]}
+      uncertain: {label: Không rõ, report: không rõ tình trạng mãn kinh, say: [không rõ tình trạng mãn kinh]}
+  exam.last_period:
+    label: Kinh cuối
+    kind: text
+  exam.route:
+    label: Đường siêu âm
+    kind: multi
+    values:
+      transvaginal: {label: Đầu dò âm đạo, report: đầu dò âm đạo, say: [đầu dò âm đạo, siêu âm đường âm đạo]}
+      transabdominal: {label: Đường bụng, report: đường bụng, say: [siêu âm đường bụng]}
+      transrectal: {label: Đường trực tràng, report: đường trực tràng, say: [siêu âm đường trực tràng]}
+  exam.inadequate:
+    label: Không đánh giá được do kỹ thuật
+    kind: flag
+    rule_input: true
+    description: >-
+      Bác sĩ nói tổn thương không mô tả đủ, hoặc buồng trứng cần thấy mà không thấy, do kỹ thuật: O-RADS 0
+      (AC; GC 2). Hệ thống không tự đặt mức 0 chỉ vì không thấy buồng trứng.
+  exam.comparison:
+    label: Lần siêu âm trước
+    kind: text
+
+  # ---- uterus: described only, outside O-RADS -------------------------------------------------
+  uterus.status:
+    label: Tử cung
+    kind: choice
+    rule_input: true
+    values:
+      normal: {label: Bình thường, report: tử cung kích thước bình thường và cơ tử cung đồng nhất, say: [tử cung bình thường], benign: true}
+      fibroid: {label: U xơ, report: tử cung có nhân xơ, say: [u xơ tử cung, nhân xơ tử cung]}
+      absent: {label: Đã cắt tử cung, report: đã cắt tử cung, say: [đã cắt tử cung]}
+      other: {label: Bất thường khác}
+  uterus.size:
+    label: Kích thước tử cung (dài x trước-sau x ngang)
+    kind: dims
+    axes: [length_mm, ap_mm, width_mm]
+  uterus.description:
+    label: Mô tả tử cung
+    kind: text
+  endometrium.thickness_mm:
+    label: Bề dày nội mạc (mm)
+    kind: number
+  endometrium.status:
+    label: Nội mạc tử cung
+    kind: choice
+    values:
+      normal: {label: Bình thường, report: nội mạc tử cung đều, say: [nội mạc đều], benign: true}
+      abnormal: {label: Bất thường}
+  endometrium.description:
+    label: Mô tả nội mạc
+    kind: text
+
+  # ---- ovaries ------------------------------------------------------------------------------
+  ovary_right.status:
+    label: Buồng trứng phải
+    kind: choice
+    rule_input: true
+    values: &ovary
+      normal: {label: Bình thường, report: buồng trứng không thấy bất thường, say: [buồng trứng bình thường], benign: true}
+      lesion: {label: Có tổn thương, report: buồng trứng có tổn thương, say: [buồng trứng có nang, buồng trứng có khối]}
+      not_seen: {label: Không thấy, report: không quan sát thấy buồng trứng, say: [không thấy buồng trứng]}
+      absent: {label: Đã cắt, report: đã cắt buồng trứng, say: [đã cắt buồng trứng]}
+      other: {label: Khác}
+  ovary_right.size:
+    label: Kích thước buồng trứng phải
+    kind: dims
+    axes: [length_mm, width_mm, height_mm]
+  ovary_right.description:
+    label: Mô tả buồng trứng phải
+    kind: text
+  ovary_left.status:
+    label: Buồng trứng trái
+    kind: choice
+    rule_input: true
+    values: *ovary
+  ovary_left.size:
+    label: Kích thước buồng trứng trái
+    kind: dims
+    axes: [length_mm, width_mm, height_mm]
+  ovary_left.description:
+    label: Mô tả buồng trứng trái
+    kind: text
+  adnexa.lesion:
+    label: Tổn thương buồng trứng, phần phụ
+    kind: choice
+    rule_input: true
+    description: Chỉ ghi "none" khi bác sĩ nói rõ là không có; không nhắc tới thì để trống.
+    values:
+      none: {label: Không có, report: không thấy khối phần phụ, say: [không thấy khối phần phụ], benign: true}
+      present: {label: Có, report: có tổn thương phần phụ, say: [có khối phần phụ, có nang buồng trứng]}
+
+  # ---- lesion: one per lesion ---------------------------------------------------------------
+  nodule.side:
+    label: Bên
+    kind: choice
+    values:
+      right: {label: Phải, report: bên phải, say: [bên phải, phần phụ phải]}
+      left: {label: Trái, report: bên trái, say: [bên trái, phần phụ trái]}
+      midline: {label: Đường giữa, report: đường giữa, say: [đường giữa]}
+  nodule.origin:
+    label: Nguồn gốc
+    kind: choice
+    values:
+      ovarian: {label: Buồng trứng, report: tại buồng trứng, say: [tại buồng trứng]}
+      extraovarian: {label: Ngoài buồng trứng, report: ngoài buồng trứng, say: [ngoài buồng trứng, cạnh buồng trứng]}
+      uncertain: {label: Phần phụ, chưa rõ nguồn gốc, report: tại phần phụ}
+  nodule.type:
+    label: Loại tổn thương
+    kind: choice
+    rule_input: true
+    eval: critical
+    description: >-
+      Hai thùy = 2 khoang, đa thùy = từ 3 khoang. Phần đặc = nhô từ 3 mm vào lòng nang; tổn thương đặc =
+      đặc từ 80 % (AC, glossary). "điển hình" chỉ ghi khi bác sĩ kết luận như vậy.
+    prompt:
+      title: Loại tổn thương
+      target: nodules[].fields.type
+      notes:
+        - Nang có phần đặc hoặc nhú -> loại "..._solid", không ghi loại không có phần đặc.
+        - Nang một thùy trống âm, thành mỏng nhẵn -> simple_cyst; có hồi âm bên trong hoặc vách không hoàn toàn -> unilocular.
+    values:
+      follicle: {label: Nang noãn, report: nang noãn, say: [nang noãn, nang cơ năng], acr: Follicle}
+      corpus_luteum: {label: Hoàng thể, report: nang hoàng thể, say: [nang hoàng thể, hoàng thể], acr: Corpus luteum}
+      simple_cyst: {label: Nang đơn giản, report: nang đơn giản, say: [nang đơn giản, nang đơn thuần], acr: Simple cyst}
+      hemorrhagic_cyst: {label: Nang xuất huyết điển hình, report: nang xuất huyết điển hình, say: [nang xuất huyết điển hình, nang xuất huyết], acr: Typical hemorrhagic cyst}
+      dermoid: {label: Nang bì điển hình, report: nang bì điển hình, say: [nang bì, u nang bì, u quái trưởng thành], acr: Typical dermoid cyst}
+      endometrioma: {label: Nang lạc nội mạc điển hình, report: nang lạc nội mạc tử cung điển hình, say: [nang lạc nội mạc], acr: Typical endometrioma}
+      paraovarian_cyst: {label: Nang cạnh buồng trứng điển hình, report: nang cạnh buồng trứng điển hình, say: [nang cạnh buồng trứng], acr: Typical paraovarian cyst}
+      inclusion_cyst: {label: Nang vùi phúc mạc điển hình, report: nang vùi phúc mạc điển hình, say: [nang vùi phúc mạc, nang giả phúc mạc], acr: Typical peritoneal inclusion cyst}
+      hydrosalpinx: {label: Ứ dịch vòi trứng điển hình, report: ứ dịch vòi trứng điển hình, say: [ứ dịch vòi trứng, ứ dịch tai vòi], acr: Typical hydrosalpinx}
+      unilocular: {label: 'Nang một thùy, không có phần đặc', report: nang một thùy không có phần đặc, say: [nang một thùy], acr: 'Unilocular, no solid component'}
+      bilocular: {label: 'Nang hai thùy, không có phần đặc', report: nang hai thùy không có phần đặc, say: [nang hai thùy], acr: 'Bilocular, no solid component'}
+      multilocular: {label: 'Nang đa thùy, không có phần đặc', report: nang đa thùy không có phần đặc, say: [nang đa thùy, nang nhiều vách], acr: 'Multilocular, no solid component'}
+      unilocular_solid: {label: Nang một thùy có phần đặc, report: nang một thùy có phần đặc, say: [nang một thùy có phần đặc, nang một thùy có nhú], acr: Unilocular with solid component}
+      bilocular_solid: {label: Nang hai thùy có phần đặc, report: nang hai thùy có phần đặc, say: [nang hai thùy có phần đặc], acr: Bilocular with solid component}
+      multilocular_solid: {label: Nang đa thùy có phần đặc, report: nang đa thùy có phần đặc, say: [nang đa thùy có phần đặc], acr: Multilocular with solid component}
+      solid: {label: Khối đặc, report: khối đặc, say: [khối đặc, khối dạng đặc], acr: Solid or solid-appearing}
+  nodule.size:
+    label: Kích thước
+    kind: dims
+    axes: [length_mm, width_mm, height_mm]
+    rule_input: true
+    eval: critical
+    description: Ba chiều (mm); phân loại theo đường kính lớn nhất (GC 7).
+  nodule.contour:
+    label: Bờ
+    kind: choice
+    rule_input: true
+    eval: critical
+    description: Với nang là thành trong và vách; với khối đặc là bờ ngoài (AC, glossary).
+    values:
+      smooth: {label: Nhẵn, report: bờ nhẵn, say: [thành nhẵn, bờ nhẵn, thành trong đều], acr: Smooth}
+      irregular: {label: Không đều, report: bờ không đều, say: [thành không đều, bờ không đều], acr: Irregular}
+  nodule.papillary:
+    label: Nhú
+    kind: choice
+    rule_input: true
+    description: Nhú = phần đặc có dịch bao quanh ba phía (AC, glossary).
+    values:
+      none: {label: 'Phần đặc không phải nhú', report: phần đặc không có dạng nhú, say: [không có nhú]}
+      lt4: {label: 1-3 nhú, report: dưới 4 nhú, say: [dưới bốn nhú, một nhú, vài nhú]}
+      ge4: {label: Từ 4 nhú, report: từ 4 nhú trở lên, say: [từ bốn nhú, nhiều nhú]}
+  nodule.solid_size:
+    label: Kích thước phần đặc lớn nhất
+    kind: dims
+    axes: [length_mm, width_mm, height_mm]
+  nodule.color_score:
+    label: Điểm màu Doppler
+    kind: choice
+    rule_input: true
+    eval: critical
+    prompt:
+      title: Điểm màu
+      target: nodules[].fields.color_score
+      notes:
+        - 'Bác sĩ đọc "điểm màu hai" -> "2"; hoặc dùng các cụm từ ở trên. Không nói tới mạch thì để trống.'
+    values:
+      '1': {label: 1 - không có mạch, report: điểm màu 1 (không có tín hiệu mạch), say: [không tăng sinh mạch, không có tín hiệu mạch]}
+      '2': {label: 2 - ít, report: điểm màu 2 (tín hiệu mạch ít), say: [tín hiệu mạch ít]}
+      '3': {label: 3 - vừa, report: điểm màu 3 (tín hiệu mạch vừa), say: [tín hiệu mạch vừa]}
+      '4': {label: 4 - nhiều, report: điểm màu 4 (tín hiệu mạch nhiều), say: [tăng sinh mạch nhiều]}
+  nodule.shadowing:
+    label: Bóng cản
+    kind: choice
+    rule_input: true
+    description: Chỉ tính bóng cản lan tỏa hoặc rộng, không tính bóng do khúc xạ (AC, glossary).
+    values:
+      present: {label: Có, report: có bóng cản phía sau, say: [có bóng cản]}
+      absent: {label: Không, report: không có bóng cản, say: [không có bóng cản]}
+  nodule.content:
+    label: Hồi âm bên trong
+    kind: text
+  nodule.change:
+    label: So với lần trước
+    kind: text
+  nodule.other_description:
+    label: Mô tả khác
+    kind: text
+  nodule.physician_category:
+    label: O-RADS bác sĩ đọc
+    kind: choice
+    eval: critical
+    values_from: assessment.categories
+    description: Mức do chính bác sĩ nói cho tổn thương này; giữ để so với mức hệ thống tính.
+
+  # ---- peritoneum ---------------------------------------------------------------------------
+  peritoneum.ascites:
+    label: Dịch ổ bụng
+    kind: choice
+    rule_input: true
+    values:
+      none: {label: Không có, report: không có dịch ổ bụng, say: [không có dịch ổ bụng], benign: true}
+      physiologic: {label: Ít dịch sinh lý, report: ít dịch cùng đồ sinh lý, say: [ít dịch cùng đồ, dịch sinh lý], benign: true}
+      small: {label: Ít, report: dịch ổ bụng lượng ít, say: [dịch ổ bụng lượng ít]}
+      moderate: {label: Vừa, report: dịch ổ bụng lượng vừa, say: [dịch ổ bụng lượng vừa]}
+      large: {label: Nhiều, report: dịch ổ bụng lượng nhiều, say: [dịch ổ bụng lượng nhiều]}
+  peritoneum.nodules:
+    label: Nốt phúc mạc
+    kind: choice
+    rule_input: true
+    values:
+      none: {label: Không có, report: không thấy nốt phúc mạc, say: [không thấy nốt phúc mạc], benign: true}
+      present: {label: Có, report: có nốt phúc mạc, say: [có nốt phúc mạc, dày phúc mạc dạng nốt]}
+  peritoneum.other_cause:
+    label: Dịch hoặc nốt phúc mạc có nguyên nhân khác
+    kind: flag
+    rule_input: true
+    description: Bác sĩ nói dịch hoặc nốt phúc mạc do bệnh khác (xơ gan, ung thư khác...).
+  peritoneum.description:
+    label: Mô tả dịch, phúc mạc
+    kind: text
+
+  # ---- impression ---------------------------------------------------------------------------
+  impression.category:
+    label: Phân loại O-RADS (cả lần khám)
+    kind: choice
+    eval: critical
+    values_from: assessment.categories
+    description: Mức cao nhất trong các tổn thương (GC 3); bác sĩ xác nhận.
+  impression.other:
+    label: Kết luận khác
+    kind: text
+
+thresholds:
+  physiologic_mm: 30       # AC
+  watch_mm: 50             # AC, CBL
+  large_mm: 100            # AC
+  menopause_age: 50        # GC 4: older than this, when uncertain or the uterus is absent
+  late_menopause_age: 55   # GC 4: from this age
+
+assessment:
+  categories:
+    - {code: "0", rank: 0, name: Incomplete evaluation, label: Chưa đánh giá đầy đủ, management: Siêu âm lại hoặc chụp cộng hưởng từ.}
+    - {code: "1", rank: 1, name: Normal ovary, label: Buồng trứng bình thường, management: Không cần theo dõi thêm.}
+    - {code: "2", rank: 2, name: Almost certainly benign, label: Gần như chắc chắn lành tính (nguy cơ dưới 1 %)}
+    - code: "3"
+      rank: 3
+      name: Low risk
+      label: Nguy cơ thấp (1 đến dưới 10 %)
+      management: Nếu không phẫu thuật, cân nhắc siêu âm lại trong vòng 6 tháng. Khám chuyên khoa phụ sản.
+    - code: "4"
+      rank: 4
+      name: Intermediate risk
+      label: Nguy cơ trung bình (10 đến dưới 50 %)
+      management: >-
+        Siêu âm bởi bác sĩ chuyên sâu, hoặc cộng hưởng từ có chấm điểm O-RADS MRI, hoặc theo phác đồ ung thư
+        phụ khoa. Khám phụ sản có hội chẩn ung thư phụ khoa.
+    - code: "5"
+      rank: 5
+      name: High risk
+      label: Nguy cơ cao (từ 50 %)
+      management: Chẩn đoán hình ảnh theo phác đồ ung thư phụ khoa. Khám chuyên khoa ung thư phụ khoa.
+
+  # `size` limits the largest diameter: min (>=), gt (>), max (<=), lt (<), each a named threshold.
+  # An input that is not mentioned matches nothing, so the lesion stays without a category.
+  rules:
+    - {id: O1-FOLLICLE, category: "1", when: {nodule.type: [follicle, simple_cyst], exam.menopause: [pre]}, size: {max: physiologic_mm}, source: AC}
+    - {id: O1-CORPUS-LUTEUM, category: "1", when: {nodule.type: [corpus_luteum], exam.menopause: [pre]}, source: AC}
+
+    - {id: O2-SIMPLE-SMALL, category: "2", when: {nodule.type: [follicle, simple_cyst], exam.menopause: &after [post, post_early, post_late]}, size: {max: physiologic_mm}, source: AC}
+    - {id: O2-SIMPLE, category: "2", when: {nodule.type: [follicle, simple_cyst]}, size: {gt: physiologic_mm, lt: large_mm}, source: AC}
+    - {id: O2-SMOOTH, category: "2", when: {nodule.type: [unilocular, bilocular], nodule.contour: [smooth]}, size: {lt: large_mm}, source: AC}
+    # after 5 years of menopause this is no longer a typical lesion: describe it with the other terms (CBL)
+    - {id: O2-HEMORRHAGIC, category: "2", when: {nodule.type: [hemorrhagic_cyst], exam.menopause: [pre, post_early]}, size: {lt: large_mm}, source: 'AC, CBL'}
+    - {id: O2-CLASSIC, category: "2", when: {nodule.type: [dermoid, endometrioma]}, size: {lt: large_mm}, source: 'AC, CBL'}
+    - {id: O2-EXTRAOVARIAN, category: "2", when: {nodule.type: [paraovarian_cyst, inclusion_cyst, hydrosalpinx]}, source: 'AC, CBL'}
+
+    - {id: O3-SIMPLE, category: "3", when: {nodule.type: [follicle, simple_cyst]}, size: {min: large_mm}, source: AC}
+    - {id: O3-SMOOTH, category: "3", when: {nodule.type: [unilocular, bilocular], nodule.contour: [smooth]}, size: {min: large_mm}, source: AC}
+    - {id: O3-HEMORRHAGIC, category: "3", when: {nodule.type: [hemorrhagic_cyst], exam.menopause: [pre, post_early]}, size: {min: large_mm}, source: 'AC, CBL'}
+    - {id: O3-CLASSIC, category: "3", when: {nodule.type: [dermoid, endometrioma]}, size: {min: large_mm}, source: 'AC, CBL'}
+    - {id: O3-UNILOCULAR-IRREGULAR, category: "3", when: {nodule.type: [unilocular], nodule.contour: [irregular]}, source: AC}
+    - {id: O3-MULTILOCULAR, category: "3", when: {nodule.type: [multilocular], nodule.contour: [smooth], nodule.color_score: ["1", "2", "3"]}, size: {lt: large_mm}, source: AC}
+    - {id: O3-SOLID-NO-FLOW, category: "3", when: {nodule.type: [solid], nodule.contour: [smooth], nodule.color_score: ["1"]}, source: AC}
+    - {id: O3-SOLID-SHADOWING, category: "3", when: {nodule.type: [solid], nodule.contour: [smooth], nodule.shadowing: [present], nodule.color_score: ["2", "3"]}, source: AC}
+
+    - {id: O4-BILOCULAR-IRREGULAR, category: "4", when: {nodule.type: [bilocular], nodule.contour: [irregular]}, source: AC}
+    - {id: O4-MULTILOCULAR-LARGE, category: "4", when: {nodule.type: [multilocular], nodule.contour: [smooth], nodule.color_score: ["1", "2", "3"]}, size: {min: large_mm}, source: AC}
+    - {id: O4-MULTILOCULAR-FLOW, category: "4", when: {nodule.type: [multilocular], nodule.contour: [smooth], nodule.color_score: ["4"]}, source: AC}
+    - {id: O4-MULTILOCULAR-IRREGULAR, category: "4", when: {nodule.type: [multilocular], nodule.contour: [irregular]}, source: AC}
+    - {id: O4-UNILOCULAR-SOLID, category: "4", when: {nodule.type: [unilocular_solid], nodule.papillary: [none, lt4]}, source: AC}
+    - {id: O4-LOCULAR-SOLID, category: "4", when: {nodule.type: [bilocular_solid, multilocular_solid], nodule.color_score: ["1", "2"]}, source: AC}
+    - {id: O4-SOLID, category: "4", when: {nodule.type: [solid], nodule.contour: [smooth], nodule.shadowing: [absent], nodule.color_score: ["2", "3"]}, source: AC}
+
+    - {id: O5-PAPILLARY, category: "5", when: {nodule.type: [unilocular_solid], nodule.papillary: [ge4]}, source: AC}
+    - {id: O5-LOCULAR-SOLID, category: "5", when: {nodule.type: [bilocular_solid, multilocular_solid], nodule.color_score: ["3", "4"]}, source: AC}
+    - {id: O5-SOLID-FLOW, category: "5", when: {nodule.type: [solid], nodule.contour: [smooth], nodule.color_score: ["4"]}, source: AC}
+    - {id: O5-SOLID-IRREGULAR, category: "5", when: {nodule.type: [solid], nodule.contour: [irregular]}, source: AC}
+
+  # The exam: the highest lesion (GC 3). Category 1 when the physician says there is no lesion and both
+  # ovaries are seen normal. An ovary not seen or absent is "not applicable", not 0 (GC 2).
+  exam:
+    from_lesions: highest
+    no_lesion: "1"
+    zero_when: {field: exam.inadequate, value: true, source: 'AC; GC 2'}
+    upgrades:
+      - {id: O5-PERITONEAL-NODULES, category: "5", when: {peritoneum.nodules: [present]}, unless: {peritoneum.other_cause: true}, source: AC}
+      # ascites beside a category 1-2 lesion: another cause must be considered first (AC, footnote)
+      - {id: O5-ASCITES, category: "5", from: ["3", "4"], when: {peritoneum.ascites: [small, moderate, large]}, unless: {peritoneum.other_cause: true}, source: AC}
+
+  # Management of category 2 (and of a solid category 3) depends on the lesion; the first row that
+  # holds replaces the text of the category.
+  management_rows:
+    - {id: M2-SIMPLE-PRE, category: "2", when: {nodule.type: [follicle, simple_cyst], exam.menopause: [pre]}, size: {max: watch_mm}, text: Không cần theo dõi thêm., source: AC}
+    - {id: M2-SIMPLE-POST-SMALL, category: "2", when: {nodule.type: [follicle, simple_cyst], exam.menopause: *after}, size: {max: physiologic_mm}, text: Không cần theo dõi thêm., source: AC}
+    - {id: M2-SIMPLE, category: "2", when: {nodule.type: [follicle, simple_cyst], exam.menopause: [pre, post, post_early, post_late]}, text: Siêu âm lại sau 12 tháng., source: AC}
+    - {id: M2-SMOOTH-PRE-SMALL, category: "2", when: {nodule.type: [unilocular, bilocular], exam.menopause: [pre]}, size: {max: physiologic_mm}, text: Không cần theo dõi thêm., source: AC}
+    - {id: M2-SMOOTH-POST-SMALL, category: "2", when: {nodule.type: [unilocular, bilocular], exam.menopause: *after}, size: {max: physiologic_mm}, text: Siêu âm lại sau 12 tháng., source: AC}
+    - {id: M2-SMOOTH, category: "2", when: {nodule.type: [unilocular, bilocular]}, size: {gt: physiologic_mm}, text: Siêu âm lại sau 6 tháng., source: AC}
+    - {id: M2-HEMORRHAGIC-PRE-SMALL, category: "2", when: {nodule.type: [hemorrhagic_cyst], exam.menopause: [pre]}, size: {max: watch_mm}, text: Không cần theo dõi thêm., source: CBL}
+    - {id: M2-HEMORRHAGIC-PRE, category: "2", when: {nodule.type: [hemorrhagic_cyst], exam.menopause: [pre]}, size: {gt: watch_mm}, text: Siêu âm lại sau 2-3 tháng., source: CBL}
+    - {id: M2-HEMORRHAGIC-POST, category: "2", when: {nodule.type: [hemorrhagic_cyst], exam.menopause: [post_early]}, text: 'Để khẳng định: siêu âm lại sau 2-3 tháng, hoặc siêu âm bởi bác sĩ chuyên sâu, hoặc cộng hưởng từ có chấm điểm O-RADS MRI.', source: CBL}
+    - {id: M2-DERMOID-SMALL, category: "2", when: {nodule.type: [dermoid]}, size: {max: physiologic_mm}, text: Có thể cân nhắc siêu âm lại sau 12 tháng., source: CBL}
+    - {id: M2-DERMOID, category: "2", when: {nodule.type: [dermoid]}, size: {gt: physiologic_mm}, text: 'Nếu không phẫu thuật, siêu âm lại sau 12 tháng.', source: CBL}
+    - {id: M2-ENDOMETRIOMA-PRE, category: "2", when: {nodule.type: [endometrioma], exam.menopause: [pre]}, text: 'Nếu không phẫu thuật, siêu âm lại sau 12 tháng.', source: CBL}
+    - {id: M2-ENDOMETRIOMA-POST, category: "2", when: {nodule.type: [endometrioma], exam.menopause: *after}, text: 'Lần khám đầu, để khẳng định: siêu âm lại sau 2-3 tháng, hoặc siêu âm bởi bác sĩ chuyên sâu, hoặc cộng hưởng từ có chấm điểm O-RADS MRI. Sau đó nếu không phẫu thuật, siêu âm lại sau 12 tháng.', source: CBL}
+    - {id: M2-EXTRAOVARIAN, category: "2", when: {nodule.type: [paraovarian_cyst, inclusion_cyst, hydrosalpinx]}, text: Không cần theo dõi bằng hình ảnh., source: CBL}
+    - {id: M3-SOLID, category: "3", when: {nodule.type: [solid]}, text: 'Nếu không phẫu thuật, cân nhắc siêu âm lại trong vòng 6 tháng; có thể siêu âm bởi bác sĩ chuyên sâu hoặc cộng hưởng từ có chấm điểm O-RADS MRI. Khám chuyên khoa phụ sản.', source: AC}
+
+  awaiting_review:
+    - id: P1
+      label: dịch ổ bụng cùng tổn thương mức 1-2 không tự nâng lên mức 5
+      question: >-
+        Có dịch ổ bụng nhưng chỉ có tổn thương mức 1-2: hệ thống nhắc tìm nguyên nhân khác và không tự
+        nâng lên 5. Đồng ý?
+    - id: P2
+      label: nang noãn ở người đã mãn kinh tính như nang đơn giản
+      question: Bác sĩ gọi "nang noãn" ở người đã mãn kinh hoặc khi nang trên 3 cm; xếp như nang đơn giản?
+
+constraints:
+  - id: HEMORRHAGIC_LATE_MENOPAUSE
+    source: CBL - should not occur 5 years or more after menopause; describe with the other terms
+    severity: warning
+    if: {exam.menopause: [post_late]}
+    forbid: {nodule.type: [hemorrhagic_cyst]}
+    message: '{nodule}: nang xuất huyết không được coi là điển hình khi mãn kinh từ 5 năm; cần mô tả lại theo thành, vách và phần đặc.'
+  - id: SOLID_PART_WITHOUT_TYPE
+    source: AC, glossary - a papillary projection is a solid component
+    severity: warning
+    if: {nodule.papillary: [lt4, ge4]}
+    forbid: {nodule.type: [follicle, corpus_luteum, simple_cyst, unilocular, bilocular, multilocular]}
+    message: '{nodule}: có nhú nhưng loại tổn thương là {features}; kiểm tra lại.'
+
+# What the printed report looks like (ADR 0017): wording and order, never a condition on a category.
+report:
+  lesion_name: Tổn thương
+  sections:
+    uterus:
+      title: Tử cung
+      normal: Tử cung kích thước bình thường, cơ tử cung đồng nhất.
+      fields: [uterus.status, uterus.size, uterus.description]
+    endometrium:
+      title: Nội mạc tử cung
+      normal: Nội mạc tử cung đều.
+      fields: [endometrium.status, endometrium.thickness_mm, endometrium.description]
+    ovary_right:
+      title: Buồng trứng phải
+      normal: Buồng trứng phải không thấy bất thường.
+      fields: [ovary_right.status, ovary_right.size, ovary_right.description]
+    ovary_left:
+      title: Buồng trứng trái
+      normal: Buồng trứng trái không thấy bất thường.
+      fields: [ovary_left.status, ovary_left.size, ovary_left.description]
+    peritoneum:
+      title: Dịch ổ bụng, phúc mạc
+      normal: 'Không có dịch ổ bụng, không thấy nốt phúc mạc.'
+      fields: [peritoneum.ascites, peritoneum.nodules, peritoneum.other_cause, peritoneum.description]
+  lesion_lines:
+    - [nodule.side, nodule.origin, nodule.type, nodule.size]
+    - [nodule.contour, nodule.content, nodule.papillary, nodule.solid_size, nodule.shadowing]
+    - [nodule.color_score]
+    - [nodule.change, nodule.other_description]
+  technique: [exam.route]
+  conclusion:
+    statement: adnexa.lesion      # the field that says there is no lesion
+    lesion: [nodule.type, nodule.side]
+    none: Không thấy khối phần phụ.
+
+open_questions:
+  - id: Q1
+    topic: Mẫu báo cáo
+    question: Xin mẫu báo cáo siêu âm phụ khoa của khoa (đã xóa thông tin người bệnh) để sửa câu chữ và thứ tự các mục.
+    blocks: [report]
+  - id: Q2
+    topic: Điểm màu và mãn kinh
+    question: Bác sĩ có đọc điểm màu (1-4) và tình trạng mãn kinh khi đọc kết quả không? Nếu không, lấy tình trạng mãn kinh từ đâu?
+    blocks: [nodule.color_score, exam.menopause]
+  - id: Q3
+    topic: Đơn vị
+    question: Kích thước đọc theo cm hay mm?
+    blocks: [nodule.size]
+  - id: Q4
+    topic: Từ tiếng Việt
+    question: >-
+      Khoa gọi thế nào cho "unilocular / bilocular / multilocular" (một / hai / đa thùy, hay khoang, ngăn),
+      "papillary projection" (nhú, chồi) và "shadowing" (bóng cản, bóng lưng)?
+    blocks: [nodule.type, nodule.papillary, nodule.shadowing]
+  - id: Q5
+    topic: Khi bác sĩ phân vân
+    question: >-
+      ACR khuyên chọn mức nguy cơ cao hơn khi phân vân về một đặc điểm (GC 8). Hệ thống để trống và nhắc,
+      không tự chọn. Đồng ý?
+    blocks: [assessment.rules]
+  - id: Q6
+    topic: Dịch ổ bụng, nang noãn
+    question: Xem P1 và P2.
+    blocks: [P1, P2]

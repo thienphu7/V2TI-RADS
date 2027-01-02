@@ -15,6 +15,8 @@ ALLOWED = {
     "messages/tirads.py",
     "messages/lungrads.py",
     "messages/lirads.py",
+    "messages/orads.py",
+    "messages/pirads.py",
     # the consent notice the physician reads (ADR 0009), versioned on its own
     "messages/consent.py",
     # what the physician says: patterns and vocabulary matched in the transcript

@@ -772,6 +772,14 @@
       ],
       "title": "Management"
      },
+     "measures": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "default": {},
+      "title": "Measures",
+      "type": "object"
+     },
      "missing": {
       "default": [],
       "items": {

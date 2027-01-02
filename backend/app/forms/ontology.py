@@ -57,6 +57,10 @@ class PackField(_Lenient):
     prompt: PackPrompt | None = None
     values: dict[str, PackValue] = Field(default_factory=dict)
     values_from: str | None = None
+    # axes of a dims field in print order; None: long and short axis
+    axes: tuple[str, ...] | None = Field(default=None, exclude_if=lambda v: v is None)
+    # printed before a value whose phrase does not say what it is of ("T2W" before "4/5")
+    report_label: str | None = Field(default=None, exclude_if=lambda v: v is None)
     lung_rads_input: bool = False
 
 
