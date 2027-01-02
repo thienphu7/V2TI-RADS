@@ -124,7 +124,7 @@ def _lesion(values: Values, nid: int, exam_date: date, rules: Rules) -> LesionRe
     said = _text(values, prefix + "growth")
     measured = growth.reading(rules.limits) if growth else None
     capsule = _text(values, prefix + "capsule")
-    used = measured or said
+    used = said or measured  # the physician's word wins (owner decision, 2027-01-02)
     found = categorize(
         Observation(
             size_mm=size,
@@ -151,7 +151,8 @@ def _lesion(values: Values, nid: int, exam_date: date, rules: Rules) -> LesionRe
     notices = [found.notice] if found.notice and not missing else []
     threshold = PRESENT["growth"]
     if measured and said and (measured == threshold) != (said == threshold):
-        notices.append(Notice.GROWTH_MISMATCH)
+        above = measured == threshold
+        notices.append(Notice.GROWTH_MEASURED_ABOVE if above else Notice.GROWTH_MEASURED_BELOW)
     measures = {} if growth is None else {"growth_percent": growth.percent}
     if growth and growth.days is not None:
         measures["growth_days"] = growth.days

@@ -228,14 +228,40 @@ def test_growth_reaches_the_threshold_at_half_more_within_six_months() -> None:
     assert late is not None and late.within_limit
 
 
-def test_measured_growth_is_used_and_a_different_reading_is_reminded() -> None:
-    grown = {**LR3, "prior_size": {"long_mm": 10}}
-    lesions, _ = run(grown, exam__comparison_date="2026-10-02")
-    assert lesions[1].category == "LR-5" and lesions[1].notices == [Notice.GROWTH_MISMATCH]
-    assert lesions[1].measures == {"growth_percent": 50.0, "growth_days": 92}
-    # without a date the physician's word stands
-    lesions, _ = run({**grown, "growth": "threshold"})
+def test_measured_growth_is_used_when_the_physician_says_nothing_of_it() -> None:
+    silent = {**LR3, "growth": None, "prior_size": {"long_mm": 10}}
+    lesions, _ = run(silent, exam__comparison_date="2026-10-02")
     assert lesions[1].category == "LR-5" and lesions[1].notices == []
+    assert lesions[1].measures == {"growth_percent": 50.0, "growth_days": 92}
+    # half more at an unknown interval is no answer: the growth is asked
+    lesions, _ = run(silent)
+    assert lesions[1].category is None and lesions[1].missing == ["nodules.1.growth"]
+
+
+@pytest.mark.parametrize(
+    ("said", "prior_mm", "category", "notices"),
+    [
+        ("none", 10, "LR-3", [Notice.GROWTH_MEASURED_ABOVE]),
+        ("unclear", 10, "LR-3", [Notice.GROWTH_MEASURED_ABOVE]),
+        ("threshold", 12, "LR-5", [Notice.GROWTH_MEASURED_BELOW]),
+        ("threshold", 10, "LR-5", []),
+        ("none", 14.6, "LR-3", []),  # no ancillary sign out of a difference in measuring
+    ],
+)
+def test_the_growth_the_physician_says_wins_over_the_sizes_and_a_difference_is_reminded(
+    said: str, prior_mm: float, category: str, notices: list[Notice]
+) -> None:
+    grown = {**LR3, "growth": said, "prior_size": {"long_mm": prior_mm}}
+    lesions, _ = run(grown, exam__comparison_date="2026-10-02")
+    assert (lesions[1].category, lesions[1].notices) == (category, notices)
+    assert lesions[1].measures["growth_percent"] > 0  # what was measured is still shown
+
+
+def test_growth_denied_by_the_physician_gives_no_ground_to_go_up() -> None:
+    noise = {**LR3, "prior_size": {"long_mm": 14.6}, "ancillary_choice": "up"}
+    lesions, _ = run(noise, exam__comparison_date="2026-10-02")
+    assert lesions[1].category == "LR-3"
+    assert lesions[1].notices == [Notice.ANCILLARY_NOT_APPLIED]
 
 
 def test_signs_in_other_fields_count_as_ancillary() -> None:

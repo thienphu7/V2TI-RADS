@@ -14,9 +14,13 @@ NOTICE_TEXTS: dict[str, str] = {
     ),
     "TREATED": "tổn thương đã điều trị chỉ được mô tả, không xếp mức LI-RADS chẩn đoán.",
     "PROVEN": "tổn thương đã có giải phẫu bệnh không xếp mức LI-RADS.",
-    "GROWTH_MISMATCH": (
-        "mức tăng kích thước bác sĩ đọc khác mức tính từ hai kích thước và ngày chụp; đang dùng "
-        "mức tính."
+    "GROWTH_MEASURED_ABOVE": (
+        "hai kích thước và ngày chụp cho thấy tăng đạt ngưỡng, khác lời bác sĩ; đang dùng lời bác "
+        "sĩ, hãy kiểm tra lại."
+    ),
+    "GROWTH_MEASURED_BELOW": (
+        "bác sĩ đọc tăng đạt ngưỡng nhưng hai kích thước và ngày chụp cho thấy chưa đạt; đang dùng "
+        "lời bác sĩ, hãy kiểm tra lại."
     ),
     "ANCILLARY_UP_POSSIBLE": (
         "có dấu hiệu phụ trợ nghiêng về ác tính: bác sĩ có thể nâng một bậc (không lên LR-5)."

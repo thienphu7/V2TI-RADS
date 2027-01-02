@@ -178,8 +178,8 @@ fields:
     rule_input: true
     eval: critical
     description: >-
-      Đạt ngưỡng = tăng từ 50 % trong tối đa 6 tháng so với CLVT / CHT trước (p. 20). Tính từ hai kích
-      thước và hai ngày khi có đủ, nếu không thì theo lời bác sĩ.
+      Đạt ngưỡng = tăng từ 50 % trong tối đa 6 tháng so với CLVT / CHT trước (p. 20). Theo lời bác sĩ;
+      chỉ khi bác sĩ không nói thì phần mềm mới tính từ hai kích thước và hai ngày.
     values:
       none: {label: Không, report: không tăng kích thước, say: [kích thước không đổi]}
       threshold: {label: Tăng đạt ngưỡng, report: tăng kích thước đạt ngưỡng, say: [tăng trên năm mươi phần trăm, tăng kích thước đạt ngưỡng], acr: Threshold growth}
