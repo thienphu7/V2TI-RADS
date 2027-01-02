@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Icon, Modal, Spinner } from "../components/common.jsx";
 import ReportLines from "../report/ReportLines.jsx";
+import { capitalize } from "../util.js";
 
 export function FinalizeDialog({ report, onClose }) {
   const warnings = report.issues.filter((i) => i.severity === "warning");
@@ -47,7 +48,7 @@ export function WaitSlmDialog({ report, onClose }) {
  * or Esc never deletes by accident. Undo is offered by the toast after the delete.
  */
 export function DeleteNoduleDialog({ facts, onClose }) {
-  const noun = facts.nonMass ? "vùng" : "nốt";
+  const noun = facts.nonMass ? "vùng" : facts.noun;
   const tr = facts.tr ? `tr${facts.tr.replace(/\D/g, "")}` : "none";
   return (
     <Modal className="alert-dlg" onClose={onClose}
@@ -56,7 +57,7 @@ export function DeleteNoduleDialog({ facts, onClose }) {
       <span className="alert-icon" aria-hidden="true"><Icon name="trash" size={20} /></span>
       <div className="alert-text">
         <h2>Xóa {facts.name}?</h2>
-        <p>{noun === "nốt" ? "Nốt" : "Vùng"} sẽ bị bỏ khỏi báo cáo. Lời đọc vẫn giữ nguyên.</p>
+        <p>{capitalize(noun)} sẽ bị bỏ khỏi báo cáo. Lời đọc vẫn giữ nguyên.</p>
       </div>
       <div className="alert-item">
         <div className="alert-item-head">

@@ -2,7 +2,7 @@
 // printed one filled, the physician's marked, the computed one shown apart when it differs; the S modifier;
 // and reminders. Suggestions (0, S) are never applied here: the physician picks.
 import { fmtDate } from "../../util.js";
-import { lesionSection } from "../../workspace/layout.js";
+import { UNKNOWN_NOTICE, fieldName } from "../exam.js";
 
 /** Everything the bar draws, or null when the report or its form has no Lung-RADS (TI-RADS). */
 export function lungBar(report, defs) {
@@ -68,9 +68,6 @@ export function lungBar(report, defs) {
   };
 }
 
-// a code this page has no text for (a newer server): never shown as it is
-const UNKNOWN_NOTICE = "Có nhắc nhở khác của hệ thống; xem danh sách kiểm tra.";
-const UNKNOWN_FIELD = "một mục chưa có tên";
 const S_RULE = "P6";
 
 /** Which follow-up this exam is, and whether that was worked out from the two dates; null when unknown. */
@@ -81,26 +78,6 @@ function examKind(view, defs) {
 }
 
 const reasons = (list) => (list?.length ? `: ${list.join("; ")}` : "");
-
-/** A field path in words: "Nốt 2 – Kích thước" for a nodule's field, never the path itself. */
-function fieldName(path, report, defs) {
-  const m = /^nodules\.(\d+)\.(.+)$/.exec(path);
-  if (m) {
-    const section = lesionSection(defs);
-    const label = defs.fields?.[`${section?.def_prefix ?? "nodule."}${m[2]}`]?.label;
-    const n = report.nodules?.find((x) => x.id === Number(m[1]));
-    if (!label) return UNKNOWN_FIELD;
-    return n ? `${section?.tab ?? "Nốt"} ${n.index} – ${label}` : label;
-  }
-  return defs.fields?.[path]?.label ?? UNKNOWN_FIELD;
-}
-
-/** What a click on a category cell does: confirm a heard one, clear the physician's own, else set it. */
-export function categoryClick(bar, code) {
-  if (bar.stated?.status === "suggested" && bar.stated.value === code) return { set: code };
-  if (bar.source === "physician" && bar.printed?.code === code) return { clear: true };
-  return { set: code };
-}
 
 /** The S value a click sends: a heard S is confirmed, otherwise S is switched. */
 export function sClick(bar) {

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
-  DEFAULT_RADS, PLANNED_SYSTEMS, RADS_SYSTEMS, formOf, lesionLevel, levelTone, liveSystems, radsOf, rowLevel, switchSystem, systemToMoveTo, templatesEditable, templatesOf, versionOf,
+  DEFAULT_RADS, PLANNED_SYSTEMS, RADS_SYSTEMS, formOf, lesionLevel, levelTone, liveSystems, radsOf, rowLevel, switchSystem, switchTemplate, systemToMoveTo, templatesEditable, templatesOf, versionOf,
 } from "./index.js";
 
 test("without an answer from the server only TI-RADS can be used, and it is the default", () => {
@@ -213,4 +213,17 @@ test("only ui/src/rads names a system in code; shared screens ask it", () => {
   assert.ok(files.length > 20);
   const code = (f) => readFileSync(join(src, f), "utf8").split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join("\n");
   assert.deepEqual(files.filter((f) => named.test(code(f))), []);
+});
+
+test("a history row takes its system from its form, also when the code is one Lung-RADS has", () => {
+  assert.equal(rowLevel({ form_id: "lungrads-2026", category: "3" }).system, "lungrads");
+  // a TI-RADS study has no category: its highest level is shown
+  assert.equal(rowLevel({ form_id: "tirads-acr-2017", category: null, highest_tr: "TR3" }).system, "tirads");
+});
+
+test("another template changes the order name only where the forms of the system differ", () => {
+  const templates = [{ id: "nodule", form_id: "tirads-acr-2017" }, { id: "diffuse", form_id: "tirads-acr-2017" }];
+  const form = { rads: "tirads", template: "nodule", order_name: radsOf("tirads").order };
+  assert.deepEqual(switchTemplate(form, "diffuse", templates), { ...form, template: "diffuse" });
+  assert.equal(switchTemplate({ ...form, order_name: "Siêu âm cổ" }, "diffuse", templates).order_name, "Siêu âm cổ");
 });
