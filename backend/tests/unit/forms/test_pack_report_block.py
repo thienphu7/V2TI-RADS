@@ -95,6 +95,18 @@ def test_exam_fields_without_a_place_are_the_history() -> None:
             },
             "unknown place",
         ),
+        (
+            {
+                "sections": {
+                    "organ": {
+                        "title": "Organ",
+                        "fields": ["organ.status"],
+                        "not_examined": {"nodule.size": ["right"]},
+                    }
+                }
+            },
+            "unknown exam",
+        ),
     ],
 )
 def test_a_report_that_would_lose_a_field_stops_the_start(

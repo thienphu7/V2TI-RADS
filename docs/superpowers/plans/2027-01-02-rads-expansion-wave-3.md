@@ -113,7 +113,7 @@ Files: `domain/common/{pack_report,pack_checks,pack_result}.py`, `messages/pack.
 - [ ] `test_a_lesion_takes_away_the_normal_sentence_of_its_place`, over every pack: a section of the `report` block may have
   `lesions: {nodule.side: [right]}`. While a lesion matches, the section prints what was said of it and otherwise "Xem tổn
   thương 1.", never its normal sentence, whether that is a default, reworded or switched off. If the physician said
-  "normal" there, the error `NORMAL_WITH_LESION` asks which is right. A lesion without a side or zone takes the default
+  "normal" there, `NORMAL_WITH_LESION` reminds and does not block signing (owner, 2027-01-02). A lesion without a side or zone takes the default
   sentence from every section that could hold it. The packs of BI-RADS, O-RADS and PI-RADS get the key. LI-RADS does not: a liver of normal shape may hold
   an observation, so its normal sentence no longer speaks of the parenchyma.
 - [ ] `test_no_deployment_offers_a_draft`: every pack whose version ends in `-draft`, except `lungrads-2022`, is in no

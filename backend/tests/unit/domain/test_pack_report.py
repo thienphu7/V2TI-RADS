@@ -332,6 +332,42 @@ def test_a_lesion_takes_away_the_normal_sentence_of_its_place(form: str, key: st
         assert normal.rstrip(".") not in text(doc)
 
 
+@pytest.mark.parametrize(
+    ("values", "sections"),
+    [
+        ({"origin": "uncertain", "side": "right"}, ["ovary_right"]),
+        ({"origin": "ovarian", "side": "midline"}, ["ovary_right", "ovary_left"]),
+        ({"origin": "ovarian"}, ["ovary_right", "ovary_left"]),
+    ],
+)
+def test_a_lesion_that_may_lie_there_takes_the_normal_sentence_too(
+    values: dict[str, str], sections: list[str]
+) -> None:
+    doc, _ = render("orads-us-2022", {f"nodules.1.{k}": v for k, v in values.items()})
+    ovaries = {"section.ovary_right", "section.ovary_left"}
+    assert ovaries & set(doc.defaults_in_use) == ovaries - {f"section.{s}" for s in sections}
+    assert text(doc).count("Xem tổn thương 1.") == len(sections)
+
+
+@pytest.mark.parametrize("form", ["birads-us-2025", "birads-mg-2025"])
+@pytest.mark.parametrize(("side", "other"), [("right", "left"), ("left", "right")])
+def test_nothing_is_said_of_a_breast_that_was_not_examined(
+    form: str, side: str, other: str
+) -> None:
+    title = {"left": "Vú trái", "right": "Vú phải"}[other]
+    doc, _ = render(form, {"exam.side": side})
+    assert f"section.breast_{side}" in doc.defaults_in_use
+    assert f"- {title}:" not in text(doc) and "hai bên" not in text(doc)
+    assert ("phải" if side == "right" else "trái") in text(doc, "technique")
+    # what the physician says of it, or a lesion there, is never left out
+    doc, lost = render(form, {"exam.side": side, f"breast_{other}.status": "absent"})
+    assert f"- {title}: Đã cắt tuyến vú." in text(doc) and lost == []
+    doc, _ = render(form, {"exam.side": side, "nodules.1.side": other})
+    assert f"- {title}: Xem tổn thương 1." in text(doc)
+    both, _ = render(form, {"exam.side": "both"})
+    assert {"section.breast_left", "section.breast_right"} <= set(both.defaults_in_use)
+
+
 def test_a_lesion_elsewhere_leaves_the_normal_sentence() -> None:
     doc, _ = render("birads-us-2025", {"nodules.1.side": "right"})
     assert "section.breast_left" in doc.defaults_in_use

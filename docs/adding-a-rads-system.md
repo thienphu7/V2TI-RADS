@@ -66,8 +66,8 @@ guarantees, by test over every pack:
 
 - a category the physician read that differs from the computed one, or has none to compare with, blocks signing until
   it is confirmed; the confirmed one is printed;
-- a lesion takes away the normal sentence of its place, and a place said to be normal with a lesion in it blocks
-  signing;
+- a lesion takes away the normal sentence of its place, and a place said to be normal with a lesion in it is a
+  reminder; an organ the exam left out (`not_examined`) gets no normal sentence;
 - an abnormal value never comes with the normal sentence of its section, and a value the report does not say is a
   reminder;
 - a physician's template must keep every section and the lesions.

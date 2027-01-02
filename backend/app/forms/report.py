@@ -24,6 +24,10 @@ class PackSection(_Strict):
     fields: tuple[str, ...]
     # which lesions lie here (``nodule.side: [right]``): with one, no normal sentence is printed
     lesions: dict[str, tuple[str, ...]] = {}
+    # values of the same fields that leave it open ("midline", "uncertain")
+    lesions_unsure: dict[str, tuple[str, ...]] = {}
+    # exams that leave this organ out (``exam.side: [left]``): no normal sentence, no question
+    not_examined: dict[str, tuple[str, ...]] = {}
 
 
 class PackConclusion(_Strict):
@@ -69,10 +73,17 @@ def pack_report(onto: PackOntology) -> PackReport:
     if unknown := named - set(onto.fields):
         raise PackOntologyError(f"Report names unknown fields: {sorted(unknown)}")
     for key, section in report.sections.items():
-        for where, values in section.lesions.items():
-            known = onto.values_of(where) if where in onto.fields else {}
-            if not where.startswith(LESION_PREFIX) or not values or set(values) - set(known):
-                raise PackOntologyError(f"Section {key}: unknown place of a lesion: {where}")
+        for what, prefix, conditions in (
+            ("place of a lesion", LESION_PREFIX, section.lesions),
+            ("place of a lesion", LESION_PREFIX, section.lesions_unsure),
+            ("exam", "exam.", section.not_examined),
+        ):
+            for where, values in conditions.items():
+                known = onto.values_of(where) if where in onto.fields else {}
+                if not where.startswith(prefix) or not values or set(values) - set(known):
+                    raise PackOntologyError(f"Section {key}: unknown {what}: {where}")
+        if extra := set(section.lesions_unsure) - set(section.lesions):
+            raise PackOntologyError(f"Section {key}: unknown place of a lesion: {sorted(extra)}")
     own = {LESION_PREFIX + "physician_category", CLINICAL_DIAGNOSIS}
     rest = set(onto.fields) - named - set(report.history(onto)) - own
     if lost := {key for key in rest if not key.startswith("impression.")}:
