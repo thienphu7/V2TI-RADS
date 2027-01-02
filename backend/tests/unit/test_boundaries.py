@@ -230,7 +230,7 @@ def _tree(file: str) -> ast.AST:
 
 
 def test_the_systems_are_the_folders_of_the_domain() -> None:
-    assert SYSTEMS == ("lungrads", "pirads", "tirads")
+    assert SYSTEMS == ("lungrads", "orads", "pirads", "tirads")
 
 
 @pytest.mark.parametrize("file", _files())

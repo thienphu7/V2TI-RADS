@@ -430,7 +430,10 @@ report:
     - [nodule.contour, nodule.content, nodule.papillary, nodule.solid_size, nodule.shadowing]
     - [nodule.color_score]
     - [nodule.change, nodule.other_description]
+  technique: [exam.route]
   conclusion:
+    statement: adnexa.lesion      # the field that says there is no lesion
+    lesion: [nodule.type, nodule.side]
     none: Không thấy khối phần phụ.
 
 open_questions:
