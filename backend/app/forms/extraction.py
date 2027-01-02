@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from app.domain.common.registry import LESION_PREFIX
+from app.domain.common.registry import LESION_PREFIX, LONG_SHORT_AXES
 from app.forms.fields import FieldKind
 from app.forms.ontology import PackField, PackOntology
 from app.forms.request import SLM_OPTIONS, ExtractionRequest, few_shot_turns
@@ -23,7 +23,6 @@ _KIND_HINT = {
     FieldKind.FLAG: "true / false",
     FieldKind.NUMBER: "số",
     FieldKind.TEXT: "chuỗi ngắn",
-    FieldKind.DIMS: '{"long_mm": số, "short_mm": số}',
 }
 
 
@@ -51,11 +50,11 @@ def _value_schema(onto: PackOntology, key: str, spec: PackField) -> dict[str, An
     if spec.kind is FieldKind.NUMBER:
         return {"type": "number"}
     if spec.kind is FieldKind.DIMS:
-        axis = {"type": "number"}
+        axes = spec.axes or LONG_SHORT_AXES
         return {
             "type": "object",
-            "properties": {"long_mm": axis, "short_mm": axis},
-            "required": ["long_mm"],
+            "properties": {axis: {"type": "number"} for axis in axes},
+            "required": [axes[0]],
             "additionalProperties": False,
         }
     return {"type": "string"}
@@ -117,6 +116,9 @@ def _field_line(onto: PackOntology, name: str, key: str, spec: PackField) -> str
             said = " / ".join(f'"{s}"' for s in val.say)
             pairs.append(f"{said} -> {shown}" if said else f"{shown} = {val.label}")
         body = "; ".join(pairs) + "."
+    elif spec.kind is FieldKind.DIMS:
+        sizes = ", ".join(f'"{axis}": số' for axis in spec.axes or LONG_SHORT_AXES)
+        body = f"{{{sizes}}}."
     else:
         body = _KIND_HINT[spec.kind] + "."
     notes = spec.prompt.notes if spec.prompt else ()

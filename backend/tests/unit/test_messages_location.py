@@ -17,6 +17,7 @@ ALLOWED = {
     "messages/pirads.py",
     "messages/orads.py",
     "messages/lirads.py",
+    "messages/pack.py",
     # the consent notice the physician reads (ADR 0009), versioned on its own
     "messages/consent.py",
     # what the physician says: patterns and vocabulary matched in the transcript
@@ -24,6 +25,7 @@ ALLOWED = {
     "domain/common/commands.py",
     "domain/tirads/dictation/lexicon.py",
     "domain/common/negation.py",
+    "domain/common/pack_checks.py",
     "forms/keyterms.py",
     "domain/common/text.py",
     "domain/tirads/dictation/extraction.py",

@@ -13,8 +13,9 @@ from dataclasses import dataclass, replace
 
 from app.domain.common.extraction_result import ExtractionResult
 from app.domain.common.fields import decided
-from app.domain.common.registry import LESION_PREFIX
+from app.domain.common.registry import field_key
 from app.domain.common.text import clean_text
+from app.forms.fields import FieldKind
 from app.forms.ontology import PackOntology
 from app.schemas.assessment import Issue, Severity
 from app.schemas.findings import FieldState, FieldValue, Suggestion
@@ -61,9 +62,30 @@ def _stands(phrases: Sequence[str], after: str) -> bool:
     return False
 
 
-def _key(path: str) -> str:
-    parts = path.split(".")
-    return LESION_PREFIX + parts[2] if parts[0] == "nodules" and len(parts) == 3 else path
+def pack_normal(onto: PackOntology) -> dict[str, frozenset[FieldValue]]:
+    """The checked fields of a form pack, and the values a negation belongs to.
+
+    Those are the benign values and every value the pack itself says with one ("không thải
+    thuốc"). Checked: flags, lists, and choices with such a value; a side, a zone or a category
+    is not. A value the pack says with a negation is never withheld, even when misread.
+    """
+
+    def negative(texts: Sequence[str]) -> bool:
+        return any(_DENIAL.search(_read(text)) for text in texts)
+
+    normal: dict[str, frozenset[FieldValue]] = {}
+    for key, spec in onto.fields.items():
+        if spec.kind is FieldKind.FLAG and not negative([spec.label]):
+            normal[key] = frozenset({False})
+        elif spec.kind in (FieldKind.CHOICE, FieldKind.MULTI) and not spec.values_from:
+            found = frozenset(
+                value
+                for value, v in onto.values_of(key).items()
+                if v.benign or negative([v.label, v.report or "", *v.say])
+            )
+            if found or spec.kind is FieldKind.MULTI:
+                normal[key] = found
+    return normal
 
 
 @dataclass(frozen=True)
@@ -88,6 +110,8 @@ class DenialCheck:
         """
         normal = self.normal.get(key)
         if normal is None or value is None or value == [] or value == "":
+            return False
+        if isinstance(value, list) and set(value) <= normal:
             return False
         if not isinstance(value, list | dict) and value in normal:
             return False
@@ -130,7 +154,7 @@ class DenialCheck:
         suggestions: dict[str, Suggestion] = {}
         held: dict[str, Suggestion] = {}
         for path, found in read.suggestions.items():
-            key = _key(path)
+            key = field_key(path)
             part = (
                 self.denied_part(key, found.value, found.evidence.quote)
                 if key in self.onto.fields
@@ -162,7 +186,7 @@ class DenialCheck:
         for path, found in held.items():
             if (state := fields.get(path)) is None or decided(state):
                 continue
-            key, parts = _key(path), path.split(".")
+            key, parts = field_key(path), path.split(".")
             options = self.onto.values_of(key)
             shown: Sequence[FieldValue] = (
                 found.value if isinstance(found.value, list) else [found.value]

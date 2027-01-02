@@ -224,6 +224,10 @@ needs no new keys per system. TI-RADS and Lung-RADS reports never carry these ke
 `notices`, `rules` and `awaiting_review` are stable codes; their Vietnamese texts come with
 `GET /field-definitions`.
 
+`GET /field-definitions?form=` has a `result` block for such a form: `name`, `exam_category` (false when only lesions
+get a category), `category_path`, `categories` (`code`, `label`, `management`) and `texts` (`notices`,
+`awaiting_review`). `default_phrases` and `default_labels` are keyed by section, and `conclusion_none`.
+
 ### Voice profiles
 
 A voice profile holds one physician's ASR confusions: a variant says that where ASR wrote

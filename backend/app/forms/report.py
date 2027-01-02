@@ -63,7 +63,7 @@ def pack_report(onto: PackOntology) -> PackReport:
     placed, end = report.placed(), report.conclusion
     if twice := {key for key in placed if placed.count(key) > 1}:
         raise PackOntologyError(f"Fields printed twice: {sorted(twice)}")
-    named = {*placed, *end.lesion, *([end.statement] if end.statement else [])}
+    named = {CLINICAL_DIAGNOSIS, *placed, *end.lesion, *([end.statement] if end.statement else [])}
     if unknown := named - set(onto.fields):
         raise PackOntologyError(f"Report names unknown fields: {sorted(unknown)}")
     own = {LESION_PREFIX + "physician_category", CLINICAL_DIAGNOSIS}

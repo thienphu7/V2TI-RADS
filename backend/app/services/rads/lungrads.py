@@ -19,9 +19,14 @@ from app.domain.common.extraction_result import ExtractionResult
 from app.domain.common.fields import manual_anchor
 from app.domain.common.issues import nodule_label, report_issues
 from app.domain.common.llm_answer import AnswerSegment, read_answer
-from app.domain.common.registry import LONG_SHORT_AXES, FieldRegistry, registry_from_pack
+from app.domain.common.registry import (
+    LONG_SHORT_AXES,
+    FieldRegistry,
+    field_key,
+    registry_from_pack,
+)
 from app.domain.lungrads.assess import assess_exam
-from app.domain.lungrads.checks import field_key, lung_issues, not_printed_issue
+from app.domain.lungrads.checks import lung_issues, not_printed_issue
 from app.domain.lungrads.inputs import exam_input
 from app.domain.lungrads.layout import CATEGORY_PATH, S_PATH, YES_NO_FIELDS, layout_of, unit_of
 from app.domain.lungrads.models import ExamAssessment
