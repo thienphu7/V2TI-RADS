@@ -34,3 +34,26 @@ PACK_MSG: dict[str, str] = {
     "AWAITING_REVIEW": "Mức {name} dựa trên cách đọc chờ bác sĩ duyệt ({features}).",
     "NOT_PRINTED": "Có trong dữ liệu nhưng không in trong báo cáo: {features}.",
 }
+
+PACK_LAYOUT_TEXT: dict[str, str] = {
+    "exam_tab": "Thông tin ca",
+    "exam_short": "TT",
+    "exam_title": "Thông tin lâm sàng và kỹ thuật",
+    "organs_tab": "Hình ảnh",
+    "organs_short": "HA",
+    "organs_title": "Các cơ quan và cấu trúc",
+    "lesion_add": "Thêm {name}",
+    "lesion_delete": "Xóa {name}",
+    "conclusion_tab": "Kết luận",
+    "conclusion_short": "KL",
+    "conclusion_title": "Kết luận và khuyến nghị",
+    "conclusion_none": "kết luận bình thường",
+}
+AXIS_LABELS: dict[str, str] = {
+    "long_mm": "Dài",
+    "short_mm": "Ngắn",
+    "length_mm": "Dài",
+    "width_mm": "Ngang",
+    "height_mm": "Cao",
+    "ap_mm": "Trước-sau",
+}

@@ -61,6 +61,12 @@ def test_a_pack_with_a_report_places_every_field(form: str) -> None:
     )
 
 
+def test_the_clinical_diagnosis_is_a_field_of_every_pack() -> None:
+    fields = {k: v for k, v in RAW["fields"].items() if k != CLINICAL_DIAGNOSIS}
+    with pytest.raises(PackOntologyError, match="unknown fields"):
+        pack_report(parse_pack_ontology({**RAW, "fields": fields}))
+
+
 def test_exam_fields_without_a_place_are_the_history() -> None:
     onto = block()
     assert pack_report(onto).history(onto) == ["exam.prior"]
