@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from pydantic import TypeAdapter
 
+from app.domain.common.negation import DenialCheck, pack_normal
 from app.forms import pack_ontology
 from app.forms.extraction import form_extraction_request
 from app.forms.fields import FieldKind
@@ -76,6 +77,19 @@ def test_few_shots_are_right_answers_to_what_they_dictate(form: str) -> None:
 
 
 @every_form
+def test_no_few_shot_value_is_withheld_as_denied_by_its_own_quote(form: str) -> None:
+    onto, _ = pack_ontology(ROOT, form)
+    check = DenialCheck(onto, pack_normal(onto))
+    for shot in shots(form):
+        rows = [("", shot["gold"]["fields"])]
+        rows += [("nodule.", n["fields"]) for n in shot["gold"]["nodules"]]
+        for prefix, fields in rows:
+            for key, got in fields.items():
+                denied = check.denied_part(prefix + key, got["value"], got["quote"])
+                assert denied is None, (key, got)
+
+
+@every_form
 def test_no_few_shot_repeats_an_evaluation_case(form: str) -> None:
     path = CASES / f"{form}.jsonl"
     lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
@@ -91,7 +105,7 @@ def test_the_two_built_in_templates_hold_every_section(form: str) -> None:
         ReportTemplate.model_validate_json(p.read_text(encoding="utf-8"))
         for p in sorted((ROOT / form / "templates").glob("*.json"))
     ]
-    assert sorted(t.kind.value for t in found) == ["normal", "nodule"]
+    assert sorted(t.kind.value for t in found) == ["nodule", "normal"]
     for tpl in found:
         sections = [(b.id, b.title) for b in tpl.blocks if b.id]
         assert sections == [(k, s.title) for k, s in layout.sections.items()]
