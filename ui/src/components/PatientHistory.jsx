@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { navigate } from "../App.jsx";
-import { radsOf, rowLevel } from "../rads/index.js";
+import { lesionNoun, radsOf, rowLevel } from "../rads/index.js";
 import ReportLines from "../report/ReportLines.jsx";
 import { fmtOrderTime, printStatus, toast } from "../util.js";
 import { Drawer, Icon } from "./common.jsx";
@@ -83,9 +83,9 @@ export default function PatientHistory({ patient, currentId, onClose }) {
               <span className={`badge ${st.cls}`}>{st.label}</span>
               {s.category ? (
                 // one category for the exam (with S), shown even without a nodule
-                <span className="muted small">{s.nodule_count > 0 && `${s.nodule_count} nốt · `}
+                <span className="muted small">{s.nodule_count > 0 && `${s.nodule_count} ${lesionNoun(s)} · `}
                   <span className="tr">{radsOf(rowLevel(s).system).name} {rowLevel(s).text}</span></span>
-              ) : s.nodule_count > 0 && <span className="muted small">{s.nodule_count} nốt · <span className="tr">{s.highest_tr}</span></span>}
+              ) : s.nodule_count > 0 && <span className="muted small">{s.nodule_count} {lesionNoun(s)} · <span className="tr">{s.highest_tr}</span></span>}
             </div>
             <div className="muted small">{s.order_name} · {s.template_name}</div>
             <ul>{s.conclusion.map((line, i) => <li key={i}>{line}</li>)}</ul>

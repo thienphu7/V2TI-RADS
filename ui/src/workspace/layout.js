@@ -21,7 +21,7 @@ export function findingTabs(report, defs) {
     if (!s.repeat) return [{ id: s.id, label: s.tab, short: s.short }];
     return (report?.[s.repeat] ?? []).map((n) => {
       const l = lesionLabels(s, n);
-      const { tr, provisional } = lesionLevel(n);
+      const { tr, provisional } = lesionLevel(n, report);
       return { id: `n${n.id}`, label: `${l.tab} ${n.index}`, short: `${l.short}${n.index}`, tr, provisional };
     });
   });

@@ -15,6 +15,9 @@ ALLOWED = {
     "messages/tirads.py",
     "messages/lungrads.py",
     "messages/pack.py",
+    "messages/lirads.py",
+    "messages/orads.py",
+    "messages/pirads.py",
     # the consent notice the physician reads (ADR 0009), versioned on its own
     "messages/consent.py",
     # what the physician says: patterns and vocabulary matched in the transcript
@@ -27,7 +30,7 @@ ALLOWED = {
     "domain/common/text.py",
     "domain/tirads/dictation/extraction.py",
     # a date as the physician says it, in the value of one field
-    "domain/lungrads/dates.py",
+    "domain/common/dates.py",
     # the enrollment reading: dictation wording a physician reads aloud once
     "domain/tirads/dictation/enrollment.py",
     # the report body itself (sections, sentence fragments), reviewed as clinical wording

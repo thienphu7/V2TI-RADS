@@ -1,0 +1,13 @@
+# O-RADS Ultrasound v2022 form pack (ADR 0012, ADR 0017). Draft: no default setting, deployment or demo
+# lists it. O-RADS MRI is another standard and would be a form of its own.
+id: orads-us-2022
+version: "0.1-draft"
+title: Siêu âm phụ khoa, khối phần phụ (O-RADS siêu âm v2022)
+classification: O-RADS
+standard:
+  name: ACR O-RADS Ultrasound
+  version: v2022
+  release: 2022-11
+  reference: https://www.acr.org/Clinical-Resources/Clinical-Tools-and-Reference/Reporting-and-Data-Systems/O-RADS/Ultrasound
+modality: US
+locale: vi-VN
