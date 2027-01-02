@@ -24,20 +24,22 @@ def _from_lesions(
     """The exam computed anew where the physician confirmed another category for a lesion.
 
     Else the conclusion would say "lesion 1: 5" and "exam: 4". What raised the exam above its
-    lesions (ascites) still does. Nothing is computed while a lesion has no category.
+    lesions (ascites) still does. While a lesion has no category nothing else is computed: the
+    exam keeps the category it was raised to, unless the physician's for a lesion is higher.
     """
     said = {nid: _confirmed(fields, f"nodules.{nid}.{LESION_CATEGORY}") for nid in ids}
     if all(said[nid] in (None, lesions[nid].category) for nid in ids):
         return exam
     effective = [said[nid] or lesions[nid].category for nid in ids]
     known = [code for code in effective if code]
-    if len(known) < len(effective):
-        return exam.model_copy(update={"computed_category": None, "management": None, "rules": []})
-    computed = [r.category for r in lesions.values() if r.category]
+    computed = [rank(r.category) for r in lesions.values() if r.category]
     above = exam.computed_category
-    if above and computed and rank(above) > max(map(rank, computed)):
+    raised = above is not None and rank(above) > max(computed, default=-1)
+    if above and raised:
         known.append(above)
-    category = max(known, key=rank)
+    category: str | None = max(known, key=rank)
+    if None in effective and not (raised and category == above):
+        category = None
     if category == exam.computed_category:
         return exam
     return exam.model_copy(update={"computed_category": category, "management": None, "rules": []})

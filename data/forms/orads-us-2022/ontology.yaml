@@ -479,16 +479,19 @@ report:
       title: Nội mạc tử cung
       normal: Nội mạc tử cung đều.
       fields: [endometrium.status, endometrium.thickness_mm, endometrium.description]
+      not_examined: {uterus.status: [absent]}
     ovary_right:
       title: Buồng trứng phải
       normal: Buồng trứng phải không thấy bất thường.
       fields: [ovary_right.status, ovary_right.size, ovary_right.description]
-      lesions: {nodule.side: [right], nodule.origin: [ovarian, uncertain]}
+      lesions: {nodule.side: [right], nodule.origin: [ovarian]}
+      lesions_unsure: {nodule.side: [midline], nodule.origin: [uncertain]}
     ovary_left:
       title: Buồng trứng trái
       normal: Buồng trứng trái không thấy bất thường.
       fields: [ovary_left.status, ovary_left.size, ovary_left.description]
-      lesions: {nodule.side: [left], nodule.origin: [ovarian, uncertain]}
+      lesions: {nodule.side: [left], nodule.origin: [ovarian]}
+      lesions_unsure: {nodule.side: [midline], nodule.origin: [uncertain]}
     peritoneum:
       title: Dịch ổ bụng, phúc mạc
       normal: 'Không có dịch ổ bụng, không thấy nốt phúc mạc.'
@@ -499,6 +502,8 @@ report:
     - [nodule.color_score]
     - [nodule.change, nodule.other_description]
   technique: [exam.route]
+  technique_instead:    # the default technique names two routes
+    exam.route: {values: [transvaginal, transabdominal, transrectal], lead: Siêu âm phụ khoa}
   conclusion:
     statement: adnexa.lesion      # the field that says there is no lesion
     lesion: [nodule.type, nodule.side]

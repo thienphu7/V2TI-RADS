@@ -25,7 +25,7 @@ standard:
   source: ACR BI-RADS v2025 Manual, Mammography (November 2025)
   reference: American College of Radiology. BI-RADS v2025 Manual, November 2025.
   modality: MG
-  technique_default: Chụp nhũ ảnh kỹ thuật số hai bên, tư thế thẳng (CC) và chếch trong ngoài (MLO).
+  technique_default: Chụp nhũ ảnh kỹ thuật số, tư thế thẳng (CC) và chếch trong ngoài (MLO).
 
 # The speech engine takes 100 phrases and this pack has more: these fields come first.
 speech_first: [nodule.type, nodule.shape, nodule.margin, nodule.density, nodule.calcification_suspicious,
@@ -440,12 +440,16 @@ constraints:
     severity: warning
     if: {nodule.type: [distortion, asymmetry, focal_asymmetry, global_asymmetry, solitary_duct, multiple_ducts]}
     forbid: {nodule.distribution: {not: []}}
+    unless:    # WN p. 3 - calcifications may accompany an asymmetry, as a secondary finding
+      nodule.associated: [calcifications]
+      nodule.calcification_suspicious: {not: []}
+      nodule.calcification_benign: {not: []}
     message: '{nodule}: có phân bố của vôi hóa ({features}) nhưng không ghi là vôi hóa; kiểm tra lại.'
 
 # What the printed report looks like (ADR 0017): wording and order, never a condition on a category.
 report:
   lesion_name: Tổn thương
-  technique: [exam.views]
+  technique: [exam.side, exam.views]    # the default technique does not say which side
   sections:
     tissue:
       title: Mật độ tuyến vú
@@ -455,14 +459,16 @@ report:
       normal: Tuyến vú phải không thấy khối hay tổn thương bất thường.
       fields: [breast_right.status, breast_right.description, breast_right.category]
       lesions: {nodule.side: [right, bilateral]}
+      not_examined: {exam.side: [left]}
     breast_left:
       title: Vú trái
       normal: Tuyến vú trái không thấy khối hay tổn thương bất thường.
       fields: [breast_left.status, breast_left.description, breast_left.category]
       lesions: {nodule.side: [left, bilateral]}
+      not_examined: {exam.side: [right]}
     lymph_nodes:
       title: Hạch nách
-      normal: Không thấy hạch nách bất thường hai bên.
+      normal: Không thấy hạch nách bất thường.
       fields: [axilla_right.status, axilla_left.status, lymph.description]
   lesion_lines:
     - [nodule.side, nodule.quadrant, nodule.clock, nodule.depth, nodule.nipple_distance_mm]
