@@ -215,7 +215,8 @@ needs no new keys per system. TI-RADS and Lung-RADS reports never carry these ke
 - **`result` of the case** (`ExamResult`): `applicable` (false when the standard does not cover the exam),
   `category` (printed: the physician's when set, else the computed one), `computed_category` (null when the
   standard has no decision table), `category_source` (`computed` / `physician`), `complete`, `label`,
-  `management` (null when the standard gives none), `missing` (field paths), `notices`, `rules`,
+  `management` (null when the standard gives none), `missing` (field paths), `notices`, `rules`, `measures`
+  (values computed for the exam, by the path of the empty field each stands in for),
   `awaiting_review` and `rules_version`.
 - **`nodules[i].result`** (`LesionResult`): `category`, `complete`, `missing`, `rules`, and `measures` (values
   computed from the findings, by name).
