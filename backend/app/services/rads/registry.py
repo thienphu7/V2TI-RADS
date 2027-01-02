@@ -13,6 +13,7 @@ from app.forms import LUNGRADS_2026_FORM_ID, LUNGRADS_FORM_ID, TIRADS_FORM_ID
 from app.schemas.templates import ReportTemplate
 from app.services.interfaces import Extractor
 from app.services.rads.base import RadsSystem
+from app.services.rads.birads import BiRadsSystem
 from app.services.rads.lirads import LiRadsSystem
 from app.services.rads.lungrads import LungRadsSystem
 from app.services.rads.orads import ORadsSystem
@@ -46,6 +47,7 @@ FACTORIES: dict[str, Callable[[RadsContext], RadsSystem]] = {
     TIRADS_FORM_ID: _tirads,
     LUNGRADS_FORM_ID: lambda c: LungRadsSystem.load(c.forms_root),
     LUNGRADS_2026_FORM_ID: lambda c: LungRadsSystem.load(c.forms_root, LUNGRADS_2026_FORM_ID),
+    "birads-us-2025": lambda c: BiRadsSystem(c.forms_root, "birads-us-2025"),
     "lirads-ctmr-2018": lambda c: LiRadsSystem(c.forms_root, "lirads-ctmr-2018"),
     "orads-us-2022": lambda c: ORadsSystem(c.forms_root, "orads-us-2022"),
     "pirads-2-1": lambda c: PiRadsSystem(c.forms_root, "pirads-2-1"),

@@ -15,6 +15,7 @@ ALLOWED = {
     "messages/tirads.py",
     "messages/lungrads.py",
     "messages/pirads.py",
+    "messages/birads.py",
     "messages/orads.py",
     "messages/lirads.py",
     "messages/pack.py",

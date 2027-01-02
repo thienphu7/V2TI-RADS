@@ -145,6 +145,30 @@ SAMPLES = {
         "4",
         "4",
     ),
+    "birads-us-2025": Sample(
+        "vú phải 10 giờ có khối giảm âm bờ tua gai 14 x 12 mm, BI-RADS 4",
+        {
+            "schema_version": "0.1",
+            "fields": _said(**{"impression.category": "4"}),
+            "nodules": [
+                {
+                    "quote": None,
+                    "fields": _said(
+                        side="right",
+                        clock="10",
+                        type="mass",
+                        size={"length_mm": 14, "width_mm": 12},
+                    ),
+                }
+            ],
+        },
+        "birads-us-normal",
+        "birads-us-lesion",
+        ("impression.category", "4C"),
+        ("margin", "spiculated"),
+        ("margin", "square"),
+        "4C",
+    ),
     "lirads-ctmr-2018": Sample(
         "xơ gan, hạ phân thùy 7 có khối 28 mm ngấm thuốc mạnh thì động mạch, thải thuốc",
         {

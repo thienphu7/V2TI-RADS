@@ -32,6 +32,7 @@ digits and hyphens, one id per version of the standard, **never renamed**.
 | `pack.yaml` | Id, version, title, classification, standard, modality. A `-draft` version can be signed only with `V2R_ENV=dev` or in the online demo |
 | `ontology.yaml` | Fields, values, Vietnamese labels, thresholds, categories, rule rows with their source, `open_questions` |
 | `ontology.yaml`, block `report` | The printed report: organ sections with their normal sentence, lesion lines, technique, conclusion. Every field needs a place, or the start stops. A section about one side or zone says which lesions lie in it (`lesions: {nodule.side: [right]}`) |
+| `ontology.yaml`, `speech_first` (optional) | The cloud speech engine takes 100 phrases. A pack with more names the fields that must not be cut |
 | `prompts/extraction/v1/system.template.md` | The prompt; `{{exam_fields}}`, `{{nodule_fields}}` and the others are filled from the ontology: values, `say` and `prompt.notes`. A `description` is for people and never reaches the model |
 | `prompts/extraction/v1/few_shots.jsonl` | Synthetic examples `{"input", "gold"}` |
 | `templates/*.json` | At least one normal template and one with a lesion |
