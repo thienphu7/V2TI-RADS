@@ -24,6 +24,17 @@ class PackSection(_Strict):
     fields: tuple[str, ...]
     # which lesions lie here (``nodule.side: [right]``): with one, no normal sentence is printed
     lesions: dict[str, tuple[str, ...]] = {}
+    # values of the same fields that leave it open ("midline", "uncertain")
+    lesions_unsure: dict[str, tuple[str, ...]] = {}
+    # exams that leave this organ out (``exam.side: [left]``): no normal sentence, no question
+    not_examined: dict[str, tuple[str, ...]] = {}
+
+
+class PackTechnique(_Strict):
+    """Dictated values that contradict the default technique, and how their line begins."""
+
+    values: tuple[str, ...]
+    lead: str
 
 
 class PackConclusion(_Strict):
@@ -43,6 +54,8 @@ class PackReport(_Strict):
     sections: dict[str, PackSection]
     lesion_lines: tuple[tuple[str, ...], ...]
     technique: tuple[str, ...] = ()
+    # with one of these values ``technique_default`` is not printed, only what was said
+    technique_instead: dict[str, PackTechnique] = {}
     conclusion: PackConclusion
 
     def placed(self) -> list[str]:
@@ -69,10 +82,21 @@ def pack_report(onto: PackOntology) -> PackReport:
     if unknown := named - set(onto.fields):
         raise PackOntologyError(f"Report names unknown fields: {sorted(unknown)}")
     for key, section in report.sections.items():
-        for where, values in section.lesions.items():
-            known = onto.values_of(where) if where in onto.fields else {}
-            if not where.startswith(LESION_PREFIX) or not values or set(values) - set(known):
-                raise PackOntologyError(f"Section {key}: unknown place of a lesion: {where}")
+        for what, prefix, conditions in (
+            ("place of a lesion", LESION_PREFIX, section.lesions),
+            ("place of a lesion", LESION_PREFIX, section.lesions_unsure),
+            ("exam", "exam.", section.not_examined),
+        ):
+            for where, values in conditions.items():
+                known = onto.values_of(where) if where in onto.fields else {}
+                if not where.startswith(prefix) or not values or set(values) - set(known):
+                    raise PackOntologyError(f"Section {key}: unknown {what}: {where}")
+        if extra := set(section.lesions_unsure) - set(section.lesions):
+            raise PackOntologyError(f"Section {key}: unknown place of a lesion: {sorted(extra)}")
+    for where, instead in report.technique_instead.items():
+        known = onto.values_of(where) if where in report.technique else {}
+        if not instead.values or set(instead.values) - set(known):
+            raise PackOntologyError(f"Unknown technique: {where}")
     own = {LESION_PREFIX + "physician_category", CLINICAL_DIAGNOSIS}
     rest = set(onto.fields) - named - set(report.history(onto)) - own
     if lost := {key for key in rest if not key.startswith("impression.")}:

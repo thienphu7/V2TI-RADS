@@ -82,6 +82,7 @@ def test_exam_fields_without_a_place_are_the_history() -> None:
         ({"lesion_lines": [["nodule.size"], ["nodule.size"]]}, "printed twice"),
         ({"technique": ["exam.nothing"]}, "unknown fields"),
         ({"conclusion": {"none": "n", "statement": "organ.nothing"}}, "unknown fields"),
+        ({"technique_instead": {"exam.prior": {"values": ["x"], "lead": "L"}}}, "technique"),
         ({"surprise": 1}, "invalid"),
         (
             {
@@ -94,6 +95,18 @@ def test_exam_fields_without_a_place_are_the_history() -> None:
                 }
             },
             "unknown place",
+        ),
+        (
+            {
+                "sections": {
+                    "organ": {
+                        "title": "Organ",
+                        "fields": ["organ.status"],
+                        "not_examined": {"nodule.size": ["right"]},
+                    }
+                }
+            },
+            "unknown exam",
         ),
     ],
 )

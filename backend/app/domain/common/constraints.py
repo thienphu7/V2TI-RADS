@@ -3,7 +3,8 @@
 A constraint holds ``if`` (every condition), then ``forbid`` (values that must not be there),
 ``require`` (fields that must all be filled) or ``require_any``. A condition on a value lists
 the values, ``{not: []}`` for any, or for a size ``{min, lt}`` with limits named in the pack's
-``thresholds`` (the largest diameter). Severity is at most a warning: none blocks signing.
+``thresholds`` (the largest diameter). ``unless`` lifts the constraint when any of its conditions
+holds. Severity is at most a warning: none blocks signing.
 """
 
 from collections import defaultdict
@@ -55,6 +56,9 @@ def _constraint_issue(
 ) -> Issue | None:
     for key, wanted in (rule.get("if") or {}).items():
         if not _matches(value_of(key), wanted, limits):
+            return None
+    for key, wanted in (rule.get("unless") or {}).items():
+        if _matches(value_of(key), wanted, limits):
             return None
     features: list[str] = []
     hit: str | None = None
