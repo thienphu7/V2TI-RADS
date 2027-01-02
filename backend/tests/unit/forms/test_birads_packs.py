@@ -61,7 +61,7 @@ def test_constraints_name_fields_and_values_that_exist(pack: Pack) -> None:
     onto, raw = pack
     for row in raw["constraints"]:
         assert row["source"], row["id"]
-        for key, allowed in {**row["if"], **row["forbid"]}.items():
+        for key, allowed in {**row["if"], **row["forbid"], **row.get("unless", {})}.items():
             named = [] if allowed == {"not": []} else allowed
             assert key in onto.fields and set(named) <= set(onto.values_of(key)), row["id"]
 
@@ -90,6 +90,12 @@ def test_ultrasound_has_the_terms_of_v2025() -> None:
     assert terms("nodule.posterior") == ["No posterior features", "Enhancement", "Shadowing"]
     assert "Non-mass lesion" in terms("nodule.type")
     assert {"Echogenic pseudocapsule", "Echogenic rind"} <= set(terms("nodule.associated"))
+
+
+def test_the_technique_does_not_say_which_breasts_were_examined(pack: Pack) -> None:
+    onto, raw = pack
+    assert "hai bên" not in str(onto.standard.technique_default)
+    assert "exam.side" in raw["report"]["technique"]
 
 
 def test_what_the_reader_must_know_is_in_the_prompt(pack: Pack) -> None:
