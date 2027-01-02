@@ -469,7 +469,11 @@ report:
     - [nodule.targetoid, nodule.lrm_other]
     - [nodule.af_malignant, nodule.af_benign, nodule.ancillary_choice]
     - [nodule.judgement, nodule.benign_entity, nodule.treatment, nodule.other_description]
+  technique: [exam.technique]
   conclusion:
+    statement: liver.observation  # the field that says there is no observation
+    lesion: [nodule.segment, nodule.size]
+    exam: false                   # LI-RADS has no category of the exam: each observation has its own
     none: Không thấy tổn thương gan khu trú cần xếp loại LI-RADS.
 
 open_questions:
