@@ -18,7 +18,7 @@ import math
 import random
 import re
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -152,7 +152,21 @@ class Score:
         return len(self.right) + self.edits
 
 
-def _agreement(gold: Values, read: Values) -> int:
+Same = Callable[[str, Any, Any], bool]
+
+
+@dataclass(frozen=True)
+class Judge:
+    """How a form's values are compared; Lung-RADS here, the other packs in ``eval/packs``.
+
+    ``abnormal``: True / False for an abnormal / normal value, None when the field has no sides.
+    """
+
+    same: Same
+    abnormal: Callable[[str, Any], bool | None]
+
+
+def _agreement(gold: Values, read: Values, same: Same) -> int:
     return sum(
         (3 if k == "size" else 1)
         for k, v in gold.items()
@@ -160,14 +174,14 @@ def _agreement(gold: Values, read: Values) -> int:
     )
 
 
-def match(gold: Sequence[Values], read: Sequence[Values]) -> list[int | None]:
+def match(gold: Sequence[Values], read: Sequence[Values], same: Same = same) -> list[int | None]:
     """For each gold nodule the one read for it: the pairing that agrees most, then the order."""
     slots: list[int | None] = [*range(len(read)), *([None] * len(gold))]
     best: tuple[int, int] = (-1, 0)
     chosen: list[int | None] = []
     for pick in itertools.permutations(slots, len(gold)):
         agree = sum(
-            _agreement(g, read[j]) for g, j in zip(gold, pick, strict=True) if j is not None
+            _agreement(g, read[j], same) for g, j in zip(gold, pick, strict=True) if j is not None
         )
         paired = sum(j is not None for j in pick)
         in_order = -sum(abs(i - j) for i, j in enumerate(pick) if j is not None)
@@ -183,11 +197,15 @@ def _abnormal(key: str, value: Any) -> bool | None:
     return value != NORMAL[key] if key in NORMAL else None
 
 
-def score(case: Values, fields: Values, nodules: Sequence[Values]) -> Score:
+LUNG = Judge(same, _abnormal)
+
+
+def score(case: Values, fields: Values, nodules: Sequence[Values], judge: Judge = LUNG) -> Score:
     """Compare one reading with the case's gold."""
+    same, abnormal = judge.same, judge.abnormal
     s = Score()
     gold, gold_nodules = flat(case["gold"]), case["gold"]["nodules"]
-    pairs = match(gold_nodules, nodules)
+    pairs = match(gold_nodules, nodules, same)
     read = dict(fields)
     extra = [j for j in range(len(nodules)) if j not in pairs]
     for i, j in [*enumerate(pairs), *((f"+{k}", j) for k, j in enumerate(extra))]:
@@ -204,10 +222,10 @@ def score(case: Values, fields: Values, nodules: Sequence[Values]) -> Score:
             s.missed.append(path)
         else:
             (s.right if same(key, want, got) else s.wrong).append(path)
-        side = _abnormal(key, want)
-        if side is not None and got is not None and _abnormal(key, got) is not side:
+        side = abnormal(key, want)
+        if side is not None and got is not None and abnormal(key, got) is not side:
             s.flipped.append(path)
-        if side and (got is None or not _abnormal(key, got)):
+        if side and (got is None or not abnormal(key, got)):
             s.lost.append(path)
     for path in read:
         if path in gold or path in free or field_key(path) in free:
@@ -218,7 +236,9 @@ def score(case: Values, fields: Values, nodules: Sequence[Values]) -> Score:
         got = read.get(path)
         if (value in got if isinstance(got, list) else value == got) and path not in s.flipped:
             s.flipped.append(path)
-    s.misplaced = [p for p in (*s.wrong, *s.invented) if _of_another(p, read[p], gold_nodules)]
+    s.misplaced = [
+        p for p in (*s.wrong, *s.invented) if _of_another(p, read[p], gold_nodules, same)
+    ]
     s.flipped.sort()
     return s
 
@@ -231,7 +251,7 @@ def _single_axis(read: Values, path: str) -> float | None:
     return None
 
 
-def _of_another(path: str, value: Any, gold_nodules: Sequence[Values]) -> bool:
+def _of_another(path: str, value: Any, gold_nodules: Sequence[Values], same: Same) -> bool:
     parts = path.split(".")
     if parts[0] != "nodules" or parts[1].startswith("+"):
         return False
