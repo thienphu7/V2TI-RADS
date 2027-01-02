@@ -279,3 +279,4 @@ def test_a_size_between_the_printed_columns_waits_for_review() -> None:
 
 def test_every_notice_has_a_text() -> None:
     assert set(NOTICE_TEXTS) == set(Notice)
+    assert set(TABLE["warnings"]) == {Notice.GROWTH_MEASURED_ABOVE, Notice.GROWTH_MEASURED_BELOW}

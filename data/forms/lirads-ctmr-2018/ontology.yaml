@@ -406,6 +406,9 @@ assessment:
     down: {needs: nodule.af_benign}
     both_kinds: none
 
+  # Notices of an observation shown as warnings, not as information: its data contradict each other.
+  warnings: [GROWTH_MEASURED_ABOVE, GROWTH_MEASURED_BELOW]
+
   awaiting_review:
     - id: P1
       label: kích thước từ 19 đến dưới 20 mm tính vào cột 10-19 mm
