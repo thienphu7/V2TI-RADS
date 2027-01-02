@@ -15,7 +15,7 @@ import PidChip from "../components/PidChip.jsx";
 import RadsChip from "../components/RadsChip.jsx";
 import { loadError } from "../loadError.js";
 import { readPref, writePref } from "../prefs.js";
-import { lesionLevel, radsOf, templatesEditable, versionOf } from "../rads/index.js";
+import { lesionLevel, lesionNoun, radsOf, templatesEditable, versionOf } from "../rads/index.js";
 import { plainLines, sameContent, sectionContent, sectionText, withMarkers } from "../report/lines.js";
 import { capitalize, fmtNum, sameValue, toast } from "../util.js";
 import DictationControl from "../workspace/DictationControl.jsx";
@@ -33,18 +33,19 @@ const AUTO_FOLLOW_MS = 15000;
 
 /** What tells one nodule from another on screen: its name, location, size and level. */
 function noduleFacts(n, report, defs) {
-  const name = n.non_mass ? `vùng không tạo khối ${n.index}` : `Nốt ${n.index}`;
+  const noun = lesionNoun(report);
+  const name = n.non_mass ? `vùng không tạo khối ${n.index}` : `${capitalize(noun)} ${n.index}`;
   const value = (k) => report.fields[`nodules.${n.id}.${k}`]?.value;
   const lobe = value("lobe");
   const lobeLabel = lobe ? defs?.fields["nodule.lobe"]?.options.find((o) => o.value === lobe)?.label : null;
   const size = value("size");
   const dims = size && typeof size === "object" ? Object.values(size).filter((v) => v !== null) : [];
   const sizeLabel = dims.length ? `${dims.map(fmtNum).join(" × ")} mm` : null;
-  const tr = n.non_mass ? null : lesionLevel(n).label;
+  const tr = n.non_mass ? null : lesionLevel(n, report).label;
   const meta = [lobeLabel, sizeLabel].filter(Boolean).join(" · ");
   // "Nốt 2 (thùy trái, 6 × 5 × 4 mm, TR3)" for the toast after the delete
   const parts = [lobeLabel?.toLowerCase(), sizeLabel, tr].filter(Boolean);
-  return { name, meta, tr, nonMass: n.non_mass, summary: parts.length ? `${name} (${parts.join(", ")})` : name };
+  return { name, noun, meta, tr, nonMass: n.non_mass, summary: parts.length ? `${name} (${parts.join(", ")})` : name };
 }
 
 export default function Workspace({ id }) {
