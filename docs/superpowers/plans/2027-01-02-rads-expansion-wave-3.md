@@ -35,7 +35,7 @@ now. Stacking on all of them would put their changes into every diff of this wav
 | --- | --- | --- | --- |
 | 1 | `feat/pack-stated-category` | develop | What the kit lacks for a category only the physician gives; tests over every form |
 | 2 | `data/birads-us-pack` | develop | BI-RADS v2025 ultrasound pack |
-| 3 | `data/birads-mg-pack` | develop | BI-RADS v2025 mammography pack |
+| 3 | `data/birads-mg-pack` | 2 | BI-RADS v2025 mammography pack |
 | 4 | `feat/pirads-form` | 1 | PI-RADS class, prompt, few-shots, templates, registry line |
 | 5 | `feat/pirads-ui` | 4 | PI-RADS listing and screen, one browser test, guide |
 | 6 | `test/pirads-cases` | 4 | 30 synthetic PI-RADS cases |
@@ -50,7 +50,7 @@ and a developer reads the rest. If task 13 passes 800 lines, mammography becomes
 
 ## Found while planning: what the kit lacks
 
-Read in the code of wave 2, not yet tried:
+Rows 1 to 4 were read in the code of wave 2. Row 5 was seen when the BI-RADS packs were printed with it:
 
 | # | Today | Needed |
 | --- | --- | --- |
@@ -58,6 +58,7 @@ Read in the code of wave 2, not yet tried:
 | 2 | A lesion without a category prints "không xếp mức", and the screen says so too | Nothing, when the form has no category per lesion (BI-RADS) |
 | 3 | The "no deployment lists it" test over tracked files names `lungrads-2026` only | Every draft pack except `lungrads-2022` |
 | 4 | The contract test knows one later system, by name | Every system that answers with `result` |
+| 5 | **A lesion in the right breast still leaves the default sentence "Tuyến vú phải không thấy khối".** The same holds for an ovary, and for a prostate zone | A section says which lesions lie in it. With one there, its normal sentence is not printed |
 
 ## Interfaces
 
@@ -108,6 +109,11 @@ Files: `domain/common/{pack_report,pack_checks,pack_result}.py`, `messages/pack.
   lesion; confirming clears it, prints the category as confirmed and gives `category_source` "physician".
 - [ ] `test_a_form_without_a_category_per_lesion_says_nothing_of_it`: without `nodule.physician_category` in the pack no
   lesion line holds "không xếp mức"; `packLesion` returns null.
+- [ ] `test_a_lesion_takes_away_the_normal_sentence_of_its_place`, over every pack: a section of the `report` block may have
+  `lesions: {nodule.side: [right]}`. While a lesion matches, the section prints what was said of it and otherwise "Xem tổn
+  thương 1.", never its normal sentence, whether that is a default, reworded or switched off. If the physician said
+  "normal" there, the error `NORMAL_WITH_LESION` asks which is right. A lesion without a side or zone takes the default
+  sentence from every section that could hold it. The packs of BI-RADS, O-RADS, PI-RADS and LI-RADS get the key where it applies.
 - [ ] `test_no_deployment_offers_a_draft`: every pack whose version ends in `-draft`, except `lungrads-2022`, is in no
   tracked `V2R_FORMS` and not in the default settings.
 - [ ] Contract: `Sample` gets `lesion_category`; the check on `result` runs for every form that is not TI-RADS or Lung-RADS.
@@ -124,10 +130,13 @@ beside `test_pirads_pack.py`.
   `open_questions` entry, never filled from the 2013 edition.
 - [ ] Categories 0, 1, 2, 3, 4, 4A, 4B, 4C, 5, 6 with management from the spec. "4" exists so that "BI-RADS 4" is not lost.
   Category 0 has one text for both cases (more imaging, or earlier images for comparison).
-- [ ] `breast_right.category` and `breast_left.category` take their values from `assessment.categories`. There is no
+- [ ] `breast_right.category` and `breast_left.category` list the codes of `assessment.categories` themselves, so that the
+  report says "BI-RADS 4A" and not only the label; a test keeps the two lists equal. There is no
   `nodule.physician_category` and no rule row: the standard has no table.
 - [ ] Fields are those of the spec, with side, clock position and distance from the nipple in mm. In mammography the
   words v2025 dropped are in the description of the field that replaces them, for the prompt.
+- [ ] The ultrasound summary form does not divide category 4 (p. 492); the mammography form does (p. 176). Both packs take
+  4A to 4C, and ultrasound asks the department.
 - [ ] Open questions B-1, B-2, B-3 and the template. Tests: no field value from the 2013-only list ("popcorn",
   "dystrophic", "punctate", "milk of calcium", "microlobulated" in mammography); the pack passes the tests of every pack.
 
@@ -175,8 +184,11 @@ few-shots and templates of both forms, two `Sample`s, tests.
 
 - [ ] `assess` never sets `computed_category` or a lesion category. Without `impression.category` the exam is not complete and
   that path is missing.
-- [ ] Notices, a test each: `CATEGORY_1_WITH_FINDING`, `FOUR_WITHOUT_LETTER`, `BREAST_ABOVE_EXAM` (a breast 1–5 above an exam
+- [ ] Notices, a test each: `CATEGORY_1_WITH_FINDING`, `FOUR_WITHOUT_LETTER` (mammography only, until Q4 of the ultrasound
+  pack is answered), `BREAST_ABOVE_EXAM` (a breast 1–5 above an exam
   1–5). A 0 or 6 on either side is not compared (question B-3).
+- [ ] Speech engine: the pack has more phrases than the 100 it takes, and the last ones are cut. The order of the fields
+  or the list decides which; a test names the phrases that must be in.
 - [ ] Prompt: a category said of one breast goes to that breast, one of the exam to `impression.category`; an old term takes
   the value the field description gives, with the physician's own words as quote.
 
