@@ -1,0 +1,501 @@
+# LI-RADS CT/MRI v2018 form pack: liver CT or MRI in patients at high risk of HCC, read by ASR + LLM only
+# (ADR 0012, ADR 0017).
+#
+# STATUS: DRAFT, written from the standard; no department template has been seen and no physician has
+# reviewed it. The Vietnamese wording is ours. What is open is in `open_questions`.
+#
+# Source: ACR LI-RADS CT/MRI v2018 Core. "p." is the page number printed in that document.
+# It is all rights reserved: this file holds term names, limits and our own wording, no quotation.
+#
+# Conventions as in lungrads-2022. `benign: true` marks a value that says "nothing abnormal"; a field with
+# such a value is checked for denied findings. "observation" (LI-RADS) is "tổn thương" here.
+
+ontology_version: "0.1-draft"
+extraction_schema_version: "0.1"
+
+standard:
+  rules_version: ACR-LIRADS-CTMR-v2018
+  source: ACR LI-RADS CT/MRI v2018 Core
+  reference: American College of Radiology. CT/MRI LI-RADS v2018 Core.
+  modality: CT/MRI
+  technique_default: Chụp gan nhiều thì (trước tiêm, động mạch muộn, tĩnh mạch cửa, muộn) sau tiêm thuốc tương phản.
+
+fields:
+  # ---- exam ---------------------------------------------------------------------------------
+  exam.clinical_diagnosis:
+    label: Chẩn đoán lâm sàng
+    kind: text
+  exam.risk:
+    label: Yếu tố nguy cơ HCC
+    kind: multi
+    rule_input: true
+    eval: critical
+    description: LI-RADS chỉ áp dụng khi có ít nhất một yếu tố (p. 6). Không nhắc tới thì để trống.
+    values:
+      cirrhosis: {label: Xơ gan, report: xơ gan, say: [xơ gan]}
+      hbv: {label: Viêm gan B mạn, report: viêm gan B mạn, say: [viêm gan B mạn, nhiễm viêm gan B]}
+      hcc: {label: HCC hiện tại hoặc trước đây, report: có ung thư biểu mô tế bào gan, say: [ung thư biểu mô tế bào gan, đã điều trị HCC]}
+      none: {label: Không có, report: không có yếu tố nguy cơ HCC, say: [không có yếu tố nguy cơ]}
+  exam.excluded_cause:
+    label: Nguyên nhân xơ gan không áp dụng LI-RADS
+    kind: choice
+    rule_input: true
+    values:
+      congenital_fibrosis: {label: Xơ hóa gan bẩm sinh, report: xơ hóa gan bẩm sinh, say: [xơ hóa gan bẩm sinh]}
+      vascular: {label: Bệnh mạch máu gan, report: bệnh mạch máu gan, say: [hội chứng Budd Chiari, tắc tĩnh mạch cửa mạn, gan ứ huyết do tim]}
+  exam.technique:
+    label: Kỹ thuật
+    kind: choice
+    values:
+      ct: {label: CLVT nhiều thì, report: cắt lớp vi tính nhiều thì, say: [cắt lớp vi tính gan]}
+      mri_eca: {label: CHT thuốc ngoại bào, report: cộng hưởng từ với thuốc đối quang ngoại bào, say: [cộng hưởng từ gan]}
+      mri_hba: {label: CHT thuốc đặc hiệu gan mật, report: cộng hưởng từ với thuốc đối quang đặc hiệu gan mật, say: [thuốc đối quang gan mật, primovist]}
+  exam.image_quality:
+    label: Chất lượng hình ảnh
+    kind: choice
+    values:
+      adequate: {label: Đạt, report: chất lượng hình ảnh đạt, say: [chất lượng hình ảnh đạt], benign: true}
+      limited: {label: Hạn chế, report: chất lượng hình ảnh hạn chế, say: [chất lượng hình ảnh hạn chế, nhiễu do thở]}
+  exam.image_quality_detail:
+    label: Thì thiếu hoặc lý do hạn chế
+    kind: text
+  exam.comparison:
+    label: Phim so sánh
+    kind: text
+  exam.comparison_date:
+    label: Ngày phim so sánh
+    kind: text
+    rule_input: true
+    description: Dạng YYYY-MM-DD; thiếu ngày hoặc tháng thì ghi đúng như bác sĩ nói.
+
+  # ---- liver --------------------------------------------------------------------------------
+  liver.morphology:
+    label: Hình thái gan
+    kind: choice
+    values:
+      normal: {label: Bình thường, report: 'gan kích thước bình thường, bờ đều', say: [gan bình thường, bờ gan đều], benign: true}
+      cirrhotic: {label: Hình thái xơ gan, report: gan bờ không đều dạng xơ gan, say: [gan xơ, bờ gan mấp mô]}
+      other: {label: Khác}
+  liver.description:
+    label: Mô tả nhu mô gan
+    kind: text
+  liver.observation:
+    label: Tổn thương khu trú
+    kind: choice
+    rule_input: true
+    description: Chỉ ghi "none" khi bác sĩ nói rõ là không có; không nhắc tới thì để trống.
+    values:
+      none: {label: Không có, report: không thấy tổn thương khu trú, say: [không thấy tổn thương khu trú], benign: true}
+      present: {label: Có, report: có tổn thương khu trú, say: [có tổn thương khu trú, có khối ở gan]}
+
+  # ---- lesion: one per observation ----------------------------------------------------------
+  nodule.segment:
+    label: Hạ phân thùy
+    kind: multi
+    prompt:
+      title: Hạ phân thùy
+      target: nodules[].fields.segment
+      notes: ['"hạ phân thùy bảy", "HPT VII", "S7" -> ["s7"].']
+    values:
+      s1: {label: I, report: hạ phân thùy I}
+      s2: {label: II, report: hạ phân thùy II}
+      s3: {label: III, report: hạ phân thùy III}
+      s4: {label: IV, report: hạ phân thùy IV}
+      s5: {label: V, report: hạ phân thùy V}
+      s6: {label: VI, report: hạ phân thùy VI}
+      s7: {label: VII, report: hạ phân thùy VII}
+      s8: {label: VIII, report: hạ phân thùy VIII}
+  nodule.series_image:
+    label: Chuỗi xung / ảnh
+    kind: text
+  nodule.size:
+    label: Kích thước
+    kind: dims
+    axes: [long_mm, short_mm, height_mm]
+    rule_input: true
+    eval: critical
+    description: Đường kính lớn nhất trước (mm), đo cả vỏ, tránh đo ở thì động mạch (p. 20).
+  nodule.status:
+    label: Tình trạng tổn thương
+    kind: choice
+    rule_input: true
+    description: Chỉ tổn thương chưa điều trị và chưa có giải phẫu bệnh mới được xếp mức (p. 6, 8).
+    values:
+      untreated: {label: Chưa điều trị, report: chưa điều trị, say: [chưa điều trị]}
+      treated: {label: Đã điều trị tại chỗ, report: đã điều trị tại chỗ, say: [đã nút mạch, đã đốt sóng cao tần, sau điều trị]}
+      proven: {label: Đã có giải phẫu bệnh, report: đã có kết quả giải phẫu bệnh, say: [đã có giải phẫu bệnh]}
+  nodule.judgement:
+    label: Nhận định của bác sĩ
+    kind: choice
+    rule_input: true
+    eval: critical
+    description: >-
+      Các bước trước bảng chẩn đoán do bác sĩ nhận định (p. 8). Hệ thống không tự suy ra "lành tính" hay
+      "huyết khối u"; không nói thì để trống và dùng bảng.
+    values:
+      not_categorizable: {label: Không xếp loại được do hình ảnh, report: không xếp loại được do hạn chế hình ảnh, say: [không xếp loại được]}
+      tumor_in_vein: {label: Chắc chắn có u trong tĩnh mạch, report: có u trong lòng tĩnh mạch, say: [huyết khối u, u trong lòng tĩnh mạch]}
+      definitely_benign: {label: Chắc chắn lành tính, report: chắc chắn lành tính, say: [chắc chắn lành tính]}
+      probably_benign: {label: Có thể lành tính, report: có thể lành tính, say: [có thể lành tính, nghĩ nhiều lành tính]}
+      malignant_not_hcc: {label: 'Ác tính, không đặc hiệu HCC', report: nghĩ ác tính không đặc hiệu cho HCC, say: [ác tính không đặc hiệu HCC, nghĩ ung thư đường mật]}
+  nodule.benign_entity:
+    label: Bản chất lành tính
+    kind: text
+    description: Vd nang, u máu, giả tổn thương do tưới máu.
+  nodule.aphe:
+    label: Ngấm thuốc thì động mạch
+    kind: choice
+    rule_input: true
+    eval: critical
+    values:
+      none: {label: Không tăng, report: không ngấm thuốc mạnh thì động mạch, say: [không ngấm thuốc mạnh thì động mạch]}
+      nonrim: {label: 'Tăng, không dạng viền', report: ngấm thuốc mạnh thì động mạch không dạng viền, say: [ngấm thuốc mạnh thì động mạch, tăng quang thì động mạch], acr: Nonrim APHE}
+      rim: {label: 'Tăng, dạng viền', report: ngấm thuốc dạng viền thì động mạch, say: [ngấm thuốc dạng viền thì động mạch], acr: Rim APHE}
+      unclear: &unclear {label: Không chắc chắn, report: không chắc chắn, say: [không chắc chắn]}
+  nodule.washout:
+    label: Thải thuốc
+    kind: choice
+    rule_input: true
+    eval: critical
+    values:
+      none: {label: Không, report: không thải thuốc, say: [không thải thuốc]}
+      nonperipheral: {label: 'Có, không ở ngoại vi', report: thải thuốc thì tĩnh mạch cửa hoặc thì muộn, say: [thải thuốc thì tĩnh mạch, thải thuốc thì muộn], acr: Nonperipheral washout}
+      peripheral: {label: Thải thuốc ngoại vi, report: thải thuốc ngoại vi, say: [thải thuốc ngoại vi], acr: Peripheral washout}
+      unclear: *unclear
+  nodule.capsule:
+    label: Vỏ
+    kind: choice
+    rule_input: true
+    eval: critical
+    values:
+      none: {label: Không, report: không thấy vỏ, say: [không thấy vỏ]}
+      enhancing: {label: Vỏ ngấm thuốc, report: có vỏ ngấm thuốc, say: [vỏ ngấm thuốc, có vỏ bao ngấm thuốc], acr: Enhancing capsule}
+      nonenhancing: {label: Vỏ không ngấm thuốc, report: có vỏ không ngấm thuốc, say: [vỏ không ngấm thuốc], acr: Nonenhancing capsule}
+      unclear: *unclear
+  nodule.growth:
+    label: Tăng kích thước
+    kind: choice
+    rule_input: true
+    eval: critical
+    description: >-
+      Đạt ngưỡng = tăng từ 50 % trong tối đa 6 tháng so với CLVT / CHT trước (p. 20). Tính từ hai kích
+      thước và hai ngày khi có đủ, nếu không thì theo lời bác sĩ.
+    values:
+      none: {label: Không, report: không tăng kích thước, say: [kích thước không đổi]}
+      threshold: {label: Tăng đạt ngưỡng, report: tăng kích thước đạt ngưỡng, say: [tăng trên năm mươi phần trăm, tăng kích thước đạt ngưỡng], acr: Threshold growth}
+      subthreshold: {label: Tăng dưới ngưỡng, report: tăng kích thước dưới ngưỡng, say: [tăng kích thước nhẹ], acr: Subthreshold growth}
+      no_prior: {label: Không có phim so sánh, report: không có phim so sánh, say: [không có phim cũ]}
+      unclear: *unclear
+  nodule.prior_size:
+    label: Kích thước trên phim trước
+    kind: dims
+    axes: [long_mm, short_mm, height_mm]
+    rule_input: true
+  nodule.targetoid:
+    label: Dấu hiệu dạng bia
+    kind: multi
+    rule_input: true
+    description: Gợi ý LR-M (p. 22). Viền thì động mạch và thải thuốc ngoại vi ghi ở hai trường trên.
+    values:
+      delayed_central: {label: Ngấm thuốc muộn trung tâm, report: ngấm thuốc muộn ở trung tâm, say: [ngấm thuốc muộn trung tâm], acr: Delayed central enhancement}
+      restriction: {label: Hạn chế khuếch tán dạng bia, report: hạn chế khuếch tán dạng bia, say: [hạn chế khuếch tán dạng bia], acr: Targetoid restriction}
+      hepatobiliary: {label: Dạng bia thì gan mật, report: hình bia ở thì gan mật, say: [hình bia thì gan mật], acr: Targetoid TP or HBP appearance}
+  nodule.lrm_other:
+    label: Dấu hiệu LR-M khác
+    kind: multi
+    rule_input: true
+    description: Chỉ tính khi tổn thương chưa đủ tiêu chuẩn LR-5 (p. 22).
+    values:
+      infiltrative: {label: Dạng thâm nhiễm, report: dạng thâm nhiễm, say: [u dạng thâm nhiễm], acr: Infiltrative appearance}
+      marked_restriction: {label: Hạn chế khuếch tán rõ rệt, report: hạn chế khuếch tán rõ rệt, say: [hạn chế khuếch tán rõ rệt], acr: Marked diffusion restriction}
+      necrosis: {label: Hoại tử hoặc thiếu máu nặng, report: hoại tử, say: [hoại tử trung tâm], acr: Necrosis or severe ischemia}
+      other: {label: Khác}
+  nodule.af_malignant:
+    label: Dấu hiệu phụ trợ nghiêng về ác tính
+    kind: multi
+    rule_input: true
+    description: p. 9. Dưới ngưỡng tăng kích thước và vỏ không ngấm thuốc ghi ở hai trường trên.
+    values:
+      us_visible: {label: Thấy rõ trên siêu âm, report: thấy rõ trên siêu âm, say: [thấy rõ trên siêu âm], acr: US visibility as discrete nodule}
+      restriction: {label: Hạn chế khuếch tán, report: hạn chế khuếch tán, say: [hạn chế khuếch tán], acr: Restricted diffusion}
+      t2_mild: {label: Tăng nhẹ-vừa trên T2, report: tăng tín hiệu nhẹ đến vừa trên T2W, say: [tăng tín hiệu nhẹ trên T2], acr: Mild-moderate T2 hyperintensity}
+      corona: {label: Ngấm thuốc quầng quanh u, report: ngấm thuốc dạng quầng quanh tổn thương, say: [ngấm thuốc dạng quầng], acr: Corona enhancement}
+      fat_sparing: {label: Ít mỡ hơn gan, report: ít mỡ hơn nhu mô gan, say: [ít mỡ hơn nhu mô gan], acr: Fat sparing in solid mass}
+      iron_sparing: {label: Ít sắt hơn gan, report: ít sắt hơn nhu mô gan, say: [ít sắt hơn nhu mô gan], acr: Iron sparing in solid mass}
+      transitional_hypo: {label: Giảm tín hiệu thì chuyển tiếp, report: giảm tín hiệu thì chuyển tiếp, say: [giảm tín hiệu thì chuyển tiếp], acr: Transitional phase hypointensity}
+      hepatobiliary_hypo: {label: Giảm tín hiệu thì gan mật, report: giảm tín hiệu thì gan mật, say: [giảm tín hiệu thì gan mật], acr: Hepatobiliary phase hypointensity}
+      nodule_in_nodule: {label: Nốt trong nốt, report: cấu trúc nốt trong nốt, say: [nốt trong nốt], acr: Nodule-in-nodule}
+      mosaic: {label: Cấu trúc khảm, report: cấu trúc khảm, say: [cấu trúc khảm], acr: Mosaic architecture}
+      blood: {label: Sản phẩm máu trong u, report: có sản phẩm máu trong tổn thương, say: [chảy máu trong u], acr: Blood products in mass}
+      fat: {label: Mỡ trong u nhiều hơn gan, report: chứa mỡ nhiều hơn nhu mô gan, say: [có mỡ trong u, chứa mỡ], acr: 'Fat in mass, more than adjacent liver'}
+  nodule.af_benign:
+    label: Dấu hiệu phụ trợ nghiêng về lành tính
+    kind: multi
+    rule_input: true
+    description: p. 9.
+    values:
+      stable_2y: {label: Ổn định trên 2 năm, report: kích thước ổn định trên 2 năm, say: [ổn định trên hai năm], acr: Size stability > 2 yrs}
+      smaller: {label: Giảm kích thước, report: giảm kích thước, say: [giảm kích thước], acr: Size reduction}
+      blood_pool: {label: Ngấm thuốc theo bể máu, report: ngấm thuốc song song với bể máu, say: [ngấm thuốc theo bể máu], acr: Parallels blood pool}
+      undistorted_vessels: {label: Mạch máu đi qua không biến dạng, report: mạch máu đi qua không biến dạng, say: [mạch máu không biến dạng], acr: Undistorted vessels}
+      iron: {label: Nhiều sắt hơn gan, report: nhiều sắt hơn nhu mô gan, say: [nhiều sắt hơn nhu mô gan], acr: 'Iron in mass, more than liver'}
+      t2_marked: {label: Tăng mạnh trên T2, report: tăng tín hiệu mạnh trên T2W, say: [tăng tín hiệu mạnh trên T2], acr: Marked T2 hyperintensity}
+      hepatobiliary_iso: {label: Đồng tín hiệu thì gan mật, report: đồng tín hiệu thì gan mật, say: [đồng tín hiệu thì gan mật], acr: Hepatobiliary phase isointensity}
+  nodule.ancillary_choice:
+    label: Điều chỉnh theo dấu hiệu phụ trợ
+    kind: choice
+    rule_input: true
+    description: Tùy bác sĩ (p. 9). Hệ thống chỉ gợi ý; chỉ đổi mức khi bác sĩ chọn.
+    values:
+      none: {label: Không điều chỉnh, say: [không điều chỉnh mức]}
+      up: {label: Nâng một bậc, report: nâng một bậc theo dấu hiệu phụ trợ, say: [nâng một bậc]}
+      down: {label: Hạ một bậc, report: hạ một bậc theo dấu hiệu phụ trợ, say: [hạ một bậc]}
+  nodule.treatment:
+    label: Phương pháp và đáp ứng điều trị
+    kind: text
+    description: Tổn thương đã điều trị chỉ được mô tả; thuật toán đáp ứng điều trị là tài liệu riêng của ACR.
+  nodule.other_description:
+    label: Mô tả khác
+    kind: text
+  nodule.physician_category:
+    label: LI-RADS bác sĩ đọc
+    kind: choice
+    eval: critical
+    values_from: assessment.categories
+    description: Mức do chính bác sĩ nói cho tổn thương này; giữ để so với mức hệ thống tính.
+
+  # ---- around the lesion --------------------------------------------------------------------
+  vessels.status:
+    label: Tĩnh mạch cửa, tĩnh mạch gan
+    kind: choice
+    values:
+      normal: {label: Thông, report: tĩnh mạch cửa và các tĩnh mạch gan thông, say: [tĩnh mạch cửa thông], benign: true}
+      bland_thrombus: {label: Huyết khối thường, report: có huyết khối không ngấm thuốc, say: [huyết khối tĩnh mạch cửa, huyết khối không ngấm thuốc]}
+      tumor: {label: U trong tĩnh mạch, report: có mô ngấm thuốc trong lòng tĩnh mạch, say: [huyết khối u tĩnh mạch cửa, huyết khối ngấm thuốc]}
+      other: {label: Khác}
+  vessels.description:
+    label: Mô tả mạch máu
+    kind: text
+  biliary.status:
+    label: Đường mật, túi mật
+    kind: choice
+    values:
+      normal: {label: Bình thường, report: đường mật trong và ngoài gan không giãn, say: [đường mật không giãn], benign: true}
+      dilated: {label: Giãn đường mật, report: giãn đường mật, say: [giãn đường mật]}
+      stone: {label: Sỏi, report: có sỏi đường mật hoặc túi mật, say: [sỏi túi mật, sỏi đường mật]}
+      other: {label: Khác}
+  biliary.description:
+    label: Mô tả đường mật, túi mật
+    kind: text
+  portal_hypertension.status:
+    label: Lách, tăng áp lực tĩnh mạch cửa
+    kind: choice
+    values:
+      none: {label: Không có dấu hiệu, report: 'lách không to, không thấy dấu hiệu tăng áp lực tĩnh mạch cửa', say: [lách không to], benign: true}
+      present: {label: Có, report: có dấu hiệu tăng áp lực tĩnh mạch cửa, say: [lách to, giãn tĩnh mạch cửa, tuần hoàn bàng hệ]}
+  portal_hypertension.description:
+    label: Mô tả lách, tuần hoàn bàng hệ
+    kind: text
+  ascites.status:
+    label: Dịch ổ bụng
+    kind: choice
+    values:
+      none: {label: Không có, report: không có dịch ổ bụng, say: [không có dịch ổ bụng], benign: true}
+      present: {label: Có, report: có dịch ổ bụng, say: [có dịch ổ bụng]}
+  ascites.description:
+    label: Mô tả dịch ổ bụng
+    kind: text
+  lymph.status:
+    label: Hạch ổ bụng
+    kind: choice
+    values:
+      none: {label: Không có hạch bất thường, report: không thấy hạch ổ bụng bất thường, say: [không thấy hạch ổ bụng], benign: true}
+      suspicious: {label: Hạch nghi ngờ, report: có hạch ổ bụng nghi ngờ, say: [hạch nghi ngờ di căn, hạch rốn gan to]}
+  lymph.description:
+    label: Mô tả hạch
+    kind: text
+  other_organs.status:
+    label: Tạng khác
+    kind: choice
+    values:
+      normal: {label: Không bất thường, report: 'tụy, hai thận và hai tuyến thượng thận không thấy bất thường', say: [các tạng khác bình thường], benign: true}
+      abnormal: {label: Bất thường}
+  other_organs.description:
+    label: Mô tả tạng khác
+    kind: text
+
+  # ---- impression ---------------------------------------------------------------------------
+  impression.category:
+    label: Tổn thương đáng ngại nhất (LI-RADS)
+    kind: choice
+    values_from: assessment.categories
+    description: LI-RADS xếp mức từng tổn thương, không có mức chung; trường này chỉ để hiện trong danh sách ca.
+  impression.other:
+    label: Kết luận khác
+    kind: text
+
+thresholds:
+  small_mm: 10                  # p. 8
+  large_mm: 20                  # p. 8: ">= 20"; the middle column is printed "10-19"
+  growth_percent: 50            # p. 20: size increase from this percentage
+  growth_months: 6              # p. 20: in at most this many months
+  min_age: 18                   # p. 6
+
+assessment:
+  # LI-RADS does not apply, and the reason is shown (p. 6).
+  not_applicable_when:
+    - {id: NO-RISK, field: exam.risk, value: none, source: p. 6}
+    - {id: EXCLUDED-CAUSE, field: exam.excluded_cause, value: any, source: p. 6}
+    - {id: UNDER-AGE, age_below: min_age, source: p. 6}
+
+  # `concern` orders the observations for the case list only (ours, never printed); `rank` is the print order.
+  categories:
+    - {code: LR-NC, rank: 0, concern: 0, name: Not categorizable, label: Không xếp loại được, management: Chụp lại hoặc dùng phương pháp chẩn đoán khác trong vòng 3 tháng.}
+    - {code: LR-1, rank: 1, concern: 1, name: Definitely benign, label: Chắc chắn lành tính, management: Tiếp tục tầm soát sau 6 tháng.}
+    - {code: LR-2, rank: 2, concern: 2, name: Probably benign, label: Có thể lành tính, management: Tiếp tục tầm soát sau 6 tháng; cân nhắc chụp chẩn đoán lại trong vòng 6 tháng.}
+    - {code: LR-3, rank: 3, concern: 3, name: Intermediate probability of malignancy, label: Khả năng ác tính trung gian, management: Chụp lại hoặc dùng phương pháp chẩn đoán khác sau 3-6 tháng.}
+    - {code: LR-4, rank: 4, concern: 4, name: Probably HCC, label: Nhiều khả năng HCC, management: 'Hội chẩn đa chuyên khoa để chọn hướng chẩn đoán, có thể gồm sinh thiết.'}
+    - {code: LR-5, rank: 5, concern: 6, name: Definitely HCC, label: Chắc chắn HCC, management: Hội chẩn đa chuyên khoa để thống nhất điều trị.}
+    - {code: LR-M, rank: 6, concern: 5, name: 'Probably or definitely malignant, not necessarily HCC', label: 'Ác tính, không đặc hiệu cho HCC', management: 'Hội chẩn đa chuyên khoa để chọn hướng chẩn đoán, thường gồm sinh thiết.'}
+    - {code: LR-TIV, rank: 7, concern: 7, name: Tumor in vein, label: U trong lòng tĩnh mạch, management: 'Hội chẩn đa chuyên khoa để chọn hướng chẩn đoán, có thể gồm sinh thiết.'}
+  no_lesion: {management: Tiếp tục tầm soát sau 6 tháng., source: p. 14}
+
+  # Only an untreated observation without pathology gets a category (p. 6, 8).
+  categorize_when: {nodule.status: [untreated]}
+
+  # Step 1, in this order; the first that holds ends it (p. 8). The physician judges; code infers nothing.
+  steps:
+    - {id: L-NC, category: LR-NC, when: {nodule.judgement: [not_categorizable]}, source: p. 8}
+    - {id: L-TIV, category: LR-TIV, when: {nodule.judgement: [tumor_in_vein]}, source: 'p. 8, 21'}
+    - {id: L-1, category: LR-1, when: {nodule.judgement: [definitely_benign]}, source: p. 8}
+    - {id: L-2, category: LR-2, when: {nodule.judgement: [probably_benign]}, source: p. 8}
+    - {id: L-M, category: LR-M, when: {nodule.judgement: [malignant_not_hcc]}, source: p. 8}
+    - {id: L-M-RIM, category: LR-M, when: {nodule.aphe: [rim]}, source: p. 22}
+    - {id: L-M-WASHOUT, category: LR-M, when: {nodule.washout: [peripheral]}, source: p. 22}
+    - {id: L-M-TARGETOID, category: LR-M, when: {nodule.targetoid: [delayed_central, restriction, hepatobiliary]}, source: p. 22}
+    # not targetoid: only when the table does not give LR-5
+    - {id: L-M-OTHER, category: LR-M, when: {nodule.lrm_other: [infiltrative, marked_restriction, necrosis, other]}, unless_category: LR-5, source: p. 22}
+
+  # Then the table (p. 8). `additional` counts the major features below; `size` limits the largest
+  # diameter: min (>=) and lt (<), each a named threshold. "unclear" counts as absent (p. 8); a feature
+  # that is not mentioned is missing, and the category waits for it.
+  additional_features:
+    - {nodule.washout: [nonperipheral]}
+    - {nodule.capsule: [enhancing]}
+    - {nodule.growth: [threshold]}
+  rules:
+    - {id: T-NONE-SMALL-0, category: LR-3, when: {nodule.aphe: &no_aphe [none, unclear]}, size: {lt: large_mm}, additional: [0, 1], source: p. 8}
+    - {id: T-NONE-SMALL-2, category: LR-4, when: {nodule.aphe: *no_aphe}, size: {lt: large_mm}, additional: [2, 3], source: p. 8}
+    - {id: T-NONE-LARGE-0, category: LR-3, when: {nodule.aphe: *no_aphe}, size: {min: large_mm}, additional: [0], source: p. 8}
+    - {id: T-NONE-LARGE-1, category: LR-4, when: {nodule.aphe: *no_aphe}, size: {min: large_mm}, additional: [1, 2, 3], source: p. 8}
+    - {id: T-APHE-SMALL-0, category: LR-3, when: {nodule.aphe: [nonrim]}, size: {lt: small_mm}, additional: [0], source: p. 8}
+    - {id: T-APHE-SMALL-1, category: LR-4, when: {nodule.aphe: [nonrim]}, size: {lt: small_mm}, additional: [1, 2, 3], source: p. 8}
+    - {id: T-APHE-MID-0, category: LR-3, when: {nodule.aphe: [nonrim]}, size: {min: small_mm, lt: large_mm}, additional: [0], source: p. 8}
+    - {id: T-APHE-MID-CAPSULE, category: LR-4, when: {nodule.aphe: [nonrim], nodule.capsule: [enhancing]}, size: {min: small_mm, lt: large_mm}, additional: [1], source: p. 8}
+    - {id: T-APHE-MID-WASHOUT, category: LR-5, when: {nodule.aphe: [nonrim], nodule.washout: [nonperipheral]}, size: {min: small_mm, lt: large_mm}, additional: [1], source: p. 8}
+    - {id: T-APHE-MID-GROWTH, category: LR-5, when: {nodule.aphe: [nonrim], nodule.growth: [threshold]}, size: {min: small_mm, lt: large_mm}, additional: [1], source: p. 8}
+    - {id: T-APHE-MID-2, category: LR-5, when: {nodule.aphe: [nonrim]}, size: {min: small_mm, lt: large_mm}, additional: [2, 3], source: p. 8}
+    - {id: T-APHE-LARGE-0, category: LR-4, when: {nodule.aphe: [nonrim]}, size: {min: large_mm}, additional: [0], source: p. 8}
+    - {id: T-APHE-LARGE-1, category: LR-5, when: {nodule.aphe: [nonrim]}, size: {min: large_mm}, additional: [1, 2, 3], source: p. 8}
+
+  # Step 2, optional (p. 9): one step on LR-1 to LR-5, only when the physician chooses it.
+  ancillary:
+    source: p. 9
+    ladder: [LR-1, LR-2, LR-3, LR-4, LR-5]
+    up: {needs: nodule.af_malignant, also: {nodule.growth: [subthreshold], nodule.capsule: [nonenhancing]}, highest: LR-4}
+    down: {needs: nodule.af_benign}
+    both_kinds: none
+
+  awaiting_review:
+    - id: P1
+      label: kích thước từ 19 đến dưới 20 mm tính vào cột 10-19 mm
+      question: Bảng của ACR ghi "10-19" và "từ 20 mm". Tổn thương 19,5 mm tính vào cột 10-19?
+    - id: P2
+      label: thứ tự tổn thương đáng ngại nhất trong danh sách ca
+      question: >-
+        LI-RADS không có mức chung cho cả lần chụp. Danh sách ca hiện tổn thương đáng ngại nhất theo thứ tự
+        TIV, 5, M, 4, 3, 2, 1, NC. Thứ tự này có hợp lý không? (Không in ra báo cáo.)
+
+constraints:
+  - id: TIV_VESSEL_MISMATCH
+    source: LI-RADS v2018 p. 21
+    severity: warning
+    if: {nodule.judgement: [tumor_in_vein]}
+    forbid: {vessels.status: [normal, bland_thrombus]}
+    message: '{nodule}: ghi u trong tĩnh mạch nhưng phần mạch máu ghi {features}; kiểm tra lại.'
+  - id: GROWTH_WITHOUT_PRIOR
+    source: LI-RADS v2018 p. 20 - growth needs an earlier CT or MRI
+    severity: warning
+    if: {nodule.growth: [threshold, subthreshold]}
+    require: [exam.comparison]
+    message: '{nodule}: ghi tăng kích thước nhưng chưa có phim CLVT hoặc CHT để so sánh.'
+
+# What the printed report looks like (ADR 0017): wording and order, never a condition on a category.
+report:
+  lesion_name: Tổn thương
+  sections:
+    liver:
+      title: Gan
+      normal: 'Gan kích thước bình thường, bờ đều, nhu mô đồng nhất.'
+      fields: [liver.morphology, liver.description]
+    vessels:
+      title: Tĩnh mạch cửa và tĩnh mạch gan
+      normal: Tĩnh mạch cửa và các tĩnh mạch gan thông.
+      fields: [vessels.status, vessels.description]
+    biliary:
+      title: Đường mật, túi mật
+      normal: Đường mật trong và ngoài gan không giãn, túi mật không thấy sỏi.
+      fields: [biliary.status, biliary.description]
+    portal_hypertension:
+      title: Lách, tăng áp lực tĩnh mạch cửa
+      normal: 'Lách không to, không thấy dấu hiệu tăng áp lực tĩnh mạch cửa.'
+      fields: [portal_hypertension.status, portal_hypertension.description]
+    ascites:
+      title: Dịch ổ bụng
+      normal: Không có dịch ổ bụng.
+      fields: [ascites.status, ascites.description]
+    lymph:
+      title: Hạch
+      normal: Không thấy hạch ổ bụng bất thường.
+      fields: [lymph.status, lymph.description]
+    other_organs:
+      title: Tạng khác
+      normal: 'Tụy, hai thận và hai tuyến thượng thận không thấy bất thường.'
+      fields: [other_organs.status, other_organs.description]
+  lesion_lines:
+    - [nodule.segment, nodule.series_image, nodule.size, nodule.status]
+    - [nodule.aphe, nodule.washout, nodule.capsule]
+    - [nodule.growth, nodule.prior_size]
+    - [nodule.targetoid, nodule.lrm_other]
+    - [nodule.af_malignant, nodule.af_benign, nodule.ancillary_choice]
+    - [nodule.judgement, nodule.benign_entity, nodule.treatment, nodule.other_description]
+  conclusion:
+    none: Không thấy tổn thương gan khu trú cần xếp loại LI-RADS.
+
+open_questions:
+  - id: Q1
+    topic: Mẫu báo cáo
+    question: Xin mẫu báo cáo CLVT và CHT gan của khoa (đã xóa thông tin người bệnh) để sửa câu chữ và thứ tự các mục.
+    blocks: [report]
+  - id: Q2
+    topic: Hướng dẫn đang dùng
+    question: Với u gan, khoa dùng LI-RADS của ACR hay hướng dẫn khác (Bộ Y tế, APASL)?
+    blocks: [assessment]
+  - id: Q3
+    topic: Dấu hiệu phụ trợ
+    question: Có dùng dấu hiệu phụ trợ để nâng hoặc hạ mức không? Hệ thống chỉ gợi ý, bác sĩ chọn.
+    blocks: [nodule.ancillary_choice]
+  - id: Q4
+    topic: Dấu hiệu không nhắc tới
+    question: >-
+      ACR nói không chắc thì coi là không có. Khi bác sĩ không nhắc tới một dấu hiệu chính (vd vỏ), hệ thống
+      hỏi lại thay vì coi là không có. Đồng ý?
+    blocks: [assessment.rules]
+  - id: Q5
+    topic: Tổn thương đã điều trị
+    question: Khoa có cần đánh giá đáp ứng điều trị (LR-TR) không? ACR có bản riêng năm 2024, chưa làm ở đây.
+    blocks: [nodule.treatment]
+  - id: Q6
+    topic: Kích thước 19-20 mm, thứ tự trong danh sách ca
+    question: Xem P1 và P2.
+    blocks: [P1, P2]
