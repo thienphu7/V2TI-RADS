@@ -30,6 +30,13 @@ class PackSection(_Strict):
     not_examined: dict[str, tuple[str, ...]] = {}
 
 
+class PackTechnique(_Strict):
+    """Dictated values that contradict the default technique, and how their line begins."""
+
+    values: tuple[str, ...]
+    lead: str
+
+
 class PackConclusion(_Strict):
     """The conclusion. ``statement`` is the field that says whether there is a lesion at all."""
 
@@ -47,6 +54,8 @@ class PackReport(_Strict):
     sections: dict[str, PackSection]
     lesion_lines: tuple[tuple[str, ...], ...]
     technique: tuple[str, ...] = ()
+    # with one of these values ``technique_default`` is not printed, only what was said
+    technique_instead: dict[str, PackTechnique] = {}
     conclusion: PackConclusion
 
     def placed(self) -> list[str]:
@@ -84,6 +93,10 @@ def pack_report(onto: PackOntology) -> PackReport:
                     raise PackOntologyError(f"Section {key}: unknown {what}: {where}")
         if extra := set(section.lesions_unsure) - set(section.lesions):
             raise PackOntologyError(f"Section {key}: unknown place of a lesion: {sorted(extra)}")
+    for where, instead in report.technique_instead.items():
+        known = onto.values_of(where) if where in report.technique else {}
+        if not instead.values or set(instead.values) - set(known):
+            raise PackOntologyError(f"Unknown technique: {where}")
     own = {LESION_PREFIX + "physician_category", CLINICAL_DIAGNOSIS}
     rest = set(onto.fields) - named - set(report.history(onto)) - own
     if lost := {key for key in rest if not key.startswith("impression.")}:

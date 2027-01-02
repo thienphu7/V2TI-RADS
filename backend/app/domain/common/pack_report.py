@@ -476,10 +476,19 @@ class _Builder:
 
     # -- document ----------------------------------------------------------------
     def technique(self) -> list[ReportLine]:
-        """The template's text, then how this exam was done."""
-        template = self.ctx.template
+        """The template's text, then how this exam was done.
+
+        The default text gives way to a dictated technique that contradicts it; a text the
+        department wrote is kept, as the pack cannot know what it says.
+        """
+        template, layout = self.ctx.template, self.ctx.layout
+        standard = template.technique == self.ctx.onto.standard.technique_default
+        for path, instead in layout.technique_instead.items():
+            if standard and self.holds(path, instead.values):
+                said = _joined([s for p in layout.technique if (s := self.found(p))], ", ")
+                return [ReportLine(spans=[_text(f"{instead.lead} "), *said, _text(".")])]
         lines = template_lines(template.technique, template.technique_format)
-        said = self.row(self.ctx.layout.technique)
+        said = self.row(layout.technique)
         return [*lines, *([ReportLine(spans=said)] if said else [])]
 
     def diagnosis(self) -> list[ReportLine]:

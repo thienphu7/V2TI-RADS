@@ -34,6 +34,12 @@ fields:
   exam.psa_date:
     label: Ngày xét nghiệm PSA
     kind: text
+    prompt:
+      title: Ngày xét nghiệm PSA
+      target: fields.exam.psa_date
+      notes:
+        - >-
+          Dạng YYYY-MM-DD; thiếu ngày hoặc tháng thì ghi đúng như bác sĩ nói.
     description: Dạng YYYY-MM-DD; thiếu ngày hoặc tháng thì ghi đúng như bác sĩ nói.
   exam.prior_biopsy:
     label: Sinh thiết trước đây
@@ -48,6 +54,13 @@ fields:
   exam.prior_treatment:
     label: Đã điều trị ung thư tiền liệt tuyến
     kind: flag
+    prompt:
+      title: Đã điều trị ung thư tiền liệt tuyến
+      target: fields.exam.prior_treatment
+      notes:
+        - >-
+          true khi đã xạ trị, điều trị nội tiết, phẫu thuật hoặc điều trị tại chỗ ung thư tiền
+          liệt tuyến. Sinh thiết không phải điều trị.
     rule_input: true
     description: >-
       Xạ trị, nội tiết, phẫu thuật, điều trị tại chỗ. PI-RADS v2.1 không dùng để đánh giá sau điều trị
@@ -86,6 +99,13 @@ fields:
   prostate.size:
     label: Kích thước tuyến tiền liệt (trước-sau x cao x ngang)
     kind: dims
+    prompt:
+      title: Kích thước tuyến tiền liệt (trước-sau x cao x ngang)
+      target: fields.prostate.size
+      notes:
+        - >-
+          Ba chiều của cả tuyến, đổi ra mm, theo thứ tự bác sĩ đọc. Kích thước của tổn thương
+          ghi ở nodules.
     axes: [ap_mm, height_mm, width_mm]
     description: Ba chiều (mm); thể tích = ba chiều x 0,52 (p. 12).
   prostate.volume_ml:
@@ -130,6 +150,12 @@ fields:
   prostate.suspicious_lesion:
     label: Tổn thương nghi ngờ
     kind: choice
+    prompt:
+      title: Tổn thương nghi ngờ
+      target: fields.prostate.suspicious_lesion
+      notes:
+        - >-
+          Chỉ ghi "none" khi bác sĩ nói rõ là không có; không nhắc tới thì để trống.
     rule_input: true
     description: Chỉ ghi "none" khi bác sĩ nói rõ là không có; không nhắc tới thì để trống.
     values:
@@ -149,6 +175,13 @@ fields:
   nodule.scored_as:
     label: Chấm theo tiêu chí của vùng
     kind: choice
+    prompt:
+      title: Chấm theo tiêu chí của vùng
+      target: nodules[].fields.scored_as
+      notes:
+        - >-
+          Chỉ cho tổn thương ở vùng trung tâm hoặc mô đệm xơ cơ phía trước, khi bác sĩ nói chấm
+          theo tiêu chí vùng nào.
     rule_input: true
     description: >-
       Chỉ cho tổn thương ở vùng trung tâm hoặc mô đệm xơ cơ phía trước: bác sĩ chọn tiêu chí của vùng
@@ -186,6 +219,12 @@ fields:
   nodule.size:
     label: Kích thước
     kind: dims
+    prompt:
+      title: Kích thước
+      target: nodules[].fields.size
+      notes:
+        - >-
+          Đổi ra mm, đường kính lớn nhất trước; có thể chỉ có một hoặc hai chiều.
     axes: [long_mm, short_mm, height_mm]
     rule_input: true
     description: Đường kính lớn nhất trước (mm); có thể chỉ có một hoặc hai chiều.
@@ -255,6 +294,13 @@ fields:
   nodule.physician_category:
     label: PI-RADS bác sĩ đọc
     kind: choice
+    prompt:
+      title: PI-RADS bác sĩ đọc
+      target: nodules[].fields.physician_category
+      notes:
+        - >-
+          Mức bác sĩ nói cho đúng tổn thương này. Chỉ ghi khi bác sĩ tự nói "PI-RADS" kèm số;
+          điểm T2, DWI hay DCE không phải là mức PI-RADS.
     eval: critical
     values_from: assessment.categories
     description: Mức do chính bác sĩ nói cho tổn thương này; giữ để so với mức hệ thống tính.
@@ -315,6 +361,13 @@ fields:
   impression.category:
     label: Phân loại PI-RADS (cả lần chụp)
     kind: choice
+    prompt:
+      title: Phân loại PI-RADS (cả lần chụp)
+      target: fields.impression.category
+      notes:
+        - >-
+          Mức bác sĩ nói cho cả lần chụp, không gắn với một tổn thương nào. Chỉ ghi khi bác sĩ
+          tự nói "PI-RADS" kèm số; điểm T2, DWI hay DCE không phải là mức PI-RADS.
     eval: critical
     values_from: assessment.categories
     description: Mức cao nhất trong các tổn thương; bác sĩ xác nhận.
@@ -458,6 +511,8 @@ report:
     - [nodule.dce]
     - [nodule.epe, nodule.change, nodule.other_description]
   technique: [exam.protocol]
+  technique_instead:    # the default technique has contrast
+    exam.protocol: {values: [bpmri], lead: Chụp}
   conclusion:
     statement: prostate.suspicious_lesion   # the field that says there is no lesion
     lesion: [nodule.zone, nodule.side]

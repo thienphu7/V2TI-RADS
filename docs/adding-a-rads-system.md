@@ -70,6 +70,8 @@ guarantees, by test over every pack:
   reminder; an organ the exam left out (`not_examined`) gets no normal sentence;
 - an abnormal value never comes with the normal sentence of its section, and a value the report does not say is a
   reminder;
+- a dictated technique that contradicts `technique_default` (`technique_instead`) is printed in its place; a technique
+  the department wrote is kept;
 - a physician's template must keep every section and the lesions.
 
 Do not add new keys like `lungrads` to `schemas/reports.py`; those exist for reports saved before this structure.
@@ -109,7 +111,7 @@ The category bar reads `result` of `GET /reports/{id}` and `nodules[i].result`
 
 | Test | What to do |
 | --- | --- |
-| `backend/tests/contract/test_rads_contract.py` | Add a `Sample`. It fails until every registered system has one, then takes the system from dictation to signing |
+| `backend/tests/contract/test_rads_contract.py` | Add a `Sample`, and a row in `test_template_formatting.py`. It fails until every registered system has one, then takes the system from dictation to signing |
 | `backend/tests/unit/test_boundaries.py` | Add the folder name to `test_the_systems_are_the_folders_of_the_domain`; the import rules then apply by themselves |
 | `ui/src/rads/index.test.js` | Runs over every system in the list |
 | Golden reports | One per kind of report, reviewed by a physician before it is committed |

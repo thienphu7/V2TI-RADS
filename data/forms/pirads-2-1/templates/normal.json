@@ -1,0 +1,63 @@
+{
+  "id": "pirads-normal",
+  "form_id": "pirads-2-1",
+  "name": "Cộng hưởng từ tuyến tiền liệt, không có tổn thương nghi ngờ",
+  "kind": "normal",
+  "technique": "Chụp cộng hưởng từ tuyến tiền liệt với các chuỗi xung T2W, DWI/ADC và T1W động học sau tiêm thuốc đối quang từ.",
+  "blocks": [
+    {
+      "type": "section",
+      "id": "prostate",
+      "title": "Tuyến tiền liệt"
+    },
+    {
+      "type": "section",
+      "id": "quality",
+      "title": "Chất lượng hình ảnh"
+    },
+    {
+      "type": "section",
+      "id": "hemorrhage",
+      "title": "Chảy máu"
+    },
+    {
+      "type": "section",
+      "id": "peripheral_zone",
+      "title": "Vùng ngoại vi"
+    },
+    {
+      "type": "section",
+      "id": "transition_zone",
+      "title": "Vùng chuyển tiếp"
+    },
+    {
+      "type": "lesions",
+      "title": "Tổn thương"
+    },
+    {
+      "type": "section",
+      "id": "neurovascular",
+      "title": "Bó mạch thần kinh"
+    },
+    {
+      "type": "section",
+      "id": "seminal_vesicles",
+      "title": "Túi tinh"
+    },
+    {
+      "type": "section",
+      "id": "lymph",
+      "title": "Hạch chậu"
+    },
+    {
+      "type": "section",
+      "id": "pelvis",
+      "title": "Bàng quang và tạng chậu khác"
+    },
+    {
+      "type": "section",
+      "id": "bones",
+      "title": "Xương"
+    }
+  ]
+}

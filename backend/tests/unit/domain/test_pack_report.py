@@ -21,6 +21,7 @@ from app.schemas.findings import FieldState, FieldStatus
 from app.schemas.rads_result import ExamResult, LesionResult
 from app.schemas.reports import Order
 from app.schemas.templates import ReportTemplate
+from app.services.rads.pirads import PiRadsSystem
 from tests.unit.forms.test_pack_report_block import FORMS
 
 PI = "pirads-2-1"
@@ -375,3 +376,21 @@ def test_a_lesion_elsewhere_leaves_the_normal_sentence() -> None:
     assert not {"section.breast_left", "section.breast_right"} & set(both.defaults_in_use)
     outside = {"nodules.1.side": "right", "nodules.1.origin": "extraovarian"}
     assert "section.ovary_right" in render("orads-us-2022", outside)[0].defaults_in_use
+
+
+def test_an_exam_without_contrast_is_not_said_to_have_contrast() -> None:
+    (built_in,) = {t.technique for t in PiRadsSystem("data/forms", PI).templates.values()}
+    use = template(PI, technique=built_in)
+    default, _ = render(PI, use=use)
+    assert text(default, "technique") == built_in and "sau tiêm thuốc" in built_in
+    multi, _ = render(PI, {"exam.protocol": "mpmri"}, use=use)
+    assert text(multi, "technique") == f"{built_in}\nCộng hưởng từ đa tham số."
+    without, lost = render(PI, {"exam.protocol": "bpmri"}, use=use, status=FieldStatus.SUGGESTED)
+    assert text(without, "technique") == (
+        "Chụp cộng hưởng từ hai tham số, không tiêm thuốc đối quang từ."
+    )
+    assert lost == []
+    spans = next(s for s in without.sections if s.key == "technique").lines[0].spans
+    assert [s.status for s in spans if s.field == "exam.protocol"] == [SpanStatus.SUGGESTED]
+    own, _ = render(PI, {"exam.protocol": "bpmri"}, use=template(PI, technique="Máy 3T."))
+    assert text(own, "technique").startswith("Máy 3T.\nCộng hưởng từ hai tham số")
