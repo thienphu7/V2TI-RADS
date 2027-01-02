@@ -45,4 +45,4 @@ NORMAL: Mapping[str, frozenset[FieldValue]] = {
 
 def lung_denials(onto: PackOntology) -> DenialCheck:
     """The check of denied findings for a Lung-RADS form."""
-    return DenialCheck(onto, NORMAL)
+    return DenialCheck(onto, NORMAL, all_normal=True)
