@@ -5,7 +5,8 @@ Date: 2026-12-08
 ## Status
 
 Accepted (project owner, 2026-12-08); amended 2026-12-09. Extends ADR 0004 from one ontology to
-one per RADS system, and applies ADR 0011 §6 to the new systems. Replaces the "three modules"
+one per RADS system, and applies ADR 0011 §6 to the new systems. Amended by [ADR 0017](0017-one-shared-kit-for-new-rads-systems.md) (2027-01-01):
+new systems no longer wait for a department template. Replaces the "three modules"
 proposal (`docs/migration-three-modules.md`), which PR #90 removed before it was merged.
 
 Amendment (project owner, 2026-12-09):

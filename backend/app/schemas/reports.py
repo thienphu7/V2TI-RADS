@@ -14,6 +14,7 @@ from app.schemas.findings import Evidence, FieldState, FieldValue, Override, Sug
 from app.schemas.formatting import MAX_LINES, MAX_TEXT, FormattedLine
 from app.schemas.forms import TIRADS_FORM_ID, TIRADS_FORM_VERSION
 from app.schemas.lungrads import LungExtraction, LungRadsView, NoduleLungRads
+from app.schemas.rads_result import ExamResult, LesionResult
 from app.schemas.templates import ReportTemplate
 from app.schemas.voice_profiles import VoiceProfileRef
 
@@ -191,6 +192,8 @@ class NoduleView(BaseModel):
     anchor: str | None = None
     # Lung-RADS reports only; absent (not null) on TI-RADS nodules, so their output is unchanged
     lungrads: NoduleLungRads | None = Field(default=None, exclude_if=lambda v: v is None)
+    # the same for any later system
+    result: LesionResult | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class FinalizedView(BaseModel):
@@ -205,8 +208,8 @@ class FinalizedView(BaseModel):
     rules_version: str
     # Lung-RADS reports only (absent on TI-RADS ones)
     lungrads: LungRadsView | None = Field(default=None, exclude_if=lambda v: v is None)
-    # the exam result of any later system (kept with the report, not shown by the API)
-    result: dict[str, Any] | None = Field(default=None, exclude_if=lambda v: v is None)
+    # the exam result of any later system
+    result: ExamResult | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class ReportState(BaseModel):
@@ -408,6 +411,7 @@ class PatientStudy(BaseModel):
     printed_at: datetime | None
     order_name: str
     template_name: str
+    form_id: str  # which system `category` belongs to
     nodule_count: int
     highest_tr: str | None
     conclusion: list[str]
@@ -470,3 +474,5 @@ class ReportRead(BaseModel):
     voice_profile: VoiceProfileRef | None = None
     # Lung-RADS result of the exam; null on TI-RADS reports
     lungrads: LungRadsView | None = None
+    # the same for any later system; absent (not null) on TI-RADS and Lung-RADS reports
+    result: ExamResult | None = Field(default=None, exclude_if=lambda v: v is None)

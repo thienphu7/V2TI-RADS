@@ -1,0 +1,484 @@
+# PI-RADS v2.1 form pack: prostate MRI, read by ASR + LLM only (ADR 0012, ADR 0017).
+#
+# STATUS: DRAFT, written from the standard; no department template has been seen and no physician has
+# reviewed it. The Vietnamese wording is ours. What is open is in `open_questions`.
+#
+# Source: ACR, ESUR and AdMeTech, PI-RADS v2.1 (2019). "p." is the page number printed in that document.
+# The document is all rights reserved: this file holds term names, limits and our own wording, no quotation.
+#
+# Conventions as in lungrads-2022: full field keys everywhere, ids in English, text for physicians in
+# Vietnamese. `benign: true` marks a value that says "nothing abnormal"; a field with such a value is
+# checked for denied findings. `report:` at the end says what the printed report looks like.
+
+ontology_version: "0.1-draft"
+extraction_schema_version: "0.1"
+
+standard:
+  rules_version: ACR-PIRADS-v2.1
+  source: ACR-ESUR PI-RADS v2.1 (2019)
+  reference: >-
+    American College of Radiology, European Society of Urogenital Radiology, AdMeTech Foundation.
+    PI-RADS v2.1, 2019.
+  modality: MRI
+  technique_default: Chụp cộng hưởng từ tuyến tiền liệt với các chuỗi xung T2W, DWI/ADC và T1W động học sau tiêm thuốc đối quang từ.
+
+fields:
+  # ---- exam ---------------------------------------------------------------------------------
+  exam.clinical_diagnosis:
+    label: Chẩn đoán lâm sàng
+    kind: text
+  exam.psa_ng_ml:
+    label: PSA (ng/mL)
+    kind: number
+    description: PSA toàn phần gần nhất.
+  exam.psa_date:
+    label: Ngày xét nghiệm PSA
+    kind: text
+    description: Dạng YYYY-MM-DD; thiếu ngày hoặc tháng thì ghi đúng như bác sĩ nói.
+  exam.prior_biopsy:
+    label: Sinh thiết trước đây
+    kind: choice
+    values:
+      none: {label: Chưa sinh thiết, report: chưa sinh thiết, say: [chưa sinh thiết]}
+      negative: {label: Âm tính, report: sinh thiết trước âm tính, say: [sinh thiết âm tính]}
+      positive: {label: Dương tính, report: sinh thiết trước dương tính, say: [sinh thiết dương tính, sinh thiết ra ung thư]}
+  exam.prior_biopsy_detail:
+    label: Chi tiết sinh thiết (ngày, kết quả)
+    kind: text
+  exam.prior_treatment:
+    label: Đã điều trị ung thư tiền liệt tuyến
+    kind: flag
+    rule_input: true
+    description: >-
+      Xạ trị, nội tiết, phẫu thuật, điều trị tại chỗ. PI-RADS v2.1 không dùng để đánh giá sau điều trị
+      (p. 24): khi có, hệ thống không đưa mức và nêu lý do.
+  exam.prior_treatment_detail:
+    label: Phương pháp điều trị trước đây
+    kind: text
+  exam.protocol:
+    label: Kỹ thuật chụp
+    kind: choice
+    rule_input: true
+    values:
+      mpmri:
+        label: Đa tham số (có tiêm thuốc)
+        report: cộng hưởng từ đa tham số
+        say: [cộng hưởng từ đa tham số, có tiêm thuốc đối quang từ]
+      bpmri:
+        label: Hai tham số (không tiêm thuốc)
+        report: cộng hưởng từ hai tham số, không tiêm thuốc đối quang từ
+        say: [cộng hưởng từ hai tham số, không tiêm thuốc đối quang từ]
+  exam.image_quality:
+    label: Chất lượng hình ảnh
+    kind: choice
+    values:
+      adequate: {label: Đạt, report: chất lượng hình ảnh đạt, say: [chất lượng hình ảnh đạt], benign: true}
+      limited: {label: Hạn chế, report: chất lượng hình ảnh hạn chế, say: [chất lượng hình ảnh hạn chế, nhiễu ảnh]}
+  exam.image_quality_detail:
+    label: Lý do hình ảnh hạn chế
+    kind: text
+  exam.comparison:
+    label: Phim so sánh
+    kind: text
+    description: Loại phim và ngày, như bác sĩ nói.
+
+  # ---- prostate -----------------------------------------------------------------------------
+  prostate.size:
+    label: Kích thước tuyến tiền liệt (trước-sau x cao x ngang)
+    kind: dims
+    axes: [ap_mm, height_mm, width_mm]
+    description: Ba chiều (mm); thể tích = ba chiều x 0,52 (p. 12).
+  prostate.volume_ml:
+    label: Thể tích tuyến (mL)
+    kind: number
+    description: Giá trị bác sĩ đọc thắng giá trị tính từ ba chiều.
+  prostate.psa_density:
+    label: Mật độ PSA (ng/mL/mL)
+    kind: number
+    description: Bác sĩ đọc, hoặc tính = PSA / thể tích (p. 12).
+  prostate.hemorrhage:
+    label: Chảy máu sau sinh thiết
+    kind: choice
+    values:
+      absent: {label: Không, report: không thấy chảy máu, say: [không thấy chảy máu], benign: true}
+      present: {label: Có, report: có vùng chảy máu, say: [có chảy máu, tín hiệu cao trên T1W]}
+  prostate.hemorrhage_detail:
+    label: Vị trí chảy máu
+    kind: text
+  peripheral_zone.status:
+    label: Vùng ngoại vi
+    kind: choice
+    values:
+      normal: {label: Bình thường, report: vùng ngoại vi tín hiệu cao đồng nhất trên T2W, say: [vùng ngoại vi bình thường], benign: true}
+      diffuse_change: {label: Thay đổi tín hiệu lan tỏa, report: vùng ngoại vi giảm tín hiệu lan tỏa trên T2W, say: [giảm tín hiệu lan tỏa vùng ngoại vi]}
+      focal: {label: Có tổn thương khu trú, report: vùng ngoại vi có tổn thương khu trú, say: [tổn thương khu trú vùng ngoại vi]}
+      other: {label: Khác}
+  peripheral_zone.description:
+    label: Mô tả vùng ngoại vi
+    kind: text
+  transition_zone.status:
+    label: Vùng chuyển tiếp
+    kind: choice
+    values:
+      normal: {label: Bình thường, report: vùng chuyển tiếp không thấy bất thường, say: [vùng chuyển tiếp bình thường], benign: true}
+      bph: {label: Tăng sản lành tính, report: vùng chuyển tiếp có các nốt tăng sản lành tính, say: [tăng sản lành tính tuyến tiền liệt, phì đại lành tính]}
+      focal: {label: Có tổn thương khu trú, report: vùng chuyển tiếp có tổn thương khu trú, say: [tổn thương khu trú vùng chuyển tiếp]}
+      other: {label: Khác}
+  transition_zone.description:
+    label: Mô tả vùng chuyển tiếp
+    kind: text
+  prostate.suspicious_lesion:
+    label: Tổn thương nghi ngờ
+    kind: choice
+    rule_input: true
+    description: Chỉ ghi "none" khi bác sĩ nói rõ là không có; không nhắc tới thì để trống.
+    values:
+      none: {label: Không có, report: không thấy tổn thương nghi ngờ, say: [không thấy tổn thương nghi ngờ], benign: true}
+      present: {label: Có, report: có tổn thương nghi ngờ, say: [có tổn thương nghi ngờ]}
+
+  # ---- lesion: one per lesion, the index lesion first -----------------------------------------
+  nodule.zone:
+    label: Vùng giải phẫu
+    kind: choice
+    rule_input: true
+    values:
+      peripheral: {label: Vùng ngoại vi, report: vùng ngoại vi, say: [vùng ngoại vi], acr: Peripheral zone}
+      transition: {label: Vùng chuyển tiếp, report: vùng chuyển tiếp, say: [vùng chuyển tiếp], acr: Transition zone}
+      central: {label: Vùng trung tâm, report: vùng trung tâm, say: [vùng trung tâm], acr: Central zone}
+      anterior_stroma: {label: Mô đệm xơ cơ phía trước, report: mô đệm xơ cơ phía trước, say: [mô đệm xơ cơ phía trước], acr: Anterior fibromuscular stroma}
+  nodule.scored_as:
+    label: Chấm theo tiêu chí của vùng
+    kind: choice
+    rule_input: true
+    description: >-
+      Chỉ cho tổn thương ở vùng trung tâm hoặc mô đệm xơ cơ phía trước: bác sĩ chọn tiêu chí của vùng
+      ngoại vi hay vùng chuyển tiếp, tùy nơi tổn thương có vẻ xuất phát (p. 14).
+    values:
+      peripheral: {label: Theo vùng ngoại vi, say: [chấm theo vùng ngoại vi]}
+      transition: {label: Theo vùng chuyển tiếp, say: [chấm theo vùng chuyển tiếp]}
+  nodule.side:
+    label: Bên
+    kind: choice
+    values:
+      right: {label: Phải, report: bên phải, say: [bên phải, thùy phải]}
+      left: {label: Trái, report: bên trái, say: [bên trái, thùy trái]}
+      midline: {label: Đường giữa, report: đường giữa, say: [đường giữa]}
+      bilateral: {label: Hai bên, report: hai bên, say: [hai bên]}
+  nodule.level:
+    label: Tầng
+    kind: multi
+    values:
+      base: {label: Đáy, report: đáy tuyến, say: [đáy tuyến]}
+      mid: {label: Giữa, report: phần giữa tuyến, say: [phần giữa tuyến, một phần ba giữa]}
+      apex: {label: Đỉnh, report: đỉnh tuyến, say: [đỉnh tuyến]}
+  nodule.sector:
+    label: Phân khu
+    kind: multi
+    description: Phân khu trong mặt phẳng ngang của sơ đồ vùng (Appendix II).
+    values:
+      anterior: {label: Trước, report: phía trước, say: [phía trước]}
+      posterior: {label: Sau, report: phía sau, say: [phía sau]}
+      posterolateral: {label: Sau bên, report: phía sau bên, say: [phía sau bên]}
+      posteromedial: {label: Sau giữa, report: phía sau giữa, say: [phía sau giữa]}
+  nodule.series_image:
+    label: Chuỗi xung / ảnh
+    kind: text
+  nodule.size:
+    label: Kích thước
+    kind: dims
+    axes: [long_mm, short_mm, height_mm]
+    rule_input: true
+    description: Đường kính lớn nhất trước (mm); có thể chỉ có một hoặc hai chiều.
+  nodule.t2w:
+    label: Điểm T2W
+    kind: choice
+    rule_input: true
+    eval: critical
+    description: Điểm do bác sĩ đọc (p. 18). Không suy điểm từ lời mô tả tín hiệu.
+    prompt:
+      title: Điểm T2W
+      target: nodules[].fields.t2w
+      notes:
+        - '"T2 bốn điểm", "T2W 4/5" -> "4"; không đánh giá được -> "x". Chỉ ghi điểm bác sĩ đọc.'
+    values: &scores
+      '1': {label: 1 điểm, report: 1/5}
+      '2': {label: 2 điểm, report: 2/5}
+      '3': {label: 3 điểm, report: 3/5}
+      '4': {label: 4 điểm, report: 4/5}
+      '5': {label: 5 điểm, report: 5/5}
+      x: {label: Không đánh giá được (X), report: không đánh giá được}
+  nodule.t2w_description:
+    label: Mô tả trên T2W
+    kind: text
+  nodule.dwi:
+    label: Điểm DWI
+    kind: choice
+    rule_input: true
+    eval: critical
+    description: Điểm do bác sĩ đọc (p. 20). Không suy điểm từ lời mô tả tín hiệu.
+    prompt:
+      title: Điểm DWI
+      target: nodules[].fields.dwi
+      notes:
+        - '"khuếch tán năm điểm", "DWI 5/5" -> "5"; không đánh giá được -> "x". Chỉ ghi điểm bác sĩ đọc.'
+    values: *scores
+  nodule.dwi_description:
+    label: Mô tả trên DWI / ADC
+    kind: text
+  nodule.dce:
+    label: Ngấm thuốc động học (DCE)
+    kind: choice
+    rule_input: true
+    eval: critical
+    values:
+      negative: {label: Âm tính (-), report: âm tính, say: [DCE âm tính, không ngấm thuốc sớm]}
+      positive: {label: Dương tính (+), report: dương tính, say: [DCE dương tính, ngấm thuốc sớm khu trú]}
+      x: {label: Không có / không đánh giá được (X), report: không đánh giá được, say: [không đánh giá được DCE]}
+  nodule.epe:
+    label: Xâm lấn ngoài vỏ bao
+    kind: choice
+    rule_input: true
+    values:
+      none: {label: Không, report: chưa thấy xâm lấn ngoài vỏ bao, say: [không xâm lấn vỏ bao], benign: true}
+      abuts: {label: Tiếp xúc vỏ bao, report: tiếp xúc vỏ bao, say: [tiếp xúc vỏ bao]}
+      indeterminate: {label: Nghi ngờ, report: nghi ngờ xâm lấn ngoài vỏ bao, say: [nghi ngờ xâm lấn vỏ bao]}
+      definite: {label: Rõ ràng, report: xâm lấn ngoài vỏ bao, say: [xâm lấn ngoài vỏ bao, phá vỡ vỏ bao]}
+  nodule.change:
+    label: So với phim trước
+    kind: text
+  nodule.other_description:
+    label: Mô tả khác
+    kind: text
+  nodule.physician_category:
+    label: PI-RADS bác sĩ đọc
+    kind: choice
+    eval: critical
+    values_from: assessment.categories
+    description: Mức do chính bác sĩ nói cho tổn thương này; giữ để so với mức hệ thống tính.
+
+  # ---- around the prostate ------------------------------------------------------------------
+  neurovascular.status:
+    label: Bó mạch thần kinh
+    kind: choice
+    values:
+      normal: {label: Không bị xâm lấn, report: bó mạch thần kinh hai bên không bị xâm lấn, say: [bó mạch thần kinh bình thường], benign: true}
+      indeterminate: {label: Nghi ngờ xâm lấn, report: nghi ngờ xâm lấn bó mạch thần kinh, say: [nghi ngờ xâm lấn bó mạch thần kinh]}
+      involved: {label: Bị xâm lấn, report: xâm lấn bó mạch thần kinh, say: [xâm lấn bó mạch thần kinh]}
+  neurovascular.description:
+    label: Mô tả bó mạch thần kinh
+    kind: text
+    description: Bên bị xâm lấn, khoảng cách tới tổn thương.
+  seminal_vesicles.status:
+    label: Túi tinh
+    kind: choice
+    values:
+      normal: {label: Bình thường, report: hai túi tinh không thấy bất thường, say: [hai túi tinh bình thường], benign: true}
+      indeterminate: {label: Nghi ngờ xâm lấn, report: nghi ngờ xâm lấn túi tinh, say: [nghi ngờ xâm lấn túi tinh]}
+      invaded: {label: Bị xâm lấn, report: xâm lấn túi tinh, say: [xâm lấn túi tinh]}
+      other: {label: Bất thường khác}
+  seminal_vesicles.description:
+    label: Mô tả túi tinh
+    kind: text
+  lymph.status:
+    label: Hạch chậu
+    kind: choice
+    values:
+      none: {label: Không có hạch bất thường, report: không thấy hạch chậu bất thường, say: [không thấy hạch chậu], benign: true}
+      suspicious: {label: Hạch nghi ngờ, report: có hạch chậu nghi ngờ, say: [hạch chậu nghi ngờ, hạch to vùng chậu]}
+  lymph.description:
+    label: Mô tả hạch
+    kind: text
+  pelvis.status:
+    label: Bàng quang và tạng chậu khác
+    kind: choice
+    values:
+      normal: {label: Không bất thường, report: bàng quang và các tạng chậu khác không thấy bất thường, say: [bàng quang bình thường], benign: true}
+      abnormal: {label: Bất thường}
+  pelvis.description:
+    label: Mô tả bàng quang, tạng chậu
+    kind: text
+  bones.status:
+    label: Xương vùng chậu
+    kind: choice
+    values:
+      normal: {label: Không thấy tổn thương nghi ngờ, report: không thấy tổn thương xương nghi ngờ, say: [xương chậu bình thường], benign: true}
+      suspicious: {label: Tổn thương nghi ngờ di căn, report: có tổn thương xương nghi ngờ di căn, say: [tổn thương xương nghi ngờ di căn]}
+      other: {label: Bất thường khác}
+  bones.description:
+    label: Mô tả xương
+    kind: text
+
+  # ---- impression ---------------------------------------------------------------------------
+  impression.category:
+    label: Phân loại PI-RADS (cả lần chụp)
+    kind: choice
+    eval: critical
+    values_from: assessment.categories
+    description: Mức cao nhất trong các tổn thương; bác sĩ xác nhận.
+  impression.other:
+    label: Kết luận khác
+    kind: text
+
+thresholds:
+  lesion_large_mm: 15        # p. 18, 20: score 5 is ">= 1.5 cm or definite extraprostatic extension"
+  volume_factor: 0.52        # p. 12
+  max_mapped_lesions: 4      # p. 12
+
+assessment:
+  not_applicable_when:
+    - {field: exam.prior_treatment, value: true, source: p. 24}
+
+  # v2.1 gives no management for any category (p. 10), so none is written here.
+  categories:
+    - {code: "1", rank: 1, name: Very low, label: Khả năng rất thấp có ung thư tiền liệt tuyến có ý nghĩa lâm sàng}
+    - {code: "2", rank: 2, name: Low, label: Khả năng thấp có ung thư tiền liệt tuyến có ý nghĩa lâm sàng}
+    - {code: "3", rank: 3, name: Intermediate, label: Khả năng trung gian có ung thư tiền liệt tuyến có ý nghĩa lâm sàng}
+    - {code: "4", rank: 4, name: High, label: Khả năng cao có ung thư tiền liệt tuyến có ý nghĩa lâm sàng}
+    - {code: "5", rank: 5, name: Very high, label: Khả năng rất cao có ung thư tiền liệt tuyến có ý nghĩa lâm sàng}
+
+  # Whose table a lesion is read in. Central zone and anterior stroma: `nodule.scored_as`.
+  criteria_of_zone: {peripheral: peripheral, transition: transition}
+
+  # One row per cell of the tables. `criteria` is the zone whose table applies, `when` the scores.
+  # An input that is not mentioned matches nothing, so the lesion stays without a category.
+  rules:
+    - {id: PZ-1, category: "1", criteria: peripheral, when: {nodule.dwi: ["1"]}, source: p. 11}
+    - {id: PZ-2, category: "2", criteria: peripheral, when: {nodule.dwi: ["2"]}, source: p. 11}
+    - {id: PZ-3, category: "3", criteria: peripheral, when: {nodule.dwi: ["3"], nodule.dce: [negative]}, source: p. 11}
+    - {id: PZ-3-NO-DCE, category: "3", criteria: peripheral, when: {nodule.dwi: ["3"], nodule.dce: [x]}, source: p. 16}
+    - {id: PZ-3-DCE, category: "4", criteria: peripheral, when: {nodule.dwi: ["3"], nodule.dce: [positive]}, source: p. 11}
+    - {id: PZ-4, category: "4", criteria: peripheral, when: {nodule.dwi: ["4"]}, source: p. 11}
+    - {id: PZ-5, category: "5", criteria: peripheral, when: {nodule.dwi: ["5"]}, source: p. 11}
+
+    - {id: TZ-1, category: "1", criteria: transition, when: {nodule.t2w: ["1"], nodule.dwi: ["1", "2", "3", "4", "5"]}, source: p. 11}
+    - {id: TZ-2, category: "2", criteria: transition, when: {nodule.t2w: ["2"], nodule.dwi: ["1", "2", "3"]}, source: p. 11}
+    - {id: TZ-2-DWI, category: "3", criteria: transition, when: {nodule.t2w: ["2"], nodule.dwi: ["4", "5"]}, source: p. 11}
+    - {id: TZ-3, category: "3", criteria: transition, when: {nodule.t2w: ["3"], nodule.dwi: ["1", "2", "3", "4"]}, source: p. 11}
+    - {id: TZ-3-DWI, category: "4", criteria: transition, when: {nodule.t2w: ["3"], nodule.dwi: ["5"]}, source: p. 11}
+    - {id: TZ-4, category: "4", criteria: transition, when: {nodule.t2w: ["4"], nodule.dwi: ["1", "2", "3", "4", "5"]}, source: p. 11}
+    - {id: TZ-5, category: "5", criteria: transition, when: {nodule.t2w: ["5"], nodule.dwi: ["1", "2", "3", "4", "5"]}, source: p. 11}
+
+    # DWI not adequate: one table for both zones. With DCE missing too there is no category (staging only).
+    - {id: NO-DWI-1, category: "1", criteria: any, when: {nodule.dwi: [x], nodule.t2w: ["1"], nodule.dce: [negative, positive]}, source: p. 16}
+    - {id: NO-DWI-2, category: "2", criteria: any, when: {nodule.dwi: [x], nodule.t2w: ["2"], nodule.dce: [negative, positive]}, source: p. 16}
+    - {id: NO-DWI-3, category: "3", criteria: any, when: {nodule.dwi: [x], nodule.t2w: ["3"], nodule.dce: [negative]}, source: p. 16}
+    - {id: NO-DWI-3-DCE, category: "4", criteria: any, when: {nodule.dwi: [x], nodule.t2w: ["3"], nodule.dce: [positive]}, source: p. 16}
+    - {id: NO-DWI-4, category: "4", criteria: any, when: {nodule.dwi: [x], nodule.t2w: ["4"], nodule.dce: [negative, positive]}, source: p. 16}
+    - {id: NO-DWI-5, category: "5", criteria: any, when: {nodule.dwi: [x], nodule.t2w: ["5"], nodule.dce: [negative, positive]}, source: p. 16}
+  no_category:
+    - {id: STAGING-ONLY, when: {nodule.dwi: [x], nodule.dce: [x]}, source: p. 16}
+
+  # The exam: the highest lesion; category 1 when the physician says there is no suspicious lesion (p. 13).
+  exam: {from_lesions: highest, no_lesion: "1", source: p. 12-13}
+
+  awaiting_review:
+    - id: P1
+      label: tổn thương vùng trung tâm chấm theo tiêu chí của vùng lân cận
+      question: >-
+        v2.1 nói rõ cách chọn tiêu chí cho mô đệm xơ cơ phía trước (p. 14) nhưng không nói cho vùng trung
+        tâm. Với vùng trung tâm cũng để bác sĩ chọn tiêu chí vùng ngoại vi hay chuyển tiếp?
+
+inferences:
+  - id: I01
+    issue: DCE_NOT_DONE
+    prompt: Chụp không tiêm thuốc (bpMRI) và bác sĩ không nói gì về DCE -> dce = x cho mọi tổn thương.
+    message: '{nodule}: chụp không tiêm thuốc, hệ thống coi DCE là X.'
+
+constraints:
+  - id: BPMRI_WITH_DCE
+    source: PI-RADS v2.1 p. 23 - biparametric MRI has no DCE
+    severity: error
+    if: {exam.protocol: [bpmri]}
+    forbid: {nodule.dce: [negative, positive]}
+    message: '{nodule}: ghi chụp không tiêm thuốc nhưng có kết quả DCE.'
+  - id: SCORE_4_LARGE
+    source: PI-RADS v2.1 p. 18, 20
+    severity: warning
+    if: {nodule.size: {min: lesion_large_mm}}
+    forbid: {nodule.t2w: ["4"], nodule.dwi: ["4"]}
+    message: '{nodule}: kích thước từ 15 mm nhưng chấm 4 điểm ({features}); kiểm tra lại.'
+  - id: SCORE_5_SMALL
+    source: PI-RADS v2.1 p. 18, 20
+    severity: warning
+    if: {nodule.size: {lt: lesion_large_mm}, nodule.epe: [none, abuts]}
+    forbid: {nodule.t2w: ["5"], nodule.dwi: ["5"]}
+    message: '{nodule}: dưới 15 mm và không xâm lấn ngoài vỏ bao nhưng chấm 5 điểm ({features}); kiểm tra lại.'
+
+# What the printed report looks like (ADR 0017): wording and order, never a condition on a category.
+report:
+  lesion_name: Tổn thương
+  sections:
+    prostate:
+      title: Tuyến tiền liệt
+      fields: [prostate.size, prostate.volume_ml, prostate.psa_density]
+    quality:
+      title: Chất lượng hình ảnh
+      fields: [exam.image_quality, exam.image_quality_detail]
+    hemorrhage:
+      title: Chảy máu
+      normal: Không thấy chảy máu trong tuyến.
+      fields: [prostate.hemorrhage, prostate.hemorrhage_detail]
+    peripheral_zone:
+      title: Vùng ngoại vi
+      normal: Vùng ngoại vi tín hiệu cao đồng nhất trên T2W.
+      fields: [peripheral_zone.status, peripheral_zone.description]
+    transition_zone:
+      title: Vùng chuyển tiếp
+      normal: Vùng chuyển tiếp không thấy bất thường.
+      fields: [transition_zone.status, transition_zone.description]
+    neurovascular:
+      title: Bó mạch thần kinh
+      normal: Bó mạch thần kinh hai bên không bị xâm lấn.
+      fields: [neurovascular.status, neurovascular.description]
+    seminal_vesicles:
+      title: Túi tinh
+      normal: Hai túi tinh không thấy bất thường.
+      fields: [seminal_vesicles.status, seminal_vesicles.description]
+    lymph:
+      title: Hạch chậu
+      normal: Không thấy hạch chậu bất thường.
+      fields: [lymph.status, lymph.description]
+    pelvis:
+      title: Bàng quang và tạng chậu khác
+      normal: Bàng quang và các tạng chậu khác không thấy bất thường.
+      fields: [pelvis.status, pelvis.description]
+    bones:
+      title: Xương
+      normal: Không thấy tổn thương xương nghi ngờ.
+      fields: [bones.status, bones.description]
+  lesion_lines:
+    - [nodule.zone, nodule.scored_as, nodule.side, nodule.level, nodule.sector, nodule.series_image, nodule.size]
+    - [nodule.t2w, nodule.t2w_description]
+    - [nodule.dwi, nodule.dwi_description]
+    - [nodule.dce]
+    - [nodule.epe, nodule.change, nodule.other_description]
+  conclusion:
+    none: Không thấy tổn thương nghi ngờ ung thư tiền liệt tuyến có ý nghĩa lâm sàng.
+
+open_questions:
+  - id: Q1
+    topic: Mẫu báo cáo
+    question: Xin mẫu báo cáo MRI tiền liệt tuyến của khoa (đã xóa thông tin người bệnh) để sửa câu chữ và thứ tự các mục.
+    blocks: [report]
+  - id: Q2
+    topic: Kỹ thuật chụp
+    question: Khoa chụp có tiêm thuốc (mpMRI) hay không tiêm (bpMRI)? Câu kỹ thuật mặc định nên ghi thế nào?
+    blocks: [exam.protocol, standard.technique_default]
+  - id: Q3
+    topic: Cách đọc điểm
+    question: >-
+      Bác sĩ có đọc riêng điểm T2W và DWI cho từng tổn thương không? Nếu chỉ đọc mức PI-RADS chung, hệ
+      thống in mức đó và không tự tính.
+    blocks: [nodule.t2w, nodule.dwi]
+  - id: Q4
+    topic: Vị trí tổn thương
+    question: Ghi vị trí theo sơ đồ 41 vùng của PI-RADS hay mô tả bằng lời (bên, tầng, phân khu) như hiện tại?
+    blocks: [nodule.sector]
+  - id: Q5
+    topic: Vùng trung tâm
+    question: Tổn thương ở vùng trung tâm chấm theo tiêu chí nào (xem P1)?
+    blocks: [P1]
+  - id: Q6
+    topic: Khuyến nghị
+    question: PI-RADS v2.1 không có khuyến nghị xử trí theo mức. Khoa có muốn in câu khuyến nghị riêng không?
+    blocks: [assessment.categories]

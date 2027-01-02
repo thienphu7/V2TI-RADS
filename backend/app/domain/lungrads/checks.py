@@ -24,7 +24,7 @@ from app.domain.lungrads.models import (
     RuleId,
     ZeroReason,
 )
-from app.domain.lungrads.negation import negated_quote_issues
+from app.domain.lungrads.negation import lung_denials
 from app.domain.lungrads.view import LungResult, physician_category
 from app.forms.ontology import PackOntology
 from app.messages.lungrads import GROWN_PART, MSG
@@ -43,6 +43,7 @@ _EXAM_NOTICES = (
     (Notice.CYST_COMPONENT_SEPARATE, "cyst.component"),
 )
 _STEP_NOTICES = (Notice.STEP_INTERVAL_UNKNOWN, Notice.STEP_OTHER_INTERVAL)
+_DENIED = "LUNGRADS_NEGATED_QUOTE"
 
 
 def _issue(code: str, severity: Severity, field: str | None, variant: str = "", **kw: str) -> Issue:
@@ -410,6 +411,6 @@ def lung_issues(
         *_category_issues(result, fields, labels, onto),
         *_exam_issues(result, fields, onto, exam_date),
         *_nodule_issues(assessment, result, fields, labels, onto),
-        *negated_quote_issues(denied or {}, fields, labels, onto),
+        *lung_denials(onto).issues(denied or {}, fields, labels, _DENIED, MSG[_DENIED]),
         *constraint_issues(onto, fields, labels),
     ]

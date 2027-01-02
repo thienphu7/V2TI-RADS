@@ -25,6 +25,7 @@ from app.forms.keyterms import pack_keyterms
 from app.forms.ontology import PackOntology
 from app.schemas.assessment import ReportDocument, ReportLine, ReportSection, ReportSpan
 from app.schemas.findings import Evidence, FieldState, FieldValue, Suggestion
+from app.schemas.rads_result import ExamResult, LesionResult
 from app.schemas.reports import NoduleView, Patient, StoredReport
 from app.schemas.templates import AnyTemplate, AnyTemplateWrite, ReportTemplate
 from app.services.rads.base import (
@@ -137,12 +138,18 @@ class FakeSystem:
         ids: list[int],
     ) -> Assessed:
         high = any(fields[f"nodules.{i}.risk"].value == "high" for i in ids)
-        return Assessed(
-            {i: not_scored(i, ()) for i in ids}, {"result": {"category": "2" if high else "1"}}
+        category = "2" if high else "1"
+        exam = ExamResult(
+            category=category,
+            computed_category=category,
+            category_source="computed",
+            complete=True,
+            rules_version=self.ontology.standard.rules_version,
         )
+        return Assessed({i: not_scored(i, ()) for i in ids}, {"result": exam})
 
     def exam_category(self, result: Mapping[str, Any]) -> ExamCategory:
-        return ExamCategory(result["result"]["category"])
+        return ExamCategory(result["result"].category)
 
     def build_view(
         self,
@@ -182,6 +189,9 @@ class FakeSystem:
                     index=n,
                     assessment=found.assessed.nodules[i],
                     anchor=anchors.get(i, manual_anchor(i)),
+                    result=LesionResult(
+                        category="2" if found.fields[f"nodules.{i}.risk"].value == "high" else "1"
+                    ),
                 )
                 for n, i in enumerate(found.ids, start=1)
             ],

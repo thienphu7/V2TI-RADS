@@ -34,7 +34,7 @@ inference hints.
    `backend/app/forms/extraction.py`. The ontology provides one line per field (key, label,
    spoken phrases → value, notes) and the inference hints. The request version is
    `<form>-onto<ontology version>-<prompt version>-<hash>`.
-3. **Reading the answer** (`backend/app/domain/lungrads/extraction.py`):
+3. **Reading the answer** (`backend/app/domain/common/llm_answer.py`):
    - Every value becomes a suggestion with `evidence.source = "slm"` and the LLM's quote. Its
      segment is the transcript line that contains the quote, compared as dictated and with
      spoken numbers as digits.

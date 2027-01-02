@@ -761,6 +761,7 @@ class ReportService:
                     printed_at=report.printed_at,
                     order_name=report.order.order_name,
                     template_name=names.get(report.template_id, report.template_id),
+                    form_id=report.form_id,
                     nodule_count=len(found.nodules),
                     highest_tr=max(levels, key=lambda t: t[-1], default=None),
                     conclusion=lines,

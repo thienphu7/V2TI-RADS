@@ -3,18 +3,16 @@
 import pytest
 
 from app.domain.common.extraction_result import ExtractionResult
-from app.domain.lungrads.negation import (
-    denied,
-    denied_part,
-    negated_quote_issues,
-    withhold_denied,
-)
+from app.domain.lungrads.negation import lung_denials
 from app.forms import pack_ontology
+from app.messages.lungrads import MSG
 from app.schemas.findings import Evidence, FieldState, FieldStatus, FieldValue, Suggestion
 
 FORMS = "data/forms"
 
 ONTO, _ = pack_ontology(FORMS, "lungrads-2022")
+CHECK = lung_denials(ONTO)
+REMINDER = ("LUNGRADS_NEGATED_QUOTE", MSG["LUNGRADS_NEGATED_QUOTE"])
 
 
 def state(path: str, value: FieldValue, quote: str, **kw) -> FieldState:
@@ -46,7 +44,7 @@ def state(path: str, value: FieldValue, quote: str, **kw) -> FieldState:
 def test_an_abnormal_value_with_a_negated_quote_is_denied(
     key: str, value: FieldValue, quote: str
 ) -> None:
-    assert denied(ONTO, key, value, quote)
+    assert CHECK.denied(key, value, quote)
 
 
 @pytest.mark.parametrize(
@@ -75,7 +73,7 @@ def test_an_abnormal_value_with_a_negated_quote_is_denied(
     ],
 )
 def test_other_quotes_are_not(key: str, value: FieldValue, quote: str) -> None:
-    assert not denied(ONTO, key, value, quote)
+    assert not CHECK.denied(key, value, quote)
 
 
 @pytest.mark.parametrize(
@@ -98,7 +96,7 @@ def test_other_quotes_are_not(key: str, value: FieldValue, quote: str) -> None:
 def test_only_the_denied_part_of_a_list_is_withheld(
     value: list[str], quote: str, kept: list[str]
 ) -> None:
-    held = denied_part(ONTO, "lungs.other_findings", value, quote)
+    held = CHECK.denied_part("lungs.other_findings", value, quote)
     assert [v for v in value if v not in (held or [])] == kept
 
 
@@ -123,11 +121,11 @@ def test_a_denied_value_is_left_out_and_the_reminder_says_so() -> None:
             "nodules.2.margin": ("irregular", "bờ không đều"),
         }
     )
-    kept = withhold_denied(read, ONTO)
+    kept = CHECK.withhold(read)
     assert set(kept.suggestions) == {"nodules.2.margin"}
     assert set(kept.denied) == {"pleura.findings", "nodules.2.fat"}
     fields = missing("pleura.findings", "nodules.2.fat")
-    issues = negated_quote_issues(kept.denied, fields, {2: "Nốt 1"}, ONTO)
+    issues = CHECK.issues(kept.denied, fields, {2: "Nốt 1"}, *REMINDER)
     assert [(i.code, i.severity.value, i.field) for i in issues] == [
         ("LUNGRADS_NEGATED_QUOTE", "warning", "pleura.findings"),
         ("LUNGRADS_NEGATED_QUOTE", "warning", "nodules.2.fat"),
@@ -142,19 +140,19 @@ def test_the_rest_of_a_list_stays_and_is_still_reminded() -> None:
     read = result_of(
         **{path: (["infection", "emphysema"], "đông đặc thùy dưới, không giãn phế nang")}
     )
-    kept = withhold_denied(read, ONTO)
+    kept = CHECK.withhold(read)
     assert kept.suggestions[path].value == ["infection"]
     assert kept.denied[path].value == ["emphysema"]
     left = {path: state(path, ["infection"], "đông đặc")}
-    assert negated_quote_issues(kept.denied, left, {}, ONTO)
+    assert CHECK.issues(kept.denied, left, {}, *REMINDER)
 
 
 def test_the_reminder_ends_once_the_physician_decided_or_removed_the_nodule() -> None:
-    kept = withhold_denied(result_of(**{"nodules.2.fat": ("present", "không chứa mỡ")}), ONTO)
+    kept = CHECK.withhold(result_of(**{"nodules.2.fat": ("present", "không chứa mỡ")}))
     for status, value in ((FieldStatus.CONFIRMED, "absent"), (FieldStatus.UNKNOWN, None)):
         mine = FieldState(path="nodules.2.fat", value=value, status=status)
-        assert not negated_quote_issues(kept.denied, {"nodules.2.fat": mine}, {2: "Nốt 1"}, ONTO)
-    assert not negated_quote_issues(kept.denied, {}, {}, ONTO)
+        assert not CHECK.issues(kept.denied, {"nodules.2.fat": mine}, {2: "Nốt 1"}, *REMINDER)
+    assert not CHECK.issues(kept.denied, {}, {}, *REMINDER)
 
 
 def test_the_fields_only_v2026_has_are_watched_too() -> None:
@@ -164,11 +162,13 @@ def test_the_fields_only_v2026_has_are_watched_too() -> None:
         ("nodule.pleural_tenting", True, "không co kéo màng phổi"),
         ("cyst.component", "solid", "không có phần đặc"),
     ]:
-        assert denied(onto, key, value, quote)
-    assert not denied(onto, "nodule.pleural_tenting", False, "không co kéo màng phổi")
+        assert lung_denials(onto).denied(key, value, quote)
+    assert not lung_denials(onto).denied("nodule.pleural_tenting", False, "không co kéo màng phổi")
     # a negation is how these two are said
-    assert not denied(onto, "nodule.resolved", True, "nốt cũ không còn thấy")
-    assert not denied(onto, "nodule.pet_ct_negative", True, "PET/CT không tăng chuyển hóa")
+    assert not lung_denials(onto).denied("nodule.resolved", True, "nốt cũ không còn thấy")
+    assert not lung_denials(onto).denied(
+        "nodule.pet_ct_negative", True, "PET/CT không tăng chuyển hóa"
+    )
 
 
 @pytest.mark.parametrize(
@@ -183,12 +183,12 @@ def test_the_fields_only_v2026_has_are_watched_too() -> None:
     ],
 )
 def test_a_value_its_quote_does_not_name(quote: str, gone: list[str]) -> None:
-    assert denied_part(ONTO, "lungs.other_findings", ["emphysema", "fibrosis"], quote) == gone
+    assert CHECK.denied_part("lungs.other_findings", ["emphysema", "fibrosis"], quote) == gone
 
 
 @pytest.mark.parametrize("value", [None, [], ""])
 def test_an_empty_value_is_never_denied(value: FieldValue) -> None:
-    assert not denied(ONTO, "pleura.findings", value, "không tràn dịch")
+    assert not CHECK.denied("pleura.findings", value, "không tràn dịch")
 
 
 def test_the_reminder_names_the_field_and_the_values_it_left_out() -> None:
@@ -196,8 +196,8 @@ def test_the_reminder_names_the_field_and_the_values_it_left_out() -> None:
         "lungs.other_findings": (["emphysema", "fibrosis"], "không giãn phế nang, xơ hóa"),
         "nodules.2.cavitary": (True, "không tạo hang"),
     }
-    read = withhold_denied(result_of(**held), ONTO)
-    issues = negated_quote_issues(read.denied, missing(*held), {2: "Nốt 1"}, ONTO)
+    read = CHECK.withhold(result_of(**held))
+    issues = CHECK.issues(read.denied, missing(*held), {2: "Nốt 1"}, *REMINDER)
     fields = ONTO.fields
     options = ONTO.values_of("lungs.other_findings")
     values = f"{options['emphysema'].label}, {options['fibrosis'].label}"

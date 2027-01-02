@@ -1,4 +1,4 @@
-"""Read the LLM's Lung-RADS answer into suggestions (ADR 0013): no rule reads the transcript.
+"""Read the LLM's answer for a form pack into suggestions (ADR 0013): no rule reads the transcript.
 
 Every value becomes a suggestion with ``source="slm"`` evidence carrying the LLM's quote and the
 transcript segment that contains it. A key or value the form does not accept is dropped. A
@@ -19,7 +19,7 @@ from app.domain.common.registry import FieldRegistry
 from app.domain.common.text import with_digits
 from app.forms.fields import FieldKind
 from app.schemas.findings import Evidence, FieldValue, Suggestion
-from app.schemas.lungrads import LungAnswerField, LungAnswerValue, LungExtraction
+from app.schemas.form_answer import AnswerField, AnswerValue, FormAnswer
 
 _SPACES = re.compile(r"\s+")
 _EDGES = " \t\n.,;:!?\"'()"
@@ -65,7 +65,7 @@ class _Quotes:
         return next((s for s, *texts in self._texts if any(q in t for t in texts)), None)
 
 
-def _value(raw: LungAnswerValue) -> FieldValue:
+def _value(raw: AnswerValue) -> FieldValue:
     """The answer's value as a field value (dims keep only their known axes, rounded)."""
     if isinstance(raw, dict):
         return {k: round(float(v), 2) for k, v in raw.items()}
@@ -84,8 +84,8 @@ def _usable(path: str, value: FieldValue, registry: FieldRegistry) -> bool:
     return is_valid_value(path, value, registry)
 
 
-def lung_extraction_result(
-    answer: LungExtraction,
+def read_answer(
+    answer: FormAnswer,
     segments: Sequence[AnswerSegment],
     registry: FieldRegistry,
     label_of: Callable[[str], str],
@@ -119,7 +119,7 @@ def lung_extraction_result(
 
     suggestions: dict[str, Suggestion] = {}
 
-    def put(path: str, item: LungAnswerField, near: AnswerSegment) -> None:
+    def put(path: str, item: AnswerField, near: AnswerSegment) -> None:
         value = _value(item.value)
         if _usable(path, value, registry):
             suggestions[path] = Suggestion(value=value, evidence=evidence(path, item.quote, near))
