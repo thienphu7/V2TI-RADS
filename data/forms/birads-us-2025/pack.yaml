@@ -1,0 +1,13 @@
+# BI-RADS v2025 ultrasound form pack (ADR 0012, ADR 0017). Draft: no default setting, deployment or demo
+# lists it, and none may before the ACR has answered about its use. Mammography is a form of its own.
+id: birads-us-2025
+version: "0.1-draft"
+title: Siêu âm tuyến vú (BI-RADS v2025)
+classification: BI-RADS
+standard:
+  name: ACR BI-RADS Ultrasound
+  version: v2025
+  release: 2025-11
+  reference: https://www.acr.org/Clinical-Resources/Clinical-Tools-and-Reference/Reporting-and-Data-Systems/BI-RADS
+modality: US
+locale: vi-VN

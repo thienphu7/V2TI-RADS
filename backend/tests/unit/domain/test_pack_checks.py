@@ -191,6 +191,20 @@ def test_no_value_is_denied_by_the_words_the_pack_says_it_with(form: str) -> Non
                 assert check.denied_part(key, read, phrase) is None, (key, value, phrase)
 
 
+@pytest.mark.parametrize("form", [f for f in FORMS if f.startswith("birads-")])
+def test_birads_zero_is_not_a_denial(form: str) -> None:
+    onto, _ = pack_ontology("data/forms", form)
+    check = DenialCheck(onto, pack_normal(onto))
+    path = "breast_left.category"
+    for value, quote in (
+        ("0", "vú trái BI-RADS không"),
+        ("2", "vú trái không thấy khối, BI-RADS hai"),
+        ("4", "vú trái BI-RADS bốn, không thấy hạch nách"),
+    ):
+        assert check.denied_part(path, value, quote) is None, quote
+    assert check.denied("breast_left.status", "lesion", "vú trái không có khối, BI-RADS không")
+
+
 def test_an_abnormal_value_with_a_denial_in_its_quote_is_left_out_and_reminded() -> None:
     check = DenialCheck(ONTO, pack_normal(ONTO))
     path, quote = "lymph.status", "không thấy hạch chậu nghi ngờ"

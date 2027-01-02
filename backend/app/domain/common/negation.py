@@ -26,6 +26,7 @@ _NOT_A_DENIAL = re.compile(
     r"|\b(?:không|chưa) (?:thể )?loại trừ\b"
     r"|\b(?:bờ|viền|giới hạn|ranh giới) không rõ\b"
     r"|\b(?:không|chưa) (?:(?:có|thấy|ghi nhận|phát hiện) )?(?:thay đổi|tiến triển)\b"
+    r"|\b(?:bi)?rads không\b"  # category 0, as it is said
 )
 # Consume the reporting verb with its negation so "không ghi nhận" cannot reopen a finding.
 _DENIAL = re.compile(
