@@ -145,6 +145,30 @@ SAMPLES = {
         "4",
         "4",
     ),
+    "orads-us-2022": Sample(
+        "buồng trứng phải có nang một thùy thành nhẵn 40 x 30 x 30 mm",
+        {
+            "schema_version": "0.1",
+            "fields": _said(**{"ovary_right.status": "lesion"}),
+            "nodules": [
+                {
+                    "quote": None,
+                    "fields": _said(
+                        side="right",
+                        type="unilocular",
+                        size={"length_mm": 40, "width_mm": 30, "height_mm": 30},
+                    ),
+                }
+            ],
+        },
+        "orads-normal",
+        "orads-lesion",
+        ("exam.menopause", "pre"),
+        ("contour", "smooth"),
+        ("contour", "round"),
+        "2",
+        "2",
+    ),
     FAKE_FORM_ID: Sample(
         "one worrying nodule",
         {

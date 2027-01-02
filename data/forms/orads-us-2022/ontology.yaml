@@ -28,6 +28,13 @@ fields:
   exam.menopause:
     label: Tình trạng mãn kinh
     kind: choice
+    prompt:
+      title: Tình trạng mãn kinh
+      target: fields.exam.menopause
+      notes:
+        - >-
+          Chỉ theo lời bác sĩ: mất kinh dưới 5 năm là post_early, từ 5 năm là post_late, không
+          nói số năm là post. KHÔNG suy từ tuổi.
     rule_input: true
     eval: critical
     description: >-
@@ -52,6 +59,13 @@ fields:
   exam.inadequate:
     label: Không đánh giá được do kỹ thuật
     kind: flag
+    prompt:
+      title: Không đánh giá được do kỹ thuật
+      target: fields.exam.inadequate
+      notes:
+        - >-
+          true khi bác sĩ nói không đánh giá đủ được do kỹ thuật. "Không thấy buồng trứng trái"
+          chỉ là ovary_left.status = not_seen, không phải trường này.
     rule_input: true
     description: >-
       Bác sĩ nói tổn thương không mô tả đủ, hoặc buồng trứng cần thấy mà không thấy, do kỹ thuật: O-RADS 0
@@ -123,6 +137,12 @@ fields:
   adnexa.lesion:
     label: Tổn thương buồng trứng, phần phụ
     kind: choice
+    prompt:
+      title: Tổn thương buồng trứng, phần phụ
+      target: fields.adnexa.lesion
+      notes:
+        - >-
+          Chỉ ghi "none" khi bác sĩ nói rõ là không có; không nhắc tới thì để trống.
     rule_input: true
     description: Chỉ ghi "none" khi bác sĩ nói rõ là không có; không nhắc tới thì để trống.
     values:
@@ -178,6 +198,13 @@ fields:
   nodule.size:
     label: Kích thước
     kind: dims
+    prompt:
+      title: Kích thước
+      target: nodules[].fields.size
+      notes:
+        - >-
+          Kích thước tổn thương, đổi ra mm, đường kính lớn nhất trước. Kích thước buồng trứng
+          ghi ở ovary_right.size, ovary_left.size.
     axes: [length_mm, width_mm, height_mm]
     rule_input: true
     eval: critical
@@ -185,6 +212,12 @@ fields:
   nodule.contour:
     label: Bờ
     kind: choice
+    prompt:
+      title: Bờ
+      target: nodules[].fields.contour
+      notes:
+        - >-
+          Với nang là thành trong và vách; với khối đặc là bờ ngoài.
     rule_input: true
     eval: critical
     description: Với nang là thành trong và vách; với khối đặc là bờ ngoài (AC, glossary).
@@ -194,6 +227,13 @@ fields:
   nodule.papillary:
     label: Nhú
     kind: choice
+    prompt:
+      title: Nhú
+      target: nodules[].fields.papillary
+      notes:
+        - >-
+          Số nhú nhô vào lòng nang. Chỉ ghi "none" khi có phần đặc và bác sĩ nói phần đặc đó
+          không phải nhú, hoặc nói không có nhú.
     rule_input: true
     description: Nhú = phần đặc có dịch bao quanh ba phía (AC, glossary).
     values:
@@ -222,6 +262,12 @@ fields:
   nodule.shadowing:
     label: Bóng cản
     kind: choice
+    prompt:
+      title: Bóng cản
+      target: nodules[].fields.shadowing
+      notes:
+        - >-
+          Chỉ tính bóng cản lan tỏa hoặc rộng, không tính bóng do khúc xạ ở rìa.
     rule_input: true
     description: Chỉ tính bóng cản lan tỏa hoặc rộng, không tính bóng do khúc xạ (AC, glossary).
     values:
@@ -239,6 +285,13 @@ fields:
   nodule.physician_category:
     label: O-RADS bác sĩ đọc
     kind: choice
+    prompt:
+      title: O-RADS bác sĩ đọc
+      target: nodules[].fields.physician_category
+      notes:
+        - >-
+          Mức bác sĩ nói cho đúng tổn thương này. Chỉ ghi khi bác sĩ tự nói "O-RADS" kèm số;
+          điểm màu không phải là mức O-RADS.
     eval: critical
     values_from: assessment.categories
     description: Mức do chính bác sĩ nói cho tổn thương này; giữ để so với mức hệ thống tính.
@@ -264,6 +317,12 @@ fields:
   peritoneum.other_cause:
     label: Dịch hoặc nốt phúc mạc có nguyên nhân khác
     kind: flag
+    prompt:
+      title: Dịch hoặc nốt phúc mạc có nguyên nhân khác
+      target: fields.peritoneum.other_cause
+      notes:
+        - >-
+          true khi bác sĩ nói dịch hoặc nốt phúc mạc do bệnh khác, như xơ gan hay ung thư khác.
     rule_input: true
     description: Bác sĩ nói dịch hoặc nốt phúc mạc do bệnh khác (xơ gan, ung thư khác...).
   peritoneum.description:
@@ -274,6 +333,13 @@ fields:
   impression.category:
     label: Phân loại O-RADS (cả lần khám)
     kind: choice
+    prompt:
+      title: Phân loại O-RADS (cả lần khám)
+      target: fields.impression.category
+      notes:
+        - >-
+          Mức bác sĩ nói cho cả lần khám, không gắn với một tổn thương nào. Chỉ ghi khi bác sĩ
+          tự nói "O-RADS" kèm số; điểm màu không phải là mức O-RADS.
     eval: critical
     values_from: assessment.categories
     description: Mức cao nhất trong các tổn thương (GC 3); bác sĩ xác nhận.
@@ -417,12 +483,12 @@ report:
       title: Buồng trứng phải
       normal: Buồng trứng phải không thấy bất thường.
       fields: [ovary_right.status, ovary_right.size, ovary_right.description]
-      lesions: {nodule.side: [right], nodule.origin: [ovarian]}
+      lesions: {nodule.side: [right], nodule.origin: [ovarian, uncertain]}
     ovary_left:
       title: Buồng trứng trái
       normal: Buồng trứng trái không thấy bất thường.
       fields: [ovary_left.status, ovary_left.size, ovary_left.description]
-      lesions: {nodule.side: [left], nodule.origin: [ovarian]}
+      lesions: {nodule.side: [left], nodule.origin: [ovarian, uncertain]}
     peritoneum:
       title: Dịch ổ bụng, phúc mạc
       normal: 'Không có dịch ổ bụng, không thấy nốt phúc mạc.'

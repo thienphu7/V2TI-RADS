@@ -18,6 +18,7 @@ SYSTEMS = {
     "tirads-acr-2017": ("nodule", "title", "Thùy phải", "- "),
     "lungrads-2022": ("lungrads-nodule", "label", "Màng phổi", ""),
     "lungrads-2026": ("lungrads-2026-nodule", "label", "Màng phổi", ""),
+    "orads-us-2022": ("orads-lesion", "title", "Tử cung", "- "),
     "pirads-2-1": ("pirads-lesion", "title", "Túi tinh", "- "),
 }
 TECHNIQUE = [{"spans": [{"text": "Chụp "}, {"text": "liều thấp", "marks": ["bold"]}]}]
