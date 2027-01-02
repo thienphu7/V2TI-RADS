@@ -38,11 +38,18 @@ class PatientDirectory(Protocol):
 class AsrEngine(Protocol):
     """Speech-to-text engine."""
 
-    async def transcribe(self, audio: bytes, sample_rate_hz: int, context: str = "") -> str:
+    async def transcribe(
+        self,
+        audio: bytes,
+        sample_rate_hz: int,
+        context: str = "",
+        terms: Sequence[str] | None = None,
+    ) -> str:
         """Return the transcript of the given audio.
 
         ``context`` is the final text dictated just before this audio; an engine may use it
         to keep spelling and vocabulary consistent (PhoWhisper's prompt) or ignore it.
+        ``terms`` are words to expect, those of the form dictated; None: the engine's own list.
         """
         ...
 

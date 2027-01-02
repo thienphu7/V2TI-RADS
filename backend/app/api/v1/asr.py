@@ -227,6 +227,7 @@ async def dictation(
         await send({"type": "error", "code": code, "message": message})
 
     vad: DictationVad = websocket.app.state.vad
+    keyterms = service.keyterms(report_id)
 
     def local_session(
         engine: Callable[[], LocalAsrEngine], interval: float, start: int
@@ -241,6 +242,7 @@ async def dictation(
             has_speech=vad.has_speech,
             speech_prob=vad.speech_prob() if vad.speech_prob else None,
             clock=lambda: began,
+            keyterms=keyterms,
             start=start,
         )
 
@@ -286,7 +288,7 @@ async def dictation(
             on_error=on_error,
             on_state=on_state,
             fallback=fallback,
-            keyterms=service.keyterms(report_id),
+            keyterms=keyterms,
             clock=lambda: began,
             start=start,
         )

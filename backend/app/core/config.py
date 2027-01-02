@@ -81,7 +81,7 @@ class Settings(BaseSettings):
     asr_cloud_timeout_s: float = 120.0
     asr_zipformer_dir: str = ""
     asr_zipformer_threads: int = 4
-    # TI-RADS vocabulary biasing (adapters/asr/biasing.py): Zipformer hotwords, PhoWhisper
+    # Vocabulary biasing (adapters/asr/biasing.py): Zipformer hotwords of the form, PhoWhisper
     # glossary + previous-line prompt. Off = the engines as benchmarked without it.
     asr_biasing: bool = True
     # Dictation VAD (eval/results/2026-11-08-vad-segmentation.md): "silero" (speech model,

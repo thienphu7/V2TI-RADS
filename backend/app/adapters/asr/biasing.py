@@ -16,7 +16,7 @@ so a biased model cannot copy a finding the physician did not dictate.
 """
 
 import struct
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 # Read by Whisper as if it were the text just before the audio. It shifts the decoder's
@@ -63,8 +63,18 @@ def whisper_prompt(prev: str = "", variant: str = "glossary_prev") -> str | None
     return None
 
 
+def stream_hotwords(terms: Sequence[str] | None = None) -> str:
+    """The words of one utterance for sherpa-onnx, in upper case; None: the thyroid hotwords.
+
+    Given with the utterance, not when the model is loaded, because each form has its own. On 127
+    pieces of the thyroid recordings both ways gave the same text (2027-01-02).
+    """
+    words = (" ".join(t.replace("/", " ").split()) for t in (HOTWORDS if terms is None else terms))
+    return "/".join(w.upper() for w in words if w)
+
+
 def write_hotwords(folder: Path) -> Path:
-    """hotwords.txt for sherpa-onnx; the Zipformer's tokens are upper case."""
+    """hotwords.txt for the benchmark (eval/asr); the Zipformer's tokens are upper case."""
     path = folder / "hotwords.txt"
     path.write_text("\n".join(w.upper() for w in HOTWORDS) + "\n", encoding="utf-8")
     return path

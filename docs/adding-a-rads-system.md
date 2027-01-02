@@ -121,6 +121,6 @@ The category bar reads `result` of `GET /reports/{id}` and `nodules[i].result`
 - [ ] Every `open_questions` entry that blocks a field or rule is answered
 - [ ] An evaluation on synthetic dictation, with its result in `eval/results/`.
   [`eval/packs`](../eval/packs/README.md) scores every form made from a pack: the new form needs cases, no scorer
-- [ ] Speech recognition of the new words. The cloud engine gets the form's own (`keyterms`); the local
-  engines (Nhanh) still get the TI-RADS ones for every form (`adapters/asr/biasing.py`)
+- [ ] Speech recognition of the new words. Both modes get the form's own (`keyterms`); nothing but
+  TI-RADS has been measured, so record some readings of the new form
 - [ ] The pack version is no longer a draft

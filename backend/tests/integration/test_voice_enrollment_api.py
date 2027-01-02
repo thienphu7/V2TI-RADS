@@ -1,5 +1,7 @@
 """Enrollment reading over the API: the script, and the analysis of one recorded reading."""
 
+from collections.abc import Sequence
+
 import pytest
 
 from app.adapters.asr.fake import FakeAsrEngine
@@ -183,7 +185,13 @@ def test_analysis_waits_for_a_loaded_engine_and_never_loads_one(make_client, fak
 
 
 class _BrokenEngine(FakeAsrEngine):
-    async def transcribe(self, audio: bytes, sample_rate_hz: int, context: str = "") -> str:
+    async def transcribe(
+        self,
+        audio: bytes,
+        sample_rate_hz: int,
+        context: str = "",
+        terms: Sequence[str] | None = None,
+    ) -> str:
         raise RuntimeError("decoder crashed")
 
 

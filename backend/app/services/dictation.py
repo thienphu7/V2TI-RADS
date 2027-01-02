@@ -94,10 +94,12 @@ class DictationSession:
         has_speech: SpeechCheck | None = None,
         speech_prob: SpeechProb | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        keyterms: Sequence[str] | None = None,
         start: int = 0,
     ) -> None:
         """Create a session; decoding starts on the first utterance.
 
+        ``keyterms``: words of the form being dictated, for the engine to expect.
         ``start``: position in the dictation of the first byte fed; ``clock`` gives the time of
         position 0. Both matter only when a dictation goes on in a new session.
         """
@@ -109,6 +111,7 @@ class DictationSession:
         self._cfg = vad or VadConfig()
         self._has_speech = has_speech
         self._speech_prob = speech_prob
+        self._keyterms = keyterms
         if self._cfg.detector == "silero" and speech_prob is None:
             raise ValueError("the silero detector needs speech_prob")
         self._speech_ok = 0  # last utterance that passed the speech check
@@ -336,7 +339,10 @@ class DictationSession:
     async def _decode(self, job: _Job) -> str:
         try:
             engine = self._engine()
-            return (await engine.transcribe(job.audio, SAMPLE_RATE, self._context)).strip()
+            text = await engine.transcribe(
+                job.audio, SAMPLE_RATE, self._context, terms=self._keyterms
+            )
+            return text.strip()
         except AppError as err:
             await self._on_error(err.code, err.message)
         except Exception as err:  # a decoding failure must not kill the stream
