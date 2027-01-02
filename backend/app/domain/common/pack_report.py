@@ -69,10 +69,15 @@ def default_key(section: str) -> str:
     return f"section.{section}"
 
 
+def default_label(title: str) -> str:
+    """Name of the normal sentence of a section."""
+    return PACK_DEFAULT_LABEL.format(title=_lower(title))
+
+
 def default_labels(template: ReportTemplate) -> dict[str, str]:
     """Names of the normal sentences a template can print without dictation."""
     return {
-        default_key(b.id): PACK_DEFAULT_LABEL.format(title=_lower(b.title))
+        default_key(b.id): default_label(b.title)
         for b in template.blocks
         if b.type is BlockType.SECTION and b.id
     }

@@ -47,6 +47,7 @@ PACK_LAYOUT_TEXT: dict[str, str] = {
     "conclusion_tab": "Kết luận",
     "conclusion_short": "KL",
     "conclusion_title": "Kết luận và khuyến nghị",
+    "conclusion_none": "kết luận bình thường",
 }
 AXIS_LABELS: dict[str, str] = {
     "long_mm": "Dài",

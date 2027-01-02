@@ -67,5 +67,6 @@ def test_the_findings_column_shows_every_field_once(form: str) -> None:
         defined = out["fields"][key]
         assert ("axes" in defined) == (spec.kind is FieldKind.DIMS)
         assert bool(defined["options"]) == (spec.kind in (FieldKind.CHOICE, FieldKind.MULTI))
+    assert set(out["default_phrases"]) == set(out["default_labels"]) > {"conclusion_none"}
     codes = [c["code"] for c in out["result"]["categories"]]
     assert codes == [c.code for c in onto.categories()]

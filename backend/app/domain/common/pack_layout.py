@@ -7,7 +7,12 @@ organs of the pack's ``report`` block in print order, one tab per lesion, the co
 from collections.abc import Iterable
 from typing import Any
 
-from app.domain.common.pack_report import EXAM_CATEGORY, OTHER_CONCLUSION
+from app.domain.common.pack_report import (
+    EXAM_CATEGORY,
+    NO_LESION_PHRASE,
+    OTHER_CONCLUSION,
+    default_label,
+)
 from app.domain.common.registry import LESION_PREFIX, LONG_SHORT_AXES
 from app.forms.fields import FieldKind
 from app.forms.ontology import PackField, PackOntology
@@ -105,8 +110,18 @@ def pack_definitions(
             {"id": c.get("id"), "severity": c.get("severity"), "source": c.get("source")}
             for c in onto.constraints
         ],
+        # the sentences a template may reword: of each section, and the normal conclusion
         "default_phrases": {
-            key: section.normal for key, section in report.sections.items() if section.normal
+            **{key: section.normal for key, section in report.sections.items() if section.normal},
+            NO_LESION_PHRASE: report.conclusion.none,
+        },
+        "default_labels": {
+            **{
+                key: default_label(section.title)
+                for key, section in report.sections.items()
+                if section.normal
+            },
+            NO_LESION_PHRASE: PACK_LAYOUT_TEXT["conclusion_none"],
         },
         # what the codes of `result` say
         "result": {
