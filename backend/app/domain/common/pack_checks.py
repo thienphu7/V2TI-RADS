@@ -116,7 +116,7 @@ class _Checks:
             for code in exam.notices
         ]
         if exam.applicable:
-            if not self.waits_in_a_lesion():
+            if ctx.layout.conclusion.exam and not self.waits_in_a_lesion():
                 issues += self.mismatch(EXAM_CATEGORY, exam.computed_category, "")
             if not self.decided(EXAM_CATEGORY):
                 issues += self.incomplete([p for p in exam.missing if field_key(p) == p], "")
