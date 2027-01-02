@@ -26,6 +26,11 @@ _CM = re.compile(
     r"(\d+(?:[.,]\d+)?)(?=(?:\s*x\s*\d+(?:[.,]\d+)?)*\s*(?:cm\b|phân\b|xen|centi))", re.I
 )
 
+# "3 phân 2", "3 phân rưỡi": the digit after the unit is a tenth of it
+_TENTHS = re.compile(
+    r"(\d+)\s*(?:cm|phân|xen(?: ti ?mét)?|centi(?:mét)?)\s+(\d(?![\d.,])|rưỡi)", re.I
+)
+
 
 def centimetres_kept(state: FieldState) -> bool:
     """Whether a size has the very numbers that were said in centimetres (3.2 cm -> 3.2 mm)."""
@@ -35,7 +40,9 @@ def centimetres_kept(state: FieldState) -> bool:
     sizes = value.values() if isinstance(value, dict) else [value]
     read = {float(v) for v in sizes if isinstance(v, int | float) and not isinstance(v, bool)}
     quote = with_digits(state.evidence.quote, level_shorthand=False, years=True)
-    return bool(read & {float(n.replace(",", ".")) for n in _CM.findall(quote)})
+    heard = {float(n.replace(",", ".")) for n in _CM.findall(quote)}
+    heard |= {float(f"{n}.{5 if part == 'rưỡi' else part}") for n, part in _TENTHS.findall(quote)}
+    return bool(read & heard)
 
 
 class _Checks:
@@ -71,6 +78,11 @@ class _Checks:
         words = {"stated": st.value, "computed": computed, "where": where}
         return [self.issue(code, severity, path, **words)]
 
+    def decided(self, path: str) -> bool:
+        """Whether the physician confirmed a category: it then waits for no input."""
+        st = self.ctx.fields.get(path)
+        return st is not None and st.status is FieldStatus.CONFIRMED and bool(st.value)
+
     def incomplete(self, missing: Sequence[str], where: str) -> list[Issue]:
         if not missing:
             return []
@@ -81,24 +93,29 @@ class _Checks:
     def categories(self, notices: Mapping[str, str]) -> list[Issue]:
         """Of the exam, then of each lesion."""
         ctx, exam = self.ctx, self.ctx.exam
+        # notices of a lesion that say its data contradict each other, by the pack
+        warnings = ctx.onto.assessment.get("warnings") or ()
         issues = [
             Issue(code=code, severity=Severity.WARNING, field=None, message=notices[code])
             for code in exam.notices
         ]
         if exam.applicable:
             issues += self.mismatch(EXAM_CATEGORY, exam.computed_category, "")
-            issues += self.incomplete([p for p in exam.missing if field_key(p) == p], "")
+            if not self.decided(EXAM_CATEGORY):
+                issues += self.incomplete([p for p in exam.missing if field_key(p) == p], "")
         for nid in ctx.nodule_ids:
             result, where = ctx.lesions.get(nid), f"{self.names[nid]}: "
             if result is None or not exam.applicable:
                 continue
-            issues += self.mismatch(f"nodules.{nid}.{LESION_CATEGORY}", result.category, where)
-            own = [p for p in result.missing if field_key(p) != p]
-            issues += self.incomplete(own, where)
+            category = f"nodules.{nid}.{LESION_CATEGORY}"
+            issues += self.mismatch(category, result.category, where)
+            if not self.decided(category):
+                own = [p for p in result.missing if field_key(p) != p]
+                issues += self.incomplete(own, where)
             issues += [
                 Issue(
                     code=code,
-                    severity=Severity.INFO,
+                    severity=Severity.WARNING if code in warnings else Severity.INFO,
                     field=f"nodules.{nid}",
                     message=where + notices[code],
                 )

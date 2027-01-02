@@ -22,7 +22,7 @@ standard:
   source: ACR BI-RADS v2025 Manual, Ultrasound (November 2025)
   reference: American College of Radiology. BI-RADS v2025 Manual, November 2025.
   modality: US
-  technique_default: Siêu âm tuyến vú và hố nách hai bên bằng đầu dò phẳng tần số cao, có Doppler màu.
+  technique_default: Siêu âm tuyến vú và hố nách bằng đầu dò phẳng tần số cao, có Doppler màu.
 
 fields:
   # ---- exam ---------------------------------------------------------------------------------
@@ -487,6 +487,7 @@ constraints:
 # What the printed report looks like (ADR 0017): wording and order, never a condition on a category.
 report:
   lesion_name: Tổn thương
+  technique: [exam.side]    # the default technique does not say which side
   sections:
     tissue:
       title: Mô tuyến vú
@@ -503,7 +504,7 @@ report:
       lesions: {nodule.side: [left]}
     lymph_nodes:
       title: Hạch nách và hạch vùng
-      normal: Không thấy hạch nách bất thường hai bên.
+      normal: Không thấy hạch nách bất thường.
       fields: [axilla_right.status, axilla_left.status, axilla.level, lymph.other, lymph.description]
   lesion_lines:
     - [nodule.side, nodule.clock, nodule.quadrant, nodule.nipple_distance_mm]
