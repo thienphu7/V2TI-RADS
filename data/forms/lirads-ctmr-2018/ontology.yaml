@@ -151,7 +151,7 @@ fields:
       none: {label: Không tăng, report: không ngấm thuốc mạnh thì động mạch, say: [không ngấm thuốc mạnh thì động mạch]}
       nonrim: {label: 'Tăng, không dạng viền', report: ngấm thuốc mạnh thì động mạch không dạng viền, say: [ngấm thuốc mạnh thì động mạch, tăng quang thì động mạch], acr: Nonrim APHE}
       rim: {label: 'Tăng, dạng viền', report: ngấm thuốc dạng viền thì động mạch, say: [ngấm thuốc dạng viền thì động mạch], acr: Rim APHE}
-      unclear: &unclear {label: Không chắc chắn, report: không chắc chắn, say: [không chắc chắn]}
+      unclear: &unclear {label: Không chắc chắn, say: [không chắc chắn]}
   nodule.washout:
     label: Thải thuốc
     kind: choice
@@ -178,8 +178,8 @@ fields:
     rule_input: true
     eval: critical
     description: >-
-      Đạt ngưỡng = tăng từ 50 % trong tối đa 6 tháng so với CLVT / CHT trước (p. 20). Tính từ hai kích
-      thước và hai ngày khi có đủ, nếu không thì theo lời bác sĩ.
+      Đạt ngưỡng = tăng từ 50 % trong tối đa 6 tháng so với CLVT / CHT trước (p. 20). Theo lời bác sĩ;
+      chỉ khi bác sĩ không nói thì phần mềm mới tính từ hai kích thước và hai ngày.
     values:
       none: {label: Không, report: không tăng kích thước, say: [kích thước không đổi]}
       threshold: {label: Tăng đạt ngưỡng, report: tăng kích thước đạt ngưỡng, say: [tăng trên năm mươi phần trăm, tăng kích thước đạt ngưỡng], acr: Threshold growth}
@@ -378,7 +378,7 @@ assessment:
 
   # Then the table (p. 8). `additional` counts the major features below; `size` limits the largest
   # diameter: min (>=) and lt (<), each a named threshold. "unclear" counts as absent (p. 8); a feature
-  # that is not mentioned is missing, and the category waits for it.
+  # that is not mentioned is missing, and the category waits for it when it could still change.
   additional_features:
     - {nodule.washout: [nonperipheral]}
     - {nodule.capsule: [enhancing]}
@@ -405,6 +405,9 @@ assessment:
     up: {needs: nodule.af_malignant, also: {nodule.growth: [subthreshold], nodule.capsule: [nonenhancing]}, highest: LR-4}
     down: {needs: nodule.af_benign}
     both_kinds: none
+
+  # Notices of an observation shown as warnings, not as information: its data contradict each other.
+  warnings: [GROWTH_MEASURED_ABOVE, GROWTH_MEASURED_BELOW]
 
   awaiting_review:
     - id: P1
@@ -469,7 +472,11 @@ report:
     - [nodule.targetoid, nodule.lrm_other]
     - [nodule.af_malignant, nodule.af_benign, nodule.ancillary_choice]
     - [nodule.judgement, nodule.benign_entity, nodule.treatment, nodule.other_description]
+  technique: [exam.technique]
   conclusion:
+    statement: liver.observation  # the field that says there is no observation
+    lesion: [nodule.segment, nodule.size]
+    exam: false                   # LI-RADS has no category of the exam: each observation has its own
     none: Không thấy tổn thương gan khu trú cần xếp loại LI-RADS.
 
 open_questions:
